@@ -2,6 +2,7 @@
    the code does what the forms mean. -/
 import silent
 import sieves
+import by_tag
 import crossing
 import tried
 import unset
@@ -135,11 +136,12 @@ def count_up (place : localidx) : List instr := [.LOCAL_GET place, .CONST (.I64 
 def count_code (limit place : localidx) (round : List instr) : List instr := [.LOCAL_SET limit, .CONST (.I64 0), .LOCAL_TEE place, .DROP] ++
   [.BLOCK (._RESULT none) [.LOOP (._RESULT none) (count_done limit place ++ (.BR_IF 1 :: (count_up place ++ round)))]]
 
-/-- What an operation on words gives, where the machine's own instruction does it. -/
+/-- What an operation on numbers gives, whether a machine is said to do it or not. -/
 def computed (operation : String) (values : List Value) : Option Value :=
-  if Language.Forms.inside operation values && values.all fun value => value matches .int _ | .bare _ then match Language.Forms.operation operation values with
-    | .value (.int n) => if n.natAbs.log2 < Language.Forms.leastUnsaidBits then some (.int n) else none
+  if (Language.Forms.inside operation values || (rowOf operation).isSome) && values.all fun value => value matches .int _ | .bare _ then match Language.Forms.operation operation values with
+    | .value (.int n) => some (.int n)
     | .value (.bare n) => some (.bare n)
+    | .value (.truth yes) => some (.truth yes)
     | _ => none
   else none
 /-- The number of a form made of numbers alone, or its text, its names' values and the functions it calls known. -/
@@ -150,6 +152,10 @@ def numbered (m : Module) : Nat → List (String × Value) → Form → Option V
   | fuel + 1, known, .prim operation forms => match forms.mapM (numbered m fuel known) with
     | some values => computed operation values
     | none => none
+  | fuel + 1, known, .choose condition yes no => match numbered m fuel known condition with
+    | some (.truth true) => numbered m fuel known yes
+    | some (.truth false) => numbered m fuel known no
+    | _ => none
   | fuel + 1, known, .call key forms => match m.defined key, forms.mapM (numbered m fuel known) with
     | some ⟨_, parameters, body⟩, some values => if parameters.length = values.length then numbered m fuel (parameters.zip values) body else none
     | _, _ => none
@@ -191,6 +197,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | cons : Compiled m size gives false labels slots [form] [type] one between → Compiled m size gives false labels between (next :: forms) types rest after →
       Compiled m size gives last labels slots (form :: next :: forms) (type :: types) (one ++ rest) after
   | number : word.toBitVec.toInt = n → Small n → n.natAbs < 2 ^ bits → Compiled m size gives last labels slots [.number n] [.small bits] [.CONST (.I64 word)] slots
+  /-- a number where half a word is wanted -/
+  | half_number {word : u64} : word.toBitVec.toInt = n → Small n → Compiled m size gives last labels slots [.number n] [.narrow] [.CONST (.I32 word.toUInt32)] slots
   /-- a number past a word: what its digits spell -/
   | digits {n : Nat} : x ∈ m.digits → (n : Int) ∈ m.large → Compiled m size gives false labels slots [.text (toString n)] [.text] code after → Compiled m size gives last labels slots [.number n] [.int] (code ++ [.CALL x]) after
   /-- its values are also of any wider type -/
@@ -266,6 +274,9 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.sifts subject sieves (arms.map (·.result))] [type] (one ++ .LOCAL_SET place :: code) between
   /-- a match of patterns alone is one of sieves that each ask a whole pattern -/
   | sieved : Compiled m size gives last labels slots [.sifts subject (patterns.map .whole) results] [type] code after → Compiled m size gives last labels slots [.fits subject patterns results] [type] code after
+  /-- what asks for one tag after the other gives each case its text -/
+  | by_tag : slots.lookup (.own key) = some (place, .enum enum) → Tells m.toSieving enum blocks patterns results → Ty.text.fits gives →
+      Compiled m size gives last labels slots [.give (.fits (.name key) patterns results)] [.never] (blocks.flatMap (tag_block place root)) slots
   | numbering : Compiled m size gives false labels slots [subject] [.enum enum] one between → numbers_all m.cases enum lowest patterns results = true →
       Compiled m size gives last labels slots [.fits subject patterns results] [.small 32] (one ++ number_code base lowest) between
   | loop : Compiled m size gives false (.arm :: .arm :: labels) slots [condition] [.truth] one between →
@@ -425,14 +436,6 @@ theorem last_skips (h : values ≠ []) : Language.Forms.last (skipped :: values)
   | nil => exact absurd rfl h
   | cons => simp [Language.Forms.last]
 
-/-- Patterns of any parts hold nothing. -/
-theorem any_held : ∀ {patterns : List Pattern} {parts : List Value}, patterns.all (· matches .any) = true → parts.length = patterns.length → Pattern.allHeld patterns parts = some []
-  | [], [], _, _ => rfl
-  | pattern :: patterns, part :: parts, all, size => by
-    simp only [List.all_cons, Bool.and_eq_true] at all
-    have rest := any_held all.2 (Nat.succ.inj size)
-    cases pattern <;> simp at all
-    simp [Pattern.allHeld, Pattern.held, rest]
 theorem numbers_from_picked {cases : List (String × Shape)} {enum word : String} {first : u32} {made : Shape} {parts : List Value} (known : cases.lookup word = some made) (count : parts.length = made.parts.length) :
     ∀ {patterns : List Pattern} {results : List Form} {n : Nat}, numbers_from cases enum first n patterns results = true → (patterns.any fun | .case asked _ => asked == word | _ => false) = true →
       ∃ k, k < n + patterns.length ∧ Language.Forms.chosen patterns results (.case word parts) = some ([], .number (k : Nat)) ∧ made.tag.toNat = first.toNat + k

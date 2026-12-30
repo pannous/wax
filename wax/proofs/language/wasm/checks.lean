@@ -452,6 +452,42 @@ def reads_call (m : Module) (gives : Ty) (own self : Bool → List Label → Slo
   | _, _, some ([type], after, rest) => some ([type], after, rest)
   | _, forms, _ => calling gives last labels (m.functions key) (aimed wanting (takenBy (m.functions key)) false labels slots forms code)
 
+/-- What is left after half a word that holds this number. -/
+def half_read (n : Int) : List instr → Option (List instr)
+  | .CONST (.I32 half) :: rest => if (UInt64.ofInt n).toBitVec.toInt = n ∧ Small n ∧ half = (UInt64.ofInt n).toUInt32 then some rest else none
+  | _ => none
+theorem half_read_compiled {m : Module} (h : half_read n code = some rest) : ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.number n] [.narrow] used slots := by
+  unfold half_read at h
+  split at h <;> try cases h
+  split at h <;> cases h
+  next is => exact ⟨[_], rfl, is.2.2 ▸ .half_number is.1 is.2.1⟩
+/-- What is left after the code that asks for one tag after the other, where that gives each case the text its match gives. -/
+def telling (m : Module) (gives : Ty) (slots : Slots) : Form → List instr → Option (List instr)
+  | .fits (.name key) patterns results, code => match slots.lookup (.own key) with
+    | some (place, .enum enum) => let (blocks, left) := tag_blocks place m.root code
+      if (!blocks.isEmpty && decide (Ty.text.fits gives) && m.cases.all fun (word, made) => made.enum != enum || match told_of word made.parts.length patterns results, blocks.find? (·.1 == made.tag) with
+        | some t, some block => (letters { m.toSieving with called := used_in block.2 } t).any fun code => all_alike (code ++ [.RETURN]) block.2
+        | _, _ => false) = true then some left else none
+    | _ => none
+  | _, _ => none
+theorem telling_compiled {m : Module} {value : Form} (h : telling m gives slots value code = some rest) :
+    ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.give value] [.never] used slots := by
+  unfold telling at h
+  split at h <;> try cases h
+  split at h <;> try cases h
+  next known =>
+  dsimp only at h
+  split at h <;> cases h
+  next right =>
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at right
+  refine ⟨_, tag_blocks_is _ _ _, .by_tag known (fun word made there of => ?_) right.1.2⟩
+  have right := List.all_eq_true.mp right.2 _ (lookup_mem there)
+  simp only [of, bne_self_eq_false, Bool.false_or] at right
+  split at right <;> try cases right
+  next t block told found =>
+  obtain ⟨made_, is, same⟩ := (Option.any_eq_true ..).mp right
+  exact ⟨t, block, _, made_, told, found, is, (all_alike_is same).symm⟩
+
 /-- One form read with its code, the forms in it by `self`, by `own` where the size of an int counts, by `wanting` where types are wanted of them; none where the code is another. -/
 def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read) (wanting : List Ty → Bool → List Label → Slots → List Form → List instr → Option Read)
     (last : Bool) (labels : List Label) (slots : Slots) (forms : List Form) (code : List instr) : Option Read :=
@@ -464,9 +500,10 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | none => none
       | _ => none
     | [.number n], .CONST (.I64 word) :: rest => if word.toBitVec.toInt = n ∧ Small n ∧ n.natAbs < 2 ^ bitsOf n then some ([.small (bitsOf n)], slots, rest) else none
-    | [.number (.ofNat n)], code => match self false labels slots [.text (toString n)] code with
-      | some ([.text], after, .CALL x :: rest) => if x ∈ m.digits ∧ (n : Int) ∈ m.large then some ([.int], after, rest) else none
-      | _ => none
+    | [.number n], code => if n ∈ m.large then match self false labels slots [.text (toString n.toNat)] code with
+        | some ([.text], after, .CALL x :: rest) => if x ∈ m.digits ∧ n = n.toNat then some ([.int], after, rest) else none
+        | _ => none
+      else (half_read n code).map fun rest => ([.narrow], slots, rest)
     | [.text t], .GLOBAL_GET x :: rest => if (t, x) ∈ m.texts then some ([.text], slots, rest) else none
     | [.text t], .CONST (.I32 0) :: .CONST (.I32 n) :: .ARRAY_NEW_DATA items x :: .CONST (.I32 0) :: .CONST (.I32 n') :: .CONST (.I32 0) :: .STRUCT_NEW place :: rest => match m.spelling with
       | some made => if (t, x) ∈ m.literals ∧ n.toNat = t.toUTF8.size ∧ n' = n ∧ items = made.items ∧ place = made.place then some ([.text], slots, rest) else none
@@ -594,7 +631,9 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
     | [.again], .BR label :: rest => match first Label.rounds labels with
       | some (place, known) => if known.inside slots ∧ label.toNat = place then some ([.never], slots, rest) else none
       | none => none
-    | [.give value], code => match self true labels slots [value] code with
+    | [.give value], code => match telling m gives slots value code with
+      | some rest => some ([.never], slots, rest)
+      | none => match self true labels slots [value] code with
       | some ([.never], after, rest) => some ([.never], after, rest)
       | some ([type], after, .RETURN :: rest) => if gives.or_never type then some ([.never], after, rest) else none
       | _ => none
@@ -1193,12 +1232,18 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       exact ⟨_, (List.append_assoc ..).symm, .cons first_is next_is⟩
     · split at h <;> cases h
       next is => exact ⟨[_], rfl, .number is.1 is.2.1 is.2.2⟩
-    · split at h <;> try cases h
-      next inner =>
-      split at h <;> cases h
-      next is =>
-      obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨first ++ [_], by simp, .digits is.1 is.2 first_is⟩
+    · split at h
+      · next large =>
+        split at h <;> try cases h
+        next inner =>
+        split at h <;> cases h
+        next is =>
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        rw [is.2] at large ⊢
+        exact ⟨first ++ [_], by simp, .digits is.1 large first_is⟩
+      · obtain ⟨_, read, same⟩ := Option.map_eq_some_iff.mp h
+        cases same
+        exact half_read_compiled read
     · split at h <;> cases h
       next is => exact ⟨[_], rfl, .text is⟩
     · split at h <;> try cases h
@@ -1402,7 +1447,9 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next known =>
       split at h <;> cases h
       next is => exact ⟨[_], rfl, .again known is.1 is.2⟩
-    · split at h <;> try cases h
+    · split at h
+      · next told => cases h; exact telling_compiled told
+      split at h <;> try cases h
       · next inner =>
         obtain ⟨first, rfl, first_is⟩ := ih inner
         exact ⟨first, rfl, .handed first_is⟩
@@ -1893,7 +1940,7 @@ def Looked.entry_right (look : Looked) (places : Places) : Entry → Bool
   | (key, signature, f) => if key = handing ∨ places.keeping key = true then true else match look.function key with
     | none => look.helps places key signature f
     | some body => body.parameters.length == signature.takes.length && signature.takes.length < 2 ^ 32 && signature.takes.all (· != .nothing) &&
-      (look.reads_as places key signature f body.parameters body.body || decide body.parameters.Nodup && look.reads_as places key signature f body.parameters (.call key (body.parameters.map .name)))
+      (look.reads_as places key signature f body.parameters body.body || look.reads_as places key signature f body.parameters (.give body.body) || decide body.parameters.Nodup && look.reads_as places key signature f body.parameters (.call key (body.parameters.map .name)))
 
 abbrev Entry.right (program : Program) (places : Places) (entries : List Entry) : Entry → Bool := (looked program entries).entry_right places
 abbrev Closure.right (program : Program) (places : Places) (entries : List Entry) (key : String) (made : Closure) : Bool := (looked program entries).closure_right places key made
@@ -2171,8 +2218,8 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     next body defined =>
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, bne_iff_ne] at right
     obtain ⟨⟨⟨parameters, few⟩, some_values⟩, right⟩ := right
-    obtain ⟨form, is, right⟩ : ∃ form, (form = body.body ∨ body.parameters.Nodup ∧ form = .call key (body.parameters.map .name)) ∧ (looked program entries).reads_as places key signature f body.parameters form = true :=
-      (Bool.or_eq_true_iff.mp right).elim (fun right => ⟨_, .inl rfl, right⟩) fun right => ⟨_, .inr ⟨of_decide_eq_true (Bool.and_eq_true_iff.mp right).1, rfl⟩, (Bool.and_eq_true_iff.mp right).2⟩
+    obtain ⟨form, is, right⟩ : ∃ form, (form = body.body ∨ form = .give body.body ∨ body.parameters.Nodup ∧ form = .call key (body.parameters.map .name)) ∧ (looked program entries).reads_as places key signature f body.parameters form = true :=
+      (Bool.or_eq_true_iff.mp right).elim (fun right => (Bool.or_eq_true_iff.mp right).elim (fun right => ⟨_, .inl rfl, right⟩) fun right => ⟨_, .inr (.inl rfl), right⟩) fun right => ⟨_, .inr (.inr ⟨of_decide_eq_true (Bool.and_eq_true_iff.mp right).1, rfl⟩), (Bool.and_eq_true_iff.mp right).2⟩
     obtain ⟨type', after, fits, compiled⟩ := reads_as_is right
     exact ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, given, at_address, found, code, home, type, size, count, some_values, defined, parameters, few, form, type', after, is, fits, by rw [count]; exact compiled⟩
   keeping key made inner known kept mine is_mine := by

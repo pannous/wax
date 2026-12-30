@@ -124,6 +124,15 @@ def optionalNamed (name : String) : Option String := if name.endsWith "?" && (pa
 def pickedFrom (name : String) : Option String := if name.startsWith "(" then none else match parted " where " name with
   | held :: _ :: _ => (parted ": " held).getLast?
   | _ => none
+/-- A name without the conditions in it, which the forms and the module spell in ways of their own: `char: text where` for `char: text where #it == 1`. -/
+def unconditioned (name : String) : String :=
+  let rec skipped (depth : Nat) : List Char → List Char
+    | [] => []
+    | c :: rest => if depth = 0 ∧ (c = ')' ∨ c = '>' ∨ c = ',' ∨ c = '-' ∧ rest.head? = some '>') then c :: rest
+      else skipped (if c = '(' ∨ c = '<' then depth + 1 else if c = ')' ∨ c = '>' then depth - 1 else depth) rest
+  match name.splitOn " where " with
+  | first :: conditions => first ++ String.join (conditions.map fun one => " where " ++ String.ofList (skipped 0 one.toList))
+  | [] => name
 /-- The same type as the module's names have it: `list<char>` for `list<char: text where #it == 1>`, `function` for that of one function, `fn λ<int>`. -/
 partial def classNamed (name : String) : String := if name.startsWith "fn " then "function" else if (name.splitOn " where ").length = 1 && (name.splitOn "fn ").length = 1 then name else match itemsNamed name with
   | some item => s!"list<{classNamed item}>"
@@ -555,6 +564,15 @@ where
         | _, _, _ => none
       | _ => none
 
+/-- The type of what a form gives, where the form says it itself; `cased` is the enum of a case. -/
+def madeBy (named cased : String → Option Ty) : Language.Forms.Form → Option Ty
+  | .call key _ => (headed key).bind fun (_, _, gives) => named gives
+  | .record word _ _ => some (.record word)
+  | .case word _ => cased word
+  | .number _ => some .int
+  | .truth _ => some .truth
+  | .text _ => some .text
+  | _ => none
 /-- The types a function's forms name, each with those inside it: what its parameters are and what it gives, then what the functions, classes and cases it
     names take, keep and give; a function that makes no list and nothing missing wants none. -/
 partial def wantedIn (program : Program) (places : Places) (named : String → Option Ty) (f : Language.Forms.Function) : List Ty :=
@@ -568,6 +586,11 @@ partial def wantedIn (program : Program) (places : Places) (named : String → O
     | .list item => .list item :: parts item
     | .optional item => .optional item :: parts item
     | type => [type]
+  /- what a list is made of, where an item says it -/
+  let rec made : Language.Forms.Form → Option Ty
+    | .shared key => (places.shared.lookup key).map (·.type)
+    | .listed forms => (forms.findSome? made).map .list
+    | form => madeBy named (fun word => (places.cases.lookup word).map fun made => .enum made.enum) form
   let rec there : Language.Forms.Form → List Ty
     | .set _ value | .give value | .get value _ | .share _ value | .kept _ value => there value
     | .count _ limit body => there limit ++ there body
@@ -575,7 +598,8 @@ partial def wantedIn (program : Program) (places : Places) (named : String → O
     | .call key forms => signed key ++ forms.flatMap there
     | .case word forms => ((places.cases.lookup word).map (·.parts)).getD [] ++ forms.flatMap there
     | .record word _ forms => .record word :: ((places.classes.lookup word).map (·.parts)).getD [] ++ forms.flatMap there
-    | .block forms | .prim _ forms | .listed forms => forms.flatMap there
+    | .listed forms => (made (.listed forms)).toList ++ forms.flatMap there
+    | .block forms | .prim _ forms => forms.flatMap there
     | .choose condition yes no => [condition, yes, no].flatMap there
     | .loop condition body => there condition ++ there body
     | .fits subject _ results | .sifts subject _ results => (subject :: results).flatMap there
@@ -637,18 +661,9 @@ def readShare (functions : List Language.Forms.Function) (codes : String → Lis
       let reads := (everywhere (fun | .GLOBAL_GET x :: _ => some x | _ => none) code.body).filter fun x => !used x
       guard (reads.length = wanted.length ∧ reads.eraseDups.length = wanted.eraseDups.length)
       (wanted.zip reads).lookup key
-/-- The type of what a form gives, where the form says it itself. -/
-def madeBy (named : String → Option Ty) : Language.Forms.Form → Option Ty
-  | .call key _ => (headed key).bind fun (_, _, gives) => named gives
-  | .record word _ _ => some (.record word)
-  | .number _ => some .int
-  | .truth _ => some .truth
-  | .text _ => some .text
-  | _ => none
 /-- The variables no export names, each with its global and type: the program's statements and its functions fill them in the order the emitted code does, but for those the code
     keeps elsewhere, and a value a function gives comes from that function. A wrong guess compiles nothing, for the checker reads every use of them. -/
-def hiddenShares (m : module_) (program : Program) (exported : List (String × globalidx)) (codes : String → List func) (called : String → List funcidx) (named : String → Option Ty) (struct : typeidx → Option Ty) : List (String × globalidx × Ty) :=
-  let made := madeBy named
+def hiddenShares (m : module_) (program : Program) (exported : List (String × globalidx)) (codes : String → List func) (called : String → List funcidx) (made : Language.Forms.Form → Option Ty) (struct : typeidx → Option Ty) : List (String × globalidx × Ty) :=
   let kept := globalHolds m struct
   let agreed (filled : String × Language.Forms.Form) (place : globalidx × Option funcidx) : Nat :=
     let by_type := match filled.2, made filled.2, kept place.1 with
@@ -843,6 +858,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let tables := tables program
   let known := (tables []).module places
   let places : Places := { places with kept := program.functions.flatMap fun f => match numbered known 100 [] f.body with
+    | some (.truth _) => []
     | some value => (named_so (inForms f.key)).filterMap fun place => do
       match (← funcs[place - taken]?).body with
       | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] (.CONST (.I64 word) :: .GLOBAL_SET _ :: _)] => if value matches .int _ && value.inside == some word.toBitVec.toInt then some ⟨held, filled, value⟩ else none
@@ -857,10 +873,11 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let codes (shared : String) := (named_so shared).filterMap fun place => funcs[place - taken]?
   let struct_of (place : typeidx) : Option Ty :=
     if a_text = some place then some .text else ((classes.find? (·.2.place = place)).map fun (word, _) => Ty.record word) <|> (lists.find? (·.2.place = place)).map fun (item, _) => Ty.list item
-  let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) codes (all_of ∘ inForms) named struct_of
+  let made := madeBy named fun word => (shapes.lookup word).map fun made => Ty.enum made.enum
+  let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) codes (all_of ∘ inForms) made struct_of
   let otherwise := Std.HashSet.ofList (places.texts.map (·.2) ++ places.built.map (·.2) ++ exported.map (·.2.1) ++ bases.map (·.1))
   /- two types may have one struct: what fills a variable and what it is given to say which it is; one given where nothing may be missing is always there -/
-  let filled : Std.HashMap String Ty := .ofList <| (program.statements ++ program.functions.map (·.body)).flatMap fun form => (filledIn form).filterMap fun (key, value) => (madeBy named value).map (key, ·)
+  let filled : Std.HashMap String Ty := .ofList <| (program.statements ++ program.functions.map (·.body)).flatMap fun form => (filledIn form).filterMap fun (key, value) => (made value).map (key, ·)
   let given : Std.HashMap String Ty := (program.functions.flatMap fun f => formsIn f.body).foldl (init := filled) fun there form => match form with
     | .call word forms => match headed word with
       | some (_, takes, _) => (takes.zip forms).foldl (init := there) fun there (type, form) => match form with
@@ -884,12 +901,19 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       let signature ← signatureNamed named place f.key written_lists.contains f.parameters
       let code ← funcs[place - taken]?
       return (f.key, signature, code)).flatten
+  /- what gives each case of an enum its name is one function for all enums, and goes by its code -/
+  let telling := (rootOf (typesOf m)).toList.flatMap fun (root, _) => m.funcs.zipIdx.filter fun (f, _) => let (blocks, left) := tag_blocks 0 root f.body; !blocks.isEmpty && left matches [.UNREACHABLE]
+  let there := Std.HashSet.ofList (all.map (·.1))
+  let all := all ++ program.functions.flatMap fun f => match f.parameters, f.body with
+    | [key], .fits (.name subject) (.case word _ :: _) (.text _ :: _) => if subject = key ∧ !there.contains f.key then (shapes.lookup word).toList.flatMap fun made =>
+        telling.map fun (code, at_) => (f.key, ⟨UInt32.ofNat (at_ + taken), [.enum made.enum], .text⟩, code) else []
+    | _, _ => []
   let places : Places := { places with wants := program.functions.filterMap fun f => match wantedIn program places named f with | [] => none | types => some (f.key, types) }
   /- the functions used as values: what stands in the table for one says in its name for which; of several of one name the first that is right -/
   let tabled := tabledOf m
   let functions_built := functionsBuilt bases m
   let body (x : funcidx) : Option func := funcs[x.toNat - taken]?
-  let adapters := tabled.zipIdx.filterMap fun (x, slot) => do return (withoutPlaces (← spelled_at[x.toNat]?), slot, x, ← body x)
+  let adapters := tabled.zipIdx.filterMap fun (x, slot) => do return (unconditioned (withoutPlaces (← spelled_at[x.toNat]?)), slot, x, ← body x)
   let used := once_each (program.functions.flatMap fun f => closedIn f.body)
   let handed_on := adapters.filterMap fun (_, _, _, f) => f.body.findSome? fun | .CALL own => some own | _ => none
   let adapters_named : Std.HashMap String (List (Nat × funcidx × func)) := adapters.foldr (init := {}) fun (word, one) there => there.insert word (one :: there.getD word [])
@@ -911,7 +935,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     let held ← held.mapM named
     if held.length ≠ names_kept.length then none
     let made (slots : List Nat) (inner : Option typeidx) (own : Signature) : String × Closure := (key, ⟨kind, slots, names_kept.zip held, inner, [own]⟩)
-    let placed := (adapters_named.getD s!"adapter {withoutPlaces named_as} {spelled}" []).filterMap fun (slot, x, f) => (do
+    let placed := (adapters_named.getD (unconditioned s!"adapter {withoutPlaces named_as} {spelled}") []).filterMap fun (slot, x, f) => (do
       let inner := f.body.findSome? fun | .REF_CAST ⟨.REF _ (.typeuse (._IDX inner)), _⟩ => some inner | _ => none
       let own ← f.body.findSome? fun | .CALL own => some own | _ => none
       let more : List Entry ← match inner with

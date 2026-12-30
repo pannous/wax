@@ -36,7 +36,7 @@ structure Carries (program : Program) (functions : Array funcinst) (m : modulein
     m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.CODE = .wasm ⟨place, declared, code⟩ ∧ callee.MODULE = m ∧
     expanddt callee.TYPE = some (.FUNC takes gives) ∧ gives.length = signature.gives.size ∧ takes.length = signature.takes.length ∧ (∀ type ∈ signature.takes, type ≠ .nothing) ∧
     program.function key = some body ∧ body.parameters.length = signature.takes.length ∧ signature.takes.length < 2 ^ 32 ∧
-    ∃ form type after, (form = body.body ∨ body.parameters.Nodup ∧ form = .call key (body.parameters.map .name)) ∧ signature.gives.or_never type ∧
+    ∃ form type after, (form = body.body ∨ form = .give body.body ∨ body.parameters.Nodup ∧ form = .call key (body.parameters.map .name)) ∧ signature.gives.or_never type ∧
       Compiled signatures (takes.length + declared.length) signature.gives true [] (entered 0 body.parameters signature.takes) [form] [type] code after
   /-- a function that keeps some variables is given the struct of these and takes them out of it first -/
   keeping : ∀ key made inner, signatures.closures.lookup key = some made → made.kept = some inner → ∀ own ∈ made.owns, ∃ taken address callee body place declared code takes gives places,
@@ -245,32 +245,26 @@ theorem gives_named {program : Program} {state after : State} {forms : List Form
     | nil => exact .nil
     | cons _ _ ih => exact .cons .text ih
   exact h.append (texts words)
-/-- What is computed ahead is what the operation gives, in any state. -/
-theorem computed_is (h : computed operation values = some value) (program : Program) (state : State) : program.operate state operation values = (state, .value value) := by
+/-- What is computed ahead is what the operation gives, in any state, where anything is said of it. -/
+theorem computed_is (h : computed operation values = some value) (machine : program.room ≠ .endless) (state : State) :
+    program.operate state operation values = (state, .value value) ∨ program.operate state operation values = (state, .stuck Language.Forms.unsaid) := by
+  refine (operate_cases machine state operation values).symm.imp_left fun ⟨_, same⟩ => same.trans ?_
   unfold computed at h
   split at h <;> try cases h
   next numbers =>
   obtain ⟨small, numbers⟩ := Bool.and_eq_true_iff.mp numbers
   have means : state.operate operation values = (state, Language.Forms.operation operation values) := by
-    unfold State.operate
-    split <;> first | (rw [outside_inside small]; done) | simp at numbers
-  split at h <;> try cases h
-  · next is =>
-    split at h <;> cases h
-    next few =>
-    have fits : state.outgrown operation values = false := by
-      unfold State.outgrown
-      split <;> first | (simp at numbers; done) | skip
-      · exact absurd is (by show Language.Forms.Outcome.stuck _ ≠ _; nofun)
-      · rw [means, is]; simpa using few
-    simp [Program.operate, said_of_inside program fits small, means, is]
-  · next is =>
-    have fits : state.outgrown operation values = false := by
-      unfold State.outgrown
-      split <;> first | (simp at numbers; done) | skip
-      · exact absurd is (by show Language.Forms.Outcome.stuck _ ≠ _; nofun)
-      · rw [means, is]
-    simp [Program.operate, said_of_inside program fits small, means, is]
+    rcases Bool.or_eq_true_iff.mp small with small | rowed
+    · unfold State.operate
+      split <;> first | (rw [outside_inside small]; done) | simp at numbers
+    · obtain ⟨row, known⟩ := Option.isSome_iff_exists.mp rowed
+      clear rowed small
+      have named : row.name = operation := by simpa using List.find?_some known
+      subst named
+      cases row <;> (unfold State.operate; split <;> first | rfl | simp_all [Row.name])
+  rw [means]
+  split at h <;> cases h
+  all_goals next is => rw [is]
 /-- What stands for a constant is what its global may hold, and the other way round. -/
 theorem Stands.fills (h : Stands heap s (kept_type value) value vs) : ∃ v, vs = [v] ∧ Fills heap.holds heap.text s v value := by
   cases value
@@ -280,43 +274,59 @@ theorem Stands.filled (h : Fills heap.holds heap.text s v value) : Stands heap s
   cases value
   case text => exact .text h
   all_goals obtain ⟨word, rfl, holds⟩ := h; exact .of_word holds
-/-- A form of numbers alone gives its number, a text itself. -/
-theorem numbered_is (carries : Carries program functions m heap signatures) : ∀ fuel {known form value}, numbered signatures fuel known form = some value → ∀ state : State, (∀ key value, known.lookup key = some value → state.read key = some value) → Language.Forms.Ends program state form state (.value value) := by
+/-- A form of numbers alone gives its number, a text itself, where anything is said of it. -/
+theorem numbered_is (carries : Carries program functions m heap signatures) : ∀ fuel {known form value}, numbered signatures fuel known form = some value → ∀ state : State, (∀ key value, known.lookup key = some value → state.read key = some value) →
+    Language.Forms.Ends program state form state (.value value) ∨ Language.Forms.Ends program state form state (.stuck Language.Forms.unsaid) := by
   intro fuel
   induction fuel with
   | zero =>
     intro known form value h state own
     cases form <;> simp only [numbered, Option.some.injEq, reduceCtorEq] at h
-    · subst h; exact .number
-    · subst h; exact .text
-    · exact .name (own _ _ h)
+    · subst h; exact .inl .number
+    · subst h; exact .inl .text
+    · exact .inl (.name (own _ _ h))
   | succ fuel ih =>
     intro known form value h state own
-    have all : ∀ {forms values}, forms.mapM (numbered signatures fuel known) = some values → Give program state forms state values := by
+    have all : ∀ {forms values}, forms.mapM (numbered signatures fuel known) = some values → Give program state forms state values ∨ Stops program state forms state (.stuck Language.Forms.unsaid) := by
       intro forms
       induction forms with
-      | nil => intro _ h; cases h; exact .nil
+      | nil => intro _ h; cases h; exact .inl .nil
       | cons form forms more =>
         intro values h
         simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
         obtain ⟨one, is, rest, are, rfl⟩ := h
-        exact .cons (ih is state own) (more are)
+        rcases ih is state own with gives | much
+        · exact (more are).imp (.cons gives) (Stops.later (.cons gives .nil))
+        · exact .inr (much.stops (by simp)).here
     unfold numbered at h
     split at h
-    · cases h; exact .number
-    · cases h; exact .text
-    · exact .name (own _ _ h)
+    · cases h; exact .inl .number
+    · cases h; exact .inl .text
+    · exact .inl (.name (own _ _ h))
     · next same =>
       cases same
       split at h <;> try cases h
-      next are => exact .prim (all are) (computed_is h _ _) (by simp)
+      next are =>
+      rcases all are with are | much
+      · exact (computed_is h carries.machine state).imp (.prim are · (by simp)) (.prim are · (by simp))
+      · exact .inr much.prim.ends
+    · next same =>
+      cases same
+      split at h <;> try cases h
+      all_goals
+        next is =>
+        rcases ih is state own with chosen | much
+        · exact (ih h state own).imp (.choose chosen) (.choose chosen)
+        · exact .inr (much.stops (by simp)).choose.ends
     · next same =>
       cases same
       split at h <;> try cases h
       next defined are =>
       split at h <;> try cases h
       next sizes =>
-      exact Language.Forms.Ends.call (all are) (carries.defined _ _ defined) sizes (ih h _ fun _ _ is => is) (by simp [Language.Forms.called])
+      rcases all are with are | much
+      · exact (ih h { state with locals := _ } fun _ _ is => is).imp (Language.Forms.Ends.call are (carries.defined _ _ defined) sizes · (by simp [Language.Forms.called])) (Language.Forms.Ends.call are (carries.defined _ _ defined) sizes · (by simp [Language.Forms.called]))
+      · exact .inr much.call.ends
     · cases h
 theorem row_means {row : Row} (right : row.right heap a b s value) : Stands heap s row.ty (row.gives a b) [value] := by
   cases row
@@ -1036,6 +1046,10 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     intro pins d state s locals stack rest final outcome _ ready good h
     have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I64 _)]) rfl h
     exact .inl ⟨state, s, locals, _, [_], .cons .number .nil, .cons (.small ((heap.small ready (is ▸ small)).mpr is) few) .nil, .same ready, good, h⟩
+  | half_number is small =>
+    intro pins d state s locals stack rest final outcome _ ready good h
+    have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I32 _)]) rfl h
+    exact .inl ⟨state, s, locals, _, [_], .cons .number .nil, .cons (.narrow (value := .int _) (show heap.holds s _ _ from (heap.small ready (is ▸ small)).mpr is)) .nil, .same ready, good, h⟩
   | @digits _ _ _ _ _ _ n at_place written _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     obtain ⟨ints, _, ⟨address, at_address, counts⟩, all⟩ := carries.serves.digits _ at_place
@@ -1070,7 +1084,8 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     intro pins d state s locals stack rest final outcome low ready good h
     obtain ⟨c, member, is_value, at_held, at_filled⟩ := carries.serves.kept _ known
     obtain ⟨apart, one, two, yes, is_held, is_filled, is_yes, stands⟩ := heap.kept ready c member
-    have means := numbered_is carries _ number_is state (fun _ _ none => by cases none)
+    rcases numbered_is carries _ number_is state (fun _ _ none => by cases none) with means | much
+    rotate_left; · exact .inr (.inr (.inr ⟨state, .inl ⟨_, much.stops (by simp), rfl, .unsaid rfl⟩⟩))
     have h := global_ends at_filled is_filled h
     rw [is_yes] at h
     obtain ⟨between, inside, given, body, leaves, h⟩ := choice_ends h
@@ -1505,6 +1520,13 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     rcases fits with fits | rfl
     · rw [pushed_append]; simpa using .given (value.fitted fits) good1.objects
     · cases value
+  | by_tag known tells fits =>
+    intro pins d state s locals stack rest final outcome _ ready good h
+    obtain ⟨value, v, read, there, stands⟩ := good.holds _ _ _ known
+    obtain ⟨s1, t, w, quiet, picked, text, rfl, rfl⟩ := tells_ends carries.serves tells ready there stands h
+    refine .inr (.inl ⟨_, s1, locals, _, (Language.Forms.Ends.give (.fits (.name (show state.locals.lookup _ = _ from read)) picked .text)).stops (by simp), quiet.later, rfl, ?_⟩)
+    rw [show w :: stack = [w] ++ stack from rfl, pushed_append]
+    exact .given ((Stands.text text).fitted fits) (good.quiet quiet).objects
   | handed _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     refine (ih low ready good h).returning fun _ stand1 _ _ _ => ?_
@@ -2283,6 +2305,19 @@ theorem Returned.of_call {state : State} {values : List Value} {function : Langu
   rw [same] at h
   exact ⟨last, s', inside, inner, h⟩
 
+/-- What gives a form's value answers as the form does. -/
+theorem gives_of {state : State} {body : Form} (h : Language.Forms.Ends program state (.give body) after outcome) : ∃ inside, Language.Forms.Ends program state body after inside ∧ Language.Forms.called outcome = Language.Forms.called inside := by
+  obtain ⟨ended, room, h⟩ := h
+  cases room with | zero => cases h; exact absurd rfl ended | succ room =>
+  simp only [Language.Forms.run] at h
+  cases is : Language.Forms.run program room state body with
+  | mk last inside => rw [is] at h; cases inside <;> cases h <;> first | exact absurd rfl ended | exact ⟨_, ⟨(by intro no; cases no), _, is⟩, rfl⟩
+/-- What gives a function's body gives what the body does. -/
+theorem Returned.of_give {state : State} {body : Form} (h : Returned program heap gives state (.give body) s own under rest d final outcome) : Returned program heap gives state body s own under rest d final outcome := by
+  obtain ⟨state', s', ending, ends, h⟩ := h
+  obtain ⟨inside, inner, same⟩ := gives_of ends
+  exact ⟨state', s', inside, inner, by rw [← same]; exact h⟩
+
 /-- By the height of the run: a function's body is lower than its call, and so is a call its body ends in. -/
 theorem calls_meet (carries : Carries program functions m heap signatures) : ∀ d ≤ 2 ^ 62, CallsMeet program heap m signatures d ∧ AppliesMeet program heap m signatures d := by
   intro d
@@ -2303,8 +2338,9 @@ theorem calls_meet (carries : Carries program functions m heap signatures) : ∀
     rw [home] at ends
     have returned := body_meets carries (by omega) (calls less) (applies less) gives_size fits_type compiled ready (stand.entered some_values (by omega) parameters (by omega) objects) ends (Nat.le_of_lt less) fallen valued called
     refine ⟨body, _, defined, ⟨by omega, rfl⟩, ?_⟩
-    rcases is_form with rfl | ⟨apart, rfl⟩
+    rcases is_form with rfl | rfl | ⟨apart, rfl⟩
     · exact returned
+    · exact returned.of_give
     · exact returned.of_call apart defined (by omega)
     | keeping key =>
     obtain ⟨made, inner, is_made, kept, among⟩ := Module.signed_keeping known
