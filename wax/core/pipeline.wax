@@ -210,7 +210,7 @@ unruled(standard: map<text, list<text>>, rules: Rules) as map<text, list<text>> 
 lowered_module(language: Language, module: Module, modules: list<Module>, types: Module) as Block := {
 	if language.lowered.has(module_key(module.file)) { return language.lowered[module_key(module.file)] }
 	uses = modules_of_uses(language, module, modules)
-	read_in(language, module.file, () => lowered_program(language, declared_rewritten(language, module, library_around(module, types) + uses.flat_map(used => used.signatures))))
+	read_in(language, module.file, () => lowered_program(language, declared_rewritten(language, module, uses.flat_map(used => used.signatures) + library_around(module, types))))
 }
 # the modules a declared module uses, of a standard module it names without its `use` only the words it names, then the words these add to
 modules_of_uses(language: Language, module: Module, modules: list<Module>) as list<Module> := {

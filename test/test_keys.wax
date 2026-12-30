@@ -17,3 +17,6 @@ on key Key.escape { escapes += 1 }
 emitted(KEY_EVENT, Key.q)
 emitted(KEY_EVENT, Key.escape)
 check("on key Key.escape runs for that key alone", escapes, 1)
+# a text read as a Key, though the language has a Key of its own (wiki/enum.md)
+pressed = "Escape"
+check("a text names its key", pressed as Key, Key.escape)
