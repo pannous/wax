@@ -130,9 +130,10 @@ map_lean(form: Node, entries: list<Node>) as text := {
 	if not entries.all(entry => entry is Key) { return other("Map") }
 	keys = entries.map(entry => match entry { Key(key, sign, value) => key; _ => entry })
 	values = entries.map(entry => match entry { Key(key, sign, value) => value; _ => entry })
-	".record ${quoted(type_text(type_of(form)))} ${bracketed(MAP_LISTS.map(quoted))} [.listed ${listed(keys)}, .listed ${listed(values)}, .listed []]"
+	".record ${quoted(map_word(type_of(form)))} ${bracketed(MAP_LISTS.map(quoted))} [.listed ${listed(keys)}, .listed ${listed(values)}, .listed []]"
 }
 # a form as an argument of another
+record_built(type: Term) as Record := record_named(records, type) ?? raise("${type_text(type)} is built, a type of no class")
 part(form: Node) as text := "(${form_lean(form)})"
 form_lean(form: Node) as text := match form {
 	Block(statements) => ".block ${listed(statements)}"
@@ -146,10 +147,11 @@ form_lean(form: Node) as text := match form {
 	Get(subject, Text(field)) => ".get ${part(subject)} ${quoted(field)}"
 	Key(head, Op.None, List(items, Curly, separator)) => {
 		/* the parts are found in the order the class declares them, however the program writes them */
-		order = fields_of(record_named(records, type_term(head)) ?? raise("a record of no class")).map(field => text(declared_name(field)))
+		record = record_built(type_term(head))
+		order = fields_of(record).map(field => text(declared_name(field)))
 		parts = order.flat_map(name => items.filter(item => text(declared_name(item)) == name))
-		if #parts != #items { raise("${type_text(type_term(head))} is built with a field it does not declare") }
-		".record ${quoted(type_text(type_term(head)))} ${bracketed(parts.map(part => quoted(text(declared_name(part)))))} ${listed(parts.map(part => match part { Key(name, Op.Colon, value) => value; _ => part }))}"
+		if #parts != #items { raise("${class_word(record)} is built with a field it does not declare") }
+		".record ${quoted(class_word(record))} ${bracketed(parts.map(part => quoted(text(declared_name(part)))))} ${listed(parts.map(part => match part { Key(name, Op.Colon, value) => value; _ => part }))}"
 	}
 	Call(called, arguments) => if called is symbol and is_case(called) then ".case ${word(called)} ${listed(arguments)}" else call_lean(called, arguments)
 	If(condition, then_part, else_part) => ".choose ${part(condition)} ${part(then_part)} ${part(else_part)}"
@@ -162,7 +164,7 @@ form_lean(form: Node) as text := match form {
 	Break() => ".leave"
 	Continue() => ".again"
 	Prim(operation, arguments) => prim_lean(form, text(operation), arguments)
-	Text(value) => ".text ${quoted(value)}"
+	Text(value) => if value.codepoints.map(point => text(point)).join("") == value then ".text ${quoted(value)}" else other("Bytes")
 	Number(value) => {
 		digits = big_written(form) ?? (if value is int then "${value}" else ø)
 		if digits then ".number (${digits})" else ".prim ${quoted(NUMBER_LITERAL)} [.text ${quoted(text(value))}]"
@@ -208,7 +210,7 @@ sorts_of(type: Term) as list<text>? := {
 	record = record_named(records, type)
 	if record == ø { return if function_parts(type) == ø then [type_text(type)] else ø }
 	if boxed_word(type, records) != ø { return ø }
-	if cases_of(record!) is not empty then cases_of(record!).map(case => place_key(case_name(case))) else kin(record!, records).map(each => type_text(record_term(each)))
+	if cases_of(record!) is not empty then cases_of(record!).map(case => place_key(case_name(case))) else kin(record!, records).map(each => class_word(each))
 }
 # whether the emitter keeps what a constant's body gives; a number or a literal text needs
 # no `.kept`: every computing gives the same one
@@ -230,15 +232,21 @@ function_lean(definition: Node) as text := match definition {
    tag and its parts' types, each with its place: two types may have one name. */
 case_lean(records: Records, record: Record, case: Node) as text := {
 	name = place_key(case_name(case))
-	"⟨${quoted(name)}, ${quoted(type_text(record_term(record)))}, ${records.cases[name].tag}, ${bracketed(case_fields(case).map(field => quoted(type_text(field_declared(field, record), yes))))}⟩"
+	"⟨${quoted(name)}, ${quoted(class_word(record))}, ${records.cases[name].tag}, ${bracketed(case_fields(case).map(field => quoted(type_text(field_declared(field, record), yes))))}⟩"
 }
 cases_lean(records: Records) as text := {
 	bracketed(records.items.flat_map(record => cases_of(record).map(case => case_lean(records, record, case))))
 }
+# The word that stands for a class or an enum wherever the forms name it.
+class_word(record: Record) as text := type_text(record_term(record))
+map_word(type: Term) as text := {
+	record = record_named(records, type)
+	if record == ø then type_text(type) else class_word(record!)
+}
 # A class as its `.record` forms name it: its fields, its instances' tag and the fields' types.
 class_lean(record: Record) as text := {
 	fields = fields_of(record)
-	"⟨${quoted(type_text(record_term(record)))}, ${bracketed(fields.map(field => quoted(text(declared_name(field)))))}, ${class_tag(record)}, ${bracketed(fields.map(field => quoted(type_text(field_declared(field, record), yes))))}⟩"
+	"⟨${quoted(class_word(record))}, ${bracketed(fields.map(field => quoted(text(declared_name(field)))))}, ${class_tag(record)}, ${bracketed(fields.map(field => quoted(type_text(field_declared(field, record), yes))))}⟩"
 }
 
 wax_folder = args#1

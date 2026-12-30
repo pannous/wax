@@ -890,6 +890,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     | some value => (named_so (inForms f.key)).filterMap fun place => do
       match (← funcs[place - taken]?).body with
       | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] (.CONST (.I64 word) :: .GLOBAL_SET _ :: _)] => if value matches .int _ && value.inside == some word.toBitVec.toInt then some ⟨held, filled, value⟩ else none
+      | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] (.CONST _ :: .CONST _ :: .ARRAY_NEW_DATA _ x :: _)] => if match value with | .text t => places.literals.contains (t, x) | _ => true then some ⟨held, filled, value⟩ else none
       | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] _] => some ⟨held, filled, value⟩
       | _ => none
     | none => [] }

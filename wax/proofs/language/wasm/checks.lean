@@ -435,6 +435,11 @@ def aimed (wanting : List Ty → Bool → List Label → Slots → List Form →
     | _ => none
   | types, last, labels, slots, forms, code => wanting types last labels slots forms code
 
+/-- The type of what is put into a field of what is read. -/
+def Module.put_in (m : Module) (field : String) : Option Read → List Ty
+  | some ([.record word], _, _) => ((m.classes.lookup word).bind fun made => (made.fields.idxOf? field).bind (made.parts[·]?)).toList
+  | _ => []
+
 /-- A match of sieves whose subject is read: its local is set and the arms follow. -/
 def reads_sifting (m : Module) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (sieves : List Sieve) (results : List Form) : Option Read → Option Read
   | some ([of], between, .LOCAL_SET place :: code) => if of ≠ .nothing ∧ between.unused place ∧ place.toNat < size then
@@ -542,7 +547,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
           | none => none
         | none => none
       | _ => none
-    | [.put subject field value], code => match self false labels slots [subject, value] code with
+    | [.put subject field value], code => match aimed wanting (.nothing :: m.put_in field (self false labels slots [subject] code)) false labels slots [subject, value] code with
       | some ([.record word, given], after, .STRUCT_SET place at_ :: rest) => match m.classes.lookup word with
         | some made => match made.fields.idxOf? field with
           | some i => match made.fields[i]?, made.parts[i]? with
@@ -1317,7 +1322,7 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       split at h <;> cases h
       next is =>
       obtain ⟨rfl, apart, fits, some_value, rfl, rfl⟩ := is
-      obtain ⟨first, rfl, first_is⟩ := ih inner
+      obtain ⟨first, rfl, first_is⟩ := aimed_reads each _ inner
       exact ⟨first ++ [_], by simp, .put (.fitted (show Ty.all_fit [_, _] [_, _] from ⟨Ty.fits_self _, fits, trivial⟩) first_is) known apart field_is type_is some_value⟩
     · split at h <;> cases h
       next is => subst is; exact ⟨[_], rfl, .truth⟩
