@@ -701,7 +701,7 @@ with_call(t: Term, call: Term) as Term := match t.shape {
 in_order(s: Sums, t: Term) as Identity? := {
 	found = normal(s, t)
 	parts = found.unknowns + (if found.number == 0 and found.unknowns is not empty then [] else [int_term(s, found.number)])
-	ordered = joined_by(parts, (sum, part) => added(s, sum, part))
+	ordered = parts.reduce((sum, part) => added(s, sum, part))
 	if equal(s.c, t, ordered) then ø else same_sum(s, t, ordered)
 }
 # how many terms a sum adds up, 3 of `a + b - 1`, 1 of a term that is no sum

@@ -76,7 +76,7 @@ arm_quoted(arm: Node, pattern: Node, result: Node, built: (Node) -> Node) as Nod
 	taken = quotes_built(holes_once(pattern, [], guards), code_built)
 	written = quotes_built(result, built)
 	if guards is empty { return refitted(Call(symbol(ARM_SIGN), [taken, written]), arm) }
-	condition = joined_by(guards, (all, guard) => Call(symbol(AND_WORD), [all, guard]))
+	condition = guards.reduce((all, guard) => Call(symbol(AND_WORD), [all, guard]))
 	placed_like(phrase_list([taken, symbol(GUARD_WORD), Call(symbol(ARM_SIGN), [condition, written])]), arm)
 }
 # the pattern with each hole named once, the guards comparing the later ones with the first added

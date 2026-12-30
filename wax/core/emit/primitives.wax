@@ -362,7 +362,7 @@ large_factors(locals: list<int>) as list<int> := self_flipped(locals, SIGN_BIT, 
 # each local flipped by itself shifted, the results joined by or
 self_flipped(locals: list<int>, count: int, shift: text) as list<int> := ored(locals.map(local => local_get(local) + local_get(local) + i64_const(count) + machine_row(shift) + machine_row("i64.xor")), machine_row("i64.or"))
 # codes run in turn, each result joined to the one before by the or given
-ored(codes: list<list<int>>, or_row: list<int>) as list<int> := joined_by(codes, (joined, next) => joined + next + or_row)
+ored(codes: list<list<int>>, or_row: list<int>) as list<int> := codes.reduce((joined, next) => joined + next + or_row)
 # This calls one of the types library's functions that the emitter calls itself (kernel/primitives.wax RUNTIME_WORDS).
 runtime_call(p: Emission, word: text) as list<int> := {
 	function = p.helpers.get(word) ?? refused(Text(word), "the types library defines no such function")

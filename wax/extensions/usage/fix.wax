@@ -127,8 +127,8 @@ notation_grouped(language: Language, n: Node) as Node := match n {
    pattern ends with after that, and the brackets it opened closed (on that token's line) */
 fix_of(lines: list<text>, made: Made, language: Language) as Fix := {
 	places = places_in(made.site)
-	first = places.fold(places#1, (a, b) => if before(b, a) then b else a)
-	last = places.fold(places#1, (a, b) => if before(a, b) then b else a)
+	first = places.reduce((a, b) => if before(b, a) then b else a)
+	last = places.reduce((a, b) => if before(a, b) then b else a)
 	ends = pattern_ends(fact_of(made.site, RULE)!, language)
 	head_line = lines#(first.line)
 	start = if matched_after(head_line, first.column, ends.head) != ø then first.column else matched_before(head_line, first.column, ends.head) ?? first.column

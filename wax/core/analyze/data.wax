@@ -155,7 +155,7 @@ spread_typed(n: Node, items: list, separator: Separator, s: TypingState, f: Type
 	}
 	parts += listed(run)
 	typed = parts.map(part => typed_form(part, s, f, expected))
-	joined_by(typed, (joined, part) => word_called(n, PLUS, [joined, part], ø, s, f))
+	typed.reduce((joined, part) => word_called(n, PLUS, [joined, part], ø, s, f))
 }
 /* Typed values share the wanted type when each fits it, or the first of their types that each fits untested. A char reads
    as its text beside texts, `["ab", "c"]` a list<text>. A settled type is tried before one holding an unknown, so
@@ -168,7 +168,7 @@ common_type(values: list, wanted: Term?, s: TypingState) as Term? := {
 	}
 	if types is empty { return ø }
 	# joined_type gives ø only when a type is missing, and none of these types is missing.
-	joined = joined_by(types, (a, b) => joined_type(a, b, s) ?? a)
+	joined = types.reduce((a, b) => joined_type(a, b, s) ?? a)
 	# an int widened to the float beside it fits no union of float: `[1, 0.5, "x"]` keeps each value's own type
 	if all_fit(values, joined, s) then joined else union_type(types)
 }

@@ -155,7 +155,7 @@ case_read(written: Node?, letters: list<Term>, values: list<LetterFound>, define
 	arrow = written_parts_of(FUNCTION_ARROW, written!)
 	if arrow != ø {
 		read = all_given(arrow!.map(part => case_read(part, letters, values, definers, reading, s))) ?? return ø
-		return read.reverse.drop(1).fold(read.last, (body, domain) => pi("_", domain, body))
+		return read.reverse.reduce((body, domain) => pi("_", domain, body))
 	}
 	call = call_written(written!)
 	if call != ø and (call!)#1 is symbol and letters.any(letter => type_text(letter) == text((call!)#1)) {

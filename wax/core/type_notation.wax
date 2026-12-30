@@ -634,7 +634,7 @@ union_type(types: list<Term>) as Term := {
 	present = parts.filter(part => part != EMPTY_TERM)
 	if present is empty { return EMPTY_TERM }
 	if #present < #parts { return optional_type(union_type(present)) }
-	joined_by(present.reverse(), (rest, part) => apply_all(UNION_TERM, [part, rest]))
+	present.reverse().reduce((rest, part) => apply_all(UNION_TERM, [part, rest]))
 }
 # the parts of a union, an optional's value type and ø, any other type itself
 union_parts(type: Term) as list<Term> := {

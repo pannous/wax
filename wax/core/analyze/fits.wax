@@ -46,7 +46,7 @@ parts_fitted(parts: list, s: TypingState, f: TypeFrame?, expected: Term? = ø) a
    them that holds every other, whatever their order: `"one"`, `2` and a Symbol meet in Node */
 joined_all(types: list, s: TypingState) as Term? := {
 	if types is empty { return ø }
-	folded = joined_by(types, (a, b) => joined_settling(a, b, s))
+	folded = types.reduce((a, b) => joined_settling(a, b, s))
 	if folded != ANY_TERM and not is_union(folded) { return folded }
 	types.find(holder => types.all(type => converts_freely(type, holder, s))) ?? folded
 }
