@@ -143,11 +143,12 @@ async function warmUp() {
 	}
 }
 
-// a program that comes compiled runs while the compiler still loads; it warms up after, for the next one typed or edited
+// a program that comes compiled runs while the compiler still loads; it warms up after that run (handleMessage), for the
+// next one typed or edited
 async function compileFirstProgram() {
 	await Promise.race([firstNamed, compilerLoading]); // (the page's kept files may come before its program's name)
 	const { code, file = TYPED_FILE } = firstProgram;
-	if (await takeFirstCompile(code, file) || await takeExampleCompile(code, file)) return void compilerLoading.then(() => inTurn(warmedUp), () => compiler = undefined);
+	if (await takeFirstCompile(code, file) || await takeExampleCompile(code, file)) return void compilerLoading.catch(() => compiler = undefined);
 	await compilerLoading;
 	compileAhead(firstProgram);
 }
@@ -318,4 +319,5 @@ async function handleMessage(data) {
 	const report = await evaluate(data.code, data.acknowledged ?? {});
 	if (!live) giveBackRun();
 	post({ type: "report", id: data.id, report, milliseconds: performance.now() - started });
+	if (!compilerWarm) compilerLoading.then(() => inTurn(warmedUp), () => {});
 }
