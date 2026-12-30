@@ -1,0 +1,88 @@
+✓ a variable's type names a library module's
+✓ so does a parameter's
+✓ so does a list's items'
+✓ so does a type a used file's rule writes
+✓ so does a class whose name another module gives a function too
+✓ and a list of that class nothing else names
+— took 2 s
+— ran to its end
+✓ a Python expression's value
+✓ names python_exec defines python_eval sees
+✓ a module's object shown as Python shows it
+✓ a Python list comes back as a list
+✓ a list and a map reach Python as its own
+✓ a list of lists reaches Python as its own
+✓ a module's attribute is its value
+✓ a Python exception is an error
+✓ a module's function is called as its member
+✓ a module's attribute is read as its member
+✓ a function of a Python object is called without arguments
+✓ a Python object in a text shows as Python prints it
+✓ a whole number of a type of its own, as numpy's, is an int
+✓ Python's fromkeys gives each key one value
+✓ a list of lists holds what Python put in
+— took 7 s
+— ran to its end
+✓ a version's prerelease
+✓ a version written back
+✓ versions sorted by precedence
+✓ caret ranges
+✓ tilde ranges and wildcards
+✓ a range of sets
+✓ a prerelease only in a range naming its version
+✓ versions sort, and max gives the newest
+— took 2 s
+— ran to its end
+✓ the list module's words need no use
+✓ the text module's words need no use
+✓ the map module's words need no use
+✓ a relative path made absolute starts at the root and ends with the path, an absolute one stays
+— took 1 s
+— ran to its end
+✓ import is another spelling of use
+✓ version is a plain name where no version follows
+✓ a definition with another number of arguments adds to the module's word
+✓ a standard module's word works without its use
+✓ a module's word named without its use brings the names its blocks read, event of on
+✓ a module's function read as a word after a dot needs no use either
+✓ a class's field and a map's key of that name win
+✓ so does one in a file the program uses
+✓ so does a library's word where the built-in word of its name takes other values
+✓ first of a list and of a text need no use
+✓ a file whose only statement is an include gives the words it includes
+✓ an included file's operator, alias and rule are read below its include, as if written there
+✓ and they reach the program using the including file
+— took 20 s
+— ran to its end
+✓ versions compare part by part
+✓ a missing part of a version is 0
+✓ a standard module's class works without its use
+— took 1 s
+— ran to its end
+✓ shared makes a variable every task reaches
+✓ a date literal is a date
+✓ a word of music after its amount is that long
+✓ matches tests a text by a pattern
+✓ a unit after a space
+✓ as converts to a unit
+✓ a function of math
+✓ a variable named as an operator of music is the program's
+✓ the program's function wins over the module's with the same types
+✓ other languages' words name a program's own values
+— took 11 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
