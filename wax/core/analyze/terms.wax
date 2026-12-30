@@ -1025,7 +1025,7 @@ named_constant(name: text, levels: list<Level> = []) as Term := constant(named_i
 /* a type's recursor into a motive, applied to its minor premises and then the major premise
    (kernel/recursors.wax: its motive level where it may be taken apart into any universe, the level of the universe
    the motive gives, then the type's own levels; its parameters, then the motives) */
-recursor_applied(type: Term, motive: Term, arguments: list<Term>, c: Checker) as Term := recursor_through(type, block_of(TYPES.environment, head(type), Keyword.Match), motive, arguments, c)
+recursor_applied(type: Term, motive: Term, arguments: list<Term>, c: Checker) as Term := recursor_through(type, member_facts(type), motive, arguments, c)
 # (its block's facts read once by the caller)
 recursor_through(type: Term, facts: InductiveFacts, motive: Term, arguments: list<Term>, c: Checker) as Term := {
 	name = recursor_name(word_key(constant_id(head(type))))
@@ -1065,7 +1065,7 @@ taken_apart_into(domain: Term, motive: Term, minor_for: (int, Recursed) -> Term?
 # A pattern names this constructor, or is the case it spells, `yes`; ø for a name or `_`; a list pattern the list case it spells, `[]` or `[a, …]`.
 pattern_constructor(pattern: Node) as int? := if list_pattern_items(pattern) != ø then list_case(list_pattern_items(pattern)!) else block_case(TYPES.constructors.get(place_key(fact_of(case_name(pattern), DEFINED_AT) ?? return literal_case(pattern))) ?? return ø)
 literal_case(pattern: Node) as int? := match (literal_term(pattern) ?? return ø).shape { Constant(name, levels, id) => id; _ => ø }
-list_case(items: list) as int? := if items is not empty and rest_named(items#1) != ø then ø else block_of(TYPES.environment, word_term(LIST_TYPE), Keyword.Match).cases#1#(if items is empty then 1 else 2)
+list_case(items: list) as int? := if items is not empty and rest_named(items#1) != ø then ø else member_facts(word_term(LIST_TYPE)).cases#1#(if items is empty then 1 else 2)
 # a case's constructor through the definition naming it: the kernel's refl of a program's enum of equality's shape
 block_case(id: int) as int := match declared_constructor(id).kind { Defined(value) => constant_id(head(value)); _ => id }
 # a type unfolded to a member of its block, the kernel's Equal(int, a, b) of a program's `Equal(int, a, b)`; ø for a type of no block

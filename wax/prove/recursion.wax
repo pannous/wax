@@ -308,7 +308,7 @@ taken_apart_at(value: Term, motive_over: (Term) -> Term, read: (int, Term, list<
 	y = entered(x.c, "y", domain)
 	motive = lambdas([y], if below == ø then motive_over(y.variable) else pis([entered(x.c, BELOW_BINDER, riding_at(y.variable))], motive_over(y.variable)))
 	riding = (case_value: Term) => if below == ø then ø else riding_at(case_value)
-	cases = block_of(TYPES.environment, head(domain), text(Keyword.Match)).block.types#1.cases
+	cases = member_facts(domain).block.types#1.cases
 	pair = (TYPES.environment.products!).pair
 	taken = taken_apart_into(domain, motive, (id, r) => minor_of(id, ø, r, riding, x, (inside, case_value, fields) => {
 		at = (term: Term) => replaced_by(term, variable_id(value), case_value)
@@ -332,7 +332,7 @@ taken_apart(domain: Term) as bool := match (declaration(TYPES.environment, enum_
 	Inductive(facts) => facts.any_motive and #facts.block.types == 1
 	_ => no
 }
-recursive_enum(domain: Term) as bool := block_of(TYPES.environment, head(domain), text(Keyword.Match)).block.types#1.cases.any(case => domains_of((declared_at(TYPES.environment, named_id(TYPES.environment, case.name)!)!).type).any(field => same(head(field), head(domain))))
+recursive_enum(domain: Term) as bool := member_facts(domain).block.types#1.cases.any(case => domains_of((declared_at(TYPES.environment, named_id(TYPES.environment, case.name)!)!).type).any(field => same(head(field), head(domain))))
 # The environment declares a type by its key, which may differ from the word a program writes.
 enum_key(domain: Term) as text := word_key(constant_id(head(domain)))
 /* The free variable a term's computing waits on: the value its recursor takes apart, or what that value waits on; ø
