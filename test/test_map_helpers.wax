@@ -28,3 +28,8 @@ listed = {k: [1]}
 listed_copy = map.copy(listed)
 listed_copy["k"].add(2)
 check("map.copy copies the lists inside", show([listed, listed_copy]), "[{k: [1]}, {k: [1, 2]}]")
+# records written side by side hold what any of them holds, whole numbers and decimals kept as written
+total_keys(records: list<map<text, V>>): int := records.map(record => #record.keys).sum
+machines = [{name: "a", cpu: 1}, {name: "b", cpu: 2.5}]
+check("records with an int in one and a decimal in the other are maps of one type", total_keys(machines), 4)
+check("each number stays as written", machines.map(machine => "${machine["cpu"]}"), ["1", "2.5"])
