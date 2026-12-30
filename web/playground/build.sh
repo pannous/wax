@@ -43,7 +43,7 @@ SITE_FILES=(index.html playground.css playground.js deploy.js assistant.js compl
 	keywords.txt assistant.json version.js candle.svg apple-touch-icon.png)
 # the workers the deployed site serves as one file each, with the scripts they import (inline_worker_scripts)
 INLINED_WORKERS=(worker.js task-worker.js)
-COMPILES_AT_ONCE=3 # of the examples and samples, each up to 4 GB
+COMPILES_AT_ONCE=2 # of the examples and samples, each up to 4 GB, together below the cap of scripts/guarded.sh
 # the samples slow to compile, 4 to 9 s in a browser: those whose code uses one of these libraries come compiled too
 SLOW_LIBRARIES='window|keys|mouse|shown_frames|frames|shaders|wgsl|gpu|draw|pga_draw|meshlets|forest'
 DOMAIN=wax.pannous.com
