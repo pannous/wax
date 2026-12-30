@@ -145,8 +145,11 @@ form_lean(form: Node) as text := match form {
 	Fn(parameters, body) => function_value(form, captures_of(form))
 	Get(subject, Text(field)) => ".get ${part(subject)} ${quoted(field)}"
 	Key(head, Op.None, List(items, Curly, separator)) => {
-		names = items.map(item => quoted(name_text(item)))
-		".record ${quoted(type_text(type_term(head)))} ${bracketed(names)} ${listed(items.map(item => match item { Key(name, Op.Colon, value) => value; _ => item }))}"
+		/* the parts are found in the order the class declares them, however the program writes them */
+		order = fields_of(record_named(records, type_term(head)) ?? raise("a record of no class")).map(field => text(declared_name(field)))
+		parts = order.flat_map(name => items.filter(item => text(declared_name(item)) == name))
+		if #parts != #items { raise("${type_text(type_term(head))} is built with a field it does not declare") }
+		".record ${quoted(type_text(type_term(head)))} ${bracketed(parts.map(part => quoted(text(declared_name(part)))))} ${listed(parts.map(part => match part { Key(name, Op.Colon, value) => value; _ => part }))}"
 	}
 	Call(called, arguments) => if called is symbol and is_case(called) then ".case ${word(called)} ${listed(arguments)}" else call_lean(called, arguments)
 	If(condition, then_part, else_part) => ".choose ${part(condition)} ${part(then_part)} ${part(else_part)}"
@@ -227,7 +230,7 @@ function_lean(definition: Node) as text := match definition {
    tag and its parts' types, each with its place: two types may have one name. */
 case_lean(records: Records, record: Record, case: Node) as text := {
 	name = place_key(case_name(case))
-	"⟨${quoted(name)}, ${quoted(record_name(record))}, ${records.cases[name].tag}, ${bracketed(case_fields(case).map(field => quoted(type_text(field_declared(field, record), yes))))}⟩"
+	"⟨${quoted(name)}, ${quoted(type_text(record_term(record)))}, ${records.cases[name].tag}, ${bracketed(case_fields(case).map(field => quoted(type_text(field_declared(field, record), yes))))}⟩"
 }
 cases_lean(records: Records) as text := {
 	bracketed(records.items.flat_map(record => cases_of(record).map(case => case_lean(records, record, case))))

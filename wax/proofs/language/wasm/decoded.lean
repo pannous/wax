@@ -124,13 +124,17 @@ def optionalNamed (name : String) : Option String := if name.endsWith "?" && (pa
 def pickedFrom (name : String) : Option String := if name.startsWith "(" then none else match parted " where " name with
   | held :: _ :: _ => (parted ": " held).getLast?
   | _ => none
-/-- A name without the conditions in it, which the forms and the module spell in ways of their own: `char: text where` for `char: text where #it == 1`. -/
+/-- A name without the lines that tell types of one name apart: `list<Own>` for `list<Own (line 26 of lean.wax)>`. -/
+def withoutLines (name : String) : String := match name.splitOn " (line " with
+  | first :: others => first ++ String.join (others.map fun one => (one.dropWhile (· != ')')).toString.drop 1 |>.toString)
+  | [] => name
+/-- A name without the conditions and lines in it, which the forms and the module spell in ways of their own: `char: text where` for `char: text where #it == 1`. -/
 def unconditioned (name : String) : String :=
   let rec skipped (depth : Nat) : List Char → List Char
     | [] => []
     | c :: rest => if depth = 0 ∧ (c = ')' ∨ c = '>' ∨ c = ',' ∨ c = '-' ∧ rest.head? = some '>') then c :: rest
       else skipped (if c = '(' ∨ c = '<' then depth + 1 else if c = ')' ∨ c = '>' then depth - 1 else depth) rest
-  match name.splitOn " where " with
+  match (withoutLines name).splitOn " where " with
   | first :: conditions => first ++ String.join (conditions.map fun one => " where " ++ String.ofList (skipped 0 one.toList))
   | [] => name
 /-- The same type as the module's names have it: `list<char>` for `list<char: text where #it == 1>`, `function` for that of one function, `fn λ<int>`. -/
@@ -178,6 +182,15 @@ def asWorded (words : List String) : String → String :=
       | _ => name :: told (file :: place :: rest)
     | rest => rest
   fun name => if standing.isEmpty then name else " ".intercalate (told (name.splitOn " "))
+/-- A name with only the line of each type that says where it stands: `list<Given 366>` for `list<Given 53 366:7>` and for `list<Given (line 366 of laws.wax)>`. -/
+def lined (name : String) : String :=
+  let rec told : List String → List String
+    | "(line" :: line :: "of" :: file :: rest => (line ++ (file.dropWhile (· != ')')).toString.drop 1) :: told rest
+    | file :: place :: rest => match place.splitOn ":" with
+      | line :: column :: more => if file.isNat && line.isNat && more.isEmpty then (line ++ (column.dropWhile Char.isDigit).toString) :: told rest else file :: told (place :: rest)
+      | _ => file :: told (place :: rest)
+    | rest => rest
+  " ".intercalate (told (name.splitOn " "))
 /-- Whether several types have this word. -/
 def severalOf (words : List String) (word : String) : Bool := words.any (·.startsWith s!"{word} (line ")
 /-- The enum or the class of this name, by the cases' names and enums and the classes' own words: with its place where the tables have it so; else, of an
@@ -187,7 +200,8 @@ def declaredNamed (cases : List α) (case : α → String × String) (class_of :
   let file := ((name.drop plain.length).trimAscii.toString.splitOn " ").head!
   let enum (name inside : String) := let names := wordNames name; (cases.find? fun one => names (case one).2 ∧ (case one).1.startsWith inside).map fun one => Ty.enum (case one).2
   let record (name : String) := (class_of (wordNames name)).map Ty.record
-  enum name "" <|> record name <|> if plain = name then none else enum plain s!"{file}#" <|> record plain <|> enum plain ""
+  let within := if (name.splitOn "(line ").length = 1 then none else let one := lined name; (class_of (lined · = one)).map Ty.record
+  enum name "" <|> record name <|> within <|> if plain = name then none else enum plain s!"{file}#" <|> record plain <|> enum plain ""
 /-- A type by its name, an enum's or a class's where the module's tables have it: with its place where they do, else without; `fn 56#631 λ<int>` the one of the program's `functions`
     whose key begins with `56#631 λ`. The checker reads every use of what is guessed here. -/
 partial def typeNamed (functions words : List String) (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
@@ -923,6 +937,18 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
         telling.map fun (code, at_) => (f.key, ⟨UInt32.ofNat (at_ + taken), [.enum made.enum], .text⟩, code) else []
     | _, _ => []
   let places : Places := { places with wants := program.functions.filterMap fun f => match wantedIn program places named f with | [] => none | types => some (f.key, types) }
+  /- a function made for several types is there under one word; as a value it goes by the first type alone, whose copies the calls in it stand for as well -/
+  let made_word (key : String) : String := (key.splitOn " (").headD key
+  let family : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => let word := made_word f.key; there.insert word (f.key :: there.getD word [])
+  let made_for : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => let word := made_word f.key; if word.endsWith "λ" then there.insert word (f.key :: there.getD word []) else there
+  /- a function's types without what is known of the functions it is given; none where it is given none -/
+  let generic (key : String) : Option (List String × String) := do
+    let (_, takes, gives) ← headed key
+    guard (takes.any (·.startsWith "fn "))
+    return (takes.map fun type => if type.startsWith "fn " then "fn" else type, gives)
+  let called_inside := (once_each (program.functions.flatMap fun f => if (made_for.getD (made_word f.key) []).length > 1 then calledIn f.body else [])).filter fun key => (generic key).isSome
+  let all := all ++ called_inside.flatMap fun key => (family.getD (made_word key) []).filter (fun other => other ≠ key ∧ generic other = generic key) |>.flatMap fun other =>
+    (all.filter (·.1 = other)).map fun (_, signature, code) => (key, signature, code)
   /- the functions used as values: what stands in the table for one says in its name for which; of several of one name the first that is right -/
   let tabled := tabledOf m
   let functions_built := functionsBuilt bases m
@@ -1018,8 +1044,6 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
             | none => (next.concat one, changed)
         if changed then settled fuel next else next
     /- one may stand in the table again for a copy of its function, and be there once for each of several types: every place that is right is one of its -/
-    let made_word (key : String) : String := (key.splitOn " (").headD key
-    let made_for : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => let word := made_word f.key; if word.endsWith "λ" then there.insert word (f.key :: there.getD word []) else there
     let widened (chosen : List Found) : List Found :=
       let there := seen chosen
       chosen.map fun (one : Found) =>
