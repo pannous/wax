@@ -165,6 +165,19 @@ def namesPattern (words : List String) (cases : List α) (enum : α → String) 
 def wordNames (name : String) : String → Bool := match name.splitOn " " with
   | [plain, _, place] => let standing := s!"{plain} (line {(place.splitOn ":").head!} of "; fun word => word = name || word.startsWith standing
   | _ => (· = name)
+/-- A name with the types that say in their own words where they stand named so: `list<Bound (line 67 of linear.wax)>` for `list<Bound 185 67:7>`. -/
+def asWorded (words : List String) : String → String :=
+  let standing : Std.HashMap String String := .ofList <| words.filterMap fun word => match word.splitOn " (line " with
+    | [plain, place] => some (s!"{plain} {(place.splitOn " ").head!}", s!" (line {place}")
+    | _ => none
+  let rec told : List String → List String
+    | name :: file :: place :: rest => match place.splitOn ":" with
+      | line :: column :: more => match if file.isNat && more.isEmpty then standing[s!"{name.takeEndWhile fun c => c.isAlphanum || c = '_'} {line}"]? else none with
+        | some words => (name ++ words ++ (column.dropWhile Char.isDigit).toString) :: told rest
+        | none => name :: told (file :: place :: rest)
+      | _ => name :: told (file :: place :: rest)
+    | rest => rest
+  fun name => if standing.isEmpty then name else " ".intercalate (told (name.splitOn " "))
 /-- Whether several types have this word. -/
 def severalOf (words : List String) (word : String) : Bool := words.any (·.startsWith s!"{word} (line ")
 /-- The enum or the class of this name, by the cases' names and enums and the classes' own words: with its place where the tables have it so; else, of an
@@ -793,7 +806,8 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let cases ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Case) (mkApp (mkConst ``List [0]) (mkConst ``Case)) (mkConst `Language.Forms.exported_cases)
   let classes ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Language.Forms.Class) (mkApp (mkConst ``List [0]) (mkConst ``Language.Forms.Class)) (mkConst `Language.Forms.exported_classes)
   /- the module names its functions by their whole names: those stand for the keys until something is defined -/
-  let titles ← Elab.Command.liftTermElabM Language.Forms.exportedTitles
+  let worded := asWorded (cases.map (·.enum) ++ classes.map (·.word))
+  let titles := (← Elab.Command.liftTermElabM Language.Forms.exportedTitles).map fun (key, title) => (key, worded title)
   let spelled := placed_as (classes.flatMap (fun one => one.word :: one.parts) ++ (cases.map (·.enum)).eraseDups ++ titles.map (·.2)) spelled
   let names := spelled.map fun (place, name) => (inModule name, place)
   /- a module may hold thousands of functions: each is found by its name and by its place at once -/
