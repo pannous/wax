@@ -13,7 +13,7 @@ abbrev joined_row (taken : List Nat) (from_ own from' own' : Nat) : List Nat := 
 noncomputable def tool_home : moduleinst :=
   let s := library_host given
   let s' := (library_left given).1
-  { TYPES := (alloctypes joining_types.types).toArray
+  { TYPES := ((List.range joining_types.joined_count).map (type_left joined_module)).toArray
     TAGS := (joined_row (tagsxa library_functions) s.TAGS.size library.whole.tags.length s'.TAGS.size tool.whole.tags.length).toArray
     GLOBALS := (joined_row (globalsxa library_functions) (s.GLOBALS.size + library.whole.globals.length) library.whole.globals.length (s'.GLOBALS.size + tool.whole.globals.length) tool.whole.globals.length).toArray
     MEMS := (joined_row (memsxa library_functions) s.MEMS.size library.whole.mems.length s'.MEMS.size tool.whole.mems.length).toArray
@@ -43,13 +43,15 @@ noncomputable def tool_numbers : Renumbering :=
     data := new_number (fun _ => none) 0 tool.whole.datas.length library.whole.datas.length
     elem := new_number (fun _ => none) 0 tool.whole.elems.length library.whole.elems.length }
 
+theorem home_types : (tool_home given).TYPES = (alloctypes joining_types.types).toArray := congrArg List.toArray joined_types_are
+theorem home_typed : Loaded (written_types joining_types.types) (tool_home given).TYPES.toList := by rw [home_types]; exact types_loaded joining_types.right
 theorem joined_size : (alloctypes joining_types.types).length ≤ NOWHERE.toNat := by rw [(types_loaded joining_types.right).size]; exact of_decide_eq_true (by computed)
 theorem types_of {module : module_} (types : types_right module.types = true) (s : store) (eas : List externaddr) : ((unseen_of s module eas).module s module eas).TYPES = (alloctypes module.types).toArray := congrArg List.toArray (types_all types)
 theorem library_leads : Way.Leads ⟨library_numbers, tool_home given⟩ (library_left given).2 where
   types x := by
-    rw [types_of library_types]
+    rw [types_of library_types, home_types]
     have size := (types_loaded library_types).size
-    simp only [tool_home, library_numbers, new_number, Nat.not_lt_zero, ite_false, Nat.zero_add, Nat.sub_zero, List.getElem?_toArray, UInt32.ofNat_toNat]
+    simp only [library_numbers, new_number, Nat.not_lt_zero, ite_false, Nat.zero_add, Nat.sub_zero, List.getElem?_toArray, UInt32.ofNat_toNat]
     split
     · next few =>
       refine types_alike library_types joining_types.right (place := id) ?_ ?_ x few
@@ -68,9 +70,9 @@ theorem library_leads : Way.Leads ⟨library_numbers, tool_home given⟩ (librar
 theorem behind (row : List Nat) : row.toArray = (row ++ []).toArray := by rw [List.append_nil]
 theorem tool_leads : Way.Leads ⟨tool_numbers, tool_home given⟩ (tool_left given).2 where
   types x := by
-    rw [types_of tool_types]
+    rw [types_of tool_types, home_types]
     have size := (types_loaded tool_types).size
-    simp only [tool_home, tool_numbers, List.getElem?_toArray]
+    simp only [tool_numbers, List.getElem?_toArray]
     by_cases few : x.toNat < (written_types tool.whole.types).length
     · refine types_alike tool_types joining_types.right (place := joining_types.number) ?_ ?_ x few
       · rw [joining_types.counted, ← joining_types.written_at, ← joining_types.spots_at, ← joining_types.joined_spots_at]; exact joining_types.groups
@@ -96,9 +98,9 @@ theorem tool_ways_else : (tool_ways given ⟨#[], #[], #[], #[], #[], #[], #[], 
   congrArg Way.home (two_ways_else (apart_by (of_decide_eq_true (by computed))) (apart_by (of_decide_eq_true (by computed))))
 /-- The module they make: its types, and its functions with their new numbers. -/
 noncomputable def tool_module : module_ :=
-  { (⟨[], [], [], [], [], [], [], [], [], none, []⟩ : module_) with types := joining_types.types, funcs := library.whole.funcs.map (renumbered (tool_ways given) library_numbers) ++ tool.whole.funcs.map (renumbered (tool_ways given) tool_numbers) }
+  { joined_module with funcs := library.whole.funcs.map (renumbered (tool_ways given) library_numbers) ++ tool.whole.funcs.map (renumbered (tool_ways given) tool_numbers) }
 theorem tool_joins : Installation (movedStore (tool_ways given) (tool_left given).1) (tool_home given) (tool_module given) HOSTED :=
   linked_installs ((library_installs given).later fun is => (Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp is).1).trans is) (tool_installs given) two_ways_first (two_ways_second (instances_apart given)) (tool_ways_lead given _) (tool_ways_lead given _)
-    (types_loaded joining_types.right) rfl (row_stands (by computed) (by computed)) fun i few => (congrArg (·[_]?) (behind _)).trans (row_stands (by computed) (by computed) i few)
+    (home_typed given) rfl (row_stands (by computed) (by computed)) fun i few => (congrArg (·[_]?) (behind _)).trans (row_stands (by computed) (by computed) i few)
 rests_on tool_joins
 end Language.Wasm
