@@ -132,6 +132,16 @@ map_lean(form: Node, entries: list<Node>) as text := {
 	values = entries.map(entry => match entry { Key(key, sign, value) => value; _ => entry })
 	".record ${quoted(map_word(type_of(form)))} ${bracketed(MAP_LISTS.map(quoted))} [.listed ${listed(keys)}, .listed ${listed(values)}, .listed []]"
 }
+/* Whether bytes are the UTF-8 of characters. No character has more than three bytes after its first: more have no
+   codepoint at all, and what is no character gives other bytes back. */
+spells_characters(value: text) as bool := {
+	following = 0
+	for byte in value.bytes {
+		following = if byte >= CONTINUATION_FROM and byte < CONTINUATION_UNTIL then following + 1 else 0
+		if following == #LEAD_BITS { return no }
+	}
+	value.codepoints.map(point => text(point)).join("") == value
+}
 # a form as an argument of another
 record_built(type: Term) as Record := record_named(records, type) ?? raise("${type_text(type)} is built, a type of no class")
 part(form: Node) as text := "(${form_lean(form)})"
@@ -164,7 +174,7 @@ form_lean(form: Node) as text := match form {
 	Break() => ".leave"
 	Continue() => ".again"
 	Prim(operation, arguments) => prim_lean(form, text(operation), arguments)
-	Text(value) => if value.codepoints.map(point => text(point)).join("") == value then ".text ${quoted(value)}" else other("Bytes")
+	Text(value) => if spells_characters(value) then ".text ${quoted(value)}" else other("Bytes")
 	Number(value) => {
 		digits = big_written(form) ?? (if value is int then "${value}" else ø)
 		if digits then ".number (${digits})" else ".prim ${quoted(NUMBER_LITERAL)} [.text ${quoted(text(value))}]"

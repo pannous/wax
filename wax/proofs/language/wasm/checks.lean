@@ -184,6 +184,14 @@ def used_in (code : List instr) : Used :=
   { functions := all.filterMap fun | .CALL x => some x | _ => none
     globals := all.filterMap fun | .GLOBAL_GET x => some x | _ => none
     data := all.filterMap fun | .ARRAY_NEW_DATA _ x => some x | _ => none }
+/-- What a match's code uses: of a text that a constant holds and that is made in place as well, only the one its tests, which stand first, read. -/
+def Sieving.used_by (m : Sieving) (code : List instr) : Used :=
+  let all := all_in code
+  let used := used_in code
+  let late (x : globalidx) : Bool := match (m.texts.find? (·.2 = x)).bind fun (t, _) => m.literals.find? fun one => one.1 = t ∧ one.2 ∈ used.data with
+    | some (_, y) => all.findIdx (fun | .ARRAY_NEW_DATA _ made => made = y | _ => false) < all.findIdx fun | .GLOBAL_GET held => held = x | _ => false
+    | none => false
+  { used with globals := used.globals.filter (!late ·) }
 /-- An arm that needs no test: its names' code and its result, by `self`. -/
 def reads_bound (m : Sieving) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (subject : localidx) (of : Ty) (slots : Slots) (sieve : Sieve) (form : Form) (code : List instr) : Option (Ty × List instr) :=
   match binds m size sieve.apart of [subject] [.LOCAL_GET subject] slots (locals_set code) with
@@ -225,7 +233,7 @@ def sifts_result (m : Sieving) (slots : Slots) (size : Nat) (of : Ty) (subject :
 /-- A match of sieves read with its code, its subject in its local. -/
 def reads_sifted (m : Module) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (subject : localidx) (of : Ty) (slots : Slots) (sieves : List Sieve) (results : List Form) (code : List instr) : Option (Ty × List instr) :=
   let full := complete m.cases (Sieve.allApart sieves) of
-  let sieving : Sieving := { m.toSieving with called := used_in code }
+  let sieving : Sieving := { m.toSieving with called := m.toSieving.used_by code }
   match (match sieves, results with | [sieve], [form] => if full = true then reads_bound sieving size self last labels subject of slots sieve form code else none | _, _ => none) with
   | some read => some read
   | none =>
@@ -789,6 +797,20 @@ theorem reads_silent_is (h : reads_silent m slots forms = some (types, after, re
   split at h <;> cases h
   next quiet => exact ⟨rfl, .silent quiet⟩
 
+/-- A form whose number is known before the program runs, by the number in its place. -/
+def reads_folded (m : Module) (fuel : Nat) (slots : Slots) : List Form → List instr → Option Read
+  | [form], .CONST (.I64 word) :: rest => match numbered m false fuel [] form with
+    | some (.int n) => if word.toBitVec.toInt = n ∧ Small n ∧ n.natAbs < 2 ^ bitsOf n then some ([.small (bitsOf n)], slots, rest) else none
+    | _ => none
+  | _, _ => none
+theorem reads_folded_is (h : reads_folded m fuel slots forms code = some (types, after, rest)) : ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots forms types used after := by
+  unfold reads_folded at h
+  split at h <;> try cases h
+  split at h <;> try cases h
+  next number =>
+  split at h <;> cases h
+  next is => exact ⟨[_], rfl, .folded number is.1 is.2.1 is.2.2⟩
+
 /-- Whether a form seems to give no value: nothing is said of it, or of something it asks for first, or of both its ways. -/
 def falls (m : Module) (slots : Slots) : Nat → Form → Bool
   | 0, _ => false
@@ -822,7 +844,7 @@ def reads_for (m : Module) (size : Nat) (gives : Ty) : Nat → List Ty → Bool 
     | none => match reads_one m wants size gives (reads_for m size gives fuel wants) (fun last labels slots forms code => (reads_for m size gives fuel wants last labels slots forms code).map plain)
         (fun wanted last labels slots forms code => (reads_for m size gives fuel (wanted ++ wants) last labels slots forms code).map plain) last labels slots forms code with
       | some read => some (past_end read)
-      | none => (reads_silent m slots forms).orElse fun _ => reads_fell m (reads_for m size gives fuel wants) labels slots forms code
+      | none => (reads_folded m fuel slots forms code).orElse fun _ => (reads_silent m slots forms).orElse fun _ => reads_fell m (reads_for m size gives fuel wants) labels slots forms code
 abbrev reads (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (fuel : Nat) : Bool → List Label → Slots → List Form → List instr → Option Read := reads_for m size gives fuel wants
 
 /-- What this reads is compiled. -/
@@ -1712,7 +1734,9 @@ theorem reads_compiled : ∀ fuel, Reads m size gives (reads m wants size gives 
       obtain ⟨used, rfl, compiled⟩ := ih.plain read
       exact ⟨_, rfl, .kept member number one compiled⟩
     split at h; rotate_left
-    · rcases quiet : reads_silent m slots _ with _ | read <;> rw [quiet] at h
+    · rcases folds : reads_folded m fuel slots _ _ with _ | read <;> rw [folds] at h
+      rotate_left; · cases h; exact reads_folded_is folds
+      rcases quiet : reads_silent m slots _ with _ | read <;> rw [quiet] at h
       · obtain ⟨rfl, compiled⟩ := reads_fell_is ih h
         exact ⟨code, by simp, compiled⟩
       · cases h
