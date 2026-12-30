@@ -10,6 +10,7 @@ import os
 import pathlib
 import pwd
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -38,6 +39,7 @@ BLOCKED = pathlib.Path("/etc/wax-lambda/blocked")
 people = {"warp.alice": {"id": 1, "login": "alice"}, "warp.bob": {"id": 2, "login": "bob"}, "warp.carol": {"id": 3, "login": "carol"}}
 logging_in = "warp.alice"
 seen_authorizations = []
+windows_told = []
 failed = []
 
 
@@ -75,6 +77,10 @@ class Front(http.server.BaseHTTPRequestHandler):
     def do_any(self):
         path = urllib.parse.urlsplit(self.path).path
         authorization = self.headers.get("authorization", "")
+        if path == "/ticket" and self.command == "POST":
+            query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+            windows_told.append({field: said for field, said in query.items() if field != "ticket"})
+            return self.answered(200, b'{"stored": true}')
         if path == "/ticket":
             fields = {"login": {"warpHosting": {"session": logging_in, "login": people[logging_in]["login"]}}}
             return self.answered(200, json.dumps(fields).encode())
@@ -139,6 +145,7 @@ def programs_answer(home, other):
     global logging_in
     status, said = deploy(home, str(WORKER))
     check("wax deploy logs in and prints the program's address", (status, said.splitlines()[-1]), (0, f"https://worker.{DOMAIN}"))
+    check("the login's window is told the program's address", windows_told, [{"program": f"https://worker.{DOMAIN}"}])
     check("the program answers at its address", asked("worker", "/"), lambda got: got[0] == 200 and "hello" in got[1])
     check("a value is answered as JSON", asked("worker", "/square/7"), (200, '{"n":7,"square":49}'))
     check("its variables last between requests", [asked("worker", "/visits")[1] for _ in range(3)], ["1", "2", "3"])
@@ -151,6 +158,7 @@ def programs_answer(home, other):
     check("deployed again without a login, it starts anew", (status, "log in" in said, asked("worker", "/visits")[1]), (0, False, "1"))
     logging_in = "warp.bob"
     check("another's name is refused", deploy(other, "--name", "worker", str(WORKER)), lambda got: got[0] != 0 and "belongs to someone else" in got[1])
+    check("the login's window is told the refusal", windows_told[1:], lambda told: len(told) == 1 and "belongs to someone else" in told[0].get("error", ""))
     check("nor removed by another", deploy(other, "--remove", "worker"), lambda got: got[0] != 0 and "belongs to someone else" in got[1])
     check("an account that is not listed deploys nothing", sent("carols", b"\0asm\x01\0\0\0", "warp.carol"), lambda got: got[0] == 403 and "not among the accounts" in got[1])
     check("a certificate is allowed for a program's name alone", [daemon_asked("GET", f"/native/ask?domain={name}.{DOMAIN}", DOMAIN)[0] for name in ("worker", "other")], [200, 404])
@@ -335,6 +343,7 @@ def anyone_deploys(home):
 
 
 def names_go(home):
+    global logging_in
     subprocess.run(["systemctl", "restart", "wax-lambda.service"], check=True)
     for _ in range(40):
         try:
@@ -345,7 +354,10 @@ def names_go(home):
     check("after a restart the program answers again", asked("worker", "/")[0], 200)
     files = lambda: subprocess.run(f"ls {DATA}", shell=True, capture_output=True, text=True).stdout.split()
     check("each program has a folder", {"probe", "worker"} <= set(files()))
+    shutil.rmtree(home / ".config")
+    logging_in = "warp.alice"
     check("a program is removed", [deploy(home, "--remove", name)[0] for name in ("probe", "worker")], [0, 0])
+    check("the login's window is told of the removal", windows_told[-1].get("error", ""), lambda told: "probe is removed" in told)
     check("with its files", [name for name in files() if name != "lost+found"], [])
     check("and its address", asked("worker", "/")[0], 404)
     journal = subprocess.run(["journalctl", "-u", "wax-lambda*", "--no-pager"], capture_output=True, text=True).stdout

@@ -59,9 +59,9 @@ service_checked(address: text) as text := {
 # the file holding the login at the service, as the header line curl reads from it
 login_file(service: text) as text := home_expanded("${LOGINS_FOLDER}/${service.split("//").last.replace(":", "_")}")
 
-# the login by GitHub's page in the browser, waited for and kept
-logged_in(service: text) := {
-	ticket = random_bytes(TICKET_BYTES).map(byte => hex_pair(byte)).join("")
+new_ticket() as text := random_bytes(TICKET_BYTES).map(byte => hex_pair(byte)).join("")
+# the login by GitHub's page in the browser, waited for under the ticket and kept
+logged_in(service: text, ticket: text) := {
 	page = "${service}/auth/github?origin=${LOGIN_ORIGIN}&ticket=${ticket}"
 	print "log in with GitHub in your browser: ${page}"
 	run([if on_mac() then "open" else "xdg-open", page], merged: yes)
@@ -86,17 +86,35 @@ login_of(ticket: map<text, any>) as map<text, any> := {
 HEX := "0123456789abcdef"
 hex_pair(byte: int) as text := HEX[byte ÷ 16] + HEX[byte % 16]
 
-# a request the service answers to a user it knows, logging in where it knows none; its refusal raises
-asked_as_user(service: text, words: list<text>) as Said := {
-	file = login_file(service)
-	if not exists(file) { logged_in(service) }
-	said = asked(["-H", "@${file}"] + words)
-	if said.status == LOGIN_NEEDED {
-		logged_in(service)
-		said = asked(["-H", "@${file}"] + words)
-	}
+# the login's window, which waits for its ticket to say how the request ended: it opens the `program` or shows the `error`
+window_told(service: text, ticket: text, field: text, value: text) := {
+	try asked(["-X", "POST", "-G", "--data-urlencode", "${field}=${value}", "${service}/ticket?ticket=${ticket}"]) catch (e: text) { print "the login's window was not told: ${e}" }
+}
+
+# a request with the kept login
+asked_with_login(service: text, words: list<text>) as Said := asked(["-H", "@${login_file(service)}"] + words)
+# what the service said, a refusal raised
+accepted(service: text, said: Said) as Said := {
 	if said.status != OK_STATUS { raise "${service} says: ${said.fields.get("error") ?? "status ${said.status}"}" }
 	said
+}
+# a request the service answers to a user it knows, logging in where it knows none; the login's window is told how it ended
+asked_as_user(service: text, words: list<text>) as Said := {
+	if exists(login_file(service)) {
+		said = asked_with_login(service, words)
+		if said.status != LOGIN_NEEDED { return accepted(service, said) }
+	}
+	ticket = new_ticket()
+	try {
+		logged_in(service, ticket)
+		said = accepted(service, asked_with_login(service, words))
+		if said.fields.has("url") { window_told(service, ticket, "program", "${said.fields["url"]}") }
+		else { window_told(service, ticket, "error", "${said.fields.get("removed")} is removed, you can close this window") }
+		said
+	} catch (e: text) {
+		window_told(service, ticket, "error", e)
+		raise e
+	}
 }
 
 # the program and the loop that answers its routes, one module at the path given
