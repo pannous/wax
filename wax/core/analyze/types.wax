@@ -164,6 +164,8 @@ class TypingState {
 	/* the words declared @read that the file typed now sees, its own and its used modules' (wiki/conversion.md), and
 	   that file */
 	reads: list<Read> = []
+	# what each file sees of them, kept until another is declared
+	reads_by_file: map<text, list<Read>> = {}
 	ways: Ways? = ø
 	reading: text = ""
 	# the program's own file, the last of those typed, after the modules it uses
@@ -348,8 +350,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	kept = defined.filter(definition => not replaced(definition, defined))
 	records_added(library, s)
 	# the reads the program's own file sees, found once the records are in, whatever its file is named
-	s.reading = file_of(program) ?? ""
-	reads_seen(s)
+	reads_entered(file_of(program) ?? "", s)
 	givers_held(library + statements_in(program), s)
 	s.reads_proofs = TERMS.defines != ø or nodes_in(program).any(n => question_word(n, AXIOMS_OF_WORD))
 	s.changed_globals = (library + statements_in(program)).flat_map(statement => global_changes(statement, no)).map(change => change.key)
@@ -746,7 +747,7 @@ define_of(definition: Signature, s: TypingState) as Define := s.defines.get(defi
    a definition's are: a field of a pattern's type holds a Node; each enum then a block of the kernel's */
 records_added(statements: list, s: TypingState) := {
 	s.records = added_records(s.records, statements)
-	if statements.any(statement => annotation(statement, Annotation.Reading) != ø) { reads_seen(s) }
+	if statements.any(statement => annotation(statement, Annotation.Reading) != ø) { s.reads_by_file = {}; reads_entered(s.reading, s) }
 	if statements.any(statement => statement is Record) {
 		s.records.items = s.records.items.map(record => record_shaped(record, s))
 		enums_entered(s.records.items, s)
@@ -763,18 +764,15 @@ statement_read(statement: Node, s: TypingState, f: TypeFrame, expected: Term?) a
 	if expected == EMPTY_TERM and typed is Call and value_type(typed) != ø and union_parts(value_type(typed)!).any(is_error) { noted(warning_of(statement, "nothing uses this Error: `fail` raises it, `failed` tests it")) }
 	typed
 }
-# A read applies where its word is seen: in the module declaring it and the files that use that module
-reads_entered(file: text, s: TypingState) := if file != s.reading {
+# A read applies where its word is seen: in the module declaring it and the files that use that module; the library's,
+# which no program module declares, everywhere
+reads_entered(file: text, s: TypingState) := {
 	s.reading = file
-	reads_seen(s)
-}
-reads_seen(s: TypingState) := {
-	seen = s.records.reads.filter(read => read_seen(read, s))
+	seen = s.reads_by_file.get(file) ?? s.records.reads.filter(read => module_seen(read.module, s))
 	# the same reads in view stay the same list, which the ways found are kept for (fits.wax Ways)
 	if seen != s.reads { s.reads = seen }
+	s.reads_by_file[file] = s.reads
 }
-# a read is seen in its file and the files using it; the library's, which no program module declares, everywhere
-read_seen(read: Read, s: TypingState) as bool := module_seen(read.module, s)
 module_seen(module: text, s: TypingState) as bool := {
 	uses = if s.kind_rules == ø then {} else (s.kind_rules!).uses
 	module == s.reading or not uses.has(module) or module in uses.get(s.reading) ?? []
