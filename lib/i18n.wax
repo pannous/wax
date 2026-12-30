@@ -20,7 +20,7 @@ EAST_SLAVIC := ["ru", "uk", "be"]
 WEST_SLAVIC := ["cs", "sk"]
 ARABIC_SMALL := ["zero", "one", "two"]
 
-translate(messages: map<text, map<text, any>>, language: text, key: text, values: map<text, any>): text := {
+translate(messages: map<text, M>, language: text, key: text, values: map<text, any>): text := {
 	message = message_of(messages, language, key)
 	chosen = if message is text then message else plural_form(message, plural_category(language, values.get("count") ?? 0))
 	filled(chosen, values)
@@ -30,7 +30,7 @@ translate(messages: map<text, map<text, any>>, language: text, key: text, values
 base_language(language: text): text := language.split("-")[0]
 
 # the message of a key: in the language, its base language, else the first language
-message_of(messages: map<text, map<text, any>>, language: text, key: text): any := {
+message_of(messages: map<text, M>, language: text, key: text): any := {
 	for candidate in [language, base_language(language), messages.keys()[0]] {
 		if messages.keys().contains(candidate) and messages[candidate].keys().contains(key) { return messages[candidate][key] }
 	}

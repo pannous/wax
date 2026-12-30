@@ -10,3 +10,8 @@ check("a region reads its base language", translate(messages, "ru-RU", "cart", {
 check("a missing language reads the first one", translate(messages, "de", "cart", {count: 1}), "1 item")
 check("holes filled by name", translate(messages, "en", "hello", {name: "Ada"}), "hi Ada")
 check("a key no language has is an error", try translate(messages, "en", "nope", {count: 1}) else "missing", "missing")
+# languages of plain messages only, and one that lacks a message another has
+greetings = {en: {hello: "hi {name}"}, de: {hello: "hallo {name}"}}
+check("messages without plurals", translate(greetings, "de", "hello", {name: "Ada"}), "hallo Ada")
+partly = {en: {hello: "hi {name}", cart: {one: "{count} item", other: "{count} items"}}, de: {hello: "hallo {name}"}}
+check("a message one language lacks comes from the first", translate(partly, "de", "cart", {count: 2}), "2 items")
