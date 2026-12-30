@@ -171,10 +171,10 @@ check_read "loops, counted loops, break, continue, early returns, raises and % a
 check "the kernel's emitted module, the runtime in it, is what their forms compile to, and does what is asked of a heap" "$(theorems_said program_read)" \
 "program_compiles rests on Classical.choice, Quot.sound, propext
 runtime_compiles rests on Classical.choice, Quot.sound, propext
-program_answered rests on propext
-program_spelled rests on propext
+program_answered rests on Classical.choice, Quot.sound, propext
+program_spelled rests on Classical.choice, Quot.sound, propext
 program_serves rests on Classical.choice, Quot.sound, propext
-program_refusing rests on Quot.sound, propext"
+program_refusing rests on Classical.choice, Quot.sound, propext"
 check "a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels" "$(theorems_said terms)" \
 "level_same_in_wasm rests on Classical.choice, Quot.sound, propext
 placed_all_in_wasm rests on Classical.choice, Quot.sound, propext
