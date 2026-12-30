@@ -1283,17 +1283,13 @@ def made_before_wrong(page_url):
 		return stages_until_running()
 	address = f"{page_url}#{MADE_BEFORE_SAMPLE}"  # (kept over the reload, as it names the program's file)
 	stages = {f"samples/{MADE_BEFORE_SAMPLE}": opened(address)}
-	# (stopped once it shows a picture, its worker's stages gone with it: those after are the typed animation's)
-	browser("eval", f"""(async () => {{
-		for (let waited = 0; waited < {MADE_BEFORE_WAIT_MS} && !playground.stopAnimation(); waited += 50) await new Promise(done => setTimeout(done, 50));
-		return true;
-	}})()""")
 	stop_running()
 	typed = json.dumps(MADE_BEFORE_CODE)
 	browser("eval", f"""(async () => {{
-		const pause = milliseconds => new Promise(done => setTimeout(done, milliseconds)), runs = () => playground.state().stages.some(({{ stage }}) => stage === "running the compiled program");
+		const pause = milliseconds => new Promise(done => setTimeout(done, milliseconds)), runs = () => playground.state().stages.reduce((run, {{ stage }}) => stage === "running the compiled program" ? {{ ...run, began: run.asked }} : {{ ...run, asked: Number(/^evaluating run (\\d+)/.exec(stage)?.[1] ?? run.asked) }}, {{ asked: 0, began: 0 }}).began;
+		const before = runs();
 		playground.runCode({typed});
-		for (let waited = 0; waited < {MADE_BEFORE_WAIT_MS} && !runs(); waited += 50) await pause(50);
+		for (let waited = 0; waited < {MADE_BEFORE_WAIT_MS} && runs() <= before; waited += 50) await pause(50);
 		await pause({MADE_BEFORE_KEPT_MS});
 		return true;
 	}})()""")
