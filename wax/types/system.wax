@@ -8,6 +8,8 @@ STANDARD_INPUT_PATH := "-"
 INPUT_CHUNK := 4096
 # what a function written without a name, `x => x + 1`, is called inside the compiler
 NAMELESS := "λ"
+# why a function whose one type nothing settles cannot take what is piped in
+NOT_PIPED := "is no function of one value of a known type, so the piped text cannot be read for it: read it in the program, as in `use os; use json; sum(parse_json(stdin()) as list<int>)`"
 # standard input once read whole, which a read of it gives again
 input_held: text? = ø
 /* a block's value, its heavy maps run on the processor, exact, or on the graphics card (wiki/graphics.md)
@@ -204,7 +206,7 @@ input_rest() as text := {
 }
 /* what a program prints for its last value: the value shown, a function of one value applied to what is piped in,
    `wax "2+2" | wax "square"` is 16 (wiki/cli.md "Exit status") */
-shown_answer(x: T) := show(x)
+shown_answer(x: T) := if x is function and arguments() is not empty and input_rest() != "" then raise("${show(x)} ${NOT_PIPED}") else show(x)
 # their text whatever they hold, so a value whose item type nothing settled, `xs = []`, is shown
 shown_answer(x: T?) as text := show(x)
 shown_answer(xs: list<T>) as text := show(xs)
