@@ -31,3 +31,5 @@ check("Measure-Object gives the extremes", [measured["minimum"], measured["maxim
 check("Measure-Object of no records only counts", processes.where_object(p => no).measure_object("cpu"), { count: 0 })
 check("Format-List writes name : value, the names padded", [{ a: 1, bb: 2 }].format_list(), "a  : 1\nbb : 2")
 
+sizes = [{ w: 3, h: 2 }, { w: 1, h: 5 }]
+check("records of numbers alone", sizes.sort_object("w").map(r => r["h"]), [5, 2])
