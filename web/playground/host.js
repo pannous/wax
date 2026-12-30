@@ -15,7 +15,8 @@ const TEXT_HEAP_EXPORT = "text_heap";
 const TRAP_DETAIL_EXPORT = "trap_detail";
 // a program with a `try` exports it: the runtime error that raises the Error left in trap_detail (runtime_errors.rs)
 const RETURNED_ERROR_EXPORT = "returned_error";
-const FRAME_PAUSE_MILLISECONDS = 100; // between two pauses after a painted frame
+const PAUSE_EVERY_MILLISECONDS = 500; // a run of short sleeps and painted frames gives its thread back this often
+const FRAME_SLEEP_MILLISECONDS = 34; // up to a frame at 30 a second a sleep is short: it waits busily
 const SHARED_CHECK_MILLISECONDS = 10; // how often a busy sleep looks at its check points
 const PAGE_BITS = 16;
 const STDERR = 2;
@@ -111,16 +112,14 @@ function programImports(holder, hooks) {
 		}
 		checkPoint();
 	};
-	// a run the browser can suspend (driver.js) gives the Worker's thread back in its sleeps and, now and then, after a
-	// painted frame, as one slower than its frames never sleeps: only then does the browser measure the memory the program
-	// holds (playground.js watchMemory)
+	// a run the browser can suspend (driver.js) gives the Worker's thread back in its long sleeps and, now and then, in a
+	// short one or after a painted frame: only then does the browser measure the memory the program holds (playground.js
+	// watchMemory). While it measures, the thread comes back late, by 20 to 90 ms in Chrome: a pause each frame made
+	// 22 frames a second of 60
 	holder.pausing ??= word => word; // driver.js: a host word that may pause the run
-	let nextFramePause = 0;
-	holder.framePainted = () => {
-		if (!holder.suspendable || Date.now() < nextFramePause) return;
-		nextFramePause = Date.now() + FRAME_PAUSE_MILLISECONDS;
-		return holder.pause(0);
-	};
+	let nextPause = 0;
+	holder.pausesFor = milliseconds => holder.suspendable && (milliseconds > FRAME_SLEEP_MILLISECONDS || Date.now() >= nextPause);
+	holder.framePainted = () => holder.pausesFor(0) ? holder.pause(0) : undefined;
 	holder.pause = async milliseconds => {
 		const until = Date.now() + milliseconds;
 		holder.suspendable = false; // (what a check point runs meanwhile is not the suspended run)
@@ -129,6 +128,7 @@ function programImports(holder, hooks) {
 			checkPoint();
 		} while (Date.now() < until);
 		holder.suspendable = true;
+		nextPause = Date.now() + PAUSE_EVERY_MILLISECONDS;
 	};
 	const text = (pointer, length) => readText(program(), pointer, length);
 	const cString = pointer => {

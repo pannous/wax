@@ -416,7 +416,7 @@ function programRan(bytes, file, hooks) {
 	// sleep_ms (wax/types/system.wax) waits on one clock of WASI: its nanoseconds as the page's own sleep
 	const slept = subscription => {
 		const milliseconds = Number(new DataView(holder.exports.memory.buffer).getBigUint64(subscription + CLOCK_TIMEOUT_AT, true)) / NANOS_PER_MILLISECOND;
-		return afterwards(holder.suspendable ? (hooks.sleeping?.(milliseconds), holder.pause(milliseconds)) : holder.sleep(milliseconds), () => 0);
+		return afterwards(holder.pausesFor(milliseconds) ? (hooks.sleeping?.(milliseconds), holder.pause(milliseconds)) : holder.sleep(milliseconds), () => 0);
 	};
 	const yields = JSPI && Boolean(hooks.yields);
 	holder.pausing = word => yields ? new WebAssembly.Suspending(word) : word; // a host word that may give a promise
