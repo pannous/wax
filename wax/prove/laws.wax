@@ -117,7 +117,8 @@ program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "
 	unnamed_laws_reset()
 	code = program_operated(front, program)
 	stated = top_level_statements(code).filter(states_law)
-	shaped_code = shaped_program(front, code)
+	# shaped in the program's own grammar, which has the rules of the files it uses, as a build shapes it (core/pipeline.wax declared_file)
+	shaped_code = read_in(front, program, () => shaped_rest(front, code, front.operated[program].rest!))
 	split = hypotheses_split(refitted(rebuilt_statements(shaped_code, laws_quantified(shaped_code, used_modules(front, shaped_code) + [module_declared(declared_program(shaped_code))], warm.types, front)), shaped_code), front)
 	# with a law's function the program writes itself, `law_x(a: int) := …`
 	lines = stated.map(line_of)
