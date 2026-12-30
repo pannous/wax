@@ -1,0 +1,17 @@
+# The laws of the regex module (regex.wax), read by `wax verify`.
+use regex
+
+# a number is digits and nothing else, and is found in the text around it
+law number_matches(n: int): n >= 0 implies matches("${n}", "^\\d+$")
+law number_found(n: int): n >= 0 implies find_all("page ${n}, line ${n}", "\\d+") == ["${n}", "${n}"]
+
+# replacing what is not there changes nothing, and afterwards nothing is left to replace
+law nothing_replaced(n: int): replace_all("${n}", "[a-z]+", "x") == "${n}"
+law none_left(t: text): not matches(replace_all(t + "1", "\\d", "x"), "\\d")
+
+# every text matches the empty pattern, and any characters make up the whole text
+law empty_matches(t: text): matches(t, "")
+law whole_text(a: int, b: int): matches("${a} ${b}", "^.*$")
+
+# two patterns with | between them match where either does
+law either_matches(t: text): matches(t, "a|b") == (matches(t, "a") or matches(t, "b"))
