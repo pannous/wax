@@ -70,9 +70,10 @@ pending_resumed(waits: list<Pending>, s: TypingState, late: bool = no) := {
 }
 # a proof standing as one of another member of its family (fits.wax converted): a block of it alone, of the type wanted
 is_carried(n: Node) as bool := match n { Block([proof]) => in_prop(value_type(n)) and value_type(proof) != value_type(n); _ => no }
-# a proof asked of the provers: a `by`, a chain of equal steps or a proof fitted to another value
+# a proof judged by itself: a `by`, a chain of equal steps, `refl` or a proof fitted to another value
 asks_proof(n: Node) as bool := match n {
 	Call(called, parts) => PROOF_SPELLINGS.any(word => question_word(called, word))
+	Symbol(word) => is_refl(n)
 	_ => is_carried(n)
 }
 # whether code asks for a proof: it is read where it stands

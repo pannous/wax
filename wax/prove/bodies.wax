@@ -352,7 +352,7 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 	   a refused function's its refusal */
 	for asked in (s.functions.filter(typed => typed.define is Define).flat_map(typed => typed.pending) + s.late).filter(waits => asks_proof(waits.node) and not proves_law(waits.gamma.whose, by_key)) {
 		refusal = unproved(asked, by_key) ?? continue
-		proof = try answered_read(asked.node, proving_reading(asked.gamma, by_key), s) catch (e: text) {
+		proof = try judged_read(asked.node, proving_reading(asked.gamma, by_key), s) catch (e: text) {
 			# this refusal says the line, so the function's own, kept as its verdict, is not said beside it
 			if asked.gamma.whose != ø and TYPES.refused != ø { TYPES.refused!.remove((asked.gamma.whose!)()) }
 			raise warning_of(asked.node, e.message)
@@ -365,6 +365,13 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 	if TYPES.judged_all { for function in by_key.values() { instance_entered(function, by_key, s) } }
 	for typed in own.filter(typed => TYPES.proving or annotation(typed.define, Proof) == ø) { instance_entered(typed, by_key, s) }
 	if RUN_STEPS.kept { for typed in by_key.values().filter(calls_itself) { step_entered(typed, by_key) } }
+}
+# a proof read by itself, of the statement wanted where it stands: `refl` for `a == b` is one of `a == a` alone
+judged_read(n: Node, x: Entering, s: TypingState) as Term? := {
+	proof = answered_read(n, x, s) ?? return ø
+	given = type_of(x.c, proof)
+	wanted = kernel_value(n, x) ?? return proof
+	if equal(x.c, given, wanted) then proof else raise rule_text(VALUE_TYPE, "this gives ${shown_by(x.c, given)}, ${shown_by(x.c, wanted)} is wanted")
 }
 /* ø for a proof read where it stands in a function whose closed term the kernel took, else the function's refusal, ""
    for a function that is only assumed or refused later: such a proof is judged alone, which says its line */

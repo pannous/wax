@@ -1010,10 +1010,13 @@ with_needed(c: Checker, kept: list<Term>, variable: Term) as list<Term> := {
 }
 # the function of a name among those typed, as the kernel holds it: entered first where it is not yet
 function_named(name: text, x: Entering) as Term? := instance_entered(x.by_key.values().find(typed => text(defined_name(typed.define)) == name) ?? return ø, x.by_key, x.s)
-/* `refl`: the proof that the wanted equation's left side equals itself, Equal.refl at the equation's type and side, the
-   word alone or the library's case (types/equality.wax) */
+# the word `refl` alone or the library's case (types/equality.wax)
+is_refl(n: Node) as bool := question_word(n, REFL_WORD) or text(n) == REFL_WORD and constructor_called(n) != ø
+/* `refl`: the proof that the wanted equation's left side equals itself, Equal.refl at the equation's type and side;
+   while typing, where the compile proves, it waits to be judged as any proof does (prove/waits.wax asks_proof) */
 refl_term(n: Node, x: Entering) as Term? := {
-	if not (question_word(n, REFL_WORD) or text(n) == REFL_WORD and constructor_called(n) != ø) { return ø }
+	if not is_refl(n) { return ø }
+	if x.typing and TERMS.judges != ø { return waiting(x.s, proof: yes) }
 	sides = arguments(kernel_value(n, x) ?? return ø)
 	if #sides != 3 then ø else reflexive(TYPES.environment, TYPE_LEVEL, sides#1, sides#2)
 }

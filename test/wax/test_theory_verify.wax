@@ -423,6 +423,13 @@ check("a function the kernel refuses is said where nothing calls it", lines_with
 check("a function the kernel refuses is said beside a law that is Proved", lines_with(verified("refused_beside", SAME + "f(): int := same(1, 2, refl)\nlaw four(): 2 + 2 == 4"), "refused by argument type"), 1)
 ORDERINGS := "orderings(xs: list<int>): list<list<int>> := if #xs <= 1 then [xs] else xs.flat_map(x => orderings(xs.filter(y => y != x)).map(rest => [x] + rest))\n"
 check("a function calling itself on a list from inside a function value is not refused", lines_with(verified("inner_list", ORDERINGS + "print #orderings([1, 2, 3])"), "refused"), 0)
+# `refl` proves a == a alone, and says so wherever it stands
+check("refl of a false equation is refused in a statement of the program", lines_with(verified("refl_statement", SAME + "print same(1, 2, refl)"), "1 == 2 is wanted"), 1)
+check("refl of a false equation is refused in a function that prints", lines_with(verified("refl_prints", SAME + "f(x: int): int := { print x; same(1, 2, refl) }"), "1 == 2 is wanted"), 1)
+check("refl of a false equation is refused where its value is dropped", lines_with(verified("refl_dropped", SAME + "f(x: int): int := { same(1, 2, refl); 5 }"), "1 == 2 is wanted"), 1)
+check("refl of a name's earlier value is refused", lines_with(verified("refl_renamed", SAME + "f(x: int): int := { k = 1; k = 2; same(k, 1, refl) }"), "k == 1 is wanted"), 1)
+check("refl of a value a loop changes is refused", lines_with(verified("refl_loop", SAME + "f(x: int): int := { total = 1; for i in 1 to 3 { print same(total, 1, refl); total += 1 }; total }"), "total == 1 is wanted"), 1)
+check("refl is taken where both sides are one value", lines_with(verified("refl_true", SAME + "print same(2, 1 + 1, refl)\nif 1 > 0 { print same(3, 3, refl) }\nf(x: int): int := { total = 0; for i in 1 to 3 { total += same(x, x, refl) }; total }\nprint f(1)"), "refused"), 0)
 check("a proof is taken in a function's body where a condition or the provers make the values equal", lines_with(verified("body_equal", HALVED + "same(k: nat, j: nat, q: Even(j)): int := if k == j then halved(k, q) else 7\nsum(k: nat, q: Even(k + 2)): int := halved(2 + k, q)"), "refused"), 0)
 check("a program stating a sum as a nat builds", ran("stated_builds", TWICE + "law next(k: nat, h: Even(double(k))): Even(double(k + 1)) := Even.step(h)\nprint \"ends\""), "ends")
 # a function whose calls the provers do not show falling holds up no law beside it
