@@ -220,9 +220,9 @@ bool(x: T) as bool := truthy(x)
 /* the ints from one to another, both included: `2 to 5` is Range(2, 5), `2 .. 5` stops before 5, Range(2, 4)
    (sugar/ranges.wax) */
 class Range < list<int> { from: int; last: int }
-/* how many ints a range holds, and its int at a place counting from 1, so `for i in r` walks a range a name holds as
-   it walks a list */
-#(r: Range) as int := r.last - r.from + 1
+/* how many ints a range holds, none where it ends before it starts, and its int at a place counting from 1, so
+   `for i in r` walks a range a name holds as it walks a list */
+#(r: Range) as int := if r.last < r.from then 0 else r.last - r.from + 1
 # `5 upto 5` holds no number (wiki/range.md)
 empty(r: Range) as bool := #r == 0
 #(r: Range, at: int) as int := r.from + at - 1
