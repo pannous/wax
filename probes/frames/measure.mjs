@@ -33,6 +33,7 @@ const PROGRAMS = {
 	function_fields: { sample: "function_fields" },
 	ocean: { sample: "ocean" },
 	growing: CHEAP_SHADER + "row: list<float> = []\nfor i in 1 to 100000 { row += i * 1.5 }\nglobal rows: list<list<float>> = []\non frame {\n\trows += row + [rows.count * 1.0]\n\tpaint(cheap, 320, 240)\n}\n",
+	growing_asleep: "use units\nrow: list<float> = []\nfor i in 1 to 100000 { row += i * 1.5 }\nrows: list<list<float>> = []\nwhile yes {\n\trows += row + [rows.count * 1.0]\n\tsleep(40ms)\n}",
 	reacting: "use keys\nuse mouse\n" + CHEAP_SHADER + "on frame {\n\tpaint(cheap, 320, 240)\n\tif held_key == \"w\" { print(\"the key w\") }\n\tif mouse_down { print(\"the mouse down\") }\n}\n",
 };
 const GROWING_LIMIT_MB = 200;
@@ -161,7 +162,7 @@ async function measured(program, variant) {
 	page.on("pageerror", error => said.push(error.message));
 	try {
 		await page.addInitScript(PAGE_WATCH);
-		await page.goto(`http://localhost:${ports[variant]}/?no_stale_reload${program === "growing" ? `&memory_limit=${GROWING_LIMIT_MB}` : ""}`);
+		await page.goto(`http://localhost:${ports[variant]}/?no_stale_reload${program.startsWith("growing") ? `&memory_limit=${GROWING_LIMIT_MB}` : ""}`);
 		await page.waitForFunction(() => self.playground?.state().ready, undefined, { timeout: START_MS });
 		await page.mouse.click(5, 5); // a page nobody touched shows no window
 		await page.evaluate(given => {
@@ -170,8 +171,8 @@ async function measured(program, variant) {
 			seen.jobs.length = seen.paintings.length = 0;
 			playground.runCode(code);
 		}, PROGRAMS[program]);
-		await page.waitForFunction(() => seen.paintings.length > 2, undefined, { timeout: START_MS });
-		if (program === "growing") {
+		if (program !== "growing_asleep") await page.waitForFunction(() => seen.paintings.length > 2, undefined, { timeout: START_MS });
+		if (program.startsWith("growing")) {
 			const started = Date.now();
 			await page.waitForFunction(() => /over the limit/.test(document.body.innerText), undefined, { timeout: GROWING_WAIT_MS });
 			const said = await page.evaluate(() => `${document.body.innerText.match(/stopped: .*/)?.[0]}, ${seen.paintings.length} frames`);

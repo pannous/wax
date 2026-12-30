@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - { engine: chromium, os: macos-26, programs: "lava_lamp cheap_on_frame trails", variants: "wax;fixed;wax;fixed" }
+        - { engine: chromium, os: ubuntu-latest, programs: "growing_asleep growing", variants: "wax;fixed;wax;fixed;wax;fixed;wax;fixed;wax;fixed" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
