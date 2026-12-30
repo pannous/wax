@@ -222,8 +222,9 @@ inverse_at(pattern: Node, major: Term, x: Entering) as Inverse? := {
 		_ => ø
 	}
 }
-# an arm by inverse read with its field, `k` of `successor(k)`, given the inverse's value
+# an arm by inverse read with its field, `k` of `successor(k)`, given the inverse's value; ø for a field that is a pattern of its own, `successor(zero)`, which fits only some values
 field_taken(arm: Node, inverse: Inverse, value: Term, type: Term, x: Entering) as Term? := {
 	parts = match arm_pattern(arm) { Call(called, parts) => parts; _ => [] }
+	if not parts.all(fits_any) { return ø }
 	if parts is not empty and parts#1 is Symbol and parts#1 != symbol(WILDCARD) then let_read(x, parts#1, inverse.type, value, inside => part_term(arm_result(arm), type, inside)) else part_term(arm_result(arm), type, x)
 }
