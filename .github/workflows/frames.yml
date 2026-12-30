@@ -11,9 +11,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - { engine: chromium, os: macos-26, programs: "lava_lamp cheap_on_frame", variants: "wax;wax, no suspending (busy wait);pause each 100 ms, else spin;pause each 100 ms, else wait;pause each 500 ms, else wait;pause each 2000 ms, else wait;pause each 500 ms, else wait, asked each 60 s" }
-        - { engine: chromium, os: macos-26, programs: "growing", variants: "wax;pause each 100 ms, else wait;pause each 500 ms, else wait;pause each 2000 ms, else wait" }
-        - { engine: chromium, os: macos-26, programs: "function_fields", variants: "wax;wax;wax, no suspending (busy wait);wax, no suspending (busy wait);wax, no memory watch;pause each 500 ms, else wait" }
+        - { engine: chromium, os: macos-26, programs: "lava_lamp cheap_on_frame trails ocean", variants: "wax;fixed;fixed" }
+        - { engine: chromium, os: macos-26, programs: "growing reacting", variants: "wax;fixed" }
+        - { engine: webkit, os: macos-26, programs: "lava_lamp reacting", variants: "wax;fixed" }
+        - { engine: chromium, os: ubuntu-latest, programs: "cheap_on_frame growing reacting", variants: "wax;fixed" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -22,6 +23,7 @@ jobs:
       VARIANTS: ${{ matrix.variants }}
     steps:
     - uses: actions/checkout@v7
+      with: { fetch-depth: 0 }
     - name: Vulkan in software, for Firefox
       if: matrix.engine == 'firefox'
       run: sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers

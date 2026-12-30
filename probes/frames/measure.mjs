@@ -2,6 +2,8 @@
 // each suspect switched off in turn: `node measure.mjs chromium|firefox|webkit`. Both live sites are read through a server
 // here, which isolates them by headers and patches their scripts. Needs Playwright
 import { createServer } from "node:http";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import * as playwright from "playwright";
 
 const SITES = { warp: "https://warp.pannous.com", wax: "https://wax.pannous.com" };
@@ -30,7 +32,8 @@ const PROGRAMS = {
 	lava_lamp: { sample: "lava_lamp" },
 	function_fields: { sample: "function_fields" },
 	ocean: { sample: "ocean" },
-	growing: CHEAP_SHADER + "kept = []\nround = 0\non frame {\n\tglobal round\n\tround += 1\n\tkept.add([round..round + 20000])\n\tpaint(cheap, 320, 240)\n}\n",
+	growing: CHEAP_SHADER + "row: list<float> = []\nfor i in 1 to 100000 { row += i * 1.5 }\nglobal rows: list<list<float>> = []\non frame {\n\trows += row + [rows.count * 1.0]\n\tpaint(cheap, 320, 240)\n}\n",
+	reacting: "use keys\nuse mouse\n" + CHEAP_SHADER + "on frame {\n\tpaint(cheap, 320, 240)\n\tif held_key == \"w\" { print(\"the key w\") }\n\tif mouse_down { print(\"the mouse down\") }\n}\n",
 };
 const GROWING_LIMIT_MB = 200;
 const GROWING_WAIT_MS = 120_000;
@@ -57,7 +60,10 @@ const pausingEach = (milliseconds, waits = SPINS) => [
 	holder.pausedBefore = async milliseconds => {`],
 	[/const FRAME_PAUSE_MILLISECONDS = 100/, `const FRAME_PAUSE_MILLISECONDS = ${milliseconds}`],
 ];
+// a script of the page as origin/main holds it, which the live bundle holds word for word, as this tree has it
+const ofTree = file => [execFileSync("git", ["show", `origin/main:web/playground/${file}`], { cwd: "../.." }).toString(), readFileSync(`../../web/playground/${file}`, "utf8")];
 const VARIANTS = {
+	"fixed": { site: "wax", patches: [ofTree("host.js"), ofTree("driver.js")] },
 	"warp": { site: "warp" },
 	"wax": { site: "wax" },
 	"wax, no memory watch": { site: "wax", patches: NO_MEMORY_WATCH },
@@ -102,8 +108,8 @@ function serve(site, patches, port) {
 		if (/\.js(\?|$)/.test(request.url)) {
 			const text = body.toString();
 			sent = [...PATCHED_ALWAYS, ...patches].reduce((code, [pattern, changed]) => {
-				if (pattern.test(code)) applied.add(`${port} ${pattern}`);
-				return code.replace(pattern, changed);
+				if (code.search(pattern.source ?? pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) >= 0) applied.add(`${port} ${String(pattern).slice(0, 60).replaceAll("\n", " ")}`);
+				return typeof pattern === "string" ? code.replace(pattern, () => changed) : code.replace(pattern, changed);
 			}, text);
 		}
 		response.writeHead(status, { "content-type": type ?? "application/octet-stream", "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "cross-origin" });
@@ -120,7 +126,7 @@ const PAGE_WATCH = () => {
 	self.Worker = class extends PageWorker {
 		constructor(...values) {
 			super(...values);
-			this.addEventListener("message", ({ data }) => data?.type === "paint" && seen.paintings.push({ at: performance.timeOrigin + performance.now(), canvas: data.canvas !== undefined }));
+			this.addEventListener("message", ({ data }) => data?.type === "print" ? (self.saidText = (self.saidText ?? "") + data.text) : data?.type === "paint" && seen.paintings.push({ at: performance.timeOrigin + performance.now(), canvas: data.canvas !== undefined }));
 		}
 	};
 	const ticked = () => { seen.page.push(performance.timeOrigin + performance.now()); requestAnimationFrame(ticked); };
@@ -167,12 +173,36 @@ async function measured(program, variant) {
 		await page.waitForFunction(() => seen.paintings.length > 2, undefined, { timeout: START_MS });
 		if (program === "growing") {
 			const started = Date.now();
-			await page.waitForFunction(() => /over the limit/.test(document.querySelector("#output").innerText), undefined, { timeout: GROWING_WAIT_MS });
-			const said = await page.evaluate(() => document.querySelector("#output").innerText.match(/stopped: .*/)?.[0]);
+			await page.waitForFunction(() => /over the limit/.test(document.body.innerText), undefined, { timeout: GROWING_WAIT_MS });
+			const said = await page.evaluate(() => `${document.body.innerText.match(/stopped: .*/)?.[0]}, ${seen.paintings.length} frames`);
 			console.log(`growing, ${variant}: stopped after ${(Date.now() - started) / 1000} s: ${said}`);
 			return;
 		}
 		await page.waitForTimeout(WARM_UP_MS);
+		if (program === "reacting") {
+			const said = async (text, act) => {
+				await page.evaluate(() => { self.saidText = ""; });
+				const started = Date.now();
+				await act();
+				await page.waitForFunction(text => self.saidText.includes(text), text, { timeout: 10_000, polling: 5 });
+				return `${text} after ${Date.now() - started} ms`;
+			};
+			const canvas = page.locator("#paintings canvas").last();
+			await canvas.hover();
+			console.log(`reacting, ${variant}: ${await said("the mouse down", () => page.mouse.down())}`);
+			await page.mouse.up();
+			console.log(`reacting, ${variant}: ${await said("the key w", () => page.keyboard.down("w"))}`);
+			await page.keyboard.up("w");
+			const started = Date.now();
+			await page.click("#run");
+			await page.waitForFunction(() => /Run/.test(document.querySelector("#run").textContent), undefined, { timeout: 10_000, polling: 5 });
+			const stopped = Date.now() - started;
+			await page.waitForTimeout(300);
+			const before = await page.evaluate(() => seen.paintings.length);
+			await page.waitForTimeout(1000);
+			console.log(`reacting, ${variant}: Stop shown as stopped after ${stopped} ms, ${await page.evaluate(() => seen.paintings.length) - before} frames in the second after`);
+			return;
+		}
 		await page.evaluate(() => { for (const times of Object.values(seen)) times.length = 0; });
 		await page.waitForTimeout(MEASURED_MS);
 		const { seen, asking, shown, isolated, gpu } = await page.evaluate(async () => ({ seen: self.seen, asking: self.asking, shown: document.querySelector("#output")?.innerText.slice(0, 300), isolated: crossOriginIsolated, gpu: navigator.gpu ? String((await navigator.gpu.requestAdapter())?.info?.description ?? "no adapter") : "none" }));
