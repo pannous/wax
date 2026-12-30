@@ -43,8 +43,8 @@ glob(pattern: text): list<text> := {
 	matching = names.filter(name => path_matches(name, part) and (part.starts_with(".") or not name.starts_with("."))).sorted
 	if expanded.contains("/") then matching.map(name => path_join(folder, name)) else matching
 }
-# the file's text split on "\n", so a final newline leaves a trailing ""
-file_lines(path: text): list<text> := read(home_expanded(path)).split("\n")
+# a file's lines without their line ends, no empty one after a final line end
+file_lines(path: text): list<text> := lines(read(home_expanded(path)))
 
 # the folder for temporary files: $TMPDIR without its trailing /, else /tmp
 temp_folder(): text := {

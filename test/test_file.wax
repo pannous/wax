@@ -26,3 +26,6 @@ use os
 cd("/")
 check("after a change of folder the working folder is the new one", cwd(), "/")
 check("a relative path starts from the working folder of now", absolute_path("notes.txt"), "/notes.txt")
+ended = temp_file()
+write(ended, "one\n\ntwo\n")
+check("a file's lines end at its last line end", file_lines(ended), ["one", "", "two"])

@@ -34,25 +34,20 @@ touch(path: text) := {
 	file = home_expanded(path)
 	if not exists(file) then write(file, "") else if utimes(file, 0) != 0 then raise("touch: cannot touch ${path}")
 }
-# a file's lines without their line ends, no empty one after a final line end
-text_lines(path: text): list<text> := {
-	lines = file_lines(path)
-	if #lines > 0 and lines.last == "" then lines.take(#lines - 1) else lines
-}
-head(path: text, n: int = SHOWN_LINES): list<text> := text_lines(path).take(n)
+head(path: text, n: int = SHOWN_LINES): list<text> := file_lines(path).take(n)
 tail(path: text, n: int = SHOWN_LINES): list<text> := {
-	lines = text_lines(path)
+	lines = file_lines(path)
 	lines.drop(max(0, #lines - n))
 }
 # `wc("a.txt")` is {lines: 3, words: 5, bytes: 20}
 wc(path: text): map<text, int> := {
-	lines = text_lines(path)
+	lines = file_lines(path)
 	{lines: #lines, words: lines.map(line => #words(line)).sum, bytes: file_size(path)}
 }
-sort_lines(path: text): list<text> := text_lines(path).sorted
-unique_lines(path: text): list<text> := text_lines(path).unique()
+sort_lines(path: text): list<text> := file_lines(path).sorted
+unique_lines(path: text): list<text> := file_lines(path).unique()
 # the lines of a file, or the texts of a list, the regular expression matches
-grep(pattern: text, path: text): list<text> := grep(pattern, text_lines(path))
+grep(pattern: text, path: text): list<text> := grep(pattern, file_lines(path))
 grep(pattern: text, lines: list<text>): list<text> := lines.filter(line => first_match(line, pattern) != ø)
 # the paths below a folder whose name matches the wildcards * and ?, sorted, hidden folders skipped
 find_files(folder: text, pattern: text): list<text> := paths_named(folder, pattern).sorted
