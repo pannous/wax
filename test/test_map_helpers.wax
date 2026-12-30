@@ -28,3 +28,6 @@ listed = {k: [1]}
 listed_copy = map.copy(listed)
 listed_copy["k"].add(2)
 check("map.copy copies the lists inside", show([listed, listed_copy]), "[{k: [1]}, {k: [1, 2]}]")
+# a word a module brings in needs its brackets on a map: a use never changes what a dot reads
+wares: map<text, any> = {items: [1, 2]}
+check("an entry named like a module's word is read by the dot, the word by its brackets", show([wares.items, wares.items()]), "[[1, 2], [[\"items\", [1, 2]]]]")

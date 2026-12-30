@@ -568,6 +568,8 @@ statement_at(statement: Term, typed: TypedFunction, given: list, s: TypingState,
 /* a value's own word, a function of that name taking one parameter as takes has it: a map's, `m.keys`, beside its
    entries, `m.name` (wiki/map.md); an any's, `e.message` of a caught value, before the field of a record of that name */
 own_word(key: Node, s: TypingState, takes: (Node) -> bool) as bool := definitions_named(text(key), s).any(definition => s.defines.has(definition.key) and is_of_one(definition, s) and takes(parameters_in(definition, s)#1))
+# a word that goes before a map's entry of its name: the program's own or the library's every program has, so a use changes no `m.items`
+entry_word(key: Node, s: TypingState, takes: (Node) -> bool) as bool := own_word(key, s, parameter => takes(parameter) and not brought_in(file_of(parameter) ?? "", s))
 # whether a word is said of one value: a tag, `a(set = {}, …)`, is called of none, so it leaves `m.a` the map's entry
 is_of_one(definition: Signature, s: TypingState) as bool := takes_count(definition, 1, s) and not takes_count(definition, 0, s)
 takes_map(parameter: Node) as bool := {
@@ -588,13 +590,13 @@ field_read(read: Node, field: Node, holder: Term, record: Node, s: TypingState, 
    field of whichever record holds it (core/analyze/dispatch.wax) */
 part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	held = parent_type(value_type(typed) ?? EMPTY_TERM)
-	if key_type(held) != ø and not own_word(key, s, takes_map) {
+	if key_type(held) != ø and not entry_word(key, s, takes_map) {
 		return entry_read_typed(n, typed, key, TEXT_TERM, s, f)
 	}
 	# an any, or a union holding a map, `{b: 2, c: {d: 3}}.c`, reads a key as its map's entry when the program runs
 	# one found a map, `if x is map { x.keys }`, by the word a map has; one found a list has no entries
 	kind = found_type(path_key(typed) ?? "", f.present)
-	read_as_any = (held == ANY_TERM or holds_map(held)) and (kind == ø or type_word(kind!) == MAP_TYPE) and not own_word(key, s, parameter => type_given(parameter) == ANY_TERM or kind != ø and takes_map(parameter))
+	read_as_any = (held == ANY_TERM or holds_map(held)) and (kind == ø or type_word(kind!) == MAP_TYPE) and not entry_word(key, s, parameter => type_given(parameter) == ANY_TERM or kind != ø and takes_map(parameter))
 	record = record_named(s.records, held)
 	# a field another word for the key names, `r.count` of a class with a length (wiki/alias.md)
 	twin = if record == ø or field_named(record!, key) != ø or own_word(key, s, parameter => type_given(parameter) == held) then ø else fields_of(record!).find(field => word_aliased(declared_name(field)) == word_aliased(key))
@@ -618,7 +620,7 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 	# a word no function has read as its alias's word, `xs.length` count(xs), beside a type named length too
 	word = if definitions_named(text(key), s).any(definition => computes(definition) and (definition.module == file_of(key) ?? "" or not has_fact(key, ALIASED))) then key else refitted(symbol(word_aliased(key)), key)
 	named = definitions_named(text(word), s)
-	if named is empty or read_as_any and not named.any(definition => is_of_one(definition, s)) {
+	if named is empty or read_as_any and not named.any(definition => is_of_one(definition, s) and not brought_in(definition.module, s)) {
 		# an any's key named like no word is a map's entry, chosen when the program runs (wiki/map.md): `json.parse(t).name`;
 		# a value whose type a `#` reads by a text key, its entry too: a tag's, `cat.x` (wiki/data.md)
 		if read_as_any or text_keyed(record, s) { return entry_read_typed(n, if holds_map(held) then converted(typed, ANY_TERM, s, typed, ITEM_HOLDS, f) else typed, key_text(key), TEXT_TERM, s, f) }

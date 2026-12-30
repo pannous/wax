@@ -776,9 +776,10 @@ reads_seen(s: TypingState) := {
 # a read is seen in its file and the files using it; the library's, which no program module declares, everywhere
 read_seen(read: Read, s: TypingState) as bool := module_seen(read.module, s)
 module_seen(module: text, s: TypingState) as bool := {
-	uses = if s.kind_rules == ø then {} else (s.kind_rules!).uses
-	module == s.reading or not uses.has(module) or module in uses.get(s.reading) ?? []
+	not brought_in(module, s) or module in (s.kind_rules!).uses.get(s.reading) ?? []
 }
+# whether a module is one a use brings in, neither the file read nor the library every program has
+brought_in(module: text, s: TypingState) as bool := module != s.reading and s.kind_rules != ø and (s.kind_rules!).uses.has(module)
 record_shaped(record: Node, s: TypingState) as Node := match record {
 	Record(name, fields, variants) => refitted(Record(name, with_items(fields, items_of(fields).map(callable_held).map(field => if names_bare_kind(written_type(declared_type(field))) then refused(field, "a field writes its full type, list<int> rather than list: a bare kind takes the type of the value given, which a field has none of") else shaped_key(field, s))), variants), record)
 	_ => record
