@@ -251,8 +251,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | hollow : m.closures.lookup key = some made → made.kept = none → m.hollow place = true → Compiled m size gives last labels slots [.function key []] [.inner key] [.STRUCT_NEW place] slots
   | inner : m.closures.lookup key = some made → made.kept = some inner → gathered slots made.captured = some code →
       Compiled m size gives last labels slots [.function key (made.captured.map (·.1))] [.inner key] (code ++ [.STRUCT_NEW inner]) slots
-  | closure : Compiled m size gives false labels slots [form] [.inner key] code after → m.closures.lookup key = some made → far + slot ∈ made.slots → m.closing = some place → (start, far) ∈ m.bases →
-      Compiled m size gives last labels slots [form] [.function made.kind] (table_place start slot ++ (code ++ [.STRUCT_NEW place])) after
+  | closure : Compiled m size gives false labels slots [form] [.inner key] code after → m.closures.lookup key = some made → (far + slot, kind) ∈ made.slots → m.closing = some place → (start, far) ∈ m.bases →
+      Compiled m size gives last labels slots [form] [.function kind] (table_place start slot ++ (code ++ [.STRUCT_NEW place])) after
   /-- a call of a function's value, which waits in a local while the arguments are computed; none of these leaves a loop around the call -/
   | apply : Compiled m size gives false labels slots [function] [.function word] code between → m.kinds.lookup word = some kind → m.closing = some struct →
       between.unused place → place.toNat < size → between.lookup (.asked depth) = none →
@@ -372,7 +372,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | there : Compiled m size gives false labels slots [form] [type] code after → type ≠ .nothing → type.sure = true → Compiled m size gives last labels slots [.prim "optional_value" [form]] [type] code after
   /-- an int's lower half, as the memory and the host take it -/
   | narrowed : Compiled m size gives false labels slots [form] [.int] code after → Compiled m size gives last labels slots [form] [.narrow] (code ++ [narrow]) after
-  | crossed : Compiled m size gives false labels slots forms (List.replicate forms.length .narrow) code after → m.crossing operation forms.length = some (type, more) →
+  | crossed : Compiled m size gives false labels slots forms (List.replicate forms.length .narrow) code after → (type, more) ∈ m.crossing operation forms.length →
       Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
   /-- of a value held as any of several types, whether it is an int, and that int -/
   | whether_int : Compiled m size gives false labels slots [form] [type] code after → type = .optional .int ∨ type = .any → m.boxes.lookup .int = some box →

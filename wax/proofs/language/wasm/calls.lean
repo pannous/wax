@@ -110,14 +110,15 @@ structure Signature where
   gives : Ty
 deriving DecidableEq, Repr
 /-- How a module holds a function used as a value: a struct of its place in the table, or one of its places, where it has any, and, where it keeps some of the variables
-    around it, a struct of them; `kind` names what it takes and gives. `owns` are the function itself and its copies, each given the second struct first. -/
+    around it, a struct of them; each place in the table says for which kind of function it is: what one there takes and gives. `owns` are the function itself and its copies, each given the second struct first. -/
 structure Closure where
-  kind : String
-  slots : List Nat
+  slots : List (Nat × String)
   captured : List (String × Ty)
   kept : Option typeidx
   owns : List Signature
 deriving DecidableEq, Repr
+/-- The kind a function is as a constant of the module. -/
+def Closure.kind (made : Closure) : String := (made.slots.head?.map (·.2)).getD ""
 
 /-- The types whose structs nobody writes: those of the cases, of the functions as values, of what these keep and of the boxes. -/
 def frozenOf (cases : List (String × Shape)) (closing : Option typeidx) (closures : List (String × Closure)) (boxes : List (Ty × typeidx)) : List typeidx :=

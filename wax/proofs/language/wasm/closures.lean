@@ -11,8 +11,8 @@ variable {functions : Array funcinst} {heap : Heap functions}
 
 /-- A function's value, taken apart. -/
 theorem Stands.of_function (h : Stands heap s (.function word) value [v]) : ∃ key made slot held address type beside, value = .function key held ∧ v = .ref (.REF_STRUCT_ADDR address) ∧ heap.closures.lookup key = some made ∧
-    made.kind = word ∧ slot ∈ made.slots ∧ s.STRUCTS[address]? = some ⟨type, #[.val (number (.I32 (heap.base + UInt32.ofNat slot))), .val beside]⟩ ∧ Stands heap s (.inner key) (.function key held) [beside] := by
-  cases h with | closure known slot _ _ there beside => exact ⟨_, _, _, _, _, _, _, rfl, rfl, known, rfl, slot, there, beside⟩
+    (slot, word) ∈ made.slots ∧ s.STRUCTS[address]? = some ⟨type, #[.val (number (.I32 (heap.base + UInt32.ofNat slot))), .val beside]⟩ ∧ Stands heap s (.inner key) (.function key held) [beside] := by
+  cases h with | closure known slot _ _ there beside => exact ⟨_, _, _, _, _, _, _, rfl, rfl, known, slot, there, beside⟩
 theorem Stands.is_inner (h : Stands heap s (.inner key) value vs) : ∃ held v, value = .function key held ∧ vs = [v] := by cases h <;> exact ⟨_, _, rfl, rfl⟩
 /-- The struct of what a function keeps, taken apart. -/
 theorem Stands.of_inner {made : Closure} (h : Stands heap s (.inner key) value [v]) (known : heap.closures.lookup key = some made) (kept : made.kept = some place) :

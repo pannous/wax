@@ -97,10 +97,9 @@ theorem raises_at {place : funcidx} : place ∈ module.program.places.raise ∨ 
   · exact (List.mem_singleton.mp ((by rfl : module.runtime.places.raise = [raiser]) ▸ is))
 theorem outward_at (served : Served one other) {places : Places} (is : places.outward = [("fd_write", 0), ("proc_exit", 1)]) : Layout.Outward (left one other).1.FUNCS (left one other).2 places := by
   intro name x known
-  have there := lookup_mem known
-  rw [is] at there
-  simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at there
-  rcases there with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  rw [is] at known
+  simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at known
+  rcases known with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · exact ⟨0, one, by computed, served.first, host_left rfl, served.writes⟩
   · exact ⟨1, other, by computed, served.second, host_left rfl, served.exits⟩
 /-- The function that joins two texts, and the one it copies their bytes with. -/

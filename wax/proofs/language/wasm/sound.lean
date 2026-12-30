@@ -47,7 +47,7 @@ structure Carries (program : Program) (functions : Array funcinst) (m : modulein
     ∃ type after, own.gives.or_never type ∧
       Compiled signatures (takes.length + declared.length) own.gives true [] (kept_slots made.captured places ++ entered 1 body.parameters taken) [body.body] [type] code after
   /-- the function that stands in the table for one used as a value hands its parameters on to that function itself, with the struct of what it keeps where it keeps some -/
-  applied : ∀ key made slot, signatures.closures.lookup key = some made → slot ∈ made.slots → ∃ kind x address callee place takes gives, signatures.kinds.lookup made.kind = some kind ∧ signatures.table[slot]? = some x ∧
+  applied : ∀ key made slot word, signatures.closures.lookup key = some made → (slot, word) ∈ made.slots → ∃ kind x address callee place takes gives, signatures.kinds.lookup word = some kind ∧ signatures.table[slot]? = some x ∧
     m.FUNCS[x.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.MODULE = m ∧ m.TYPES[kind.place.toNat]? = some callee.TYPE ∧ Deftype_ok {} callee.TYPE ∧
     expanddt callee.TYPE = some (.FUNC takes gives) ∧ takes.length = kind.takes.length + 1 ∧ gives.length = kind.gives.size ∧ (∀ type ∈ kind.takes, type ≠ .nothing) ∧ kind.takes.length + 1 < 2 ^ 32 ∧
     match made.kept with
@@ -731,7 +731,7 @@ def CallsMeet (program : Program) (heap : Heap functions) (m : moduleinst) (sign
     ∃ body locals, program.function called.key = some body ∧ called.starts body.parameters values locals ∧ Returned program heap signature.gives { state with locals := locals } body.body s own under rest d final outcome
 /-- And so does one with a call of what the table holds for a function's value, which is given what the value keeps before the arguments. -/
 def AppliesMeet (program : Program) (heap : Heap functions) (m : moduleinst) (signatures : Module) (d : Nat) : Prop :=
-  ∀ {key made slot kind x address s own under held beside values vs type rest final outcome} {state : State}, signatures.closures.lookup key = some made → slot ∈ made.slots → signatures.kinds.lookup made.kind = some kind → signatures.table[slot]? = some x →
+  ∀ {key made slot word kind x address s own under held beside values vs type rest final outcome} {state : State}, signatures.closures.lookup key = some made → (slot, word) ∈ made.slots → signatures.kinds.lookup word = some kind → signatures.table[slot]? = some x →
     m.FUNCS[x.toNat]? = some address → heap.ready s → Held heap state.objects state.globals state.world s → Stands heap s (.inner key) (.function key held) [beside] → StandAll heap s kind.takes values vs →
     Within d (s, own) (under ++ pushed (vs ++ [beside]) ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome →
     ∃ body, program.function key = some body ∧ body.parameters.length = values.length ∧ Returned program heap kind.gives { state with locals := held ++ body.parameters.zip values } body.body s own under rest d final outcome
@@ -1786,7 +1786,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
       (List.map_fst_zip (by simp [count])) size fun i name type entry v a b c => ?_).all, quiet.later, good.quiet quiet, h⟩
     obtain ⟨_, _, _, is, rfl⟩ := List.getElem?_zip_eq_some.mp b |> fun ⟨x, y⟩ => (⟨entry.1, entry.2, x, y, rfl⟩ : ∃ a b, _ ∧ values[i]? = some b ∧ entry = (a, b))
     exact (stand i name type _ v a is c).later quiet.later
-  | @closure _ _ _ _ _ _ made far slot place start _ _ known placed closing base ih =>
+  | @closure _ _ _ _ _ _ made far slot _ place start _ _ known placed closing base ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [carries.serves.closures] at known; rw [carries.serves.closing] at closing
     rw [List.append_assoc, List.append_assoc] at h
@@ -1803,19 +1803,19 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases stand1 with | cons value none =>
     cases none
     obtain ⟨v, rfl⟩ := value.single nofun
-    obtain ⟨key, made, slot, held, address, type, beside, rfl, rfl, is_made, rfl, placed, there, keeps⟩ := value.of_function
+    obtain ⟨key, made, slot, held, address, type, beside, rfl, rfl, is_made, placed, there, keeps⟩ := value.of_function
     have h := straight_ends (code := [.LOCAL_SET place, .LOCAL_GET place]) (stack' := .ref (.REF_STRUCT_ADDR address) :: stack) (locals' := locals1.set! place.toNat (some (.ref (.REF_STRUCT_ADDR address))))
       (by rw [straight_set (by rw [good1.size_is]; exact inside), straight_get (at_same (by rw [good1.size_is]; exact inside))]; rfl) (by simpa using h)
     have h := get_ends (v := beside) there (by simp) h
     rcases one low later1.1 (good1.asking (depth := depth) unused inside value) h with ⟨state2, s2, locals2, values, vs, give2, stand2, later2, good2, h⟩ | leaves
-    · obtain ⟨_, _, waits, at_place, stands⟩ := good2.holds (.asked depth) place (.function made.kind) (compiled.grows (by simp))
+    · obtain ⟨_, _, waits, at_place, stands⟩ := good2.holds (.asked depth) place (.function word) (compiled.grows (by simp))
       simp only [Pins.known, Pins.asking, ite_true, Option.some.injEq] at waits; subst waits
-      obtain ⟨_, made', slot, _, address2, _, _, same, rfl, is_made', _, placed, there2, _⟩ := stands.of_function
+      obtain ⟨_, made', slot, _, address2, _, _, same, rfl, is_made', placed, there2, _⟩ := stands.of_function
       cases same
       cases is_made.symm.trans is_made'
       have h := straight_ends (code := [.LOCAL_GET place]) (stack' := .ref (.REF_STRUCT_ADDR address2) :: (vs ++ beside :: stack)) (locals' := locals2) (by rw [straight_get at_place]; rfl) (by simpa using h)
       have h := get_ends there2 (at_ := 0) (v := number (.I32 (heap.base + UInt32.ofNat slot))) (by simp) h
-      obtain ⟨_, x, address3, callee, _, _, _, is_kind, in_table, at_address, found, _, in_module, valid, _⟩ := carries.applied _ _ _ (carries.serves.closures ▸ is_made) placed
+      obtain ⟨_, x, address3, callee, _, _, _, is_kind, in_table, at_address, found, _, in_module, valid, _⟩ := carries.applied _ _ _ _ (carries.serves.closures ▸ is_made) placed
       cases known.symm.trans is_kind
       have h := indirect_ends carries.serves in_table at_address found in_module valid later2.1 h
       rw [show vs ++ beside :: stack = (vs ++ [beside]) ++ stack by simp, pushed_append] at h
@@ -2457,8 +2457,8 @@ theorem calls_meet (carries : Carries program functions m heap signatures) : ∀
           rwa [At, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)] at this) name place type (by simpa using is)
         exact ⟨value, v, by simp [Pins.known, List.lookup_append, absent first name rfl, read], at_, stands⟩
     exact ⟨body, _, defined, ⟨rfl, by omega, rfl⟩, body_meets (d := d) carries (by omega) (calls less) (applies less) gives_size fits_type compiled ready start ends (Nat.le_of_lt less) fallen valued called⟩
-  · intro key made slot kind x address s own under held beside values vs type rest final outcome state known placed is_kind in_table at_address ready objects keeps stand h
-    obtain ⟨kind', x', address', callee, place, takes, gives', is_kind', in_table', at_address', found, home, _, _, type_known, count, gives_size, some_values, few, shape⟩ := carries.applied _ _ _ known placed
+  · intro key made slot word kind x address s own under held beside values vs type rest final outcome state known placed is_kind in_table at_address ready objects keeps stand h
+    obtain ⟨kind', x', address', callee, place, takes, gives', is_kind', in_table', at_address', found, home, _, _, type_known, count, gives_size, some_values, few, shape⟩ := carries.applied _ _ _ _ known placed
     cases is_kind.symm.trans is_kind'
     cases in_table.symm.trans in_table'
     cases at_address.symm.trans at_address'
