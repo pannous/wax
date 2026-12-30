@@ -60,7 +60,7 @@ class Child { words: list<text>, pid: int, status: int, out: text, err: text, gi
 # `run(["ls", "-l"])`: the program started, waited for, its Ran
 run(words: list<text>, folder: text = ".", seconds: int? = ø, merged: bool = no, input: text? = ø): Ran := waited(start(words, folder: folder, merged: merged, input: input), seconds: seconds)
 # `run("ls | wc -l")`: a command line handed to sh, its Ran
-run(command: text): Ran := run(["sh", "-c", command])
+run(command: text): Ran := waited(start(["sh", "-c", command]))
 # the started program waited for, its Ran; seconds: the cap after which it and the programs it started are stopped and
 # waited raises
 waited(child: Child, seconds: int? = ø): Ran := {

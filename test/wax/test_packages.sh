@@ -100,4 +100,17 @@ stands for a repository"
 check "what is refused leaves nothing behind" "$(ls -A packages | tr '\n' ' ')" "colors shades "
 echo 'evil: "ext::sh -c ls x/y"' >packages.wax
 check "a repository of another protocol is refused" "$(said 'is no repository' wax fetch evil)" "is no repository"
+# pins as packages.wax writes them, each with the fetch's answer
+pinned() { printf '%s\n' "$1" >packages.wax; said 'colors is in|is no version|is no repository|is no line' wax fetch colors | head -1; }
+check "a pin is a version, a repository, an address or fields, and nothing else" "$(
+	pinned '# ours
+colors: "1.2.0"  # the version there'
+	pinned 'colors: 1.10'
+	pinned 'colors: other'
+	pinned 'colors: {repository: ../elsewhere, version: 1.0.0}'
+	pinned 'colors')" "colors is in
+is no version
+is no version
+is no repository
+is no line"
 exit $((failures > 0))
