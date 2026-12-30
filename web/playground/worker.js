@@ -39,6 +39,8 @@ const post = (message, transfer) => warming || self.postMessage(message, transfe
 // compile is kept (driver.js compiledOnce), so its answer waits for one compile, not for the warm-up's and its own
 const WARM_UP_PROGRAM = { code: '"wax"' };
 let firstProgram = WARM_UP_PROGRAM;
+let named; // called once the page named its first program
+const firstNamed = new Promise(given => named = given);
 let compilerWarm = false; // it compiled once
 // the first markup program compiles the markup renderer (lib/markup.warp's to_html) once: ~0.5 s in Chrome, seconds in
 // Safari. The page asks for it while idle after its first run, so a guide's first ▶ is quick too
@@ -143,6 +145,7 @@ async function warmUp() {
 
 // a program that comes compiled runs while the compiler still loads; it warms up after, for the next one typed or edited
 async function compileFirstProgram() {
+	await Promise.race([firstNamed, compilerLoading]); // (the page's kept files may come before its program's name)
 	const { code, file = TYPED_FILE } = firstProgram;
 	if (await takeFirstCompile(code, file) || await takeExampleCompile(code, file)) return void compilerLoading.then(() => inTurn(warmedUp), () => compiler = undefined);
 	await compilerLoading;
@@ -268,7 +271,7 @@ self.onmessage = async ({ data }) => {
 	if (data.environment) return Object.assign(self, { pageEnvironment: data.environment, pageSecrets: data.secrets }); // host-files.js os.env, withPageSecret
 	if (data.stored) return Object.assign(storedValues, data.stored) && Object.assign(sessionValues, data.session); // host-files.js STD_ADAPTERS.store
 	if (data.kept) return kept(data.kept);
-	if (data.firstProgram) return firstProgram = data.firstProgram;
+	if (data.firstProgram) return named(firstProgram = data.firstProgram);
 	if (data.pageCompiled) return pageCompiled(data.pageCompiled);
 	await waitedFor("waiting for the compiler", ready);
 	return inTurn(() => handleMessage(data));

@@ -1281,12 +1281,13 @@ def made_before_wrong(page_url):
 		open_page(address)
 		wait_for_isolation()
 		return stages_until_running()
-	stages = {f"samples/{MADE_BEFORE_SAMPLE}": opened(f"{page_url}#{MADE_BEFORE_SAMPLE}")}
+	address = f"{page_url}#{MADE_BEFORE_SAMPLE}"  # (kept over the reload, as it names the program's file)
+	stages = {f"samples/{MADE_BEFORE_SAMPLE}": opened(address)}
 	stop_running()
 	typed = json.dumps(MADE_BEFORE_CODE)
 	browser("eval", f"playground.runCode({typed}); new Promise(done => setTimeout(() => done(true), {MADE_BEFORE_KEPT_MS}))")
 	browser("eval", f"sessionStorage.setItem('warp code over a reload', {typed})")
-	stages["one's own animation opened again"] = opened(page_url)
+	stages["one's own animation opened again"] = opened(address)
 	stop_running()
 	return [f"{name}: {before}" for name, before in stages.items() if "warming up the compiler" in before or "it never ran" in before]
 
