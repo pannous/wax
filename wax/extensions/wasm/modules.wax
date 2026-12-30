@@ -86,7 +86,7 @@ ready_sources(file: text) as list<text>? := {
 	sources_known[file].modules
 }
 sources_read_beside(file: text) as ReadySources := {
-	section = if file.ends_with(SOURCE_ENDING) and exists(module_beside(file)) then custom_text(read(module_beside(file)), SOURCES_SECTION) else ""
+	section = if source_there(file) and exists(module_beside(file)) then custom_text(read(module_beside(file)), SOURCES_SECTION) else ""
 	if section == "" { return ReadySources(ø) }
 	kept = items_of(unpack(section, unmarking(program.folder)))
 	if BUILD.mark == "" or text(kept#1) != BUILD.mark { other_build_said(file); return ReadySources(ø) }
@@ -99,12 +99,17 @@ other_build_said(file: text) := if not BUILD.other_said {
 	BUILD.other_said = yes
 	eprint "${module_beside(file)} was made by another wax: it and all such modules are read from their sources"
 }
+source_there(file: text) as bool := file.ends_with(SOURCE_ENDING) and exists(file)
+# the section of the module made ready from a file; each module it uses is ready before it, or the two would each hold that module's code and values
 sources_section(language: Language, file: text) as list<int> := {
 	used = [file] + sources_used(language, file, [file])
 	known = used.map(source => sources_known.get(source)).compact
 	included = used.filter(source => language.operated.has(source) and language.operated[source].includer != ø) + known.flat_map(sources => sources.included)
-	modules = used.filter(source => not source in included) + known.flat_map(sources => sources.modules ?? [])
-	hashed = (sources: list<text>) => data_list(sources.unique.filter(source => source.ends_with(SOURCE_ENDING) and exists(source)).map(source => data_entry(source, Text(source_hash(source)))))
+	own = used.filter(source => not source in included and source_there(source))
+	unready = own.find(source => source != file and ready_sources(source) == ø)
+	if unready != ø { raise "${file} is not made ready before ${unready!}, which it uses" }
+	modules = own + known.flat_map(sources => sources.modules ?? [])
+	hashed = (sources: list<text>) => data_list(sources.unique.filter(source_there).map(source => data_entry(source, Text(source_hash(source)))))
 	custom_section(SOURCES_SECTION, pack(data_list([Text(BUILD.mark), hashed(modules), hashed(included)]), written => marked(program.folder, written)).bytes)
 }
 /* a wax section's files brought in, the module's own under the path given, its exports linked from the module; a ready
