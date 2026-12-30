@@ -215,7 +215,7 @@ wax_library_modules() { find "$WAX_LIBRARY" -name '*.wax' -not -path '*/examples
 wax_library_ready() {
 	local folder module WAX_MADE_READY=" "
 	folder=$(cd "$(dirname "$1")" && pwd -P)
-	for module in $(cd "$folder" && wax_library_modules); do module_made_ready "$folder/${1##*/}" "$folder/$module" " "; done
+	for module in $(cd "$folder" && wax_library_modules); do module_made_ready "$folder/${1##*/}" "$folder/$module" " " || true; done
 	echo "wax-beside: $(wc -w <<<"$WAX_MADE_READY" | tr -d ' ') library modules made ready"
 }
 # module_made_ready <compiler> <module> <the modules waiting for it>: one module made ready once, after each the compiler says it uses
@@ -226,7 +226,7 @@ module_made_ready() {
 	until said=$(wax "$1" --ready "$2" "$ready" 2>&1); do
 		used=$(sed -n 's/.* is not made ready before \(.*\), which it uses.*/\1/p' <<<"$said" | head -1)
 		if [ -z "$used" ] || [[ $3$2\  == *" $used "* ]] || ! module_made_ready "$1" "$used" "$3$2 "; then
-			echo "wax-beside: $2 is not made ready: $(head -1 <<<"$said")" >&2
+			echo "wax-beside: $2 is not made ready: $(grep -v '^hint: ' <<<"$said" | head -1)" >&2
 			return 1
 		fi
 	done
