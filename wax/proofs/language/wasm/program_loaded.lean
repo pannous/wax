@@ -81,14 +81,10 @@ theorem program_installed : Installed (left one other).1.FUNCS (left one other).
 theorem runtime_installed : Installed (left one other).1.FUNCS (left one other).2 module.runtime.entries := entries_installed (installs one other) (by computed) (by computed)
 rests_on program_installed
 
-/-- The function that raises a text. -/
-noncomputable def raiser : funcidx := module.program.places.raise.headD 0
-theorem raising : Layout.Raising (left one other).1.FUNCS (left one other).2 (left one other).1 raiser :=
-  raising_from (installs one other) (place := (own_function emitted.whole 2 raiser).typeidx_) (q := thrown_type emitted.whole) (thrown := 0) (gives := 0) (of_decide_eq_true (by computed)) (by computed) (by computed) (tag_left types_written rfl rfl (by computed) (of_decide_eq_true (by computed))) (by computed)
-theorem raises_at {place : funcidx} : place ∈ module.program.places.raise ∨ place ∈ module.runtime.places.raise → place = raiser := by
-  rintro (is | is)
-  · exact (List.mem_singleton.mp ((by rfl : module.program.places.raise = [raiser]) ▸ is))
-  · exact (List.mem_singleton.mp ((by rfl : module.runtime.places.raise = [raiser]) ▸ is))
+theorem program_tag : (tag_z ((left one other).1, ⟨#[], (left one other).2⟩) 0).bind (as_deftype ·.TYPE) = (left one other).2.TYPES[(thrown_type emitted.whole).toNat]? :=
+  tag_left types_written rfl rfl (by computed) (of_decide_eq_true (by computed))
+theorem program_raiser : ∀ place ∈ module.program.places.raise, Raiser emitted.whole 2 place := each_of_one (none_ := 0) (by rfl) ⟨⟨by computed, by computed, by computed, by rfl⟩, by computed⟩
+theorem runtime_raiser : ∀ place ∈ module.runtime.places.raise, Raiser emitted.whole 2 place := each_of_one (none_ := 0) (by rfl) ⟨⟨by computed, by computed, by computed, by rfl⟩, by computed⟩
 theorem outward_at (served : Served one other) {places : Places} (is : places.outward = [("fd_write", 0), ("proc_exit", 1)]) : Layout.Outward (left one other).1.FUNCS (left one other).2 places := by
   intro name x known
   rw [is] at known
@@ -97,10 +93,9 @@ theorem outward_at (served : Served one other) {places : Places} (is : places.ou
   · exact ⟨0, one, by computed, served.first, host_left rfl, served.writes⟩
   · exact ⟨1, other, by computed, served.second, host_left rfl, served.exits⟩
 /-- Each half joins texts by one function, and the program spells an int by one. -/
-theorem program_joiner : Joiner emitted.whole 2 module.program.places (joiner module.program.places) := ⟨⟨by computed, by computed, by computed, by rfl⟩, ⟨by computed, by computed, by computed, by rfl⟩⟩
-theorem runtime_joiner : Joiner emitted.whole 2 module.runtime.places (joiner module.runtime.places) := ⟨⟨by computed, by computed, by computed, by rfl⟩, ⟨by computed, by computed, by computed, by rfl⟩⟩
-noncomputable def teller : funcidx := module.program.places.tells.headD 0
-theorem program_speller : Speller emitted.whole 2 module.program.places teller where
+theorem program_joiner : ∀ place ∈ module.program.places.join, Joiner emitted.whole 2 module.program.places place := each_of_one (none_ := 0) (by rfl) ⟨⟨by computed, by computed, by computed, by rfl⟩, ⟨by computed, by computed, by computed, by rfl⟩⟩
+theorem runtime_joiner : ∀ place ∈ module.runtime.places.join, Joiner emitted.whole 2 module.runtime.places place := each_of_one (none_ := 0) (by rfl) ⟨⟨by computed, by computed, by computed, by rfl⟩, ⟨by computed, by computed, by computed, by rfl⟩⟩
+theorem program_speller : ∀ place ∈ module.program.places.tells, Speller emitted.whole 2 module.program.places place := each_of_one (none_ := 0) (by rfl) {
   spelled := by rfl
   joined := by computed
   minus := lookup_mem (by rfl)
@@ -111,33 +106,30 @@ theorem program_speller : Speller emitted.whole 2 module.program.places teller w
   quotient := ⟨by computed, by computed, by computed, by rfl⟩
   opposes := ⟨by computed, by computed, by computed, by rfl⟩
   writes := ⟨by computed, by computed, by computed, by rfl⟩
-  tells := ⟨by computed, by computed, by computed, by rfl⟩
+  tells := ⟨by computed, by computed, by computed, by rfl⟩ }
 /-- What each half has, whichever way its words are read. -/
 theorem program_told (served : Served one other) : HalfTold (left one other).1 (left one other).2 emitted.whole 2 module.program.places where
   shapes := program_shapes
   outward := outward_at one other served rfl
-  raising _ is := raises_at (.inl is) ▸ raising one other
+  raising _ is := (program_raiser _ is).raising (installs one other) (program_tag one other)
   catching := catching_from (installs one other) (by computed)
-  refusing := program_refusing.1
+  refusing := Layout.refusing_from (by decide +kernel)
   spelled := by rfl
-  joining _ is := (List.mem_singleton.mp ((by rfl : module.program.places.join = [joiner module.program.places]) ▸ is)) ▸ program_joiner
-  telling _ is := (List.mem_singleton.mp ((by rfl : module.program.places.tells = [teller]) ▸ is)) ▸ program_speller
+  joining := program_joiner
+  telling := program_speller
 theorem runtime_told (served : Served one other) : HalfTold (left one other).1 (left one other).2 emitted.whole 2 module.runtime.places where
   shapes := runtime_shapes
   outward := outward_at one other served rfl
-  raising _ is := raises_at (.inr is) ▸ raising one other
+  raising _ is := (runtime_raiser _ is).raising (installs one other) (program_tag one other)
   catching := catching_from (installs one other) (by computed)
-  refusing := program_refusing.2
+  refusing := Layout.refusing_from (by decide +kernel)
   spelled := by rfl
-  joining _ is := (List.mem_singleton.mp ((by rfl : module.runtime.places.join = [joiner module.runtime.places]) ▸ is)) ▸ runtime_joiner
+  joining := runtime_joiner
   telling _ is := by cases is
 /-- The function that compares two texts. -/
-noncomputable def comparer : funcidx := module.program.places.equal.headD 0
-noncomputable def comparison : func := own_function emitted.whole 2 comparer
-theorem comparison_is : emitted.whole.funcs[comparer.toNat - 2]? = some ⟨comparison.typeidx_, comparison.locals, oneText ++ comparison.body.drop 4⟩ := by computed
-theorem compares : Layout.Compares (left one other).1.FUNCS (left one other).2 (moduleOf exported module.runtime.places module.runtime.entries) comparer :=
-  compares_from (installs one other) (of_decide_eq_true (by computed)) comparison_is (by computed) (by decide +kernel)
-rests_on compares
+theorem program_comparer : ∀ place ∈ module.program.places.equal, Comparer emitted.whole 2 place (moduleOf exported module.runtime.places module.runtime.entries) :=
+  each_of_one (none_ := 0) (by rfl) ⟨by computed, by computed, by computed, by decide +kernel⟩
+rests_on program_comparer
 theorem serving (served : Served one other) : Serving (left one other).1 (left one other).2 emitted.whole 2 module.program.places module.runtime.places module.runtime.entries where
   installs := installs one other
   begins := begins one other
@@ -146,10 +138,10 @@ theorem serving (served : Served one other) : Serving (left one other).1 (left o
   installed := runtime_installed one other
   compiled := runtime_compiles
   alone := ⟨rfl, rfl⟩
-  answered := program_answered
-  digits := program_spelled.1
-  spellable := program_spelled.2
-  compares _ is := (List.mem_singleton.mp ((by rfl : module.program.places.equal = [comparer]) ▸ is)) ▸ compares one other
+  answered := Layout.answered_from (by decide +kernel)
+  digits := Layout.digits_read_from (by decide +kernel)
+  spellable := by decide +kernel
+  compares _ is := (program_comparer _ is).comparing (installs one other)
 /-- The heap the program of the loaded module has, on a machine that keeps these ints past a word. -/
 noncomputable abbrev programHeap (kept : List Int) : Heap (left one other).1.FUNCS :=
   (begins one other).layout.heap (Layout.machine (first := (left one other).1.fresh) (functions := (left one other).1.FUNCS) kept (begins one other).apart)
