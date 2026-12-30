@@ -76,22 +76,23 @@ body_term(body: Node, x: Entering, result: Term, meets: list<Obligation> = []) a
    name stands nowhere else but where an item is added to it and where the function gives it back. A name that is an
    argument, an item, a field's value, a second name's value or read in a function value is no such list's */
 own_lists(body: Node, x: Entering) as list<text> := {
-	parts = nodes_in(body)
-	places = parts.filter(part => item_added(part, x) != ø).map(part => text(added_list(part)))
+	stands = names_standing(body)
+	parts = run_parts(body)
 	given_back = tails(body) + parts.flat_map(part => match unwrapped(part) { Return(value) => tails(value); _ => [] })
-	places.unique.filter(name => {
-		sets = parts.filter(part => set_place(part) != ø and text(declared_name(set_place(part)!)) == name)
-		stands = #parts.filter(part => part is Symbol and text(part) == name)
-		held = #places.filter(place => place == name) + #sets + #given_back.filter(value => value is Symbol and text(value) == name)
-		sets is not empty and stands == held and sets.all(set => makes_list(set, x))
-	})
+	sets = parts.filter(part => makes_list(part, x)).map(part => text(declared_name(part)))
+	added = parts.map(part => operands(part, ADDING, x)).filter(given => given is not empty).map(given => text(given#1))
+	held = sets + added + given_back.filter(value => value is Symbol).map(text)
+	added.unique.filter(name => name in sets and stands.count(name) == held.count(name))
 }
-# whether an assignment gives a new local a list literal
-makes_list(set: Node, x: Entering) as bool := match unwrapped(set) {
-	Set(place, value) => assignable(declared_name(place), x) and binder_place(x, binding_key(declared_name(place))) == 0 and is_list_literal(value)
+# every place a name stands in the code, as often as it stands there
+names_standing(n: Node) as list<text> := nodes_in(n).filter(part => part is Symbol).map(text)
+# the nodes a body runs itself, those of a function value left out
+run_parts(n: Node) as list<Node> := if unwrapped(n) is Fn then [] else [n] + direct_parts(n).flat_map(run_parts)
+# whether a statement gives a local a list literal
+makes_list(n: Node, x: Entering) as bool := match n {
+	Set(place, value) => assignable(declared_name(place), x) and binder_place(x, binding_key(declared_name(place))) == 0 and (match unwrapped(value) { List(items, Square, separator) => yes; _ => no })
 	_ => no
 }
-is_list_literal(n: Node) as bool := match unwrapped(n) { List(items, Square, separator) => yes; _ => no }
 # the values a body may end with
 tails(n: Node) as list<Node> := match unwrapped(n) {
 	Block(statements) => if statements is empty then [] else tails(statements.last)
@@ -99,24 +100,22 @@ tails(n: Node) as list<Node> := match unwrapped(n) {
 	Case(subject, arms) => arms.map(arm_result).compact.flat_map(tails)
 	_ => [unwrapped(n)]
 }
-# the item a call adds to a name's list, `x` of `out.add(x)`
-item_added(n: Node, x: Entering) as Node? := match unwrapped(n) {
-	Call(called, arguments) => if #arguments == 2 and arguments#1 is Symbol and runs_operation(called, ADDING, x) then arguments#2 else ø
-	_ => ø
-}
-added_list(n: Node) as Node := match unwrapped(n) { Call(called, arguments) => arguments#1; _ => n }
-# whether a function called is one host operation
-runs_operation(called: Node, wanted: text, x: Entering) as bool := match single_value(body_of(definition_called(called, x) ?? return no)) ?? return no {
-	Prim(operation, arguments) => text(operation) == wanted
-	_ => no
+# what a call of a function that is one host operation gives it, `out` and `x` of `out.add(x)`; none for any other node
+operands(n: Node, operation: text, x: Entering) as list<Node> := match unwrapped(n) {
+	Call(called, arguments) => match single_value(body_of(definition_called(called, x) ?? return []) ?? return []) ?? return [] {
+		Prim(run, taken) => if text(run) == operation then arguments else []
+		_ => []
+	}
+	_ => []
 }
 # a body with each item added to its own lists written as the name given its list with the item, all else as typing wrote it
 additions_given(n: Node, own: list<text>, x: Entering) as Node := {
-	adding = (part: Node) => item_added(part, x) != ø and text(added_list(part)) in own
+	added = (part: Node) => operands(part, ADDING, x)
+	adding = (part: Node) => { given = added(part); given is not empty and text(given#1) in own }
 	if not anywhere(n, adding) { return n }
 	if not adding(n) { return rebuilt(n, part => additions_given(part, own, x)) }
-	list = added_list(n)
-	without_attribute(refitted(Set(list, with_type_of(Call(ADDED_ITEM, [list, item_added(n, x)!]), value_type(list))), n), TERM)
+	list = added(n)#1
+	without_attribute(refitted(Set(list, with_type_of(Call(ADDED_ITEM, added(n)), value_type(list))), n), TERM)
 }
 # an own list with an item added, its recursor putting the item where the list ends
 added_term(value: Node, x: Entering) as Term? := match value {
@@ -329,13 +328,16 @@ looped(loop: Node, rest: list, x: Entering, flow: Flow, ending: TermUnder?) as T
    that reads a round's place for more than its item, or gives the list's name another value */
 class ItemWalk { list: Node; item: Node; body: Node }
 items_walked(loop: Node, x: Entering) as ItemWalk? := match unwrapped(loop) {
-	For(place, count, body) => match unwrapped(body) {
+	For(place, rounds, body) => match unwrapped(body) {
 		Block(statements) => match unwrapped(statements#1) {
-			Set(item, read) => {
-				list = item_read(read, place, x) ?? return ø
-				stands = nodes_in(body).filter(part => part is Symbol)
-				if not item is Symbol or #stands.filter(part => text(part) == text(place)) != 1 or #stands.filter(part => text(part) == text(list)) != 1 or not counts_list(count, list, x) { return ø }
-				ItemWalk(list, item, Block(statements.drop(1)))
+			Set(item, value) => {
+				read = operands(value, READING, x)
+				counted = operands(rounds, text(Primitive.ListCount), x)
+				if read is empty or counted is empty or not item is Symbol { return ø }
+				stands = names_standing(body)
+				names = [text(read#1), text(read#2)]
+				if names != [text(counted#1), text(place)] or names.any(name => stands.count(name) != 1) { return ø }
+				ItemWalk(read#1, item, Block(statements.drop(1)))
 			}
 			_ => ø
 		}
@@ -343,13 +345,6 @@ items_walked(loop: Node, x: Entering) as ItemWalk? := match unwrapped(loop) {
 	}
 	_ => ø
 }
-# the named list whose item at a loop's place a value reads, `held` of `held#at`
-item_read(read: Node, place: Node, x: Entering) as Node? := match unwrapped(read) {
-	Call(called, arguments) => if #arguments == 2 and arguments#1 is Symbol and text(arguments#2) == text(place) and runs_operation(called, READING, x) then arguments#1 else ø
-	_ => ø
-}
-# whether a loop's count is that of this list, `#held`
-counts_list(count: Node, list: Node, x: Entering) as bool := match unwrapped(count) { Call(called, arguments) => #arguments == 1 and runs_operation(called, text(Primitive.ListCount), x) and text(arguments#1) == text(list); _ => no }
 /* the walk of a list's items, a function of the names the body gives: with no item left it ends as the block goes on,
    and a round, given its item, ends by calling the walk of the items after it; a break ends as the loop does */
 items_keeping(walk: ItemWalk, x: Entering, flow: Flow, ending: TermUnder?, given: Given, kept: list<Invariant>) as Term? := {
