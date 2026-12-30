@@ -1,6 +1,7 @@
 /- A term of wax read as an expression of MetaLean. A free variable is read as whatever is given for it, so hypotheses need no order; a literal
    that is no count, which has no type, is read as `Prop`. -/
 import rules_taken
+import whole
 import Metalean.SetSemantics.Consistency
 import Metalean.Injectivity.Inversion
 namespace Language.Kernel
@@ -204,10 +205,6 @@ theorem Term.applied_means {args : List Term} {free : Int → Expr ζ ℓ n} : �
   | nil => intro f; rfl
   | cons one rest ih => intro f; exact ih
 theorem Term.call_means {id : Int} {levels : List Level} {args : List Term} {free : Int → Expr ζ ℓ n} : ((Term.constant id levels).applied args).means M given_ free = M.call id (levels.map (·.meant given_)) (args.map (·.means M given_ free)) := Term.applied_means
-theorem Term.applied_whole {args : List Term} : ∀ {f : Term}, (f.applied args).loose = 0 ↔ f.loose = 0 ∧ ∀ one ∈ args, one.loose = 0 := by
-  induction args with
-  | nil => intro f; simp [Term.applied]
-  | cons one rest ih => intro f; rw [show f.applied (one :: rest) = (Term.apply f one).applied rest from rfl, ih]; simp [Term.loose, and_assoc]
 theorem Term.applied_frees {args : List Term} {id : Int} : ∀ {f : Term}, id ∈ (f.applied args).frees ↔ id ∈ f.frees ∨ ∃ one ∈ args, id ∈ one.frees := by
   induction args with
   | nil => intro f; simp [Term.applied]
@@ -216,12 +213,6 @@ theorem Term.given_under {names : List String} {levels : List Level} {t : Term} 
   induction t with
   | pi _ _ _ jh => intro count; cases count <;> simp [Term.given, Term.under, jh]
   | _ => intro count; cases count <;> rfl
-theorem Term.under_loose {t : Term} : ∀ {count depth : Nat}, t.loose ≤ depth → (t.under count).loose ≤ depth + count := by
-  induction t with
-  | pi _ _ _ jh => intro count depth low; cases count with
-    | zero => exact low
-    | succ count => simp only [Term.loose] at low; have := jh (count := count) (depth := depth + 1) (by omega); simp only [Term.under]; omega
-  | _ => intro count depth low; cases count <;> exact Nat.le_add_right_of_le low
 theorem Term.under_frees {t : Term} {id : Int} : ∀ {count : Nat}, id ∈ (t.under count).frees → id ∈ t.frees := by
   induction t with
   | pi _ _ _ jh => intro count is; cases count with
@@ -237,19 +228,6 @@ theorem Term.under_parameters {t : Term} {name : String} : ∀ {count : Nat}, na
 
 /-! ### Variables and binders of the terms the rules make -/
 
-theorem Term.placed_loose {values : List Term} (whole : ∀ v ∈ values, v.loose = 0) {t : Term} : ∀ {depth : Nat}, t.loose ≤ depth + values.length → (t.placed values depth).loose ≤ depth := by
-  induction t with
-  | bound index =>
-    intro depth low; simp only [Term.loose] at low; simp only [Term.placed]
-    split
-    · simp only [Term.loose]; omega
-    · have low : values.length - 1 - (index - depth) < values.length := by omega
-      rw [ite_eq_left (by omega), List.getElem?_eq_getElem low]; have := whole _ (List.getElem_mem low); simp only [Option.getD_some]; omega
-  | lambda _ _ ih jh | pi _ _ ih jh => intro depth low; simp only [Term.loose, Term.placed] at low ⊢; have := ih (depth := depth) (by omega); have := jh (depth := depth + 1) (by omega); omega
-  | letIn _ _ _ ih jh kh => intro depth low; simp only [Term.loose, Term.placed] at low ⊢; have := ih (depth := depth) (by omega); have := jh (depth := depth) (by omega); have := kh (depth := depth + 1) (by omega); omega
-  | apply _ _ ih jh => intro depth low; simp only [Term.loose, Term.placed] at low ⊢; have := ih (depth := depth) (by omega); have := jh (depth := depth) (by omega); omega
-  | projection _ _ _ ih => intro depth low; exact ih low
-  | _ => intros; simp [Term.placed, Term.loose]
 /-- Nothing is put in a term no binder is open in. -/
 theorem Term.placed_same {v t : Term} : ∀ {depth : Nat}, t.loose ≤ depth → t.placed [v] depth = t := by
   induction t with
@@ -258,30 +236,6 @@ theorem Term.placed_same {v t : Term} : ∀ {depth : Nat}, t.loose ≤ depth →
   | letIn _ _ _ ih jh kh => intro depth low; simp only [Term.loose] at low; simp only [Term.placed]; rw [ih (by omega), jh (by omega), kh (by omega)]
   | projection _ _ _ ih => intro depth low; simp only [Term.placed]; rw [ih low]
   | _ => intros; rfl
-theorem Term.loose_placed {v t : Term} : ∀ {depth : Nat}, (t.placed [v] depth).loose ≤ depth → t.loose ≤ depth + 1 := by
-  induction t with
-  | bound index =>
-    intro depth low; simp only [Term.placed, List.length_singleton] at low
-    split at low
-    · simp only [Term.loose] at low ⊢; omega
-    · split at low
-      · simp only [Term.loose]; omega
-      · simp only [Term.loose] at low ⊢; omega
-  | lambda _ _ ih jh | pi _ _ ih jh => intro depth low; simp only [Term.loose, Term.placed] at low ⊢; have := ih (depth := depth) (by omega); have := jh (depth := depth + 1) (by omega); omega
-  | letIn _ _ _ ih jh kh => intro depth low; simp only [Term.loose, Term.placed] at low ⊢; have := ih (depth := depth) (by omega); have := jh (depth := depth) (by omega); have := kh (depth := depth + 1) (by omega); omega
-  | apply _ _ ih jh => intro depth low; simp only [Term.loose, Term.placed] at low ⊢; have := ih (depth := depth) (by omega); have := jh (depth := depth) (by omega); omega
-  | projection _ _ _ ih => intro depth low; exact ih low
-  | _ => intros; simp [Term.loose]
-theorem Term.enclosed_loose {key : Int} {t : Term} : ∀ {depth : Nat}, t.loose ≤ depth → (t.enclosed key false depth).loose ≤ depth + 1 := by
-  induction t with
-  | free id => intro depth _; simp only [Term.enclosed]; split <;> simp [Term.loose]
-  | bound index => intro depth low; simp only [Term.enclosed, Term.loose] at low ⊢; omega
-  | lambda _ _ ih jh | pi _ _ ih jh => intro depth low; simp only [Term.loose, Term.enclosed] at low ⊢; have := ih (depth := depth) (by omega); have := jh (depth := depth + 1) (by omega); omega
-  | letIn _ _ _ ih jh kh => intro depth low; simp only [Term.loose, Term.enclosed] at low ⊢; have := ih (depth := depth) (by omega); have := jh (depth := depth) (by omega); have := kh (depth := depth + 1) (by omega); omega
-  | apply _ _ ih jh => intro depth low; simp only [Term.loose, Term.enclosed] at low ⊢; have := ih (depth := depth) (by omega); have := jh (depth := depth) (by omega); omega
-  | projection _ _ _ ih => intro depth low; exact ih low
-  | _ => intros; simp [Term.enclosed, Term.loose]
-theorem Term.given_loose {names : List String} {levels : List Level} {t : Term} : (t.given names levels).loose = t.loose := by induction t <;> simp_all [Term.given, Term.loose]
 theorem Term.given_frees {names : List String} {levels : List Level} {t : Term} : (t.given names levels).frees = t.frees := by induction t <;> simp_all [Term.given, Term.frees]
 theorem Term.placed_frees {values : List Term} {t : Term} {id : Int} : ∀ {depth : Nat}, id ∈ (t.placed values depth).frees → id ∈ t.frees ∨ ∃ v ∈ values, id ∈ v.frees := by
   induction t with

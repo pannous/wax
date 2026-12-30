@@ -59,12 +59,11 @@ theorem count_right : count.Right where
   single := by simp [count]
 theorem counts_kept_right : counts_kept.Right where
   said := by
-    refine .bare ?_ ?_ (by decide) ?_ ?_
+    refine .bare ?_ ?_ (by decide) ?_
     · exact fun _ low => absurd low (Nat.not_lt_zero _)
     · intro shape among place low
       cases List.mem_singleton.mp among
       match place, low with | 0, _ | 1, _ => simp [Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]
-    · simp [counts_kept, Level.parameters]
     · simp [counts_kept, Level.parameters]
   distinct := by decide
   apart := by decide
@@ -76,7 +75,7 @@ theorem counts_kept_right : counts_kept.Right where
   plain := fun _ => ⟨rfl, _, _, rfl, rfl, rfl, rfl⟩
   single := Pattern.only fun _ _ one => by cases one; exact ⟨rfl, nofun⟩
 theorem int_right : int.Right where
-  said := by refine .bare ?_ ?_ (by decide) ?_ ?_ <;> simp [int, Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]
+  said := by refine .bare ?_ ?_ (by decide) ?_ <;> simp [int, Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]
   distinct := by decide
   apart := by decide
   below := by simp [int, Level.value]
@@ -123,7 +122,6 @@ theorem row_right : row.Right where
       · match place, low with | 0, _ | 1, _ => simp [row, Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters]
     own := by decide
     arms := Pattern.Direct.arms (pattern := row) (by decide)
-    arm_ranks := Pattern.Direct.arms (pattern := row) (by decide)
     aims := Pattern.only fun shape among own low => by
       simp only [row, List.mem_cons, List.not_mem_nil, or_false] at among
       rcases among with rfl | rfl
@@ -132,11 +130,6 @@ theorem row_right : row.Right where
     targets := Pattern.only fun shape among _ _ => by
       simp only [row, List.mem_cons, List.not_mem_nil, or_false] at among
       rcases among with rfl | rfl <;> exact ⟨Nat.le_of_ble_eq_true rfl, rfl, by simp [Term.Owns, Term.parameters]⟩
-    ranks := Pattern.only fun shape among place low => by
-      simp only [row, List.mem_cons, List.not_mem_nil, or_false] at among
-      rcases among with rfl | rfl
-      · exact absurd low (Nat.not_lt_zero _)
-      · match place, low with | 0, _ | 1, _ => simp [row, Level.parameters]
     level := by simp [row, Level.parameters] }
   distinct := by decide
   apart := by decide
@@ -167,8 +160,8 @@ theorem row_fits : row.Fits (counted.world.only (counted.world.ground [truth, co
       rcases among with rfl | rfl
       · exact absurd low (Nat.not_lt_zero _)
       · match place, low with
-        | 0, _ => exact .function .sort (key := 1) (by fresh []) counts rfl
-        | 1, _ => exact .function .sort (key := 1) (by fresh []) (.function counts (key := 2) (by fresh_row [1]) (.free (key := 1) rfl) rfl) rfl
+        | 0, _ => exact Typed.ranked (.function .sort (key := 1) (by fresh []) counts rfl)
+        | 1, _ => exact Typed.ranked (.function .sort (key := 1) (by fresh []) (.function counts (key := 2) (by fresh_row [1]) (.free (key := 1) rfl) rfl) rfl)
     arms := Pattern.Direct.arms (pattern := row) (by decide)
     aims := Pattern.only fun shape among own low => by
       simp only [row, List.mem_cons, List.not_mem_nil, or_false] at among
@@ -213,10 +206,8 @@ theorem parity_right : parity.Right where
     fields := parity_each (fun _ => nofun) (fun _ _ => ⟨Nat.zero_le _, rfl, nofun⟩) fun _ _ => ⟨Nat.zero_le _, rfl, nofun⟩
     own := by decide
     arms := Pattern.Direct.arms (by decide)
-    arm_ranks := Pattern.Direct.arms (by decide)
     aims := parity_each (fun _ => nofun) (fun own low => by obtain rfl := Nat.lt_one_iff.mp low; exact fun _ _ => ⟨Nat.le_of_ble_eq_true rfl, rfl, nofun⟩) fun own low => by obtain rfl := Nat.lt_one_iff.mp low; exact fun _ _ => ⟨Nat.le_of_ble_eq_true rfl, rfl, nofun⟩
     targets := parity_each (fun _ _ => ⟨Nat.zero_le _, rfl, nofun⟩) (fun _ _ => ⟨Nat.le_of_ble_eq_true rfl, rfl, nofun⟩) fun _ _ => ⟨Nat.le_of_ble_eq_true rfl, rfl, nofun⟩
-    ranks := parity_each (fun _ _ _ => nofun) (fun _ _ _ => nofun) fun _ _ _ => nofun
     level := nofun }
   distinct := by decide
   apart := by decide
@@ -249,7 +240,7 @@ theorem parity_fits : parity.Fits (before_parity) := by
       intro kin one _
       simp only [parity, List.mem_cons, List.not_mem_nil, or_false] at one
       rcases one with rfl | rfl <;> exact spots
-    fields := parity_each (fun _ => nofun) (at_first counts) (at_first counts)
+    fields := parity_each (fun _ => nofun) (at_first (Typed.ranked counts)) (at_first (Typed.ranked counts))
     arms := Pattern.Direct.arms (by decide)
     aims := parity_each (fun _ => nofun) (at_first fun _ => aimed) (at_first fun _ => aimed)
     targets := fun kin one _ shape among => parity_each (motive := fun kin shape => parity.Aimed _ kin shape shape.fields 0 (fun _ => .sort .zero) shape.target) of_none next next kin one shape among
@@ -277,7 +268,7 @@ theorem tally_fits : tally.Fits counted.world (before_tally) := by
       · cases uses
       · rcases uses with rfl | rfl <;> simp [count_, list_] }
 theorem tallied_right : tallied.Right where
-  said := by refine .bare ?_ ?_ (by decide) ?_ ?_ <;> simp [tallied, Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]
+  said := by refine .bare ?_ ?_ (by decide) ?_ <;> simp [tallied, Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]
   distinct := by decide
   apart := by decide
   below := by simp [tallied, Level.value]
@@ -314,8 +305,6 @@ theorem fan_right : fan.Right where
     arms := Pattern.only (fan_held (at_first ⟨Nat.zero_le _, rfl, nofun⟩))
     aims := Pattern.only (fan_held fun _ => nofun)
     targets := Pattern.only fun _ _ _ => nofun
-    ranks := Pattern.only fan_alone
-    arm_ranks := Pattern.only (fan_held (at_first nofun))
     level := nofun }
   distinct := by decide
   apart := by decide
@@ -332,7 +321,7 @@ theorem fan_fits : fan.Fits (counted.world.only (counted.world.ground [truth, co
     params := .sort
     indices := Pattern.only nofun
     fields := Pattern.only fan_alone
-    arms := Pattern.only (fan_held (at_first (.constant count_ rfl)))
+    arms := Pattern.only (fan_held (at_first (Typed.constant count_ rfl).ranked))
     aims := Pattern.only (fan_held nofun)
     targets := Pattern.only nofun
     names := {

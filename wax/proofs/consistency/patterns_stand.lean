@@ -31,6 +31,24 @@ theorem _root_.Language.Kernel.gathered_shut {function : Bool} {types : Nat → 
       cases function <;> exact ⟨by simp only [Bool.false_eq_true, ↓reduceIte, Term.loose]; omega, by simp only [Bool.false_eq_true, ↓reduceIte, Term.frees, bare, bare', List.append_nil]⟩
   have := general count (Nat.le_refl _)
   rwa [Nat.sub_self, Nat.zero_add, ← List.range_eq_range'] at this
+/-- A type of some level over what stands around it is one in MetaLean, once every constant declared before stands. -/
+theorem _root_.Language.Kernel.Term.Ranked.stood (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : before.Shut) (all : ∀ id, Stands ℓ E M before id) {over : Bool → Term → Term} {term : Term} {rank : Level} (ranked : term.Ranked before over rank) (given_ : String → Metalean.Level ℓ)
+    {Δ : Ctx ζ ℓ 0 n} {read : Term → Expr ζ ℓ n} (function : ∀ body, (over true body).means M given_ (fun _ => .prop) = Δ.lam (read body)) (type : ∀ body, (over false body).means M given_ (fun _ => .prop) = Δ.pi (read body)) (level : read (.sort rank) = .sort (rank.meant given_)) (whole : (over false (.sort rank)).loose = 0) :
+    E[Δ] ⊢ ok ∧ E[Δ] ⊢ read term : .sort (rank.meant given_) := by
+  obtain ⟨sort, typed, same⟩ := ranked
+  have holds {t : Term} : Holds E M before given_ (.nil : Ctx ζ ℓ 0 0) (fun _ => .prop) .none t := ⟨fun id _ => all id, fun _ _ _ known => by simp [Hypotheses.none] at known⟩
+  have takes : Takes ℓ E M before := fun _ _ _ _ _ _ => all
+  obtain ⟨made, whole', _, _⟩ := typed.sound shut takes sane .nil holds (given_ := given_)
+  obtain ⟨_, lies⟩ := made.regular
+  have good : E[Δ] ⊢ ok := by
+    have := made; rw [function, type] at this
+    have := (lam_inverted sane .nil this).1; rwa [Tele.nil_append] at this
+  obtain ⟨_, other⟩ := pi_same (Γ := .nil) (Δ := Δ) (one := .sort (rank.meant given_)) (other := .sort (rank.meant given_)) (by rwa [Tele.nil_append]) .sortDF
+  rw [← level, ← type] at other
+  have made := (same.sound shut takes sane .nil whole' whole holds holds lies other).defeqDF made
+  rw [function, type] at made
+  have := (lam_inverted sane .nil made).2
+  rw [Tele.nil_append, level] at this; exact ⟨good, this⟩
 /-- At its own levels its header is read as the type of a function of all it takes. -/
 theorem own_header {M : Meanings ζ} (s : Fin pattern.kinds.length) : (pattern.header (pattern.kin s)).means M (own_level pattern.names) (fun _ => (.prop : Expr ζ _ 0)) = ((pattern.text M).all s).pi (.sort pattern.template.level) := by
   rw [Term.means, header, gathered_read, gathered_read]; exact (Tele.foldr_append Expr.forallE _ _ _).symm
@@ -80,18 +98,18 @@ theorem Fits.right (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : 
     have := (lam_inverted sane .nil typed).1
     rwa [Tele.nil_append] at this
   have field : ∀ (case : pattern.Case) (place : Fin (pattern.shape case).fields), E[(pattern.text M).params ++ (pattern.text M).fields case place (Nat.le_of_lt place.isLt)] ⊢ (pattern.text M).field case place : .sort ((pattern.text M).rank case place) := fun case place => by
-    have typed := (fits.fields _ (kin_among case.1) _ (shape_among case) place place.isLt).stood sane shut all (own_level pattern.names)
-    rw [Term.means, Term.means, among, among, gathered_read, gathered_read, gathered_read, gathered_read] at typed
-    obtain ⟨good, inner⟩ := lam_inverted sane .nil typed
-    have := (lam_inverted sane good inner).2
-    rwa [Tele.nil_append] at this
+    have said := right.said
+    refine ((fits.fields _ (kin_among case.1) _ (shape_among case) place place.isLt).stood sane shut all (own_level pattern.names) (Δ := (pattern.text M).params ++ (pattern.text M).fields case place (Nat.le_of_lt place.isLt)) (read := pattern.told M place) (fun body => ?_) (fun body => ?_) rfl ?_).2
+    · rw [Term.means, among, gathered_read, gathered_read]; exact (Tele.foldr_append Expr.lam _ _ _).symm
+    · rw [Term.means, among, gathered_read, gathered_read]; exact (Tele.foldr_append Expr.forallE _ _ _).symm
+    · exact Nat.le_zero.mp (gathered_shut (fun at_ low => ⟨(said.params at_ low).1, (said.params at_ low).2.1⟩) (gathered_shut (fun at_ low => have := said.fields _ (kin_among case.1) _ (shape_among case) at_ (Nat.lt_trans low place.isLt); ⟨this.1, this.2.1⟩) ⟨Nat.zero_le _, rfl⟩)).1
   have reach : ∀ (case : pattern.Case) (own : Fin (pattern.shape case).holds) (place : Fin ((pattern.shape case).arms own)), E[(pattern.text M).params ++ (pattern.text M).fields case _ Shape.before_low ++ (pattern.text M).reach case own place (Nat.le_of_lt place.isLt)] ⊢ (pattern.text M).arm case own place : .sort ((pattern.text M).arm_rank case own place) := fun case own place => by
-    have typed := (fits.arms _ (kin_among case.1) _ (shape_among case) own own.isLt place place.isLt).stood sane shut all (own_level pattern.names)
-    rw [Term.means, Term.means, among, among, gathered_read, gathered_read, gathered_read, gathered_read, gathered_read, gathered_read] at typed
-    obtain ⟨good, inner⟩ := lam_inverted sane .nil typed
-    obtain ⟨good, inner⟩ := lam_inverted sane good inner
-    have := (lam_inverted sane good inner).2
-    rwa [Tele.nil_append] at this
+    have said := right.said
+    refine ((fits.arms _ (kin_among case.1) _ (shape_among case) own own.isLt place place.isLt).stood sane shut all (own_level pattern.names) (Δ := (pattern.text M).params ++ (pattern.text M).fields case (pattern.template.ahead case own) (pattern.template.ahead_low case own) ++ (pattern.text M).reach case own place (Nat.le_of_lt place.isLt)) (read := pattern.told_in M _ place) (fun body => ?_) (fun body => ?_) rfl ?_).2
+    · rw [Term.means, among, gathered_read, gathered_read, gathered_read]; exact ((Tele.foldr_append Expr.lam _ _ _).trans (Tele.foldr_append Expr.lam _ _ _)).symm
+    · rw [Term.means, among, gathered_read, gathered_read, gathered_read]; exact ((Tele.foldr_append Expr.forallE _ _ _).trans (Tele.foldr_append Expr.forallE _ _ _)).symm
+    · exact Nat.le_zero.mp (gathered_shut (fun at_ low => ⟨(said.params at_ low).1, (said.params at_ low).2.1⟩) (gathered_shut (fun at_ low => have := said.fields _ (kin_among case.1) _ (shape_among case) at_ (Nat.lt_of_lt_of_le low Shape.before_low); ⟨this.1, this.2.1⟩)
+        (gathered_shut (fun at_ low => have := said.arms _ (kin_among case.1) _ (shape_among case) own own.isLt at_ (Nat.lt_trans low place.isLt); ⟨by have := this.1; omega, this.2.1⟩) ⟨Nat.zero_le _, rfl⟩))).1
   -- where a type has no indices, none are to fit
   have aimed : ∀ (s : Fin pattern.kinds.length) {case : pattern.Case} {count arms : Nat} (low : count ≤ (pattern.shape case).fields) {arm indices : Nat → Term}, E[(pattern.text M).params ++ (pattern.text M).fields case count low ++ pattern.further M count arms arm] ⊢ ok → (0 < (pattern.kin s).indices → pattern.Aimed before (pattern.kin s) (pattern.shape case) count arms arm indices) →
       E[(pattern.text M).params ++ (pattern.text M).fields case count low ++ pattern.further M count arms arm] ⊢ Fin.append (fun p => .var ((p.castAdd _).castAdd _)) (fun i : Fin (pattern.kin s).indices => pattern.told_in M count arms (indices i)) ⊣ (pattern.text M).all s := fun s {case count arms} low {arm indices} good aimed => by
