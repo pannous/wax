@@ -619,6 +619,17 @@ theorem Hands.out {answers : State → Language.Forms.Outcome → Prop} (hands :
 
 theorem Stands.size (h : Stands heap s type value vs) : vs.length = type.size := by cases h <;> rfl
 
+/-- What was raised is in the handler's variable. -/
+theorem Caught.ends {signatures : Module} {key : String} {state : State} {instance_ : moduleinst} (caught : Caught signatures size slots x place held taking) (serves : heap.Serves instance_ signatures.toPlaces room) (ready : heap.ready s) (is : heap.text s v t)
+    (good : Good heap pins size slots state s locals) (takes : slots.takes (.own key) place size held) (h : Within d (s, ⟨locals, instance_⟩) (pushed [v, v]) (taking ++ rest) after outcome) :
+    ∃ locals', Good heap pins size ((.own key, place, held) :: slots) (state.write key (.text t)) s locals' ∧ Within d (s, ⟨locals', instance_⟩) (pushed []) rest after outcome := by
+  have sizes := good.size_is
+  cases caught with
+  | text spelled value_free said_free =>
+    exact ⟨_, ((good.scratch (v := some v) value_free.1).scratch (v := some v) said_free.1).write takes.1 takes.2.1 (.text is),
+      caught_ends serves spelled ready is (by rw [sizes]; exact ⟨value_free.2, said_free.2, takes.2.1⟩) h⟩
+  | any => exact ⟨_, good.write takes.1 takes.2.1 ((Stands.text is).any_of rfl), straight_ends (code := [.LOCAL_SET place, .DROP]) (stack' := []) (by have := takes.2.1; simp [straight, sizes, this]) h⟩
+
 /-- An arm of a choice, seen from after the choice. -/
 theorem Meets.arm {state : State} {result : Option valtype} (meets : Meets program heap pins m signatures size gives start last (.arm :: labels) [form] [one] names state s d [] [] between inside)
     (known : Values inside.stack) (leaves : LeavesLabel result.toList.length [] inside given) (h : Within d between (pushed stack) (given ++ rest) final outcome)
@@ -1246,7 +1257,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨_, h⟩ := call_reference at_address h
     obtain ⟨s2, exception, later2, raised, rfl, rfl⟩ := raises later1.1 is h
     exact .inr (.inl ⟨state1, s2, locals1, _, (Language.Forms.Ends.prim (outcome := .raised (.text _)) give1 (by simp [Program.operate, said_of_inside program (operation := "raise_text") (state := state1) (values := [.text _]) rfl rfl, State.operate, Language.Forms.outside, Language.Forms.operation]) (by simp)).stops (by simp), later1.trans later2.later, rfl, .falls (.raised raised) ((good1.quiet later2).fewer first.grows)⟩)
-  | @tried labels slots body one body_code after_body _ x caught value said place last handler other handler_code after_handler type key result _ body_is spelled catching value_free said_free takes handler_is one_fits other_fits shape body_ih handler_ih =>
+  | @tried labels slots body one body_code after_body x caught place held taking last handler other handler_code after_handler type key result _ body_is catching taken takes handler_is one_fits other_fits shape body_ih handler_ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     obtain ⟨_, _, _, _, less, run, leaves, h⟩ := block_ends h
     obtain ⟨at_tag, _, a, b, is_type, expands⟩ := carries.serves.catching _ _ catching
@@ -1294,9 +1305,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
         simp only [List.nil_append, pushed_size, List.length_append, count, List.length_cons, List.length_nil] at this
         cases List.length_eq_zero_iff.mp (show under.length = 0 by omega)
         subst is_two
-        have sizes := good1.size_is
-        have run := caught_ends (stack := []) (rest := handler_code ++ []) carries.serves spelled later1.1 is (by rw [sizes]; exact ⟨value_free.2, said_free.2, takes.2.1⟩) (ends_pushed (stack := []) (vs := [v, v]) (by simpa using run))
-        have good2 := ((good1.scratch (v := some v) value_free.1).scratch (v := some v) said_free.1).write takes.1 takes.2.1 (.text is)
+        obtain ⟨locals2, good2, run⟩ := taken.ends carries.serves later1.1 is good1 takes (rest := handler_code ++ []) (ends_pushed (stack := []) (vs := [v, v]) (by simpa using run))
         have meets := ((handler_ih (stack := []) (by omega) later1.1 good2 (run.higher (Nat.le_of_lt less1))).earlier (lookup_grows takes.2.2)).fitted other_fits handler_is.grows
         exact ((meets.arm known leaves h (lookup_grows takes.2.2)).higher (Nat.le_of_lt less)).from later1 (outer := [.tried body key handler]) (fun give => .cons (.caught stop.ends rfl give.ends) .nil)
           (fun more => (Language.Forms.Ends.caught stop.ends rfl more.ends).stops fun value same => Stops.no_value (value := value) (same ▸ more)) rfl
