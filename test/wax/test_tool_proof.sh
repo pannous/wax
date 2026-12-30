@@ -5,11 +5,11 @@
 # seconds: 7200
 proof=tool_proof
 source "$(dirname "$0")/lean_modules.sh"
-READ_AT_ONCE=3  # each takes 4 GB
+LEAN_JOBS=2 READ_AT_ONCE=2  # each part takes 4 GB
 wasm_needed
 forms_module ../../prove/verify terms_forms
 shipped_read 384 || check "the shipped tool's module and forms" "missing" "read"
-large=()  # the parts are read beside each other
+large=(terms_forms) alone=(terms_forms)  # the tool's forms take 6 GB; the parts are read beside each other
 cp "$language/wasm/tool_read.lean" "$modules/"
 shared_modules
 modules_built
