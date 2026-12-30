@@ -110,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false # each part names its own failures
       matrix:
-        part: [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8]
+        part: &parts [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8]
     steps:
     - uses: actions/checkout@v7
     - uses: actions/download-artifact@v8
@@ -240,34 +240,53 @@ jobs:
     - id: deployment
       uses: actions/deploy-pages@v5
 
-  # the same check against the deployed page: its console stays clean too (card console-errors); a push checks its
-  # hello only, red when the live page shows another value (card pages-ci)
+  # the deployed page shows its hello, red when it shows another value (card pages-ci)
   verify:
     needs: deploy
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
-    - uses: actions/checkout@v7
+    - &checkout
+      uses: actions/checkout@v7
     # the built files: the check waits until the live site serves every one of them, not a CDN's mix of old and new
     # (card playground-verify)
-    - uses: actions/download-artifact@v8
+    - &site
+      uses: actions/download-artifact@v8
       with:
         name: site
         path: _site
-    - name: Install agent-browser
+    - &browser
+      name: Install agent-browser
       run: npm install -g agent-browser && agent-browser install
-    - name: The live playground shows the tour (a push its hello) and its console stays clean
-      env:
+    - name: The live playground shows its hello
+      env: &github
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: python3 web/playground/test_in_browser.py --examples ${{ github.event_name == 'push' && 'hello' || '' }} --url https://wax.pannous.com/ --site _site
+      run: python3 web/playground/test_in_browser.py --examples hello --url https://wax.pannous.com/ --site _site
+
+  # a run started by hand checks the whole tour on the deployed page too, in tour-chrome's parts: its console stays clean
+  # (card console-errors)
+  live-tour:
+    needs: verify
+    if: ${{ !cancelled() && !inputs.skip_checks && github.event_name == 'workflow_dispatch' && needs.verify.result == 'success' }}
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: *parts
+    steps:
+    - *checkout
+    - *site
+    - *browser
+    - name: The live playground shows the tour and its console stays clean
+      env: *github
+      run: python3 web/playground/test_in_browser.py --examples --part ${{ matrix.part }} --url https://wax.pannous.com/ --site _site
     # the page is deployed by now: a Firefox failure here (the intermittent worker-start hang, card firefox-hello) is a
     # warning annotation on the run, not a failed run mailing the user
     - name: The same in headless Firefox (a warning, not a failure)
-      if: github.event_name != 'push'
       timeout-minutes: 15
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      env: *github
       run: |
-        python3 web/playground/test_in_browser.py --examples --firefox --url https://wax.pannous.com/ --site _site ||
+        python3 web/playground/test_in_browser.py --examples --firefox --part ${{ matrix.part }} --url https://wax.pannous.com/ --site _site ||
           echo "::warning title=Firefox check of the live playground failed::see this step's log (card firefox-hello)"
