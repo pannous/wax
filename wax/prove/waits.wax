@@ -62,7 +62,7 @@ pending_resumed(waits: list<Pending>, s: TypingState, late: bool = no) := {
 	# the waits read stay open till all are, as the ones kept for the late settle do
 	for p in waits { s.open.remove(pending_id(p)) }
 	# a proof asked of the provers stays listed, whoever enters it first: it is judged where typing ends (bodies.wax typing_settled)
-	asked = waits.filter(p => asks_proof(p.node))
+	asked = waits.filter(p => is_judged(p.node))
 	waits.clear()
 	for p in s.late { s.open[pending_id(p)] = yes }
 	waits.extend(asked)
@@ -70,14 +70,17 @@ pending_resumed(waits: list<Pending>, s: TypingState, late: bool = no) := {
 }
 # a proof standing as one of another member of its family (fits.wax converted): a block of it alone, of the type wanted
 is_carried(n: Node) as bool := match n { Block([proof]) => in_prop(value_type(n)) and value_type(proof) != value_type(n); _ => no }
-# a proof judged by itself: a `by`, a chain of equal steps, `refl` or a proof fitted to another value
+# a proof asked of the provers: a `by`, a chain of equal steps or a proof fitted to another value
 asks_proof(n: Node) as bool := match n {
 	Call(called, parts) => PROOF_SPELLINGS.any(word => question_word(called, word))
-	Symbol(word) => is_refl(n)
 	_ => is_carried(n)
 }
-# whether code asks for a proof: it is read where it stands
-holds_proof(n: Node) as bool := anywhere(n, asks_proof)
+# a proof judged by itself where typing ends: one asked of the provers, or `refl`
+is_judged(n: Node) as bool := asks_proof(n) or is_refl(n)
+# whether code asks for a proof, or holds a `refl` that waits, as one outside a law does: it is read where it stands
+holds_proof(n: Node) as bool := anywhere(n, part => asks_proof(part) or is_refl(part) and pending_of(part) != 0)
+# the local a node that waits holds as its term; 0 for one that has its term or none
+pending_of(n: Node) as int := variable_id(head(fact_type(term_fact(n)) ?? return 0))
 /* a waiting node read once more under the answers typing found since it waited: its parts' types and its Γ's locals'
    alike, so `marks = []` read in a loop is the list of the item type its `+=` answered (M6); a whole body that
    leaves by its returns has no value of its own and gives its function's result */

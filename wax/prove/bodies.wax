@@ -75,7 +75,7 @@ written_read(n: Node, x: Entering) as Term? := {
 	# a proof, and what holds one, is read where it stands, so the proof has the premise of its `if` and its arm's value
 	if not x.typing and holds_proof(n) {
 		read = typing_formed(settled_everywhere(n, x.s), x)
-		if asks_proof(n) and read != ø { x.s.proved[variable_id(head(fact_type(fact) ?? return read))] = yes }
+		if is_judged(n) and read != ø { x.s.proved[pending_of(n)] = yes }
 		return read
 	}
 	if fact == ø { stage_costs.walked += 1 }
@@ -355,7 +355,7 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 	/* a proof asked outside every law, a call's `by`, a chain or a proof at another value, is judged here, whoever read it first: its refusal, or
 	   that it stays open, ends the compile, as a function it stands in would only be assumed; a law's is its law's verdict,
 	   a refused function's its refusal */
-	for asked in (s.functions.filter(typed => typed.define is Define).flat_map(typed => typed.pending) + s.late).filter(waits => asks_proof(waits.node) and not proves_law(waits.gamma.whose, by_key)) {
+	for asked in (s.functions.filter(typed => typed.define is Define).flat_map(typed => typed.pending) + s.late).filter(waits => is_judged(waits.node) and not proves_law(waits.gamma.whose, by_key)) {
 		refusal = unproved(asked, by_key) ?? continue
 		proof = try judged_read(asked.node, proving_reading(asked.gamma, by_key), s) catch (e: text) {
 			# this refusal says the line, so the function's own, kept as its verdict, is not said beside it

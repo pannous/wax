@@ -1013,10 +1013,10 @@ function_named(name: text, x: Entering) as Term? := instance_entered(x.by_key.va
 # the word `refl` alone or the library's case (types/equality.wax)
 is_refl(n: Node) as bool := question_word(n, REFL_WORD) or text(n) == REFL_WORD and constructor_called(n) != ø
 /* `refl`: the proof that the wanted equation's left side equals itself, Equal.refl at the equation's type and side;
-   while typing, where the compile proves, it waits to be judged as any proof does (prove/waits.wax asks_proof) */
+   outside a law, whose verdict judges it, it waits to be judged as any proof does (prove/waits.wax is_judged) */
 refl_term(n: Node, x: Entering) as Term? := {
 	if not is_refl(n) { return ø }
-	if x.typing and TERMS.judges != ø { return waiting(x.s, proof: yes) }
+	if x.typing and TERMS.judges != ø and (x.s.within == ø or annotation(define_of((x.s.within!).function, x.s), Proof) == ø) { return waiting(x.s, proof: yes) }
 	sides = arguments(kernel_value(n, x) ?? return ø)
 	if #sides != 3 then ø else reflexive(TYPES.environment, TYPE_LEVEL, sides#1, sides#2)
 }
