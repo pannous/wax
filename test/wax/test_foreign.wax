@@ -4,3 +4,5 @@ use test.wax.scripted
 
 # a function of the program reads a value of the library before any C call gave it one (warp-interviewer 2026-11-22)
 check("a function reads the library's value of the C calls' out-pointers", ran("library_value", "use foreign\nf() := c_outs\nprint(text(f()))"), "0")
+# a mistake in a program that uses the library's host files is named, not the reading of those files
+check("a mistake beside the library's host files is named", "no held takes (text, int)" in ran("host_mistake", "use foreign\nprint held(\"a\", 2)"), yes)

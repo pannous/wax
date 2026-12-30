@@ -104,6 +104,7 @@ source_file(named: text) as text := {
 	file
 }
 written_module(file: text) as list := {
+	if warm.library == LIBRARY_MODULE { library_files_placed(language, program.folder, types) }
 	modules = declared_modules(language, file)
 	typed = typed_modules(language, modules, types, file, only: yes)
 	unused_said(typed, file)
