@@ -1,4 +1,4 @@
-# scripts/lib/stamp.sh: the build stamp a compiler carries (sourced by scripts/refresh-seed.sh and packaging/release.sh)
+# scripts/lib/stamp.sh: the build stamp a compiler carries (sourced by scripts/refresh-seed.sh, scripts/install.sh and packaging/release.sh)
 # stamped <compiler> <commit>: the custom section wax.build appended to it, of lines: the tree's commit, when it was built
 # (`wax version` shows it, wax/extensions/native/commands.wax; as warp's stamp, core/native/warp.warp stamped)
 stamped() {

@@ -38,9 +38,12 @@ unset $(git rev-parse --local-env-vars)
 export PATH=$(dirname "$INSTALLED"):/opt/homebrew/bin:$PATH
 script=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")
 source "$(dirname "$script")/lib/wax-beside.sh"
+STAMP=$(dirname "$script")/lib/stamp.sh
+source "$STAMP"
 say() { echo "install: $(date '+%F %T') $*"; }
-# carried_digest <seed folder>: what the standalone carries beside the compiler, its certificates and the library, hashed
-carried_digest() { { wax_certified_digest "$1" && cat "$WASMTIME"; } | shasum | cut -c1-"$WAX_KEY_DIGITS"; }
+# carried_digest <seed folder>: what the standalone carries beside the compiler, its certificates, the library and the
+# stamp's form, hashed
+carried_digest() { { wax_certified_digest "$1" && cat "$WASMTIME" "$STAMP"; } | shasum | cut -c1-"$WAX_KEY_DIGITS"; }
 
 # --staged <scratch>, run in a job slot: the tree's standalone wax staged and checked; <scratch>/folder names the store
 # folder it is of (the tree's native wax is built only where wasm2c is)
@@ -56,7 +59,11 @@ if [ "${1-}" = --staged ]; then
 	standalone=$folder/standalone-$(carried_digest "$seed_folder")
 	if ! build_output_ready "$standalone/wax" -x; then
 		wax_linked "$(dirname "$INSTALLED")"
-		mkdir -p "$standalone.$$" && "$TREE/$BUILD" --standalone --fast --wax "$wax" "$seed_folder/wax.wasm" "$TREE/$DRIVER" "$standalone.$$/wax" "${WAX_LINKED[@]}" >"$standalone.$$/build.log" 2>&1 \
+		# built of a copy stamped with the tree's commit: the store's own compiler stays as every tree shares it
+		stamped_seed=$scratch/wax-seed
+		mkdir -p "$standalone.$$" "$stamped_seed" && (cd "$seed_folder" && cp -R "${WAX_PARTS[@]}" $WAX_LIBRARY_LINKED "$stamped_seed/") &&
+			stamped "$stamped_seed/wax.wasm" "$(git -C "$TREE" rev-parse HEAD)" || { echo "the compiler was not stamped" >&2; rm -rf "$standalone.$$"; exit 1; }
+		"$TREE/$BUILD" --standalone --fast --wax "$wax" "$stamped_seed/wax.wasm" "$TREE/$DRIVER" "$standalone.$$/wax" "${WAX_LINKED[@]}" >"$standalone.$$/build.log" 2>&1 \
 			|| { echo "the standalone wax did not build: $(tail -3 "$standalone.$$/build.log")" >&2; rm -rf "$standalone.$$"; exit 1; }
 		placed "$standalone.$$" "$standalone" wax -x || exit 1
 	fi
