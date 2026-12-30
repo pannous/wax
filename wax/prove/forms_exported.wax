@@ -121,11 +121,6 @@ call_lean(called: Node, arguments: list<Node>) as text := {
 	".call ${key(called)} ${listed(arguments)}"
 }
 variable(name: Node, own: text, shared: text) as text := "${if is_bound(name, Global) then shared else own} ${key(name)}"
-/* A try whose handler takes a text, the only value the kernel raises; a handler of any value takes a text too, and is told apart
-   where one is needed. */
-tried_lean(body: Node, name: Node, handling: Node) as text := {
-	if type_text(type_of(name)) == "text" then ".tried ${part(body)} ${key(name)} ${part(handling)}" else other("Try of ${type_text(type_of(name))}")
-}
 # a map's three lists, by what each holds, in the order of its struct (core/emit/values.wax MAP_KEYS)
 MAP_LISTS := ["keys", "values", "slots"]
 /* A map is a record of its lists: what its words do is said of lists alone. */
@@ -156,7 +151,8 @@ form_lean(form: Node) as text := match form {
 	Case(subject, arms) => match_lean(subject, arms)
 	While(condition, body) => ".loop ${part(condition)} ${part(body)}"
 	For(place, count, body) => ".count ${key(place)} ${part(count)} ${part(body)}"
-	Try(body, Fn(parameters, handling)) => tried_lean(body, declared_name(items_of(parameters)#1), handling)
+	# only a raised text has a meaning, so a handler of any value takes a text
+	Try(body, Fn(parameters, handling)) => ".tried ${part(body)} ${key(declared_name(items_of(parameters)#1))} ${part(handling)}"
 	Return(value) => ".give ${part(value)}"
 	Break() => ".leave"
 	Continue() => ".again"

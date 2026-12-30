@@ -101,8 +101,8 @@ def lastOf (text : String) : String × String :=
     | [] => ([], inside)
   let (before, inside) := go 0 [] text.trimAscii.toString.toList.reverse
   (String.ofList before, String.ofList inside)
-/-- A function's word, its parameters and what it gives, `ø` for nothing; `TERMS: map<text, (Node) -> Term>` is no function but a variable. -/
-def headed (name : String) : Option (String × List String × String) := if ¬ (parted ": " name).head!.contains '(' then none else match (name.replace " → " " -> ").splitOn "(" with
+/-- A function's word, its parameters and what it gives, `ø` for nothing; `TERMS: map<text, (Node) -> Term>` is no function but a variable, `char: text where #it == 1 holds(text)` one. -/
+def headed (name : String) : Option (String × List String × String) := if ¬ ((parted ": " name).head!.contains '(' || (name.splitOn "(").head!.trimAscii.toString.endsWith " holds") then none else match (name.replace " → " " -> ").splitOn "(" with
   | word :: first :: more =>
     let rest := "(" ++ "(".intercalate (first :: more)
     match parted " -> " rest with
@@ -149,26 +149,33 @@ def placedInModule (name : String) : String := match headed name with
     | _ => name
 def inModule (name : String) : String := withoutPlaces (placedInModule name)
 
-/-- Whether a type's name that no enum and no class has may be a pattern's, a form such as `Call`: what it names is a Node. -/
-def namesPattern (cases : List α) (enum : α → String) (name : String) : Bool := name.front.isUpper && (withoutPlaces name).all (fun c => c.isAlphanum || c == '_') && cases.any (enum · = "Node")
-/-- The enum or the class of this name, by the cases' names and enums and the classes there are: with its place where the tables have it so; else, of an
+/-- Whether a type's name may be a pattern's, a form such as `Call`: what it names is a Node. The `words` are the program's own types', of which none is one. -/
+def namesPattern (words : List String) (cases : List α) (enum : α → String) (name : String) : Bool := !words.contains (withoutPlaces name) && name.front.isUpper && (withoutPlaces name).all (fun c => c.isAlphanum || c == '_') && cases.any (enum · = "Node")
+/-- Of several types of one word all but the first say in their own words where they stand: `Bound (line 67 of linear.wax)` is what other names call
+    `Bound 185 67:7`. Whether this word is that of the type a name names. -/
+def wordNames (name : String) : String → Bool := match name.splitOn " " with
+  | [plain, _, place] => let standing := s!"{plain} (line {(place.splitOn ":").head!} of "; fun word => word = name || word.startsWith standing
+  | _ => (· = name)
+/-- Whether several types have this word. -/
+def severalOf (words : List String) (word : String) : Bool := words.any (·.startsWith s!"{word} (line ")
+/-- The enum or the class of this name, by the cases' names and enums and the classes' own words: with its place where the tables have it so; else, of an
     enum and a class of one name, the enum where its cases stand in the file the place says. -/
-def declaredNamed (cases : List α) (case : α → String × String) (known : String → Bool) (name : String) : Option Ty :=
+def declaredNamed (cases : List α) (case : α → String × String) (class_of : (String → Bool) → Option String) (name : String) : Option Ty :=
   let plain := withoutPlaces name
   let file := ((name.drop plain.length).trimAscii.toString.splitOn " ").head!
-  let enum (name inside : String) := if cases.any fun one => (case one).2 = name ∧ (case one).1.startsWith inside then some (Ty.enum name) else none
-  let record (name : String) := if known name then some (Ty.record name) else none
+  let enum (name inside : String) := let names := wordNames name; (cases.find? fun one => names (case one).2 ∧ (case one).1.startsWith inside).map fun one => Ty.enum (case one).2
+  let record (name : String) := (class_of (wordNames name)).map Ty.record
   enum name "" <|> record name <|> if plain = name then none else enum plain s!"{file}#" <|> record plain <|> enum plain ""
 /-- A type by its name, an enum's or a class's where the module's tables have it: with its place where they do, else without; `fn 56#631 λ<int>` the one of the program's `functions`
     whose key begins with `56#631 λ`. The checker reads every use of what is guessed here. -/
-partial def typeNamed (functions : List String) (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
+partial def typeNamed (functions words : List String) (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
   | "int" | "nat" | "i64" => some .int | "codepoint" | "i32" => some .narrow | "bool" => some .truth | "text" | "char" => some .text | "ø" => some .nothing | "never" => some .never
   | "any" => some .any | "number" => some (.optional .int) | "float" => some .unsaid
-  | name => if let some whole := pickedFrom name then typeNamed functions cases classes whole else if let some held := optionalNamed name then (typeNamed functions cases classes held).map Ty.maybe else if name.startsWith "(" then some (.function (kindNamed name)) else match itemsNamed name with
-    | some item => (typeNamed functions cases classes item).map (Ty.list · |>.viewed)
+  | name => if let some whole := pickedFrom name then typeNamed functions words cases classes whole else if let some held := optionalNamed name then (typeNamed functions words cases classes held).map Ty.maybe else if name.startsWith "(" then some (.function (kindNamed name)) else match itemsNamed name with
+    | some item => (typeNamed functions words cases classes item).map (Ty.list · |>.viewed)
     | none => match name.dropPrefix? "fn " with
       | some one => (functions.find? (·.startsWith s!"{(one.toString.splitOn "<").head!} (")).map .inner
-      | none => (if ["index", "position"].contains (withoutPlaces name) then some .int else declaredNamed cases (fun one => (one.1, one.2.enum)) (fun name => (classes.lookup name).isSome) name) <|> if namesPattern cases (·.2.enum) name then some (.enum "Node") else none
+      | none => (if ["index", "position"].contains (withoutPlaces name) then some .int else declaredNamed cases (fun one => (one.1, one.2.enum)) (fun names => (classes.find? (names ·.1)).map (·.1)) name) <|> if namesPattern words cases (·.2.enum) name then some (.enum "Node") else none
 /-- The types in a function's name, its result's last. -/
 def typesNamed (shared : String) : List String := match headed shared with
   | some (_, takes, gives) => takes ++ [gives]
@@ -386,18 +393,26 @@ def mapsNamed (structs : List (String × typeidx)) : List Language.Forms.Class :
   else (mapNamed name).map fun one => if structs.lookup plain = some place then { one with word := plain } else one
 /-- What a table by the module's names holds for a type as the forms name it: with its place, where two of the program's classes share a name. -/
 def standsFor (table : List (String × α)) (name : String) : Option α := table.lookup name <|> table.lookup (withoutPlaces name) <|> table.lookup (classNamed name)
+/-- The struct of the type of this word, one of `words`; where several have it, the first of them is the one whose place none of the others says. -/
+def structOf (words : List String) (structs : List (String × typeidx)) (word : String) : Option typeidx :=
+  let others := words.filter (·.startsWith s!"{word} (line ")
+  ((structs.find? fun (name, _) => name ≠ word ∧ (wordNames name word || !others.isEmpty && name ≠ withoutPlaces name && withoutPlaces name = word && !others.any (wordNames name))).map (·.2)) <|>
+    standsFor structs word
 /-- The struct each named type stands in: as functions take or give one, and as the structs and arrays these are hold it. -/
-partial def structsOf (m : module_) (named : List (String × func)) (classes : List Language.Forms.Class) : List (String × typeidx) :=
+partial def structsOf (m : module_) (named : List (String × func)) (enums : List String) (classes : List Language.Forms.Class) : List (String × typeidx) :=
   let types := typesOf m
   let paired (names : List String) (held : List valtype) : List (String × typeidx) := (names.zip held).filterMap fun
     | (name, .reftype (.REF _ (.typeuse (._IDX place)))) => some ((optionalNamed name).getD name, place)
     | _ => none
   let values (fields : List fieldtype) : List valtype := fields.filterMap fun field => match field.zt with | .valtype held => some held | _ => none
+  let words := enums ++ classes.map (·.word)
+  let class_of (name : String) : Option Language.Forms.Class := (classes.find? (wordNames name ·.word)) <|>
+    if severalOf words name ∨ enums.any (fun word => wordNames name word ∨ word = withoutPlaces name) then none else classes.find? fun one => one.word = withoutPlaces name ∨ withoutPlaces one.word = name
   let inside (name : String) (place : typeidx) : List (String × typeidx) := match types[place.toNat]?, itemsNamed name with
     | some (.SUB _ _ (.STRUCT (_ :: .mk _ (.valtype (.reftype (.REF _ (.typeuse (._IDX items))))) :: _))), some item => match types[items.toNat]? with
       | some (.SUB _ _ (.ARRAY field)) => paired [item] (values [field])
       | _ => []
-    | some (.SUB _ _ (.STRUCT fields)), none => match mapNamed name, classes.find? fun one => one.word = name ∨ withoutPlaces one.word = name with
+    | some (.SUB _ _ (.STRUCT fields)), none => match mapNamed name, class_of name with
       | some map, _ => paired map.parts (values fields)
       | none, some one => paired one.parts (values (fields.drop 1))
       | none, none => []
@@ -432,48 +447,48 @@ def helperNamed (named : String → Option Ty) (place : Nat) (name : String) : O
   | _ => none
 
 /-- What a field of a struct holds, by its type's name. -/
-partial def heldNamed (m : module_) (cases : List Case) (classes : List (String × typeidx)) (lists : List (String × Listing)) (name : String) : Option (Ty × valtype) :=
+partial def heldNamed (m : module_) (words : List String) (cases : List Case) (classes : List (String × typeidx)) (lists : List (String × Listing)) (name : String) : Option (Ty × valtype) :=
   let struct (place : typeidx) := valtype.reftype (.REF (some .NULL) (.typeuse (._IDX place)))
   match name with
   | "int" | "nat" | "i64" => some (.int, .numtype (.inn .I64)) | "codepoint" | "i32" => some (.narrow, .numtype (.inn .I32)) | "bool" => some (.truth, .numtype (.inn .I32))
   | "text" | "char" => (textType m).map fun place => (.text, struct place)
   | "any" => some (.any, .reftype (.REF (some .NULL) (.abs .ANY))) | "number" => some (.optional .int, .reftype (.REF (some .NULL) (.abs .ANY)))
   | "float" => some (.unsaid, .numtype .F64)
-  | name => if let some whole := pickedFrom name then heldNamed m cases classes lists whole
+  | name => if let some whole := pickedFrom name then heldNamed m words cases classes lists whole
     else if let some item := optionalNamed name then do
-      let (item, held) ← heldNamed m cases classes lists item
+      let (item, held) ← heldNamed m words cases classes lists item
       return (item.maybe, ← match held with | .reftype _ => some held | _ => ((boxesOf m).lookup item).map struct)
     else if name.startsWith "(" then (closingOf m).map fun place => (.function (kindNamed name), struct place)
     else match itemsNamed name with
-    | some item => do return ((Ty.list (← heldNamed m cases classes lists item).1).viewed, struct (← standsFor lists name).place)
+    | some item => do return ((Ty.list (← heldNamed m words cases classes lists item).1).viewed, struct (← standsFor lists name).place)
     | none =>
       let one_of (name : String) := (rootOf (typesOf m)).map fun (_, base) => (Ty.enum name, struct base)
-      let known := (declaredNamed cases (fun one => (one.key, one.enum)) (fun name => (classes.lookup name).isSome) name).bind fun
+      let known := (declaredNamed cases (fun one => (one.key, one.enum)) (fun names => (classes.find? (names ·.1)).map (·.1)) name).bind fun
         | .record name => (classes.lookup name).map fun place => (.record name, struct place)
         | .enum name => one_of name
         | _ => none
-      known <|> if namesPattern cases (·.enum) name then one_of "Node" else none
+      known <|> if namesPattern words cases (·.enum) name then one_of "Node" else none
 /-- Parts as a struct holds them. -/
 def partsHeld (parts : List (Ty × valtype)) : List fieldtype := parts.map fun (_, held) => .mk (some .MUT) (.valtype held)
 /-- A tag and the parts. -/
 def fieldsHeld (parts : List (Ty × valtype)) : List fieldtype := .mk none (.valtype (.numtype (.inn .I32))) :: partsHeld parts
 /-- The program's classes as its module holds them, its maps among them: those of a name of their own whose fields are all of types known here. -/
-partial def classesOf (m : module_) (cases : List Case) (structs : List (String × typeidx)) (lists : List (String × Listing)) (classes : List Language.Forms.Class) : List (String × Class) :=
-  let places := classes.filterMap fun one => (standsFor structs one.word).map (one.word, ·)
+partial def classesOf (m : module_) (cases : List Case) (structs : List (String × typeidx)) (lists : List (String × Listing)) (words : List String) (classes : List Language.Forms.Class) : List (String × Class) :=
+  let places := classes.filterMap fun one => (structOf words structs one.word).map (one.word, ·)
   let shaped (one : Language.Forms.Class) : Option (String × Class) := do
     if (classes.filter (·.word = one.word)).length ≠ 1 then none
     let place ← places.lookup one.word
-    let parts ← one.parts.mapM (heldNamed m cases places lists)
+    let parts ← one.parts.mapM (heldNamed m words cases places lists)
     let .SUB _ _ (.STRUCT fields) ← (typesOf m)[place.toNat]? | none
     let tagged := (mapNamed one.word).isNone
     if fields = (if tagged then fieldsHeld parts else partsHeld parts) then some (one.word, ⟨⟨one.word, UInt32.ofNat one.tag, place, parts.map (·.1)⟩, one.fields, tagged⟩) else none
   let known := classes.filter fun one => (shaped one).isSome
-  if known.length = classes.length then classes.filterMap shaped else classesOf m cases structs lists known
+  if known.length = classes.length then classes.filterMap shaped else classesOf m cases structs lists words known
 /-- The program's cases as its module holds them, of each enum whose cases are all of types known here. A case the module has no struct for is
     never made there: it is left out, and no value of its stands for one. -/
-def casesOf (m : module_) (cases : List Case) (lists : List (String × Listing)) (classes : List (String × Class)) : List (String × Shape) :=
+def casesOf (m : module_) (words : List String) (cases : List Case) (lists : List (String × Listing)) (classes : List (String × Class)) : List (String × Shape) :=
   let types := typesOf m
-  let held := heldNamed m cases (classes.map fun (word, one) => (word, one.place)) lists
+  let held := heldNamed m words cases (classes.map fun (word, one) => (word, one.place)) lists
   let shaped (case : Case) : Option (String × Shape) := do
     let (_, base) ← rootOf types
     let parts ← case.parts.mapM held
@@ -711,9 +726,10 @@ def classed_as (classes others : List Language.Forms.Class) : List Language.Form
 partial def placed_as (types : List String) (names : List (Nat × String)) : List (Nat × String) :=
   let word (text : String) : String := ((text.splitOn "(").getLast!.splitOn "<").getLast!
   let place (text : String) : String := (text.takeWhile fun c => c.isDigit ∨ c = ':').toString
-  let numbers := types.foldr (init := (∅ : Std.HashMap String String)) fun name found => match name.splitOn " " with
-    | [name, file, at_] => found.insert s!"{name} {at_}" file
+  let rec placed (found : Std.HashMap String String) : List String → Std.HashMap String String
+    | name :: file :: at_ :: rest => placed (if file.isNat then found.insert s!"{word name} {place at_}" file else found) (file :: at_ :: rest)
     | _ => found
+  let numbers := types.foldl (init := (∅ : Std.HashMap String String)) fun found name => placed found (name.splitOn " ")
   let rec told : List String → List String
     | name :: file :: at_ :: rest => name :: told ((if file.isNat then numbers[s!"{word name} {place at_}"]?.getD file else file) :: at_ :: rest)
     | rest => rest
@@ -754,7 +770,9 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       pure (linked ((System.FilePath.mk path).fileName.getD path) library m names spelled (baseOfTable library) (baseOfTable m))
   let cases ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Case) (mkApp (mkConst ``List [0]) (mkConst ``Case)) (mkConst `Language.Forms.exported_cases)
   let classes ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Language.Forms.Class) (mkApp (mkConst ``List [0]) (mkConst ``Language.Forms.Class)) (mkConst `Language.Forms.exported_classes)
-  let spelled := placed_as (classes.map (·.word) ++ (cases.map (·.enum)).eraseDups) spelled
+  /- the module names its functions by their whole names: those stand for the keys until something is defined -/
+  let titles ← Elab.Command.liftTermElabM Language.Forms.exportedTitles
+  let spelled := placed_as (classes.flatMap (fun one => one.word :: one.parts) ++ (cases.map (·.enum)).eraseDups ++ titles.map (·.2)) spelled
   let names := spelled.map fun (place, name) => (inModule name, place)
   /- a module may hold thousands of functions: each is found by its name and by its place at once -/
   let spelled_at := Std.HashMap.ofList spelled
@@ -766,8 +784,6 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let funcs := m.funcs.toArray
   let taken := m.imports.countP fun i => match i.externtype_ with | .FUNC _ => true | _ => false
   let program ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr Program (mkConst ``Program) (mkConst `Language.Forms.exported)
-  /- the module names its functions by their whole names: those stand for the keys until something is defined -/
-  let titles ← Elab.Command.liftTermElabM Language.Forms.exportedTitles
   let whole := Std.HashMap.ofList titles
   let short := Std.HashMap.ofList (titles.map Prod.swap)
   let program := rekeyed (fun key => whole.getD key key) program
@@ -783,15 +799,17 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let texts := (textsOf m).reverse.filter fun (t, _) => other.isNone || written.contains t
   let coded := names.filterMap fun (name, place) => if place < taken then none else (funcs[place - taken]?).map (name, place, ·)
   let parts_named := classes.flatMap (·.parts)
-  let structs := structsOf m ((spelled.filterMap fun (place, name) => if place < taken then none else (funcs[place - taken]?).map (placedInModule name, ·)) ++ coded.map fun (name, _, f) => (name, f)) classes
+  let enums := (cases.map (·.enum)).eraseDups
+  let words := enums ++ classes.map (·.word)
+  let structs := structsOf m ((spelled.filterMap fun (place, name) => if place < taken then none else (funcs[place - taken]?).map (placedInModule name, ·)) ++ coded.map fun (name, _, f) => (name, f)) enums classes
   let lists := listsOf m structs
   let declared := classes
-  let classes := classesOf m cases structs lists (classes ++ mapsNamed structs)
+  let classes := classesOf m cases structs lists words (classes ++ mapsNamed structs)
   let written_lists := writtenLists program declared
   let classes := classes.map fun (word, made) => (word, { made with parts := made.parts.mapIdx fun i type => if ["", withoutPlaces word].any fun of_ => written_lists.contains s!"{of_}.{made.fields.getD i ""}" then type.owned else type })
-  let shapes := casesOf m cases lists classes
+  let shapes := casesOf m words cases lists classes
   let lists_named := lists
-  let named := typeNamed (program.functions.map (·.key)) shapes classes
+  let named := typeNamed (program.functions.map (·.key)) words shapes classes
   let helpers : List Entry := spelled.filterMap fun (place, name) => do
     guard (taken ≤ place)
     let (operation, signature) ← helperNamed named place name
@@ -799,7 +817,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   /- what reads a list whose items may be missing reads it where they may not -/
   let helpers := helpers ++ helpers.filterMap fun (operation, signature, f) => match signature.takes with
     | .list (.optional item) :: more => if item.refers ∧ (operation = itemRead ∨ operation = itemsSliced) then
-        some (operation, { signature with takes := .list item :: more, gives := if operation = itemRead then item else .list item }, f) else none
+        some (operation, { signature with takes := .list item :: more, gives := if operation = itemRead then item else signature.gives }, f) else none
     | _ => none
   /- what compares two cases has no name: it goes by its code -/
   let helpers := helpers ++ (m.funcs.zipIdx.filter fun (f, _) => ((tags_read (baseOf f.body) f.body).any (!·.isEmpty))).flatMap fun (f, at_) =>
@@ -875,8 +893,9 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let nothing_kept := m.funcs.findSome? fun f => seek (fun | .STRUCT_NEW x :: _ => if types_there[x.toNat]? matches some (.SUB _ _ (.STRUCT [])) then some x else none | _ => none) f.body
   let Found := (String × Closure) × Option (String × Kind) × List Entry
   let first_own (one : Found) : Nat := (one.1.2.owns.head?.map (·.place.toNat)).getD 0
-  let known (key : String) (names_kept : List String) : List Found := ((do
-    let (takes, gives, held) ← closureNamed key
+  /- `named_as` is the name of the function in the emitted code: of a function made for several types each has one, and all are the one value -/
+  let known (key : String) (names_kept : List String) (named_as : String := key) : List Found := ((do
+    let (takes, gives, held) ← closureNamed named_as
     let spelled := withoutPlaces s!"({", ".intercalate takes}) -> {gives}"
     let kind := kindNamed spelled
     let own_name := Language.Wasm.shared "λ" ("function" :: takes.map kindNamed) (kindNamed gives)
@@ -885,7 +904,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     let held ← held.mapM named
     if held.length ≠ names_kept.length then none
     let made (slots : List Nat) (inner : Option typeidx) (own : Signature) : String × Closure := (key, ⟨kind, slots, names_kept.zip held, inner, [own]⟩)
-    let placed := (adapters_named.getD s!"adapter {withoutPlaces key} {spelled}" []).filterMap fun (slot, x, f) => (do
+    let placed := (adapters_named.getD s!"adapter {withoutPlaces named_as} {spelled}" []).filterMap fun (slot, x, f) => (do
       let inner := f.body.findSome? fun | .REF_CAST ⟨.REF _ (.typeuse (._IDX inner)), _⟩ => some inner | _ => none
       let own ← f.body.findSome? fun | .CALL own => some own | _ => none
       let more : List Entry ← match inner with
@@ -915,7 +934,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let types_named := once_each ((((once_each (program.functions.map (·.key) ++ program.functions.flatMap fun f => calledIn f.body)).flatMap typesNamed ++ parts_named).map kindNamed).filter (·.startsWith "("))
   let kinds_named : List (String × Kind) := types_named.filterMap fun kind => do
     let (_, takes, gives) ← headed kind
-    let held := heldNamed m cases (classes.map fun (word, one) => (word, one.place)) lists_named
+    let held := heldNamed m words cases (classes.map fun (word, one) => (word, one.place)) lists_named
     let takes ← takes.mapM held
     let gives ← if gives = "ø" then some (Ty.nothing, []) else (held gives).map fun (type, one) => (type, [one])
     let place ← (typesOf m).findIdx? fun
@@ -952,11 +971,15 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
           | none => (next.concat one, changed)
       if changed then settled fuel next else (candidates.zip next).filterMap fun (several, one) => if several.length = 1 ∨ right_now one then some one else none
   let chosen := settled 10 (candidates.filterMap List.head?)
-  /- one may stand in the table again for a copy of its function: every place that is right is one of its -/
+  /- one may stand in the table again for a copy of its function, and be there once for each of several types: every place that is right is one of its -/
+  let made_word (key : String) : String := (key.splitOn " (").headD key
+  let made_for : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => let word := made_word f.key; if word.endsWith "λ" then there.insert word (f.key :: there.getD word []) else there
   let there := seen chosen
-  let chosen := chosen.map fun one =>
-    ((candidates.find? fun several => several.any (·.1.1 = one.1.1)).getD []).foldl (init := one) fun one other =>
-      if other.1.2.kept ≠ one.1.2.kept ∨ other.1.2.slots.all one.1.2.slots.contains then one else
+  let chosen := chosen.map fun (one : Found) =>
+    let others : List Found := (made_for.getD (made_word one.1.1) []).filter (· ≠ one.1.1) |>.flatMap fun other => (known one.1.1 (one.1.2.captured.map (·.1)) other).map fun (other : Found) =>
+      ((other.1.1, { other.1.2 with slots := [] }), none, other.2.2.filter (·.1 = one.1.1))
+    ((candidates.find? fun (several : List Found) => several.any (·.1.1 = one.1.1)).getD [] ++ others).foldl (init := one) fun (one other : Found) =>
+      if other.1.2.kept ≠ one.1.2.kept ∨ other.1.2.slots.all one.1.2.slots.contains ∧ other.1.2.owns.all one.1.2.owns.contains then one else
         let both : Found := ((one.1.1, { one.1.2 with slots := one.1.2.slots ++ other.1.2.slots, owns := (one.1.2.owns ++ other.1.2.owns).eraseDups }), one.2.1, one.2.2 ++ other.2.2)
         let (places, look) := with_one chosen there both
         if look.closure_right places both.1.1 both.1.2 ∧ ((look.named one.1.1).filter fun (_, own, _) => own ∈ other.1.2.owns).all (look.entry_right places) then both else one

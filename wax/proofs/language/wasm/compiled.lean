@@ -76,6 +76,11 @@ theorem catchers_first : ∀ labels : List Label, first Label.exits (catchers la
   | [] => ⟨rfl, rfl⟩
   | label :: labels => by cases label <;> first | exact ⟨rfl, rfl⟩ | exact catchers_first labels
 
+/-- The code that puts what was raised, a text and a value beside it, in the handler's variable: as a text, asked of the value, or as the value it is. -/
+inductive Caught (m : Module) (size : Nat) (slots : Slots) (x : tagidx) (place : localidx) : Ty → List instr → Prop
+  | text : m.spelling = some made → slots.unused value ∧ value.toNat < size → slots.unused said ∧ said.toNat < size → Caught m size slots x place .text (caught_code made.place x value said place)
+  | any : Caught m size slots x place .any [.LOCAL_SET place, .DROP]
+
 /-- An arm of a match: the jumps and the names its result is compiled with, and that. -/
 structure Arm where
   labels : List Label
@@ -236,11 +241,11 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives true labels slots [.apply function arguments] [.never] (code ++ [.RETURN_CALL signature.place]) after
   /-- a form whose raised text is caught: the handler's variable holds it, and what was known before is known in the handler; no function is handed over
       in the form, for the call would leave the `try` -/
-  | tried {key : String} {result kept : Option valtype} : Compiled m size gives false (.tried :: .arm :: .arm :: labels) slots [body] [one] body_code after_body → m.spelling = some made → m.catching = some (x, caught) →
-      slots.unused value ∧ value.toNat < size → slots.unused said ∧ said.toNat < size → slots.takes key place size .text →
-      Compiled m size gives last (.arm :: labels) ((.own key, place, .text) :: slots) [handler] [other] handler_code after_handler → type.or_never one → type.or_never other → (type = .never ∨ result.toList.length = type.size) →
+  | tried {key : String} {result kept : Option valtype} : Compiled m size gives false (.tried :: .arm :: .arm :: labels) slots [body] [one] body_code after_body → m.catching = some (x, caught) →
+      Caught m size slots x place held taking → slots.takes key place size held →
+      Compiled m size gives last (.arm :: labels) ((.own key, place, held) :: slots) [handler] [other] handler_code after_handler → type.or_never one → type.or_never other → (type = .never ∨ result.toList.length = type.size) →
       Compiled m size gives last labels slots [.tried body key handler] [type]
-        [.BLOCK (._RESULT result) (.BLOCK (._IDX caught) [.TRY_TABLE (._RESULT kept) [.CATCH x 0] body_code, .BR 1] :: (caught_code made.place x value said place ++ handler_code))] slots
+        [.BLOCK (._RESULT result) (.BLOCK (._IDX caught) [.TRY_TABLE (._RESULT kept) [.CATCH x 0] body_code, .BR 1] :: (taking ++ handler_code))] slots
   | set : Compiled m size gives false labels slots [value] [type] code after → type ≠ .nothing → after.free place (.own key) → place.toNat < size →
       (after.lookup (.own key) = none ∨ after.lookup (.own key) = some (place, type)) →
       Compiled m size gives last labels slots [.set key value] [type] (code ++ [.LOCAL_TEE place]) ((key, place, type) :: after)
