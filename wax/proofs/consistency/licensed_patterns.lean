@@ -221,7 +221,7 @@ theorem written_writes (closed : ∀ (place : Nat) kin, pattern.kinds[place]? = 
     rw [WrittenBlock.given, show pattern.written.types.length = pattern.kinds.length from List.length_mapIdx, under_gathered]
     exact unnamed_given long (Nat.le_of_eq (closed place kin there shape (List.mem_of_getElem? is)))⟩⟩
 /-- A type of the block at whatever it is given is the variable for it so given. -/
-theorem at_type_head (distinct : pattern.types.Nodup) {keys : List Int} (long : keys.length = pattern.kinds.length) {place depth : Nat} {indices : List Term} (low : place < pattern.kinds.length) : ∃ key, keys[place]? = some key ∧ ∃ given, (pattern.at_type place depth indices).exchanged (pattern.standing keys) = (Term.free key).applied given := by
+theorem at_type_head (distinct : pattern.types.Nodup) {keys : List Int} (long : keys.length = pattern.kinds.length) {place depth : Nat} {indices : List Term} (low : place < pattern.kinds.length) : ∃ key, keys[place]? = some key ∧ (pattern.at_type place depth indices).exchanged (pattern.standing keys) = (Term.free key).applied ((binders pattern.params depth ++ indices).map (·.exchanged (pattern.standing keys))) := by
   have is : pattern.types.idxOf? (pattern.kin place).type = some place := by
     have there : pattern.types[place]? = some (pattern.kin place).type := by rw [types, List.getElem?_map, List.getElem?_eq_getElem low, kin_is low]; rfl
     obtain ⟨low_, at_⟩ := List.getElem?_eq_some_iff.mp there
@@ -229,17 +229,17 @@ theorem at_type_head (distinct : pattern.types.Nodup) {keys : List Int} (long : 
     exact ⟨low_, by simp [at_], fun before less => by
       have := (List.nodup_iff_pairwise_ne.mp distinct |> List.pairwise_iff_getElem.mp) before place (by omega) low_ less
       rw [at_] at this; simpa using this⟩
-  refine ⟨keys[place]'(long ▸ low), List.getElem?_eq_getElem _, (binders pattern.params depth ++ indices).map (·.exchanged (pattern.standing keys)), ?_⟩
+  refine ⟨keys[place]'(long ▸ low), List.getElem?_eq_getElem _, ?_⟩
   rw [at_type, exchanged_applied, word, Term.exchanged, standing, is, Option.bind_some, List.getElem?_eq_getElem (long ▸ low)]; rfl
 theorem header_spans {kin : Kin} : (pattern.header kin).spans = pattern.params + kin.indices := by rw [header, gathered_spans, gathered_spans]; simp [Term.spans]
 theorem header_ends {kin : Kin} : (pattern.header kin).Ends pattern.level := gathered_ends (gathered_ends rfl)
 theorem case_spans (distinct : pattern.types.Nodup) {keys : List Int} (long : keys.length = pattern.kinds.length) {place : Nat} (low : place < pattern.kinds.length) {shape : Shape} : ((pattern.case_type place shape).exchanged (pattern.standing keys)).spans = pattern.params + shape.size := by
-  obtain ⟨_, _, _, is⟩ := at_type_head distinct long low (depth := shape.size) (indices := targets (pattern.kin place).indices shape shape.size 0)
+  obtain ⟨_, _, is⟩ := at_type_head distinct long low (depth := shape.size) (indices := targets (pattern.kin place).indices shape shape.size 0)
   rw [case_type, exchanged_gathered, exchanged_gathered, gathered_spans, gathered_spans, is, applied_spans rfl]; omega
 /-- A value of a type of the block that a case holds is of a type that ends in the variable for that type. -/
 theorem case_asks (distinct : pattern.types.Nodup) {keys : List Int} (long : keys.length = pattern.kinds.length) {place at_ : Nat} {shape : Shape} (own : shape.turns[at_]?.map Option.isSome = some true) (among : shape.kin (shape.before true at_) < pattern.kinds.length) :
     ∃ key, keys[shape.kin (shape.before true at_)]? = some key ∧ ((pattern.case_type place shape).exchanged (pattern.standing keys)).Asks key (pattern.params + at_) := by
-  obtain ⟨key, there, _, is⟩ := at_type_head distinct long among (depth := at_ + 0 + shape.arms (shape.before true at_)) (indices := pattern.aims shape (shape.before true at_) at_ 0)
+  obtain ⟨key, there, is⟩ := at_type_head distinct long among (depth := at_ + 0 + shape.arms (shape.before true at_)) (indices := pattern.aims shape (shape.before true at_) at_ 0)
   have low : at_ < shape.size := by
     rcases Nat.lt_or_ge at_ shape.turns.length with low | high
     · exact low
