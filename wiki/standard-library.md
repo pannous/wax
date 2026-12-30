@@ -239,14 +239,8 @@ The standard module draw (wiki/graphics.md): `use draw`, a canvas of colored pix
 putting it on the screen: natively in a window, with no window (`--no-window`) a PNG in the temporary folder. The  
 canvas is color's Picture, shown and saved as image shows and saves one; its colors are color's (rgb, hsv, the named  
 colors, with_alpha)  
-A color is a number 0xAARRGGBB. paint shows the canvas (the playground's canvas, natively a PNG).  
-paper: the canvas before anything is drawn, as paint shows. The named colors: black white gray red green blue yellow  
-orange purple.  
-cell(v): the pixel a coordinate falls in. rgb(r, g, b): r, g, b from 0 to 255. with_alpha(color, alpha): alpha from 0  
-(invisible) to 1 (opaque). alpha_of(color).  
-clear_shape, rect_shape, circle_shape: what draw_shape's kind says. pixels_for(width, height): the pixels the canvas  
-keeps here: none when they are on the GPU. channel_mix(color, under, a, place): one channel (its place 65536, 256 or 1)  
-of color over under, by alpha a from 0 to 255.  
+paper: the canvas before anything is drawn. cell(v): the pixel a coordinate falls in. alpha_of(color): how opaque a color  
+is, from 0 to 255; with_alpha(color, alpha) takes it from 0 (invisible) to 1 (opaque).  
 
 ### earthquakes  
 
@@ -441,9 +435,9 @@ holes, or a map of plural categories (Unicode CLDR: zero one two few many other)
 A language the messages lack, or a message one language lacks, comes from the first language (de-AT reads de first).  
 A key no language has is the error `no translation of <key>`, never an empty text; a plural map without the category  
 falls back to `other`. Plural categories of whole numbers only (CLDR's v and f operands are not modelled).  
-translate(messages, language, key, values). i18n_message(messages, language, key): the message of a key: in the  
-language, its base language (de for de-AT), else the first language. i18n_plural_form(forms, category): a plural  
-message's form for the category, else its form other. i18n_filled(message, values): the text with each {name}  
+translate(messages, language, key, values). message_of(messages, language, key): the message of a key: in the  
+language, its base language (de for de-AT), else the first language. plural_form(forms, category): a plural  
+message's form for the category, else its form other. filled(message, values): the text with each {name}  
 replaced by the value named name. plural_category(language, n): the CLDR plural category of a whole number in a  
 language: "one", "few", "other", ...  
 
@@ -880,14 +874,13 @@ number, ":name:text" any part. The last part may be optional (":tab?", ø when a
 (":path*" zero or more parts, ":path+" one or more, joined by "/"). A route's body sets the answer's status and  
 headers, `status 418` and `header "X-Wax" "brewed"`; its value is the answer, a text as text, anything else as JSON.  
 web serves the routes over HTTP, wagi answers one request a WAGI host hands over.  
-A parameter given as ":name:text" comes as text even when it is digits; one without a declared type is a number when  
-it is digits ("/users/7" gives id 7), else its text. "*" unnamed takes the rest of the path too. A parameter's regular  
-expression (":id(\\d+)") matches any part here. The first route that matches the path answers.  
+A parameter without a declared type comes as text even when it is digits. "*" unnamed takes the rest of the path  
+too. A parameter's regular expression (":id(\\d+)") matches any part here. The first route that matches the path  
+answers.  
 route_segments(path). route_matches(pattern, path).  
 route_segment(pattern, path, name): the part of the path the parameter `:name` of the pattern stands for, as text; ø  
 when the pattern has none.  
-route_parameter(pattern, path, name): the parameter `:name` without a declared type: a number when it is digits, else  
-its text.  
+parameter(name): that part of the route being answered. parameters(): all of them by name, each of its declared type.  
 route_part_name(part): the name of the parameter a pattern part declares (":id:int", ":id(\\d+)", ":id?" -> "id"), ""  
 for a fixed part.  
 route_part_type(part): the type a parameter declares (":id:int" -> "int"), "" when it declares none (nor with a  
@@ -986,74 +979,35 @@ The standard module sound (wiki/sound.md): `use sound`, also `use music` and `us
 as values, the synth's settings, waves and their envelope, effects and buses, melodies and Tidal's mini-notation,  
 sounds played and saved, samples, MIDI and a spectrum. Frequencies and durations are numbers (Hz, seconds) or  
 quantities (440Hz, 0.5s, 250ms). Under tests and --mute nothing sounds.  
-play(440Hz, 0.5s), play(C4), play([[C4 E4 G4]]) (a chord: a list inside the list; play([C4 E4 G4]) plays one note after  
-another), play(note("C#4")), melody([C4 E4 G4]) (one note after another), beep, tone(frequency, seconds, "square").  
-Frequencies and durations are read by si_amount as plain numbers. The samples are made here and played by the host  
-word sound_samples: natively a WAV file in the temporary folder (wax-sound/sound.wav), played only when wax may reach  
-the user, and in the browser WebAudio. Loaded when a program calls one of its words.  
-beat_seconds(beats). bar_seconds(bars). sample_offset: the samples cross to the host as whole numbers >= 0: amplitude  
-+ 32768, a stereo sound's interleaved left, right. loudest_sample.  
-scale_letters: a note letter's semitone above C is its place here, from 0.  
-midi_hertz(n): the frequency of MIDI note n (C4 is 60) at the tuning, equal-tempered, to a hundredth of a Hz as tables  
-write it (C4 = 261.63): a note name lowers to it. midi(pitch): the MIDI note nearest a frequency: midi(C4) is 60,  
-midi(440Hz) 69.  
-note_names: the name of the note nearest a frequency, with sharps: note_name(Eb4) is "D#4". note_name(pitch).  
-note(name): the frequency of a note name: note("A4") is 440, note("C#4") a semitone above C4, note("Eb5") one below  
-E5.  
-transpose(pitch, semitones): a pitch (or list of them) semitones higher, lower when negative: a note stays that note  
-(transpose(C4, 12) == C5), any other frequency is multiplied (transpose(300Hz, 12) is 600). transposed(frequency,  
-semitones).  
-chord_intervals: the semitones of a chord's notes above its root, and of a scale's up to its octave: chord(C4,  
-major7), scale(D4, dorian) (a kind word the program doesn't define is its text). scale_intervals. chord(root, kind).  
-scale(root, kind). transpose_each(root, intervals).  
+play(440Hz, 0.5s), play(C4), play(C4 + E4 + G4, 1s) (a chord), play([C4 E4 G4]) (one note after another), play("C#4"),  
+melody([C4 E4 G4], 250ms), tone(440Hz, 0.5s) (a sine), tone(220Hz, 100ms, "square"), beep(). A play returns at once, its  
+sound queued behind those before it: sound_queued() is how many seconds they still sound, wait(sound) waits for them (a  
+program's end does too). `at 2 beats { play C4 }`: the statement's sounds start that long after the  
+voice's first sound; the voice goes on where it stood.  
+play ./song.mp3: a music file in the background (wav, mp3, ogg, flac, aiff, m4a). sample(path): a clip to play and cut.  
+A play gives the sound's handle: h = play(C4, 4s); stop(h) stops that one alone, stop(sound) every sound made;  
+fade(h, 0, 2) fades it out over 2 seconds (gain 1 as played, 0 silent), fade(sound, 0, 2) every sound made. save sound  
+writes the fades too.  
+play(signal, seconds): a signal computed for every sample, t its time in seconds: hum(t) := 0.3 * sin(2 * pi * 220 * t);  
+play(hum, 2s); play([left, right], 2s) in stereo.  
+note(C4), note("C#4"), note(445Hz): a note as a value. note_name(pitch): the name of the note nearest a pitch, with  
+sharps: note_name(Eb4) is "D#4". midi(pitch): its MIDI note: midi(C4) is 60, midi(440Hz) 69. midi_hertz(n): the  
+frequency of MIDI note n at the tuning, equal-tempered, to a hundredth of a Hz as tables write it (C4 = 261.63).  
+transpose(pitch, semitones): a pitch (or list of notes) semitones higher, lower when negative: a note stays a note  
+(transpose(C4, 12) == C5), any other frequency is multiplied (transpose(300Hz, 12) is 600).  
+chord(root, kind), scale(root, kind): chord(C4, major7), scale(D4, dorian), the scale up to its octave.  
 decibels(level): the gain factor of decibels: loudness = -6 dB is about half.  
 wave(shape, p, dt = 0.0): one wave at phase p (0 to 1) of its period, from -1 to 1, a sample advancing the phase by  
 dt; the jumps of square and sawtooth are band-limited, sharp without dt.  
-step_smoothing(p, dt): the correction of a wave's upward jump of 2 at phase 0 within a sample of it (PolyBLEP): a  
-sharp jump has harmonics above half the sample rate, which fold back as an inharmonic buzz (880 Hz beep at 22050  
-samples a second).  
-sample_time(i): the seconds at sample i: a float source, so the samples' math runs in f64, not in ratios.  
-ramp(steps, seconds): how far a ramp of seconds has come after steps samples: 0 to 1.  
-envelope(i, n): the level of sample i of n (ADSR): 0 at both ends.  
-phase(f, i): the cycles a wave of frequency f has run at sample i, its vibrato included: the integral of f * (1 + c *  
-sin(2 pi r t)). tremolo_gain(i): the gain of the tremolo at sample i: 1 at the start, 1 - tremolo at its lowest.  
-voices_of(pitches). chord_samples(pitches, duration, shape): the samples of frequencies sounding together.  
-echo_floor: below this share of the level the echoes and the room's tail are cut off. max_echoes. reverb_seconds.  
-reverb_delays: the delays (seconds) and the feedback of the four parallel combs of the reverb (Schroeder).  
-reverb_feedback. effects_on(). echoes_of(feedback): the number of repeats until a feedback has died below echo_floor.  
-dry_at(amplitudes, i). panned(samples): the samples for the speakers: mono in the middle, else interleaved left,  
-right, the far side quieter by the pan. sound(samples).  
-tone(pitch, duration, shape): one wave shape: tone(440Hz, 0.5s) (a sine), tone(220Hz, 100ms, "square"). beep().  
-pitches_of(x): a frequency, or a list of them sounding together (a chord).  
-play ./song.mp3: a music file in the background (wav, mp3, ogg, flac, aiff, m4a); stop(sound) stops it.  
-stop(one: Sound): play gives the sound's handle, a Sound shown as ♪ 2 s: h = play(C4, 2s); stop(h) stops that one  
-alone, stop(sound) every sound made. stop(made: Recording).  
-fade(one: Sound, gain, seconds = 0.05): a playing sound's gain ramps to gain (1 as played, 0 silent) over the seconds,  
-sample by sample: h = play(C4, 4s); fade(h, 0, 2) fades it out over 2 seconds; fade(sound, 0, 2) every sound made.  
-save sound writes the fade too. fade(made: Recording, gain, seconds = 0.05).  
-play(signal, seconds): a signal computed while it plays: hum(t) := 0.3 * sin(2 * pi * 220 * t); play(hum, 2s);  
-play([left, right], 2s) in stereo calls hum for every sample, t its time in seconds, a block ahead of the speaker;  
-returns the handle when the last is queued.  
-sound_queued(): play returns at once, its sound queued behind those before it: sound_queued() is how many seconds its  
-voice still sounds, wait(sound) waits for them (a program's end does too). wait(made: Recording).  
-sound_at(seconds): `at 2 beats play C4`, `at 1 bar { ... }`: the statement's sounds start that many seconds after the  
-voice's first sound, exactly so in save sound; the voice goes on where it stood. sound_at_end().  
-melody_samples(notes, seconds): one note (or chord) after another: melody([C4 E4 G4]), melody([C4 E4 G4], 250ms).  
-Plain seconds: the unit check reads a quantity parameter in a loop as unsupported.  
-pattern_note(word): a pattern item is [0, items] (a group) or [1, frequencies] (a sound, no frequencies: a rest).  
-pattern_euclid(item, k, n): k notes over n steps as evenly as possible: step i sounds when (i * k) mod n < k.  
-pattern_end(text: text, from: int, stops: text). silence(n).  
-midi_send(status, data1, data2 = 0, port = ""): MIDI: midi_on C4, midi_off C4, midi_send(144, 60, 100) to the first  
+midi_send(status, first, second = 0, port = ""): MIDI: midi_on C4, midi_off C4, midi_send(144, 60, 100) to the first  
 output device (or the browser's Web MIDI output), midi_outputs() their names; channels count from 1, velocity 1 to  
-127. midi_on(pitch, velocity = 100, channel = 1). midi_off(pitch, channel = 1). midi_outputs().  
-midi_receive(): the next message [status, data1, data2] waiting at the input, ø when none (fails where there is no  
-MIDI input).  
-write_midi(path, notes): a Standard MIDI File of notes [start, pitch, length, velocity] (seconds, frequency or note,  
-seconds, 1 to 127) at 120 beats a minute, and the notes of such a file the same way: write_midi("tune.mid", [[0, C4,  
-0.5, 100]]). read_midi(path).  
-spectrum_window: the samples a spectrum looks at: 512 at 22050 Hz are 23 ms, bands 43 Hz apart are still told apart.  
-band_frequency(i, count): the middle frequency of band i of count. nearest_band(frequency, count): the band whose  
-middle frequency is nearest in pitch.  
+127. midi_on(pitch, velocity = 100, channel = 1). midi_off(pitch, channel = 1). midi_note(pitch, duration, velocity =  
+100, channel = 1) sends its note when the sounds before it have played.  
+midi_file(path).notes: a Standard MIDI File as notes [start, note, length, velocity]; save(MidiFile(notes), path)  
+writes one.  
+spectrum(samples, seconds, bands): how loud each frequency band sounds at that moment, from 0 to 1.  
+band_frequency(band, bands): the middle frequency of a band. nearest_band(frequency, bands): the band whose middle  
+frequency is nearest in pitch.  
 
 ### splats  
 
@@ -1166,10 +1120,9 @@ parse(t, Pattern(…)) reads one: a run of one letter is a field (yyyy year, yy 
 MMM its first three letters, MM month 01-12, M 1-12, dd day 01-31, d 1-31, EEEE weekday name, EEE its first three  
 letters, HH hour 00-23, H 0-23, mm minute, ss second, SSS millisecond); any other character, and text in 'single  
 quotes', is itself. relative_time(t, now) says "3 minutes ago", "in 2 days" or "just now".  
-The calendar runs over clock() (milliseconds since 1970, UTC): day_number(ms), date_of(ms) (Howard Hinnant's  
-civil_from_days: the proleptic Gregorian date of a day number), weekday(ms) (ISO weekday: Monday 1 … Sunday 7), today(),  
-add_days(ms, n), days_between(from, to), two_digits(n), days_from_date(year, month, day) (Howard Hinnant's  
-days_from_civil: the day number of a proleptic Gregorian date), is_leap_year(year), days_in_month(year, month).  
+The calendar is the proleptic Gregorian one: today() and date_of(now()) are a Date(year, month, day), two dates subtract  
+to the days between them, day_number(d) counts a date's days since 1970-01-01, weekday(d) is its ISO weekday (Monday 1 …  
+Sunday 7), day_of_year(d) its place in the year. is_leap_year(year), days_in_month(year, month).  
 A text as Instant is midnight UTC for a date, an RFC 3339 date-time is read too. format(time: Instant, pattern: Pattern)  
 and parse(t: text, pattern: Pattern) write and read a time in a pattern, Pattern("dd.MM.yyyy"); format(d: Duration,  
 long = no, iso = no) styles a duration: format(d, long: yes) "1 hour 30 minutes", format(d, iso: yes) "PT1H30M".  
@@ -1240,18 +1193,10 @@ dimensions neither add nor compare (a DimensionError). `q in h` and `q.to(h)` ar
 hours, `q / 1h` the plain number of them. `quantity("5 km")` and `quantity(5, "km")` read a unit given as data, by its symbol or its long name  
 (meter, meters). Temperatures count from a zero of their own (°C, °F, K): they convert and compare, and add only in  
 one unit. `°` is π/180, so `sin(30°)` takes degrees.  
-A quantity carries its unit as data: the amount in SI base units (exact where the text is), its dimension and the unit  
-it shows in. Units written in the program stay static: checked at compile time, plain numbers at run time.  
-unit_names: the units by name, their SI amount and dimension: the dimension packs the powers of length, mass and time  
-as length + 256*mass + 65536*time, so multiplying quantities adds dimensions. unit_scales. unit_dimensions.  
-class Quantity. same_dimension(q, o, action): o when it measures what q measures, else the loud DimensionError.  
-bound_of(x, bound): the bound of an amount with tolerance by name (inside Quantity, `amount.low` would call its method  
-low). quantity_text(q): "5km": the amount in its own unit; a Gaussian amount keeps its sigma apart from the unit,  
-"12.00 ± 0.60σ m". unit_product(first, second): `m·m` is `m²`.  
-unit_factor(u): one unit by name, a power of one (`m²`, `s^2`) or a product of them (`m·kg`, `kg*m`): [its SI amount,  
-its dimension]. unit_measure(u): a unit as written, `km/h` or `m/s²`: [its SI amount, its dimension].  
+A quantity carries its unit as data: the amount in SI base units and the unit it shows in, whose dimension packs the  
+powers of length, mass, time, temperature and pixels, so multiplying quantities adds dimensions.  
 quantity(amount, u): `quantity(5, "km")`: amount of the unit u. quantity(t): `quantity("5 km")`, `quantity("2.5km/h")`:  
-read from text. exact_decimal(t): "-2.5" as the exact -5/2 (`as number` would read a float).  
+read from text.  
 
 ### url  
 
@@ -1279,13 +1224,9 @@ The standard module wagi (wiki/standard-library.md wagi): a program's routes (li
 WAGI way (Spin's wagi executor, Akamai Functions): the request comes in the environment (REQUEST_METHOD, PATH_INFO,  
 QUERY_STRING), the answer goes CGI-style to the standard output: its status and headers, a blank line, the body.  
 A text answers as text, anything else as JSON, as `wax serve` answers. A route's `status 418` and `header "name"  
-"value"` are wagi_header calls: the answer carries them. `wax build` of a WAGI program (detected, no option word)  
-makes its routes answer this way.  
-wagi_header(name, value). wagi_variable(name). wagi_query(query). wagi_request(). wagi_json_text(t).  
-wagi_holds_pairs(value): a map (`{n: 1, k: 2}` in a route) is a list of pairs; ["a", "b"] holds none.  
-wagi_json_fields(value). wagi_json(value). wagi_reply(status, content_type, body).  
-wagi_answer(value): the route's value with the status and headers it set.  
-wagi_failed(message): page·submitted throws "no route answers ..." for a request no route takes.  
+"value"` go with the answer, and a request no route takes is answered with status 404. `wax build` of a WAGI program  
+(detected, no option word) makes its routes answer this way.  
+wagi_request(): the request the environment holds.  
 
 ### web  
 

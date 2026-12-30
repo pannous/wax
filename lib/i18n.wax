@@ -5,9 +5,9 @@
 # A language the messages lack, or a message one language lacks, comes from the first language (de-AT reads de first).
 # A key no language has is the error `no translation of <key>`, never an empty text; a plural map without the category
 # falls back to `other`. Plural categories of whole numbers only (CLDR's v and f operands are not modelled).
-# translate(messages, language, key, values). i18n_message(messages, language, key): the message of a key: in the
-# language, its base language (de for de-AT), else the first language. i18n_plural_form(forms, category): a plural
-# message's form for the category, else its form other. i18n_filled(message, values): the text with each {name}
+# translate(messages, language, key, values). message_of(messages, language, key): the message of a key: in the
+# language, its base language (de for de-AT), else the first language. plural_form(forms, category): a plural
+# message's form for the category, else its form other. filled(message, values): the text with each {name}
 # replaced by the value named name. plural_category(language, n): the CLDR plural category of a whole number in a
 # language: "one", "few", "other", ...
 use text

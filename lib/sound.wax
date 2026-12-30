@@ -2,74 +2,35 @@
 # as values, the synth's settings, waves and their envelope, effects and buses, melodies and Tidal's mini-notation,
 # sounds played and saved, samples, MIDI and a spectrum. Frequencies and durations are numbers (Hz, seconds) or
 # quantities (440Hz, 0.5s, 250ms). Under tests and --mute nothing sounds.
-# play(440Hz, 0.5s), play(C4), play([[C4 E4 G4]]) (a chord: a list inside the list; play([C4 E4 G4]) plays one note after
-# another), play(note("C#4")), melody([C4 E4 G4]) (one note after another), beep, tone(frequency, seconds, "square").
-# Frequencies and durations are read by si_amount as plain numbers. The samples are made here and played by the host
-# word sound_samples: natively a WAV file in the temporary folder (wax-sound/sound.wav), played only when wax may reach
-# the user, and in the browser WebAudio. Loaded when a program calls one of its words.
-# beat_seconds(beats). bar_seconds(bars). sample_offset: the samples cross to the host as whole numbers >= 0: amplitude
-# + 32768, a stereo sound's interleaved left, right. loudest_sample.
-# scale_letters: a note letter's semitone above C is its place here, from 0.
-# midi_hertz(n): the frequency of MIDI note n (C4 is 60) at the tuning, equal-tempered, to a hundredth of a Hz as tables
-# write it (C4 = 261.63): a note name lowers to it. midi(pitch): the MIDI note nearest a frequency: midi(C4) is 60,
-# midi(440Hz) 69.
-# note_names: the name of the note nearest a frequency, with sharps: note_name(Eb4) is "D#4". note_name(pitch).
-# note(name): the frequency of a note name: note("A4") is 440, note("C#4") a semitone above C4, note("Eb5") one below
-# E5.
-# transpose(pitch, semitones): a pitch (or list of them) semitones higher, lower when negative: a note stays that note
-# (transpose(C4, 12) == C5), any other frequency is multiplied (transpose(300Hz, 12) is 600). transposed(frequency,
-# semitones).
-# chord_intervals: the semitones of a chord's notes above its root, and of a scale's up to its octave: chord(C4,
-# major7), scale(D4, dorian) (a kind word the program doesn't define is its text). scale_intervals. chord(root, kind).
-# scale(root, kind). transpose_each(root, intervals).
+# play(440Hz, 0.5s), play(C4), play(C4 + E4 + G4, 1s) (a chord), play([C4 E4 G4]) (one note after another), play("C#4"),
+# melody([C4 E4 G4], 250ms), tone(440Hz, 0.5s) (a sine), tone(220Hz, 100ms, "square"), beep(). A play returns at once, its
+# sound queued behind those before it: sound_queued() is how many seconds they still sound, wait(sound) waits for them (a
+# program's end does too). `at 2 beats { play C4 }`: the statement's sounds start that long after the
+# voice's first sound; the voice goes on where it stood.
+# play ./song.mp3: a music file in the background (wav, mp3, ogg, flac, aiff, m4a). sample(path): a clip to play and cut.
+# A play gives the sound's handle: h = play(C4, 4s); stop(h) stops that one alone, stop(sound) every sound made;
+# fade(h, 0, 2) fades it out over 2 seconds (gain 1 as played, 0 silent), fade(sound, 0, 2) every sound made. save sound
+# writes the fades too.
+# play(signal, seconds): a signal computed for every sample, t its time in seconds: hum(t) := 0.3 * sin(2 * pi * 220 * t);
+# play(hum, 2s); play([left, right], 2s) in stereo.
+# note(C4), note("C#4"), note(445Hz): a note as a value. note_name(pitch): the name of the note nearest a pitch, with
+# sharps: note_name(Eb4) is "D#4". midi(pitch): its MIDI note: midi(C4) is 60, midi(440Hz) 69. midi_hertz(n): the
+# frequency of MIDI note n at the tuning, equal-tempered, to a hundredth of a Hz as tables write it (C4 = 261.63).
+# transpose(pitch, semitones): a pitch (or list of notes) semitones higher, lower when negative: a note stays a note
+# (transpose(C4, 12) == C5), any other frequency is multiplied (transpose(300Hz, 12) is 600).
+# chord(root, kind), scale(root, kind): chord(C4, major7), scale(D4, dorian), the scale up to its octave.
 # decibels(level): the gain factor of decibels: loudness = -6 dB is about half.
 # wave(shape, p, dt = 0.0): one wave at phase p (0 to 1) of its period, from -1 to 1, a sample advancing the phase by
 # dt; the jumps of square and sawtooth are band-limited, sharp without dt.
-# step_smoothing(p, dt): the correction of a wave's upward jump of 2 at phase 0 within a sample of it (PolyBLEP): a
-# sharp jump has harmonics above half the sample rate, which fold back as an inharmonic buzz (880 Hz beep at 22050
-# samples a second).
-# sample_time(i): the seconds at sample i: a float source, so the samples' math runs in f64, not in ratios.
-# ramp(steps, seconds): how far a ramp of seconds has come after steps samples: 0 to 1.
-# envelope(i, n): the level of sample i of n (ADSR): 0 at both ends.
-# phase(f, i): the cycles a wave of frequency f has run at sample i, its vibrato included: the integral of f * (1 + c *
-# sin(2 pi r t)). tremolo_gain(i): the gain of the tremolo at sample i: 1 at the start, 1 - tremolo at its lowest.
-# voices_of(pitches). chord_samples(pitches, duration, shape): the samples of frequencies sounding together.
-# echo_floor: below this share of the level the echoes and the room's tail are cut off. max_echoes. reverb_seconds.
-# reverb_delays: the delays (seconds) and the feedback of the four parallel combs of the reverb (Schroeder).
-# reverb_feedback. effects_on(). echoes_of(feedback): the number of repeats until a feedback has died below echo_floor.
-# dry_at(amplitudes, i). panned(samples): the samples for the speakers: mono in the middle, else interleaved left,
-# right, the far side quieter by the pan. sound(samples).
-# tone(pitch, duration, shape): one wave shape: tone(440Hz, 0.5s) (a sine), tone(220Hz, 100ms, "square"). beep().
-# pitches_of(x): a frequency, or a list of them sounding together (a chord).
-# play ./song.mp3: a music file in the background (wav, mp3, ogg, flac, aiff, m4a); stop(sound) stops it.
-# stop(one: Sound): play gives the sound's handle, a Sound shown as ♪ 2 s: h = play(C4, 2s); stop(h) stops that one
-# alone, stop(sound) every sound made. stop(made: Recording).
-# fade(one: Sound, gain, seconds = 0.05): a playing sound's gain ramps to gain (1 as played, 0 silent) over the seconds,
-# sample by sample: h = play(C4, 4s); fade(h, 0, 2) fades it out over 2 seconds; fade(sound, 0, 2) every sound made.
-# save sound writes the fade too. fade(made: Recording, gain, seconds = 0.05).
-# play(signal, seconds): a signal computed while it plays: hum(t) := 0.3 * sin(2 * pi * 220 * t); play(hum, 2s);
-# play([left, right], 2s) in stereo calls hum for every sample, t its time in seconds, a block ahead of the speaker;
-# returns the handle when the last is queued.
-# sound_queued(): play returns at once, its sound queued behind those before it: sound_queued() is how many seconds its
-# voice still sounds, wait(sound) waits for them (a program's end does too). wait(made: Recording).
-# sound_at(seconds): `at 2 beats play C4`, `at 1 bar { ... }`: the statement's sounds start that many seconds after the
-# voice's first sound, exactly so in save sound; the voice goes on where it stood. sound_at_end().
-# melody_samples(notes, seconds): one note (or chord) after another: melody([C4 E4 G4]), melody([C4 E4 G4], 250ms).
-# Plain seconds: the unit check reads a quantity parameter in a loop as unsupported.
-# pattern_note(word): a pattern item is [0, items] (a group) or [1, frequencies] (a sound, no frequencies: a rest).
-# pattern_euclid(item, k, n): k notes over n steps as evenly as possible: step i sounds when (i * k) mod n < k.
-# pattern_end(text: text, from: int, stops: text). silence(n).
-# midi_send(status, data1, data2 = 0, port = ""): MIDI: midi_on C4, midi_off C4, midi_send(144, 60, 100) to the first
+# midi_send(status, first, second = 0, port = ""): MIDI: midi_on C4, midi_off C4, midi_send(144, 60, 100) to the first
 # output device (or the browser's Web MIDI output), midi_outputs() their names; channels count from 1, velocity 1 to
-# 127. midi_on(pitch, velocity = 100, channel = 1). midi_off(pitch, channel = 1). midi_outputs().
-# midi_receive(): the next message [status, data1, data2] waiting at the input, ø when none (fails where there is no
-# MIDI input).
-# write_midi(path, notes): a Standard MIDI File of notes [start, pitch, length, velocity] (seconds, frequency or note,
-# seconds, 1 to 127) at 120 beats a minute, and the notes of such a file the same way: write_midi("tune.mid", [[0, C4,
-# 0.5, 100]]). read_midi(path).
-# spectrum_window: the samples a spectrum looks at: 512 at 22050 Hz are 23 ms, bands 43 Hz apart are still told apart.
-# band_frequency(i, count): the middle frequency of band i of count. nearest_band(frequency, count): the band whose
-# middle frequency is nearest in pitch.
+# 127. midi_on(pitch, velocity = 100, channel = 1). midi_off(pitch, channel = 1). midi_note(pitch, duration, velocity =
+# 100, channel = 1) sends its note when the sounds before it have played.
+# midi_file(path).notes: a Standard MIDI File as notes [start, note, length, velocity]; save(MidiFile(notes), path)
+# writes one.
+# spectrum(samples, seconds, bands): how loud each frequency band sounds at that moment, from 0 to 1.
+# band_frequency(band, bands): the middle frequency of a band. nearest_band(frequency, bands): the band whose middle
+# frequency is nearest in pitch.
 include "extra/fast_decimals.wax"
 use bits
 use file

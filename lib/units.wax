@@ -5,18 +5,10 @@
 # hours, `q / 1h` the plain number of them. `quantity("5 km")` and `quantity(5, "km")` read a unit given as data, by its symbol or its long name
 # (meter, meters). Temperatures count from a zero of their own (°C, °F, K): they convert and compare, and add only in
 # one unit. `°` is π/180, so `sin(30°)` takes degrees.
-# A quantity carries its unit as data: the amount in SI base units (exact where the text is), its dimension and the unit
-# it shows in. Units written in the program stay static: checked at compile time, plain numbers at run time.
-# unit_names: the units by name, their SI amount and dimension: the dimension packs the powers of length, mass and time
-# as length + 256*mass + 65536*time, so multiplying quantities adds dimensions. unit_scales. unit_dimensions.
-# class Quantity. same_dimension(q, o, action): o when it measures what q measures, else the loud DimensionError.
-# bound_of(x, bound): the bound of an amount with tolerance by name (inside Quantity, `amount.low` would call its method
-# low). quantity_text(q): "5km": the amount in its own unit; a Gaussian amount keeps its sigma apart from the unit,
-# "12.00 ± 0.60σ m". unit_product(first, second): `m·m` is `m²`.
-# unit_factor(u): one unit by name, a power of one (`m²`, `s^2`) or a product of them (`m·kg`, `kg*m`): [its SI amount,
-# its dimension]. unit_measure(u): a unit as written, `km/h` or `m/s²`: [its SI amount, its dimension].
+# A quantity carries its unit as data: the amount in SI base units and the unit it shows in, whose dimension packs the
+# powers of length, mass, time, temperature and pixels, so multiplying quantities adds dimensions.
 # quantity(amount, u): `quantity(5, "km")`: amount of the unit u. quantity(t): `quantity("5 km")`, `quantity("2.5km/h")`:
-# read from text. exact_decimal(t): "-2.5" as the exact -5/2 (`as number` would read a float).
+# read from text.
 use math
 use time
 

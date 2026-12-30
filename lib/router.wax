@@ -5,14 +5,13 @@
 # (":path*" zero or more parts, ":path+" one or more, joined by "/"). A route's body sets the answer's status and
 # headers, `status 418` and `header "X-Wax" "brewed"`; its value is the answer, a text as text, anything else as JSON.
 # web serves the routes over HTTP, wagi answers one request a WAGI host hands over.
-# A parameter given as ":name:text" comes as text even when it is digits; one without a declared type is a number when
-# it is digits ("/users/7" gives id 7), else its text. "*" unnamed takes the rest of the path too. A parameter's regular
-# expression (":id(\\d+)") matches any part here. The first route that matches the path answers.
+# A parameter without a declared type comes as text even when it is digits. "*" unnamed takes the rest of the path
+# too. A parameter's regular expression (":id(\\d+)") matches any part here. The first route that matches the path
+# answers.
 # route_segments(path). route_matches(pattern, path).
 # route_segment(pattern, path, name): the part of the path the parameter `:name` of the pattern stands for, as text; ø
 # when the pattern has none.
-# route_parameter(pattern, path, name): the parameter `:name` without a declared type: a number when it is digits, else
-# its text.
+# parameter(name): that part of the route being answered. parameters(): all of them by name, each of its declared type.
 # route_part_name(part): the name of the parameter a pattern part declares (":id:int", ":id(\\d+)", ":id?" -> "id"), ""
 # for a fixed part.
 # route_part_type(part): the type a parameter declares (":id:int" -> "int"), "" when it declares none (nor with a

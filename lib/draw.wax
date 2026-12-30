@@ -2,14 +2,8 @@
 # putting it on the screen: natively in a window, with no window (`--no-window`) a PNG in the temporary folder. The
 # canvas is color's Picture, shown and saved as image shows and saves one; its colors are color's (rgb, hsv, the named
 # colors, with_alpha)
-# A color is a number 0xAARRGGBB. paint shows the canvas (the playground's canvas, natively a PNG).
-# paper: the canvas before anything is drawn, as paint shows. The named colors: black white gray red green blue yellow
-# orange purple.
-# cell(v): the pixel a coordinate falls in. rgb(r, g, b): r, g, b from 0 to 255. with_alpha(color, alpha): alpha from 0
-# (invisible) to 1 (opaque). alpha_of(color).
-# clear_shape, rect_shape, circle_shape: what draw_shape's kind says. pixels_for(width, height): the pixels the canvas
-# keeps here: none when they are on the GPU. channel_mix(color, under, a, place): one channel (its place 65536, 256 or 1)
-# of color over under, by alpha a from 0 to 255.
+# paper: the canvas before anything is drawn. cell(v): the pixel a coordinate falls in. alpha_of(color): how opaque a color
+# is, from 0 to 255; with_alpha(color, alpha) takes it from 0 (invisible) to 1 (opaque).
 include "extra/fast_decimals.wax"
 use math
 use color

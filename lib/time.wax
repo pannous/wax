@@ -6,10 +6,9 @@
 # MMM its first three letters, MM month 01-12, M 1-12, dd day 01-31, d 1-31, EEEE weekday name, EEE its first three
 # letters, HH hour 00-23, H 0-23, mm minute, ss second, SSS millisecond); any other character, and text in 'single
 # quotes', is itself. relative_time(t, now) says "3 minutes ago", "in 2 days" or "just now".
-# The calendar runs over clock() (milliseconds since 1970, UTC): day_number(ms), date_of(ms) (Howard Hinnant's
-# civil_from_days: the proleptic Gregorian date of a day number), weekday(ms) (ISO weekday: Monday 1 … Sunday 7), today(),
-# add_days(ms, n), days_between(from, to), two_digits(n), days_from_date(year, month, day) (Howard Hinnant's
-# days_from_civil: the day number of a proleptic Gregorian date), is_leap_year(year), days_in_month(year, month).
+# The calendar is the proleptic Gregorian one: today() and date_of(now()) are a Date(year, month, day), two dates subtract
+# to the days between them, day_number(d) counts a date's days since 1970-01-01, weekday(d) is its ISO weekday (Monday 1 …
+# Sunday 7), day_of_year(d) its place in the year. is_leap_year(year), days_in_month(year, month).
 # A text as Instant is midnight UTC for a date, an RFC 3339 date-time is read too. format(time: Instant, pattern: Pattern)
 # and parse(t: text, pattern: Pattern) write and read a time in a pattern, Pattern("dd.MM.yyyy"); format(d: Duration,
 # long = no, iso = no) styles a duration: format(d, long: yes) "1 hour 30 minutes", format(d, iso: yes) "PT1H30M".
