@@ -277,7 +277,7 @@ sqrt(x: float) as float := prim f64.sqrt(x)
 	near = x ^ (1.0 / 3.0)
 	near - (near * near * near - x) / (3.0 * near * near)
 }
-trunc(x: float) as int := prim i64.trunc_f64_s(x)
+trunc(x: float) as int := int(x)
 # x's nearest whole number, a half away from zero: `round(2.5)` is 3, `round(-2.5)` is -3
 round(x: float) as int := if x < 0 then 0 - trunc(0.5 - x) else trunc(x + 0.5)
 /* x rounded to some places after the point, a half away from zero: `round_to(2.345, 2)` is 2.35. Of x's two
@@ -298,7 +298,7 @@ nearest_on_grid(x: float, scale: float) as float := {
 word_float(n: int) as float := prim f64.convert_i64_s(n)
 /* a float's whole part, toward zero: `int(2.7)` and `2.7 as int` are 2, `int(-2.7)` is -2, `int(1e30)` the int 10^30
    is nearest; NaN and infinity have none and raise */
-int(x: float) as int := if abs(x) < SMALL_FLOAT then trunc(x) else if x - x == 0.0 then int_of_float(x) else raise("${x} has no int")
+int(x: float) as int := if abs(x) < SMALL_FLOAT then prim i64.trunc_f64_s(x) else if x - x == 0.0 then int_of_float(x) else raise("${x} has no int")
 # a number at a narrower width and back, as a list<float32> or a C float holds one: a float32 the float's nearest, read
 # as a float wherever a float is wanted
 float32(x: float) as float32 := prim f32.demote_f64(x)

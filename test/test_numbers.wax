@@ -107,6 +107,7 @@ check("x is float asks whether a float holds x without loss (wiki/Footguns.md): 
 lossless(n: int) := if n is float then n + 0.5 else 0.0
 check("where x is float holds, the branch reads x as a float", lossless(7), 7.5)
 check("an int of a float past 64 bits is that float's exact int: int(2.0^80)", int(2.0^80), 1208925819614629174706176)
+check("a float past 64 bits is rounded and cut to its exact int too", [round(2.0^80), round(-(2.0^80)), trunc(2.0^80)], [2^80, -(2^80), 2^80])
 global narrow: float32 = float32(1.5)
 check("a float32 global holds its value", float(narrow), 1.5)
 held_narrow: any = float32(1.5)
