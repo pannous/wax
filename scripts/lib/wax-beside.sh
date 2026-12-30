@@ -324,8 +324,10 @@ wax_stage_prepared() {
 	own=$(wax_file "$folder" "${WAX_LIBRARY_MODULE##*/}")
 	[ "$1" != "$2" ] || { : >"$library" && : >"$warm"; return; }
 	if [ ! -s "$library" ]; then wax_ran "$1" --sources "$(wax_file "$folder" types/types.wax)" "$own" && { [ "$own" -ef "$library" ] || cp "$own" "$library"; } || return 1; fi
-	wax_ran "$(cd "$folder" && pwd -P)/${1##*/}" --sources warm "$warm"
+	wax_ran "$(cd "$folder" && pwd -P)/${1##*/}" --sources warm "$warm" "$(wax_build_mark "$3")"
 }
+# wax_build_mark <wax folder>: the hash of the sources a compiler is built from, by which a module it made ready is known
+wax_build_mark() { (cd "$1" && find . -name '*.wax' -type f | LC_ALL=C sort | tr '\n' '\0' | xargs -0 cat | shasum -a 256 | cut -c "1-$WAX_KEY_DIGITS"); }
 # wax_stage_compiled <compiler> <seed> <wax folder> <output>: wax's compiler compiled from the folder's source, which a
 # compiler built from the tree reads as sources, built fast, its ints wrapping i64s (wiki/fast.md), and the seed as a program
 wax_stage_compiled() {

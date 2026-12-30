@@ -259,13 +259,14 @@ called_only(module: Module, statements: list, program: text) as list := {
 	statements.map(statement => if statement is Define and module.file != program and not exported.contains(text(defined_name(statement))) then with_fact(statement, TYPED_WHEN_CALLED, True) else statement)
 }
 /* the types module's code after the modules it uses, whose words only the types module sees: its functions bound once
-   typing reaches them (core/analyze/library.wax library_bound) */
-library_code_of(language: Language, types: Module) as Library := {
+   typing reaches them (core/analyze/library.wax library_bound); so are those of the program's modules that come lowered */
+library_code_of(language: Language, types: Module, modules: list<Module> = [], ready: list<Module> = []) as Library := {
 	uses = used_modules(language, types.code)
-	bound = (uses + [types]).map(module => library_bound(lowered_module(language, module, uses, types), modules_of_uses(language, module, uses), library_around(module, types)))
+	held = uses + [types] + ready
+	bound = held.map(module => library_bound(lowered_module(language, module, modules + uses, types), modules_of_uses(language, module, modules + uses), library_around(module, types)))
 	scopes: map<text, Scope> = {}
 	for library in bound { scopes.update(library.scopes) }
-	Library(Block(bound.flat_map(library => statements_in(library.code))), scopes, (uses + [types]).flat_map(module => module.signatures))
+	Library(Block(bound.flat_map(library => statements_in(library.code))), scopes, held.flat_map(module => module.signatures))
 }
 /* the program with the modules it uses, theirs first: a module's statements run before the code that uses it, its
    functions are there for any caller; typed, then rewritten by the typed rules. The types module compiled as the program
@@ -275,11 +276,14 @@ library_code_of(language: Language, types: Module) as Library := {
    DEBT: a types file compiled alone as the program (types/floats.wax) brings its definitions twice, being both the
      program and part of the library around it; calls.wax refuses "two definitions share the key".
      Fix: such a file is bound inside the rest of the types module only. */
-typed_modules(language: Language, modules: list<Module>, types: Module, program: text, kept: map<text, list<Node>> = {}, only: bool = no, library: Library? = ø) as Block := {
+typed_modules(language: Language, modules: list<Module>, types: Module, program: text, kept: map<text, list<Node>> = {}, only: bool = no) as Block := {
 	own = library_place(modules.last.file) == library_place(types.file)
 	held = if own then [] else used_modules(language, types.code).map(module => module.file)
-	program_modules = modules.filter(module => not module.file in held)
-	prepared = modules_prepared(language, program_modules, modules, if own then modules.last else types, program, kept)
+	# a module that comes lowered is bound as the library is, where typing reaches it; the program holds its start alone
+	ready = if own then [] else before_last(modules).filter(module => not module.file in held and language.lowered.has(module_key(module.file)))
+	program_modules = modules.filter(module => not module.file in held and not ready.any(other => other.file == module.file))
+	starts = ready.flat_map(module => statements_in(lowered_module(language, module, modules, types)).filter(statement => statement is If))
+	prepared = Block(starts + statements_in(modules_prepared(language, program_modules, modules, if own then modules.last else types, program, kept)))
 	# a program of uses alone has no last value of its own to show
 	whole = if top_level_statements(modules.last.code).all(is_use) then prepared else with_fact(prepared, SCRIPT, True)
 	named = standard_named(whole)
@@ -294,9 +298,9 @@ typed_modules(language: Language, modules: list<Module>, types: Module, program:
 			if unbound != ø { undefined_refused(unbound!, values(language.grammar.enums).flat_map(words => words.map(spelling_written))) }
 			refused(named#1, "${named#1} comes from ${standard_sources(named#1).map(file_module_name).join(" or ")}, which ${file_module_name(file_of(named#1)!)} cannot use: name it otherwise")
 		}
-		return typed_modules(language, brought, types, program, kept, only, library)
+		return typed_modules(language, brought, types, program, kept, only)
 	}
-	library_code = library ?? if own then Library(Block([]), {}) else library_code_of(language, types)
+	library_code = if own then Library(Block([]), {}) else library_code_of(language, types, modules, ready)
 	if only and not own { modules_let_go(language, modules.last.file) }
 	try read_in(language, modules.last.file, () => typed_by_rules(language, whole, if own then [] else types.signatures, library_code, program_modules.flat_map(module => module.signatures), modules.last.signatures, runs_statements(modules.last.code), files_used(program_modules))) catch (e: text) {
 		# the words the refusal rests on that a standard module defines and the program does not, whose own name always wins (wiki/use.md): the modules' code, let go above, is read again, a file naming one bound anew
@@ -306,7 +310,7 @@ typed_modules(language: Language, modules: list<Module>, types: Module, program:
 		for name in missed { kept.remove(file_of(name)!) }
 		brought = standard_brought(language, modules, missed)
 		if modules_said(brought) == modules_said(modules) { raise e }
-		try typed_modules(language, brought, types, program, kept, only, library_code) catch (later: text) { raise if modules.last.file in later and not missed.any(name => place_of(name) in later) then later else e }
+		try typed_modules(language, brought, types, program, kept, only) catch (later: text) { raise if modules.last.file in later and not missed.any(name => place_of(name) in later) then later else e }
 	}
 }
 # This returns the modules' files, the files each uses and the standard words each sees as one text.
