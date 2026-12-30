@@ -21,8 +21,10 @@ Write the exit codes, every `#print axioms` line and every warning to `probes/la
 Look for `sorry`, axioms and `native_decide` in the sources with a search, and say what it finds. Where something fails, say so and repair it first.
 
 ## What to prove, in this order, each its own theorem, commit and push
-Begin with point 2 and finish it, by the plan in `probes/language/block_fits.md`: `Fits.arms`, `Fits.aims`, `Fits.targets`, `Fits.names`, then `Layer.Fits`
-in the world before. Weaken `Fits.fields` to a type that computes to a level (`Pattern.levelled_fails` shows why). Then point 1.
+Begin with what is left of point 2 by `probes/language/block_fits.md`, in this order: `Making.For` and `Making.Written` from what the rules check
+(`Inducted`, `BindersMade`, the check of a case), so that `Making.Licenses.facts_are` asks nothing beside the rules; then `Layer.Fits` in the world before by the
+first route, through the model, for blocks judged before the quotients and for blocks without level parameters, the rest named in `RESULTS.md`. Then
+the end theorem for the worlds covered so far, with every premise left standing in its statement. Then point 1.
 1. Types with a case that holds a value of the block within another type, as a list of trees, by the plan in `probes/language/nested_types.md`: containers
    first, then the realisation as one structure that serves both sorts, then the recursors of the added types. Leave out exactly the added types no case asks for.
    Each part is its own theorem, committed and pushed before the next; correct the plan where it turns out wrong.
