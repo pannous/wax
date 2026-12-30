@@ -193,7 +193,8 @@ proved_ran(words: list<text>) := {
    what was said beside them on standard error; then the conditions the program's types leave to the run, a line each
    (the check tool, wax/prove/check.wax); then what the verdicts rest on, the axioms they name, the library's
    kernel claims (each a function whose body the kernel's definition must agree with), the compiled library and the
-   kernel's files, which check every proof. The run exits 1 where a law fails, and with --strict where anything is left unproved */
+   kernel's files, which check every proof. The run exits 1 where a law fails or the check refuses
+   anything, the program's or a used module's, and with --strict where anything is left unproved */
 verified(words: list<text>) := {
 	strict = words.contains(Strict)
 	given = words.filter(word => not VERIFY_FLAGS.any(flag => flag == word))
@@ -220,13 +221,13 @@ verified(words: list<text>) := {
 	# a law no proof was found of is not searched again
 	unsearched = verdicts_of(checked.verdicts).filter(verdict => not verdict.said.starts_with(PROVED)).map(verdict => verdict.law)
 	# the check certifies the program where no law is refused or FAILED (extensions/certified.wax)
-	left = #given >= 2 and not checked.refused and check_status((if strict then [text(CommandOption.Strict)] else []) + (if failed then [] else [text(CommandOption.Certified)]) + [given#2], unsearched) != 0
+	refused = #given >= 2 and not checked.refused and check_status((if strict then [text(CommandOption.Strict)] else []) + (if failed then [] else [text(CommandOption.Certified)]) + [given#2], unsearched) != 0
 	claims = seed_listed("grep -o '${KERNEL_CLAIM}[^)]*)' ${TYPES_FOLDER}/*${WAX_SUFFIX}").map(claim => "${claim.split(KERNEL_CLAIM).last.split(")")#1} (${claim.split(":")#1})")
 	kernel = seed_listed("ls ${KERNEL_FOLDER}/*${WAX_SUFFIX}")
 	if kernel is empty { eprint("wax verify: ${seed_part("")} holds no kernel sources to list") }
 	print "${REST_HEADING} ${(shown.flat_map(rested_on).unique() + claims + [LIBRARY_TRUSTED] + kernel).join(REST_SEPARATOR)}"
-	unproved = left or verdicts.any(verdict => not (verdict.said.starts_with(PROVED) or verdict.said == AXIOM))
-	if failed or strict and unproved { exit(1) }
+	unproved = verdicts.any(verdict => not (verdict.said.starts_with(PROVED) or verdict.said == AXIOM))
+	if failed or refused or strict and unproved { exit(1) }
 }
 # The options among the words, each as the verify tool is handed it; they leave the words.
 forwarded_options(words: list<text>, options: list<CommandOption>) as text := options.map(option => {

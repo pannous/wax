@@ -53,7 +53,7 @@ try {
 	laws = typed.laws
 	if arguments.unsearched { unsearched_read() }
 	# wax verify asks for the program's certificate where it found no law refused or FAILED
-	if arguments.certified { program_certified(door_program(arguments), arguments.wax_folder) }
+	if arguments.certified and typed.refused_elsewhere is empty { program_certified(door_program(arguments), arguments.wax_folder) }
 	# Each law's verdict declares the proved laws as theorems, the facts used to prove the obligations.
 	for law in laws {
 		if law.refused != ø {
@@ -68,4 +68,6 @@ try {
 	unmet = left + laws.filter(law => is_unproven(law.proof)).map(law => "the theorem ${law.name} is ${UNPROVEN_WORD}")
 	if arguments.strict and unmet is not empty { raise UNPROVED_CONDITION + unmet#1 }
 	for line in left { print line }
+	# a used module's refused definition has no verdict to fail
+	if typed.refused_elsewhere is not empty { exit(FAILED_EXIT) }
 } catch (refusal: text) { stopped_by(refusal.message) }
