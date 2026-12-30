@@ -150,7 +150,6 @@ INT_ROWS := {
 	"int.xor": CheckedRow("i64.xor", "carried_xor(int, int)", SMALL_OPERANDS)
 	"int.shl": CheckedRow("i64.shl", "carried_shifted(int, int)", [Guard.Operands, Guard.Count, Guard.Result, Guard.Reversible])
 	"int.shr": CheckedRow("i64.shr_s", "carried_shifted_right(int, int)", [Guard.Operands, Guard.Count])
-	"int.shr_u": CheckedRow("i64.shr_u", "carried_unsigned_shifted(int, int)", [Guard.Operands, Guard.Count, Guard.Result])
 	# an i64 met by an int and back, converted exactly (types/words.wax): the same bits where the value is a small int
 	"int.of_i64": CheckedRow(text(Reinterpret.Int), "int_of_word(i64)", [Guard.Result])
 	"i64.of_int": CheckedRow(text(Reinterpret.Word), "word_of_int(int)", SMALL_OPERANDS)

@@ -69,13 +69,12 @@ carried_or(a: int, b: int) as int := by_halves(a, b, (x, y) => x | y)
 carried_xor(a: int, b: int) as int := by_halves(a, b, (x, y) => x xor y)
 carried_shifted(a: int, count: int) as int := if count < 0 then a >> -count else a * 2 ^ count
 carried_shifted_right(a: int, count: int) as int := if count < 0 then a << -count else if count >= LIMB_BITS * #big(a).magnitude.limbs then sign_bits(a) else a ÷ 2 ^ count
-carried_unsigned_shifted(a: int, count: int) as int := (if a < 0 then a % 2 ^ 64 else a) >> count
 # an int written past the small ints, made from its digits when the program runs (core/emit/values.wax)
 int_of_digits(written: text) as int := int_of_text(written)
 <<(a: int, b: int) as int := prim int.shl(a, b)
 # a shift right keeps the sign; >>> shifts zeros in, the bits read as unsigned: `-1 >>> 60` is 15
 >>(a: int, b: int) as int := prim int.shr(a, b)
->>>(a: int, b: int) as int := prim int.shr_u(a, b)
+>>>(a: int, b: int) as int := if a < 0 then (a >> b) & (2 ^ max(64 - b, 0) - 1) else a >> b
 # the bits of two ints combined (wiki/function.md): `5 | 3` is 7, `5 & 3` is 1
 |(a: int, b: int) as int := prim int.or(a, b)
 &(a: int, b: int) as int := prim int.and(a, b)

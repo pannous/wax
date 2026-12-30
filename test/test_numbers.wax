@@ -78,6 +78,8 @@ check("round gives a float's nearest whole number, a half away from zero: (7.6).
 check("a shift left and a shift right that keeps the sign: (1 << 4) - 1", (1 << 4) - 1, 15)
 check("a shift left and a shift right that keeps the sign: -16 >> 2", -16 >> 2, -4)
 check("a shift right that shifts zeros in: -1 >>> 60", -1 >>> 60, 15)
+check("a shift right by nothing gives the unsigned bits: -1 >>> 0", -1 >>> 0, 2 ^ 64 - 1)
+check("a shift right past all bits leaves none: -5 >>> 65", -5 >>> 65, 0)
 check("a shift right past every bit leaves the sign", [5 >> 8388608, -5 >> 8388608, 3 ** 100 >> 8388608, -(3 ** 100) >> 158, 3 ** 100 >> 158], [0, -1, 0, -2, 1])
 big_power = 3 ** 40000
 check("a big int is its quotient times the divisor and the rest", (big_power ÷ 2 ** 60000) * 2 ** 60000 + big_power % 2 ** 60000 == big_power and big_power >> 60000 == big_power ÷ 2 ** 60000, yes)
