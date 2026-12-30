@@ -148,11 +148,10 @@ brought(language: Language, file: text, ending: text) as bool := language.build.
    (extensions/warm.wax) gets its own when first asked */
 grammar_of(language: Language, file: text) as Grammar := {
 	code = operated_file(language, file)
-	if not language.grammars.has(file) { read_in_own(language, file, used_files(code), () => code) }
-	language.grammars[file]
+	language.grammars.get(file) ?? read_in_own(language, file, used_files(code), () => code)
 }
 # a file's code made in a grammar of its own, its rules then taken in
-read_in_own(language: Language, file: text, uses: list<text>, reading: () -> Node) := {
+read_in_own(language: Language, file: text, uses: list<text>, reading: () -> Node) as Grammar := {
 	grammar = Grammar([], [])
 	grammar.file = file
 	# A use back to this file while it is read finds its grammar still growing.
@@ -164,6 +163,7 @@ read_in_own(language: Language, file: text, uses: list<text>, reading: () -> Nod
 	grammar.declares = declaring is not empty
 	language.operated[file].code = read_in(language, file, () => { related_groups(language); reading() })
 	rules_taken(language, file)
+	grammar
 }
 # The compiler adds a file's rules and patterns to its grammar and keeps the remaining code for shaping.
 rules_taken(language: Language, file: text) := {
