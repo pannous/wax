@@ -283,12 +283,12 @@ partial def seek (found : List instr → Option α) : List instr → Option α
   | i :: rest => found (i :: rest) <|> (match i with | .IF _ one other => seek found one <|> seek found other | .BLOCK _ inside | .LOOP _ inside | .TRY_TABLE _ _ inside => seek found inside | _ => none) <|> seek found rest
 /-- The global that says where a module's functions start in the table. -/
 def baseOfTable (m : module_) : Option globalidx := m.funcs.findSome? fun f => seek (fun | .GLOBAL_GET x :: .CONST (.I32 _) :: .BINOP (.inn .I32) (.int .ADD) :: _ => some x | _ => none) f.body
-/-- The texts the module's code makes where it reads them, each with the struct a text is, its bytes' array and their data segment. -/
+/-- The texts the module's code makes where it reads them, each the whole of a data segment, with the struct a text is, its bytes' array and that segment. -/
 partial def literalsOf (m : module_) : List (String × Listing × dataidx) := (m.funcs.flatMap fun f => made f.body).eraseDups
 where made : List instr → List (String × Listing × dataidx)
   | [] => []
   | i :: rest => (match i :: rest with
-    | .ARRAY_NEW_DATA items data :: .CONST _ :: .CONST _ :: .CONST _ :: .STRUCT_NEW place :: _ => match (m.datas[data.toNat]?).bind fun d => String.fromUTF8? ⟨d.bytes.toArray⟩ with | some t => [(t, ⟨place, items⟩, data)] | none => []
+    | .ARRAY_NEW_DATA items data :: .CONST _ :: .CONST (.I32 size) :: .CONST _ :: .STRUCT_NEW place :: _ => match (m.datas[data.toNat]?).bind fun d => if d.bytes.length = size.toNat then String.fromUTF8? ⟨d.bytes.toArray⟩ else none with | some t => [(t, ⟨place, items⟩, data)] | none => []
     | .IF _ one other :: _ => made one ++ made other
     | .BLOCK _ inside :: _ | .LOOP _ inside :: _ | .TRY_TABLE _ _ inside :: _ => made inside
     | _ => []) ++ made rest
@@ -789,9 +789,10 @@ partial def placed_as (types : List String) (names : List (Nat × String)) : Lis
     | rest => rest
   names.map fun (at_, name) => (at_, " ".intercalate (told (name.splitOn " ")))
 
-/-- The texts a form writes itself, its patterns' among them. -/
+/-- The texts a form writes itself, its patterns' among them, and the digits of an int past a word. -/
 partial def textsIn : Language.Forms.Form → List String
   | .text t => [t]
+  | .number n => if Language.Words.Small n then [] else [toString n]
   | .fits _ patterns _ => patterns.flatMap inside
   | .sifts _ sieves _ => sieves.flatMap sieved
   | _ => []
@@ -850,9 +851,10 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       pure (tagged_as cases others, classed_as classes other_classes)
   let (cases, classes) := parts_worded cases classes
   let slow (row : Row) : List funcidx := all_of row.word
-  /- of the module's texts those the program writes -/
-  let written := Std.HashSet.ofList (program.functions.flatMap fun f => (formsIn f.body).flatMap textsIn)
-  let texts := (textsOf m).reverse.filter fun (t, _) => other.isNone || written.contains t
+  /- of the module's texts those the program writes and the two its helpers refuse with: the library has tables of thousands of characters, which the kernel would number for nothing -/
+  let written := Std.HashSet.ofList (noSuchItem :: noItemLeft :: program.functions.flatMap fun f => (formsIn f.body).flatMap textsIn)
+  let own {α : Type} (among : List (String × α)) := among.filter fun (t, _) => written.contains t
+  let texts := own (textsOf m).reverse
   let coded := names.filterMap fun (name, place) => if place < taken then none else (funcs[place - taken]?).map (name, place, ·)
   let parts_named := classes.flatMap (·.parts)
   let enums := (cases.map (·.enum)).eraseDups
@@ -886,7 +888,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   /- the cases of all enums stand in lists of one struct, one no name says as well -/
   let lists := lists ++ (lists.find? (·.1 matches .enum _)).toList.flatMap fun (_, made) => (enums.filter fun enum => lists.all (·.1 ≠ .enum enum)).map (.enum ·, made)
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].flatMap fun (wanted, said) => ((helpers.reverse.filterMap fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).eraseDupsBy all_alike).map (said, ·)
-  let literals := (literalsOf m).reverse
+  let literals := own (literalsOf m).reverse
   let large := once_each (program.functions.flatMap fun f => (formsIn f.body).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none)
   let catching := m.funcs.findSome? fun f => seek (fun | .BLOCK (._IDX caught) (.TRY_TABLE _ (.CATCH x _ :: _) _ :: _) :: _ => some (x, caught) | _ => none) f.body
   let places : Places := ⟨slow, .of texts, builtOf m texts shapes, (literals.head?).map (·.2.1), .of (literals.map fun (t, _, data) => (t, data)), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), all_of "raise_text", catching, all_of "int_of_digits(text) → int", large, all_of "equal(text, text) → bool", all_of "joined(text, text) → text", all_of "text(int) → text", .of shapes, .of classes, lists, refusals, .of (boundsOf program), default, [], default, default, closingOf m, bases, .of (tabledOf m), default, boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
