@@ -52,8 +52,6 @@ WAX_TOOLS_LOCK=.tools.lock
 WAX_TOOL_FAILED=.failed
 # the library module a compiler writes beside itself, named by its hash, which the tools link (extensions/wasm/library.wax)
 WAX_LIBRARY_LINKED='types-*.wasm'
-# the ending of the used modules a compiler keeps shaped beside itself (wax/extensions/shaped.wax), of the seed's own compiler
-WAX_SHAPED_CODE='\.shaped$'
 # a seed folder's parts, by name: the compiler, what it reads beside itself, the tools (its machine code *.cwasm is none)
 WAX_PARTS=(wax.wasm "${WAX_BESIDE[@]}" "${WAX_SOURCES[@]}" "${WAX_TOOLS[@]%%:*}")
 # the types module's certificates, their signature and the declarations kept beside them (typed_cache.wax), written
@@ -213,7 +211,7 @@ wax_library_modules() { find "$WAX_LIBRARY" -name '*.wax' -not -path '*/examples
 # wax_library_ready <compiler>: each library module beside the compiler made ready beside its source, those it uses first
 # (wax/extensions/wasm/modules.wax sources_ready), so a program using it compiles none of it again; one that is not is said
 wax_library_ready() {
-	local folder module WAX_MADE_READY=" "
+	local folder module WAX_MADE_READY=" " WAX_NOT_READY=" "
 	folder=$(cd "$(dirname "$1")" && pwd -P)
 	for module in $(cd "$folder" && wax_library_modules); do module_made_ready "$folder/${1##*/}" "$folder/$module" " " || true; done
 	echo "wax-beside: $(wc -w <<<"$WAX_MADE_READY" | tr -d ' ') library modules made ready"
@@ -222,11 +220,13 @@ wax_library_ready() {
 module_made_ready() {
 	local said used ready=${2%.wax}.wasm
 	[[ $WAX_MADE_READY != *" $2 "* ]] || return 0
+	[[ $WAX_NOT_READY != *" $2 "* ]] || return 1
 	rm -f "$ready"
 	until said=$(wax "$1" --ready "$2" "$ready" 2>&1); do
 		used=$(sed -n 's/.* is not made ready before \(.*\), which it uses.*/\1/p' <<<"$said" | head -1)
 		if [ -z "$used" ] || [[ $3$2\  == *" $used "* ]] || ! module_made_ready "$1" "$used" "$3$2 "; then
 			echo "wax-beside: $2 is not made ready: $(grep -v '^hint: ' <<<"$said" | head -1)" >&2
+			WAX_NOT_READY="$WAX_NOT_READY$2 "
 			return 1
 		fi
 	done

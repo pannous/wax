@@ -1,0 +1,13 @@
+# The size of the window a program's paintings show in, as it is now
+use lib.host.native.window
+use lib.host.window_state
+
+# the module window's `window`, its size the one it has now
+host_window(): Window := {
+	size_kept(window, window_size_set, window_side)
+	window
+}
+# the open window's size as its user made it, in points (a painting without a size follows it); before it opens, the
+# size the program set
+window_width(): int := host_window().width
+window_height(): int := host_window().height

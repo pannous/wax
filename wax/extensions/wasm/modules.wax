@@ -251,7 +251,7 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	# the statements the module runs itself when it starts: the first is its link, the others go
 	ran = typed.filter(runs_at_start).map(placed).filter(place => top_level_statements(module.code).any(statement => declaration_of(statement) == ø and placed(statement) == place))
 	places = values.map(item => placed(value_defined(module.code, item.header))) + compiled.map(define => line_place(defined_name(define))) + ran.take(1)
-	stubs = operated_lines(language, file, values.map(item => foreign_value(LINKED_MARK, item.header)) + function_lines + ran.take(1).map(place => MODULE_LINK))
+	stubs = operated_lines(language, file, values.map(item => declared_global(value_defined(module.code, item.header)) + foreign_value(LINKED_MARK, item.header)) + function_lines + ran.take(1).map(place => MODULE_LINK))
 	# the module computes its values: an assignment of one after the first is its own, the stub stands for them all
 	value_names = values.map(item => value_name(item.header))
 	stub_at = (statement: Node) => (1 to #places).find(at => places#at == placed(statement))
@@ -304,6 +304,8 @@ runs_at_start(statement: Node) as bool := match statement {
 }
 # The first assignment defines the value of a header line, `x: int`.
 value_defined(program: Node, header: text) as Node := top_level_statements(program).find(statement => assigns(statement, [value_name(header)]))!
+# `global ` before a value the module declares `global x = 1`, which every function of its file may change
+declared_global(assigned: Node) as text := match assigned { Call(called, [place]) => if global_named(place) then "${kind_word(Global)} " else ""; _ => "" }
 value_name(header: text) as text := header.split(": ")#1
 assigns(statement: Node, names: list<text>) as bool := declaration_of(statement) != ø and names.contains(text(declaration_name(declaration_of(statement)!)))
 /* the kernel's declarations of the functions compiled once, the bodies their wasm erases, and of each constant they
