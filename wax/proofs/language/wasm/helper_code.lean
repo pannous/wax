@@ -1,0 +1,81 @@
+/- The functions a compiler puts beside a program's own: the ones that raise, join two texts and spell an int. Where a module has them is found from its places, and that each has the code the
+   theorems about it speak of is told by equations a kernel computes. -/
+import halves
+namespace Language.Wasm
+open _root_.Wasm
+variable [Hosted] {module : module_} {imported : Nat} {s : store} {m : moduleinst}
+
+/-- The module's own function at this place, behind so many that are imported. -/
+def own_function (module : module_) (imported : Nat) (place : funcidx) : func := (module.funcs[place.toNat - imported]?).getD ⟨0, [], []⟩
+/-- It is there, takes and gives so many values, has so many variables and this code. -/
+structure Written (module : module_) (imported : Nat) (place : funcidx) (takes gives declared : Nat) (code : List instr) : Prop where
+  own : decide (imported ≤ place.toNat) = true
+  there : module.funcs[place.toNat - imported]? = some ⟨(own_function module imported place).typeidx_, (own_function module imported place).locals, code⟩
+  typed : function_written (written_types module.types) (own_function module imported place).typeidx_ takes gives = true
+  counted : (own_function module imported place).locals.length = declared
+theorem Written.coded {place : funcidx} {takes gives declared : Nat} {code : List instr} (is : Installation s m module imported) (written : Written module imported place takes gives declared code) : Coded s.FUNCS m place takes gives declared code :=
+  written.counted ▸ coded_from is (of_decide_eq_true written.own) written.there written.typed
+
+/-! ### Where they are -/
+
+/-- The first function a code calls, and the one it ends in a call of, outside of its blocks. -/
+def called_first (code : List instr) : funcidx := (code.findSome? fun | .CALL x => some x | _ => none).getD 0
+def called_last (code : List instr) : funcidx := (code.findSome? fun | .RETURN_CALL x => some x | _ => none).getD 0
+/-- The function called in a choice of a code that is made with nothing but its result on the stack: it gives what is to be written over. -/
+def called_owner (code : List instr) : funcidx := (code.findSome? fun | .IF _ [_, .CALL x] _ => some x | _ => none).getD 0
+/-- The branches of the last choice of a code. -/
+def last_choice (code : List instr) : List instr × List instr := match code.getLast? with
+  | some (.IF _ yes no) => (yes, no)
+  | _ => ([], [])
+def choice_type (code : List instr) : valtype := (code.findSome? fun | .IF (._RESULT (some gives)) _ _ => some gives | _ => none).getD (.numtype (.inn .I64))
+/-- The rounds of the loops a code has, one after the other. -/
+def rounds (code : List instr) : List (List instr) := code.filterMap fun | .BLOCK _ (.LOOP _ round :: _) => some round | _ => none
+/-- Where the module has a text's struct and the array of its bytes. -/
+def Places.texting (places : Places) : Listing := places.spelling.getD ⟨0, 0⟩
+
+section
+variable (module : module_) (imported : Nat) (places : Places) (place : funcidx)
+abbrev body_of : List instr := (own_function module imported place).body
+/-- The type of the function that raises, and that of the tag it throws with. -/
+def thrown_type : typeidx := match module.tags with | ⟨._IDX x⟩ :: _ => x | _ => 0
+/-- The function that joins two texts copies their bytes with one, and that has another give the text its own bytes before they are written over. -/
+def copier : funcidx := called_first (body_of module imported place)
+structure Joiner : Prop where
+  joins : Written module imported place 2 1 5 (joining_code places.texting (places.carrier .sum) (copier module imported place))
+  copies : Written module imported (copier module imported place) 5 0 8 (copying_code places.texting (places.carrier .difference) (called_owner (body_of module imported (copier module imported place))))
+/-- The function that spells an int turns it below nothing and has another write its digits, in two loops: one counts them, one writes them. -/
+abbrev spelling_choice : List instr × List instr := last_choice (body_of module imported place)
+def writer : funcidx := called_first (last_choice (spelling_choice module imported place).2).1
+abbrev writing : List (List instr) := rounds (body_of module imported (writer module imported place))
+def last_digit : funcidx := called_first ((writing module imported place).getLastD [])
+def without_last : funcidx := called_first ((writing module imported place).headD [])
+def remaindering : funcidx := called_last (body_of module imported (last_digit module imported place))
+def quotienting : funcidx := called_last (body_of module imported (without_last module imported place))
+def opposite : funcidx := called_first (body_of module imported place)
+def joiner : funcidx := places.join.headD 0
+structure Speller : Prop where
+  spelled : places.spelling = some places.texting
+  joined : places.join.contains (joiner places) = true
+  minus : ("-", (places.literals.lookup "-").getD 0) ∈ places.literals.items
+  numerals : places.texts.lookup "0123456789" = some ((places.texts.lookup "0123456789").getD 0)
+  last : Written module imported (last_digit module imported place) 2 1 0 [.LOCAL_GET 0, .LOCAL_GET 1, .RETURN_CALL (remaindering module imported place)]
+  remainder : Written module imported (remaindering module imported place) 2 1 3 (remainder_code (last_choice (body_of module imported (remaindering module imported place))).1 (places.carrier .remainder))
+  tenth : Written module imported (without_last module imported place) 1 1 3 (tens_code (places.carrier .difference) (last_digit module imported place) (quotienting module imported place))
+  quotient : Written module imported (quotienting module imported place) 2 1 6 (quotient_code (last_choice (body_of module imported (quotienting module imported place))).1 places.carrier)
+  opposes : Written module imported (opposite module imported place) 1 1 0 (not_code (choice_type (body_of module imported (opposite module imported place))))
+  writes : Written module imported (writer module imported place) 1 1 16 (negated_code places.texting places.carrier (last_digit module imported place) (without_last module imported place) (called_owner ((writing module imported place).getLastD [])) ((places.texts.lookup "0123456789").getD 0))
+  tells : Written module imported place 1 1 4 (told_code places.texting places.carrier (opposite module imported place) (called_last (spelling_choice module imported place).1) (writer module imported place) (joiner places) ((places.literals.lookup "-").getD 0)
+    (choice_type (body_of module imported place)))
+/-- The function that raises throws what it was given with the module's first tag. -/
+abbrev raising_code : List instr := [.LOCAL_GET 0, .LOCAL_GET 0, .THROW 0]
+end
+
+/-! ### So they do what they are for -/
+
+theorem Joiner.joining {places : Places} {place : funcidx} (is : Installation s m module imported) (joiner : Joiner module imported places place) : Joining s.FUNCS m places.texting place := ⟨_, _, _, _, joiner.joins.coded is, joiner.copies.coded is⟩
+theorem Speller.telling {places : Places} {place : funcidx} (is : Installation s m module imported) (speller : Speller module imported places place) : Telling s.FUNCS m places place :=
+  ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, speller.spelled, List.contains_iff_mem.mp speller.joined, speller.minus, speller.numerals, ⟨_, _, _, _, speller.last.coded is, speller.remainder.coded is, speller.tenth.coded is, speller.quotient.coded is⟩,
+    speller.opposes.coded is, speller.writes.coded is, speller.tells.coded is⟩
+rests_on Joiner.joining
+rests_on Speller.telling
+end Language.Wasm
