@@ -595,7 +595,10 @@ partial def wantedIn (program : Program) (places : Places) (named : String → O
     | .apply function arguments => (function :: arguments).any makes
     | .put subject _ value => makes subject || makes value
     | _ => false
-  if makes f.body then ((signed f.key ++ there f.body).flatMap parts).eraseDups else []
+  if !makes f.body then [] else
+  /- first what it gives; items that may be missing are guessed last: a list of what is there is one of that -/
+  let (loose, strict) := ((signed f.key ++ there f.body).flatMap parts).partition (· matches .list (.optional _) | .seen _ | .optional (.seen _))
+  (((signed f.key).take 1).flatMap parts ++ strict ++ loose).eraseDups
 
 /-- The variables a form fills that every function shares, in order, each with what fills it. -/
 def filledIn (form : Language.Forms.Form) : List (String × Language.Forms.Form) := (formsIn form).flatMap fun
