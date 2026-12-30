@@ -199,6 +199,11 @@ def table_place (start : globalidx) (place : Nat) : List instr := [.GLOBAL_GET s
 /-- What puts on the stack what stands before an instance's fields. -/
 def Class.start (made : Class) : List instr := if made.tagged then [.CONST (.I32 made.tag)] else []
 
+/-- Whether this is the struct of a function that keeps nothing. -/
+def Module.hollow (m : Module) (place : typeidx) : Bool := m.closures.any fun (key, made) => made.kept == some place && match m.closures.lookup key with
+  | some made => decide (made.kept = some place ∧ made.captured = [])
+  | none => false
+
 /-- This code runs these forms in turn, leaving their values on the stack; with it each form's type and the names known after.
     `gives` is the type of the function around it; in its last place, `last`, a call may take the function's own. -/
 inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → List Label → Slots → List Form → List Ty → List instr → Slots → Prop where
@@ -243,6 +248,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | name : slots.lookup (.own key) = some (place, type) → Compiled m size gives last labels slots [.name key] [type] [.LOCAL_GET place] slots
   /-- a function without its place in the table: one that keeps nothing, and one with the variables it keeps; and either with its place, as any of its kind -/
   | free : m.closures.lookup key = some made → made.kept = none → Compiled m size gives last labels slots [.function key []] [.inner key] [.REF_NULL none_type] slots
+  | hollow : m.closures.lookup key = some made → made.kept = none → m.hollow place = true → Compiled m size gives last labels slots [.function key []] [.inner key] [.STRUCT_NEW place] slots
   | inner : m.closures.lookup key = some made → made.kept = some inner → gathered slots made.captured = some code →
       Compiled m size gives last labels slots [.function key (made.captured.map (·.1))] [.inner key] (code ++ [.STRUCT_NEW inner]) slots
   | closure : Compiled m size gives false labels slots [form] [.inner key] code after → m.closures.lookup key = some made → far + slot ∈ made.slots → m.closing = some place → (start, far) ∈ m.bases →
