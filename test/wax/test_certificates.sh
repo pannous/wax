@@ -110,6 +110,15 @@ mkdir -p "$folder/limited" && ln -s "$seed" "$folder/limited/wax-seed"
 printf '#!/bin/bash\nexec "%s" --heap-mb 16 "$@"\n' "$wax" >"$folder/limited/wax" && chmod +x "$folder/limited/wax"
 limited=$(bash "$(dirname "$0")/../../scripts/certify.sh" --check --wax "$folder/limited/wax" "$folder/let_result.wax" 2>/dev/null; echo "exit $?")
 check "the certificate check gives no verdict on a program whose runs end at a limit" "$(grep -c 'no verdict .*let_result.wax' <<<"$limited") $(grep -c 'search: .*--heap-mb' <<<"$limited") $(tail -1 <<<"$limited")" "1 1 exit 1"
+# certificates an earlier run left beside a program or a module it uses are named and not read: both runs search as if
+# the folder had none
+mkdir -p "$folder/leftover/seen" && ln -s "$seed" "$folder/leftover/seen/wax-seed"
+printf 'twice(n: int) as int := n * 2\nlaw doubled(n: int): twice(n) == n + n\n' >"$folder/leftover/module.wax"
+printf 'use "module.wax"\nlaw again(n: int): twice(n) == n + n := by doubled\n' >"$folder/leftover/user.wax"
+printf 'no certificates' | tee "$folder/leftover/module.certs" >"$folder/leftover/user.certs"
+printf '#!/bin/bash\n"%s" "$@" 2>&1 | tee -a "%s"\n' "$wax" "$folder/leftover/seen/said" >"$folder/leftover/seen/wax" && chmod +x "$folder/leftover/seen/wax"
+check "the certificate check names the certificates left beside a program and reads none" "$(bash "$(dirname "$0")/../../scripts/certify.sh" --check --wax "$folder/leftover/seen/wax" "$folder/leftover/user.wax" 2>&1 | sed "s,$folder/,,g") $(grep -c 'again: Proved' "$folder/leftover/seen/said") $(grep -c 'cannot read' "$folder/leftover/seen/said")" "left over, not read: leftover: module.certs user.certs
+same  leftover/user.wax 2 0"
 # the declarations kept beside the types module's certificates are signed with them: kept ones the key did not sign
 # turn the whole set off, said in a line, and the law is proved by searching
 kept="$folder/bin/wax-seed/types/types.certs.declarations"

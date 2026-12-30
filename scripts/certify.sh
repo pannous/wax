@@ -13,7 +13,8 @@
 # law, a theorem or an axiom and each such program a test/wax script writes (--wax <native wax> uses the tools beside that
 # wax and takes no slot), is verified twice by the tree's verify tool: trusting
 # no certificate and writing its own afresh (cold, --again), and with the types module's and the ones the cold run wrote
-# (warm). The verdict of every law must be the same cold and warm, as a proof read back is the proof a search finds; a
+# (warm), each in a copy that holds no certificates an earlier run left beside a source, which wax verify would read:
+# the folders and files left out are named. The verdict of every law must be the same cold and warm, as a proof read back is the proof a search finds; a
 # line that differs is printed with its program and the exit is 1. A run that ends at its heap or time limit has no
 # verdict: its program and limit are printed and the exit is 1, also where both runs end alike. A program refused before
 # any law has a verdict is printed as `none` with what it said.
@@ -45,6 +46,23 @@ verdicts() { { grep -oE "^[^:]+: ($VERDICT_WORDS|refused by .*)" || true; } <<<"
 # the line saying that a verify run ended at a limit, none where it ran to its end
 limit_of() { grep -E "$LIMIT_ENDED" <<<"$1" || true; }
 indented() { sed 's/^/    /'; }
+# the certificates in a folder, by name
+leftovers() { find "$1" -maxdepth 1 -name '*.certs*' | sed 's,.*/,,' | LC_ALL=C sort; }
+# clean_copy <program>: the program in a copy of its sources that holds no certificates: of the tree, else, where git
+# tracks it not, of its own folder; the program itself where that folder holds none
+clean_copy() {
+	local folder name part copy
+	folder=$(cd "$(dirname "$1")" && pwd) name=$(basename "$1")
+	copy=$work/tree/${folder#"$tree"/}
+	[[ $folder == "$tree"/* && -f $copy/$name ]] && { echo "$copy/$name"; return; }
+	[[ -n $(leftovers "$folder") ]] || { echo "$1"; return; }
+	copy=$work/beside$folder
+	if [[ ! -d $copy ]]; then
+		mkdir -p "$copy"
+		find "$folder" -mindepth 1 -maxdepth 1 -not -name '*.certs*' | while IFS= read -r part; do if [[ -d $part ]]; then ln -s "$part" "$copy/"; else cp "$part" "$copy/"; fi; done
+	fi
+	echo "$copy/$name"
+}
 
 check= library_only= install= given_wax=
 while [[ ${1-} == -* ]]; do
@@ -72,15 +90,22 @@ wax=${given_wax:-$(set +e; tree_wax)}
 seed=$(dirname "$wax")/wax-seed
 mkdir -p "$tree/data"
 if [[ -n $check ]]; then
-	work=$tree/data/certify-check; mkdir -p "$work"
+	work=$tree/data/certify-check; rm -rf "$work"; mkdir -p "$work/tree" "$work/own"
+	# what git tracks or would take: the certificates are ignored
+	(cd "$tree" && git ls-files -z -co --exclude-standard | while IFS= read -r -d '' part; do [[ ! -e $part ]] || printf '%s\0' "$part"; done | tar --null -T - -cf -) | tar -xf - -C "$work/tree"
 	if [[ -n $check_all ]]; then
 		for script in $(grep -lE "$WAX_LAW_LINE" "$tree"/test/wax/*.sh); do heredoc_programs "$script" "$work"; done
 		programs+=($(grep -lE "$WAX_LAW_LINE" "$work"/*.wax 2>/dev/null || true))
 	fi
+	for program in "${programs[@]}"; do dirname "$program"; done | sort -u | while IFS= read -r folder; do
+		left=$(leftovers "$folder" | paste -sd' ' -)
+		[[ -z $left ]] || echo "left over, not read: $folder: $left" >&2
+	done
 	mismatches=0
 	for program in "${programs[@]}"; do
-		own=$work/$(basename "$program" .wax).certs; rm -f "$own"
-		verify() { "$wax" "$seed/verify.wasm" --seed "$seed" --certificates --certify "$own" "$@" "$program" 2>&1 || true; }
+		own=$work/own/$(basename "$program" .wax).certs; rm -f "$own"
+		source=$(clean_copy "$program")
+		verify() { "$wax" "$seed/verify.wasm" --seed "$seed" --certificates --certify "$own" "$@" "$source" 2>&1 || true; }
 		cold=$(verify --again)
 		warm=$(verify --signed "$seed/${WAX_CERTIFIED[0]}")
 		if [[ -n $(limit_of "$cold")$(limit_of "$warm") ]]; then
