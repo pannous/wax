@@ -53,7 +53,9 @@ csv_maps(t: text): list<map<text, text>> := {
 
 # a field as CSV writes it: quoted, its quotes doubled, when it holds a special character
 csv_field(field: text): text := if SPECIAL.any(special => field.contains(special)) then QUOTE + field.replace(QUOTE, QUOTE + QUOTE) + QUOTE else field
-# rows of texts as CSV text, each line ending in CRLF
-csv_text(rows: list<list<text>>): text := rows.map(row => row.map(csv_field).join(SEPARATOR) + CRLF).join("")
+# any other value as it prints, a missing one as an empty field
+csv_field(value: any): text := if value == ø then "" else csv_field("${value}")
+# rows as CSV text, each line ending in CRLF
+csv_text(rows: list<R>): text := rows.map(row => row.map(value => csv_field(value)).join(SEPARATOR) + CRLF).join("")
 # maps as CSV text under the header row, their values in the header's order
-csv_text(maps: list<map<text, text>>, header: list<text>): text := csv_text([header] + maps.map(entries => header.map(key => entries[key])))
+csv_text(maps: list<map<text, V>>, header: list<text>): text := csv_text([header]) + csv_text(maps.map(entries => header.map(key => entries[key])))

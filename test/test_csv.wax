@@ -5,3 +5,5 @@ use test.check
 check("a quoted field keeps its comma", csv_rows("name,city\nAda,\"London, UK\"\nAlan,Wilmslow"), [["name", "city"], ["Ada", "London, UK"], ["Alan", "Wilmslow"]])
 check("the rows under the header as maps", csv_maps("name,age\nAda,36\nAlan,41"), [{"name": "Ada", "age": "36"}, {"name": "Alan", "age": "41"}])
 check("written back, a field with quotes or a comma is quoted, each line ends in CRLF", csv_text([["name", "note"], ["Ada", "says \"hi\", twice"]]), "name,note\r\nAda,\"says \"\"hi\"\", twice\"\r\n")
+check("numbers are written as they print", csv_text([["name", "height"], ["Ada", 1.5], ["Bob", 2]]), "name,height\r\nAda,1.5\r\nBob,2\r\n")
+check("maps of texts and numbers under their header", csv_text([{name: "Ada", age: 36}], ["age", "name"]), "age,name\r\n36,Ada\r\n")
