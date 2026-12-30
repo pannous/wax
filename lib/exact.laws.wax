@@ -1,0 +1,16 @@
+# The laws of the exact module (exact.wax), read by `wax verify`.
+use exact
+
+# exact numbers add and divide without rounding: what was added or divided comes back
+law added_back(a: int, b: int, c: int, d: int): c != 0 and d != 0 implies exact(a, c) + exact(b, d) - exact(b, d) == exact(a, c)
+law divided_back(a: int, b: int): b != 0 implies exact(a, b) * b == a
+
+# a fraction is in lowest terms, however it was written
+law lowest_terms(a: int, b: int, k: int): b != 0 and k != 0 implies exact(a * k, b * k) == exact(a, b)
+
+# a whole number over 1 is that number
+law whole(n: int): is_whole(exact(n, 1)) and numerator(exact(n, 1)) == n
+
+# a number written as a fraction or as a decimal with its period is read back
+law fraction_read(a: int, b: int): b != 0 implies exact(text(exact(a, b))) == exact(a, b)
+law decimal_read(a: int, b: int): 1 <= b and b <= 100 implies exact(decimal(exact(a, b))) == exact(a, b)
