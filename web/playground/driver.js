@@ -345,10 +345,12 @@ function compiledProgram(file, print) {
 // gave; a few, so the markup warm-up or a switch between two examples keeps the program's own
 const COMPILES_KEPT = 4;
 const compilesKept = new Map();
-// (none where the code names none of them: a file another program wrote once keeps no sample from coming ready-made)
+// (none where no module is among them and the code names none: a text another program wrote once keeps no sample from
+// coming ready-made; a module counts unnamed, as one the program uses may use it)
+const MODULE_FILE = /\.(wax|wasm)$/;
 function otherFiles(code, file) {
 	const others = [...programFiles.written.entries()].filter(([path]) => path !== file && path !== COMPILED_PATH);
-	return others.some(([path]) => code.includes(path.split("/").pop().replace(/\.[^.]*$/, ""))) ? others : [];
+	return others.some(([path]) => MODULE_FILE.test(path) || code.includes(path.split("/").pop().replace(/\.[^.]*$/, ""))) ? others : [];
 }
 const sameFiles = (kept, now) => kept.length === now.length && kept.every(([path, bytes], at) => now[at][0] === path && now[at][1] === bytes);
 function compiledOnce(code, file, print) {
