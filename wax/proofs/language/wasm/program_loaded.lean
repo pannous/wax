@@ -1,7 +1,7 @@
 /- The program's module as its host loads it: its instantiation and its start leave the store the theorems about its emitted functions ask for.
    The module is the emitted file read whole, and each equation about it is computed by Lean's kernel. -/
 import program_read
-import whole
+import whole_module
 import halves
 import traced
 import loading
@@ -98,7 +98,7 @@ theorem runtime_joiner : ∀ place ∈ module.runtime.places.join, Joiner emitte
 theorem program_speller : ∀ place ∈ module.program.places.tells, Speller emitted.whole 2 module.program.places place := each_of_one (none_ := 0) (by rfl) {
   spelled := by rfl
   joined := by computed
-  minus := lookup_mem (by rfl)
+  negative := by computed
   numerals := by rfl
   last := ⟨by computed, by computed, by computed, by rfl⟩
   remainder := ⟨by computed, by computed, by computed, by rfl⟩
@@ -115,8 +115,8 @@ theorem program_told (served : Served one other) : HalfTold (left one other).1 (
   catching := catching_from (installs one other) (by computed)
   refusing := Layout.refusing_from (by decide +kernel)
   spelled := by rfl
-  joining := program_joiner
-  telling := program_speller
+  joining _ is := .itself (program_joiner _ is)
+  telling _ is := .itself (program_speller _ is)
 theorem runtime_told (served : Served one other) : HalfTold (left one other).1 (left one other).2 emitted.whole 2 module.runtime.places where
   shapes := runtime_shapes
   outward := outward_at one other served rfl
@@ -124,7 +124,7 @@ theorem runtime_told (served : Served one other) : HalfTold (left one other).1 (
   catching := catching_from (installs one other) (by computed)
   refusing := Layout.refusing_from (by decide +kernel)
   spelled := by rfl
-  joining := runtime_joiner
+  joining _ is := .itself (runtime_joiner _ is)
   telling _ is := by cases is
 /-- The function that compares two texts. -/
 theorem program_comparer : ∀ place ∈ module.program.places.equal, Comparer emitted.whole 2 place (moduleOf exported module.runtime.places module.runtime.entries) :=
@@ -141,7 +141,7 @@ theorem serving (served : Served one other) : Serving (left one other).1 (left o
   answered := Layout.answered_from (by decide +kernel)
   digits := Layout.digits_read_from (by decide +kernel)
   spellable := by decide +kernel
-  compares _ is := (program_comparer _ is).comparing (installs one other)
+  compares _ is := ⟨_, .inl rfl, (program_comparer _ is).comparing (installs one other)⟩
 /-- The heap the program of the loaded module has, on a machine that keeps these ints past a word. -/
 noncomputable abbrev programHeap (kept : List Int) : Heap (left one other).1.FUNCS :=
   (begins one other).layout.heap (Layout.machine (first := (left one other).1.fresh) (functions := (left one other).1.FUNCS) kept (begins one other).apart)
@@ -155,14 +155,10 @@ structure Hosting (one other : funcinst) (kept : List Int) : Prop where
   served : Served one other
   allowed : Layout.Allowed kept
   written : ∀ n ∈ module.program.places.large, n ∈ kept
-theorem fits_short {n : Nat} (short : n < 1000000000 ^ 100) : Kernel.Runtime.Fits n := fun _ is =>
-  Nat.lt_trans ((Nat.pow_lt_pow_iff_right (by decide)).mp (Nat.lt_of_le_of_lt is short)) (by decide)
 /-- The ints the program writes are such: a module that is given its host's functions may keep those. -/
 theorem hosting_own {one other : funcinst} (served : Served one other) : Hosting one other module.program.places.large where
   served
-  allowed :=
-    have short : module.program.places.large.all (fun n => decide (n.natAbs * 1000000000 * 1000000000 < 1000000000 ^ 100)) = true := by computed
-    ⟨of_decide_eq_true (by computed), fun n is => fits_short (of_decide_eq_true (List.all_eq_true.mp short n is))⟩
+  allowed := Layout.allowed_short (by computed)
   written _ is := is
 rests_on hosting_own
 /-- A finished call of one of the loaded module's functions. -/

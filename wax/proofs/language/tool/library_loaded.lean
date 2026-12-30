@@ -1,6 +1,6 @@
 /- The types library as its host loads it: the instance every program and tool is linked with, and what the store holds once its start has run.
    The module is the file read whole, and each equation about it is computed by Lean's kernel. -/
-import whole
+import whole_module
 import traced
 import loading
 namespace Language.Wasm

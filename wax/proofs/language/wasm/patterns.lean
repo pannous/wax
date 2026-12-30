@@ -101,8 +101,8 @@ structure Places where
   /-- The structs that hold an int or a truth where it may be missing, by its type. -/
   boxes : List (Ty × typeidx)
   root : typeidx
-/-- The first of the functions that do an operation on ints past a word. -/
-def Places.carrier (places : Places) (row : Row) : funcidx := (places.slow row).headD 0
+/-- The last of the functions that do an operation on ints past a word: the runtime's own, where a module joined of two has another that hands on to it. -/
+def Places.carrier (places : Places) (row : Row) : funcidx := (places.slow row).getLastD 0
 
 /-- The module's own type stands behind each case and each class, and it is a valid one. -/
 def Heap.Typed (heap : Heap functions) (m : moduleinst) : Prop :=

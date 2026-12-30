@@ -1,6 +1,6 @@
 /- What the program terms.wax does, as its forms: the answers to its questions, each on a line. -/
 import saying
-import whole
+import whole_module
 namespace Language.Kernel
 open Language.Forms Language.Host
 set_option maxRecDepth 100000

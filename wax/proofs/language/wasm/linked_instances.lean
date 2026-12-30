@@ -102,4 +102,19 @@ theorem linked_installs {n₁ n₂ : Nat} (library_is : Installation s one libra
       rw [show imported + library.funcs.length + (x - imported - library.funcs.length) = x by omega] at same
       exact program_is.moved_to way₂ leads₂ (x := n₂ + (x - imported - library.funcs.length)) (by omega) (by rw [Nat.add_sub_cancel_left]; exact there) same
 rests_on linked_installs
+/-- A module whose code names each function it hands on to adds only such functions. -/
+theorem direct_left {s : store} {module : module_} {eas : List externaddr} {left : Leavings} (before : Direct s) (check : module.funcs.all (direct ·.body) = true) : Direct ((unseen_of s module eas).store s module left) := by
+  intro a f body found code
+  simp only [Unseen.store, unseen_of, Array.getElem?_append] at found
+  split at found
+  · exact before a f body found code
+  · simp only [List.getElem?_toArray, List.getElem?_map, List.getElem?_zip_eq_some, Option.map_eq_some_iff] at found
+    obtain ⟨⟨type, own⟩, ⟨_, one, is, rfl⟩, rfl⟩ := found
+    cases code
+    exact List.all_eq_true.mp check _ (List.mem_of_getElem? is)
+theorem direct_hosted {given : List funcinst} (host : ∀ f ∈ given, f.CODE = .host ()) : Direct (hosted given) := fun _ f _ found code => by
+  have is := host f (List.mem_of_getElem? ((List.getElem?_toArray ..).symm.trans found))
+  rw [is] at code; cases code
+rests_on direct_left
+rests_on direct_hosted
 end Language.Wasm
