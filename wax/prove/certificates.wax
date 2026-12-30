@@ -186,7 +186,7 @@ certificate_of_check(c: Checker, key: int, asked: text, axioms: list<int>) as Ce
 	Certificate(key, kernel_hash(), sha256(asked), lasting_axioms, typed.unique(), (computed.map(id => rest_node(e, id, yes)) + given.flat_map(each => each.computed)).unique())
 }
 # A constant a check rested on, by its lasting name and its hash: its type's, and its value's too where the check computed by it.
-rest_node(e: Environment, id: int, computed: bool) as Node := listed([Text(lasting_name(e, e.log#id.name, id)), Text(rest_hash(e, id, computed) ?? raise "${e.log#id.name} is declared no more")])
+rest_node(e: Environment, id: int, computed: bool) as Node := data_list([Text(lasting_name(e, e.log#id.name, id)), Text(rest_hash(e, id, computed) ?? raise "${e.log#id.name} is declared no more")])
 rest_hash(e: Environment, id: int, computed: bool) as text? := {
 	place = "${id} ${computed}"
 	known = CERTIFICATES.hashes.get(place)
@@ -256,7 +256,7 @@ source_now(file: text) as text := {
 searched_sources() as list<text> := sources_read.keys.filter(file => sources_read[file] != "" and not PROVING_FOLDERS.any(folder => file.starts_with(in_folder(LASTING.folder, folder))))
 unproved_written() := if UNPROVED.found is not empty {
 	sources = searched_sources()
-	write(CERTIFICATES.file + UNPROVED_ENDING, pack(listed([Text(proving_hash(sources)), listed(sources.map(source => Text(source))), listed(UNPROVED.found.keys().sorted().map(digest => Text(digest)))])))
+	write(CERTIFICATES.file + UNPROVED_ENDING, pack(data_list([Text(proving_hash(sources)), text_list(sources), text_list(UNPROVED.found.keys().sorted())])))
 }
 /* The sha256 of the kernel's source files, read once a run: of their content only, so every build of one kernel finds
    the certificates another wrote */
@@ -354,10 +354,10 @@ certificates_written() := if CERTIFICATES.file != "" and not in_wax(CERTIFICATES
 	for c in CERTIFICATES.written { kept[c.key] = c }
 	# the program's own certificate only the check that finds no law refused or FAILED writes again (program_certified)
 	kept.remove(PROGRAM_KEY)
-	write(CERTIFICATES.file, pack(listed(kept.keys().sorted().map(key => certificate_node(kept[key])))))
+	write(CERTIFICATES.file, pack(data_list(kept.keys().sorted().map(key => certificate_node(kept[key])))))
 	unproved_written()
 }
-certificate_node(c: Certificate) as Node := listed([Number(c.key), Text(c.kernel), Text(c.digest), listed(c.axioms.map(axiom => Text(axiom))), listed(c.typed), listed(c.computed)])
+certificate_node(c: Certificate) as Node := data_list([Number(c.key), Text(c.kernel), Text(c.digest), text_list(c.axioms), data_list(c.typed), data_list(c.computed)])
 /* A run's certificates, their names written below this wax folder: the program it writes them for, beside it or in
    the file given, the files in the wax folder found signed, and whether it takes none and writes its file afresh. */
 certificates_taken(folder: text, program: text, written: text, signed: list<text>, again: bool) := {
@@ -395,7 +395,7 @@ certificates_file(source: text) as text := {
 program_certified(program: text, wax_folder: text) := if not in_wax(program, wax_folder) {
 	file = certificates_beside(program)
 	held = certificate_entries(file).filter(entry => not is_program_entry(entry))
-	write(file, pack(listed(held + [certificate_node(Certificate(PROGRAM_KEY, "", sources_digest(wax_folder), [], [], []))])))
+	write(file, pack(data_list(held + [certificate_node(Certificate(PROGRAM_KEY, "", sources_digest(wax_folder), [], [], []))])))
 }
 # A file whose certificates this wax cannot read is said in a line and none of it taken: its proofs are searched for.
 certificates_in(file: text) as list<Certificate> := try { items_of(unpack(read(file))).map(certificate_of) } catch (unread: text) {

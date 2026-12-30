@@ -133,7 +133,7 @@ declaration_taken(language: Language, called: text, arguments: list) as list<Nod
 			refused(arguments#1, "a rule's guard is one word after `where`, `where unbound`: this one has more, and a rule never drops a guard it cannot read")
 		}
 		pattern = if guarded then words[(1) .. #words - 2] else words[1 ..]
-		phrase = if #pattern == 1 then pattern#1 else phrase_list(pattern)
+		phrase = single_phrase(pattern)
 		guard = if guarded then spelling_written(words.last) else ""
 		rule_added(language, arguments#1, phrase, arguments#2, guard)
 		return []

@@ -48,7 +48,6 @@ words_of(node: Node) as list<Node> := match node {
 }
 # A phrase or call with other words, written as it was
 reworded(node: Node, words: list<Node>) as Node := refitted(match node { Call(_, _) => Call(words#1, words.drop(1)); _ => phrase_list(words) }, node)
-single_phrase(words: list<Node>) as Node := if #words == 1 then words#1 else phrase_list(words)
 
 # Desugar paper-style proof steps and `∃` quantifiers across a program's top-level statements.
 proof_steps_desugared(code: Node) as Node := match code {

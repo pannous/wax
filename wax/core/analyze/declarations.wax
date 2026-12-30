@@ -54,7 +54,7 @@ declared_program(program: Node) as Node := costed(Stage.Declare, () => {
 	ids = definers_of(program)
 	statements = top_level_statements(program).map(statement => names_identified(statement, ids))
 	declared = with_fact(refitted(rebuilt_statements(program, statements), program), EXPORTS, data_list(exported_names(program)))
-	with_definers(with_fact(declared, USES, data_list(used_files(program).map(file => Text(file)))), ids)
+	with_definers(with_fact(declared, USES, text_list(used_files(program))), ids)
 })
 exported_names(program: Node) as list<Node> := top_level_statements(program).filter(statement => annotation(statement, Exported) != ø).map(statement => Text(text(declaration_name(declaration_of(statement)!))))
 /* the files a program's `use` lines name, each once however often named, resolved against its own folder: plain

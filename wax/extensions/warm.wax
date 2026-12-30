@@ -52,20 +52,20 @@ warm_state(language: Language, wax_folder: text, types: Module, placed: list<tex
 	entries = files => files.filter(file => language.operated[file].includer == ø).map(file => file_entry(file, language.operated[file]))
 	written = path => marked(wax_folder, path)
 	unplaced = entries(language.operated.keys.filter(file => not file in placed))
-	placed_packed = pack(List(entries(placed), Square, Comma), written)
-	placed_files = Key(Text(PLACED_ENTRY), Colon, Text(placed_packed))
+	placed_packed = pack(data_list(entries(placed)), written)
+	placed_files = data_entry(PLACED_ENTRY, Text(placed_packed))
 	standard = words_entry(STANDARD_ENTRY, standard_words(language, wax_folder))
 	ruled = words_entry(RULED_ENTRY, language.build.ruled)
-	files_read = List(sources_read.keys.map(file => Text(file)), Square, Comma)
-	numbers = Key(Text(NUMBERS_ENTRY), Colon, files_read)
-	terminating = Key(Text(TERMINATING_ENTRY), Colon, List(terminating_sets.keys.map(set => Text(set)), Square, Comma))
-	pack(List(unplaced + [placed_files, standard, ruled, lowered, numbers, terminating], Square, Comma), written)
+	files_read = text_list(sources_read.keys)
+	numbers = data_entry(NUMBERS_ENTRY, files_read)
+	terminating = data_entry(TERMINATING_ENTRY, text_list(terminating_sets.keys))
+	pack(data_list(unplaced + [placed_files, standard, ruled, lowered, numbers, terminating]), written)
 }
 # the names of a folder's source files, in order
 source_names(folder: text) as list<text> := list_files(folder).filter(name => SOURCE_ENDINGS.any(ending => name.ends_with(ending))).sorted()
 /* A file's entry holds its operated code, its words, and its declared code where available (a module's wax section
    also holds its files this way, extensions/wasm/modules.wax). */
-file_entry(file: text, operated: Operated) as Node := Key(Text(file), Colon, List([operated.code, List(operated.words.map(word => Text(word)), Square, Comma)] + (if operated.declared == ø then [] else [operated.declared!]), Square, Comma))
+file_entry(file: text, operated: Operated) as Node := data_entry(file, data_list([operated.code, text_list(operated.words)] + (if operated.declared == ø then [] else [operated.declared!])))
 # A brought-in file entry holds its operated code and, where available, its declared code.
 file_brought(language: Language, path: text, kept: list<Node>) := {
 	language.operated[path] = Operated(kept#1, items_of(kept#2).map(text), declared: if #kept > 2 then kept#3 else ø)
@@ -73,10 +73,10 @@ file_brought(language: Language, path: text, kept: list<Node>) := {
 # This entry holds the types module and the library modules it uses, each lowered as in a compile.
 lowered_entry(language: Language, types: Module) as Node := {
 	uses = used_modules(language, types.code)
-	Key(Text(LOWERED_ENTRY), Colon, List((uses + [types]).map(module => Key(Text(module_key(module.file)), Colon, lowered_module(language, module, uses, types))), Square, Comma))
+	data_entry(LOWERED_ENTRY, data_list((uses + [types]).map(module => data_entry(module_key(module.file), lowered_module(language, module, uses, types)))))
 }
 # An entry holds each word with the modules it comes from.
-words_entry(entry: text, words: map<text, list<text>>) as Node := Key(Text(entry), Colon, List(words.keys.map(word => Key(Text(word), Colon, List(words[word].map(file => Text(file)), Square, Comma))), Square, Comma))
+words_entry(entry: text, words: map<text, list<text>>) as Node := data_entry(entry, data_list(words.keys.map(word => data_entry(word, text_list(words[word])))))
 /* A compiler without a warm state reads the words defined at the top of each standard library module from the
    sources, with the modules that define each word, so cold and warm compiles know the same words. A separate language
    reads them, so files brought in by their uses stay out of the compile and its warm state. The words leading their

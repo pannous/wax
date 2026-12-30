@@ -205,7 +205,7 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 		}), Bracket.None, Newline), operated.code), operated.words)
 	}
 	files = written_files(file) + carried
-	pack(List([file_entry(file, stubbed(file))] + carried.map(path => file_entry(path, stubbed(path))) + [kernel_entry(compiled, files)], Square, Comma), written => module_written(written, files))
+	pack(data_list([file_entry(file, stubbed(file))] + carried.map(path => file_entry(path, stubbed(path))) + [kernel_entry(compiled, files)]), written => module_written(written, files))
 }
 /* A program imports a module's start without calling it: the host starts each module it links once, before the program,
    so a module's statements run once however many modules and programs use it. */
@@ -226,7 +226,7 @@ kernel_entry(compiled: list<Node>, files: list<text>) as Node := {
 	named = (name: text, id: int) => module_written(name, files)
 	# a library's definition, the kernel's own and one a used module carries are named, never carried: every program using the module has them
 	own = (d: Declaration) => not named(d.name, 0).starts_with(FILE_MARK) and not TYPES.environment.core.has(d.name) and not TYPES.carried.has(d.name)
-	Key(Text(KERNEL_ENTRY), Colon, List(rested_on((compiled.map(function_key) + TYPES.theorems.filter(key => not TYPES.carried.has(key))).map(key => declaration(TYPES.environment, key)).compact(), own).map(d => declaration_written(d, named, axioms_listed(axioms_named(TYPES.environment, d.name).map(axiom => named(axiom, 0))))).compact(), Square, Comma))
+	data_entry(KERNEL_ENTRY, data_list(rested_on((compiled.map(function_key) + TYPES.theorems.filter(key => not TYPES.carried.has(key))).map(key => declaration(TYPES.environment, key)).compact(), own).map(d => declaration_written(d, named, axioms_listed(axioms_named(TYPES.environment, d.name).map(axiom => named(axiom, 0))))).compact()))
 }
 # what a module writes of a theorem that rests on no axiom
 AXIOM_FREE := "no axiom"

@@ -41,7 +41,7 @@ verify_warm_brought(language: Language, wax_folder: text) := {
 	if not sources.all(source => exists(text(source#1))) { return }
 	texts = sources.map(source => read(text(source#1)))
 	if not ((0) .. #sources).all(at => source_hash(texts[at]) == int_in(sources[at]#2)) { return }
-	entries_brought(language, List(entries[1 ..], Square, Comma), restored)
+	entries_brought(language, data_list(entries[1 ..]), restored)
 	# the sources kept for messages to quote, as a run reading them keeps them (core/errors.wax written_span)
 	for at in (0) .. #sources { sources_read[text(sources[at]#1)] = texts[at] }
 	VERIFY_WARM_STATE.brought = yes
@@ -55,9 +55,9 @@ verify_warm_read() := if not VERIFY_WARM_STATE.brought {
    brought none and read some source. */
 verify_warm_kept(language: Language, wax_folder: text, types: Module) := if not VERIFY_WARM_STATE.brought and VERIFY_WARM_STATE.sources is not empty and exists(DOOR_KEPT.folder) {
 	operated = VERIFY_WARM_STATE.sources.filter(file => language.operated.has(file))
-	sources = List(operated.map(file => List([Text(file), Number(source_hash(sources_read[file]))], Square, Comma)), Square, Comma)
-	numbers = List(VERIFY_WARM_STATE.numbers.map(file => Text(file)), Square, Comma)
-	entries = [Key(Text(SOURCES_ENTRY), Op.Colon, sources)] + operated.map(file => file_entry(file, language.operated[file])) + [Key(Text(NUMBERS_ENTRY), Op.Colon, numbers), lowered_entry(language, types)]
+	sources = data_list(operated.map(file => data_list([Text(file), Number(source_hash(sources_read[file]))])))
+	numbers = text_list(VERIFY_WARM_STATE.numbers)
+	entries = [data_entry(SOURCES_ENTRY, sources)] + operated.map(file => file_entry(file, language.operated[file])) + [data_entry(NUMBERS_ENTRY, numbers), lowered_entry(language, types)]
 	writing = VERIFY_WARM_STATE.file + WRITING_SUFFIX + random_bytes(NAME_BYTES).map(byte => "${byte}").join("-")
 	write(writing, pack(List(entries, Square, Comma), path => marked(wax_folder, path)))
 	rename(writing, VERIFY_WARM_STATE.file)

@@ -46,7 +46,7 @@ pieces_tested(parts: list<Node>) as Node := match parts.last {
 pieces_of(parts: list<Node>) as Node := {
 	ordered = (if parts#1 is Text then [] else [Text("")]) + parts.map(hole_typed) + (if parts.last is Text then [] else [Text("")])
 	for at in 2 to #ordered { if (ordered#at is Text) == (ordered#(at - 1) is Text) { refused(ordered#at, "two parts of a text pattern need one text between them, `a + \", \" + b`") } }
-	called_with("text_pieces", [List(ordered, Square, Comma)])
+	called_with("text_pieces", [data_list(ordered)])
 }
 # a hole with its type, a class word as `characters(is_digit)`, a hole without one a text
 hole_typed(part: Node) as Node := match part {

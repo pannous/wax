@@ -267,7 +267,7 @@ text_unpacked(u: Unpacker) as text := {
 /* A word and its parts as a node that packs, `[row, op]` (extensions/wasm/modules.wax carries a row so). Kernel terms
    pack as bytes of their own (extensions/term_bytes.wax).
    DONE (card enum-values-as-lists) packing reads any enum value by its case and fields, so this pair goes */
-shaped_node(word: text, parts: list<Node>) as Node := List([Symbol(word)] + parts, Square, Comma)
+shaped_node(word: text, parts: list<Node>) as Node := data_list([Symbol(word)] + parts)
 # A shaped node's word is a list's first item, or a lone word itself.
 node_word(n: Node) as text := match n { List(items, bracket, separator) => text(items#1); _ => text(n) }
 

@@ -90,9 +90,9 @@ shaped_written(language: Language, file: text, shaped: Node, path: text) as bool
 	try write(part, "") catch (e: text) { return no }
 	entry = match file_entry(file, Operated(operated.code, operated.words, declared: shaped)) { Key(name, op, List(parts, square, comma)) => parts; _ => [] }
 	unparsed = language.unparsed.get(file) ?? {}
-	words = List(unparsed.keys.map(word => Key(Text(word), Colon, Text(unparsed[word]))), Square, Comma)
+	words = data_list(unparsed.keys.map(word => data_entry(word, Text(unparsed[word]))))
 	written = name => marked(program.folder, name)
-	write(part, pack(List([Text(pack(List(entry + [words, List(declaring_lines(language, file), Square, Comma), List(operated.includes.unique.map(included => Text(included)), Square, Comma)], Square, Comma), written))] + sources.map(source => Key(Text(source), Colon, Text(source_hash(source)))), Square, Comma), written))
+	write(part, pack(data_list([Text(pack(data_list(entry + [words, data_list(declaring_lines(language, file)), text_list(operated.includes.unique)]), written))] + sources.map(source => data_entry(source, Text(source_hash(source))))), written))
 	rename(part, path)
 	yes
 }

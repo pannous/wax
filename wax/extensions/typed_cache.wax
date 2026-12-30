@@ -20,7 +20,7 @@ DECLARATIONS_ENDING := ".declarations"
    it rests on, never its proof; an axiom adds nothing. A block is not written. */
 declaration_written(d: Declaration, named: (text, int) -> text, axioms: list<text>) as Node? := {
 	added = declaration_added(d, named, axioms) ?? return ø
-	Key(Text(d.name), Colon, listed([listed(d.levels.map(level => Symbol(level))), Text(term_bytes(d.type, named))] + added))
+	data_entry(d.name, data_list([data_list(d.levels.map(level => Symbol(level))), Text(term_bytes(d.type, named))] + added))
 }
 declaration_added(d: Declaration, named: (text, int) -> text, axioms: list<text>) as list<Node>? := match d.kind {
 	Defined(value) => [Text(term_bytes(value, named))]
@@ -42,7 +42,7 @@ is_theorem(parts: list<Node>) as bool := #parts == 3 and node_word(parts#3) == T
 theorem_axioms(parts: list<Node>) as list<text> := items_of(parts#3).drop(1).map(text)
 
 # The declarations from the log's place `first` on, written by their lasting names.
-declarations_packed(e: Environment, first: int) as text := pack(listed(e.log[first ..].map(d => declaration_written(d, lasting(e), resting(e, place(e, d.name)).map(axiom => lasting_name(e, e.log#axiom.name, axiom)))).compact()))
+declarations_packed(e: Environment, first: int) as text := pack(data_list(e.log[first ..].map(d => declaration_written(d, lasting(e), resting(e, place(e, d.name)).map(axiom => lasting_name(e, e.log#axiom.name, axiom)))).compact()))
 # The declarations a packing holds, let in in their order, unchecked: a theorem as a certificate's theorem is.
 declarations_unpacked(e: Environment, packed: text) := for node in items_of(unpack(packed)) { match node {
 	Key(Text(name), op, List(parts, bracket, separator)) => {

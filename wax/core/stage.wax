@@ -248,8 +248,12 @@ FRESH := "fresh"
 with_fact(n: Node, name: text, value: Node) as Node := with_attribute(n, Key(symbol(name), Colon, value))
 # a list as data writes it, `[a, b]`: a fact's items, a call's arguments as data
 data_list(items: list<Node>) as Node := List(items, Square, Comma)
+text_list(texts: list<text>) as Node := data_list(texts.map(each => Text(each)))
+data_entry(name: text, value: Node) as Node := Key(Text(name), Colon, value)
 # words written as one phrase, `f x y`: a list without brackets, its items apart by spaces
 phrase_list(items: list) as Node := List(items, Bracket.None, Space)
+# one word as it is, several as a phrase
+single_phrase(words: list<Node>) as Node := if #words == 1 then words#1 else phrase_list(words)
 # whether a stage has learned the fact of that name; one that holds ø is learned too, `o: text? = ø` a default
 has_fact(n: Node, name: text) as bool := fact_of(n, name) != ø
 # A fact's text is ø when there is none.

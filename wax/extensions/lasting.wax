@@ -67,7 +67,6 @@ placed_file(key: text, written: (text) -> text) as text := {
 	if #words == 3 and words#3.contains(":") then [words#1, written(words#2), words#3].join(" ") else key
 }
 running_name(lasting: text) as text := lasting.replace(WAX_FOLDER_MARK, LASTING.folder)
-listed(items: list<Node>) as Node := List(items, Square, Comma)
 # A declaration's kind as it is written down, the words a reader tells them by.
 AXIOM_WORD := "axiom"
 DEFINED_WORD := "defined"

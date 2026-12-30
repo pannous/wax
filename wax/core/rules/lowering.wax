@@ -485,7 +485,7 @@ linked(language: Language, n: Node) as Node? := {
 	names: map<text, Node> = {}
 	for name in used {
 		twins = named(name).map(at => fresh#at)
-		names[name] = if #twins == 1 then twins#1 else List(twins, Square, Comma)
+		names[name] = if #twins == 1 then twins#1 else data_list(twins)
 	}
 	wired = (part: Node) => tag_wired(part, tags, fresh, names)
 	made = (1 to #tags).map(at => {
@@ -496,7 +496,7 @@ linked(language: Language, n: Node) as Node? := {
 	filled = (1 to #tags).map(at => {
 		items = tag_items(tags#at)!
 		entries = fields_lowered(language, items.filter(is_fields).map(wired), Comma, n)
-		others = List(all_lowered(language, items.filter(item => not is_fields(item)).map(wired)), Square, Comma)
+		others = data_list(all_lowered(language, items.filter(item => not is_fields(item)).map(wired)))
 		placed_like(Call(symbol(FILLED_WORD), [fresh#at, entries, others]), n)
 	})
 	Block(made + filled + [fresh#1])
