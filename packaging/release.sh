@@ -55,6 +55,8 @@ for pattern in "${CAPPED_MODULES[@]}"; do for module in "$packed/wax-seed"/$patt
 # what wax verify keeps of the types module it read (wax/prove/verify_warm.wax), whatever law it is given
 echo 'law 1 + 1 == 2' >"$target/law.wax" && "$packed/wax" verify "$target/law.wax" >/dev/null; rm -f "$target/law.wax"
 [ -s "$packed/wax-seed/verify.warm" ] || fail "wax verify kept no state"
+# each library module kept as its first use would keep it (scripts/lib/wax-beside.sh)
+work=$(mktemp -d "$target/shaped.XXXXXX") && wax_library_shaped "$packed/wax" "$work" >&2; rm -rf "$work"
 touch "$target/made"
 "$root/packaging/check.sh" "$packed/wax" || fail "the packed wax fails its check"
 find "$packed/wax-seed" -name "$PROGRAM_CODE" -delete
