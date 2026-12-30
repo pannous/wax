@@ -1304,6 +1304,8 @@ result_given(body: Node, frame: TypeFrame, name: Node, s: TypingState) as Term? 
 	result
 }
 A_DEFINE := "a function's definition is a Define"
+# how many functions typed twice for one result not written are worth a hint
+MANY_TYPED_TWICE := 100
 shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: Node, settled: list<Binding> = [], denoted: list<Term?> = [], result: Term? = ø) as TypedFunction := match define_of(definition, s) {
 	Define(name, parameters, body) => {
 		key = definition.key
@@ -1348,6 +1350,7 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 			body_typed(typed, definition, name, parameters, body, letters, written, s)
 			retyping = typed.called_unknown and (valued(typed.result) or typed.jumps or typed.stopped == ø and s.awaited.has(typed.unknown_result))
 			typed.retyped = retyping
+			if retyping and #s.functions - trial.functions > MANY_TYPED_TWICE { noted("${place_of(name)}${declared_name(name)} calls itself before its result is known, so ${#s.functions - trial.functions} functions are typed twice: write its result type" + (if valued(typed.result) then ", ${type_text(typed.result!)}" else "")) }
 			if retyping { trial_undone(trial, s) }
 		}
 		if typed.stopped != ø { raise(typed.stopped!) }
