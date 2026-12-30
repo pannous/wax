@@ -1,0 +1,19 @@
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 10 s
+— ran to its end
+guarded.sh: killed a runaway: it took 9.5 GB, past the cap of 9 GB. The tree took it together, no process past the cap alone (10 processes; the largest, 3.5 GB: wax /home/user/wax/web/playground/wax-lib/wax.wasm samples/sound/gpu_visualizer_warp.wax /home/user/wax/web/playground/compiled/153b47ed56ae0fa5ac9447b7b0cebc233d55bd8c74333fc8bc8a906a660d852b.made/program.wasm)
+✗ test_playground.sh exited 137
+— took 15 s
+✗ test_playground.sh ran to its end: got stopped after 0 minutes, guarded.sh: killed a runaway: it took 9.5 GB, past the cap of 9 GB. The tree took it together, no process past the cap alone (10 processes; the largest, 3.5 GB: wax /home/user/wax/web/playground/wax-lib/wax.wasm samples/sound/gpu_visualizer_warp.wax /home/user/wax/web/playground/compiled/153b47ed56ae0fa5ac9447b7b0cebc233d55bd8c74333fc8bc8a906a660d852b.made/program.wasm)
