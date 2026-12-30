@@ -1,0 +1,301 @@
+✓ a function changes a global of its file
+✓ a function value given as any reads a global declared below it
+✓ a function value made above the global reads it as it is when called
+✓ a function reads a name written any after it is given another type
+✓ a function value made above a name written any reads it as it is when called
+✓ a function value made above a name of a written type reads it as that type
+— took 3 s
+— ran to its end
+✓ a loop runs while its condition holds
+✓ an early return's value
+✓ the end's value when no return runs
+✓ a return in one part of an If
+✓ a counting loop's sum
+✓ a comparison chooses
+✓ break leaves the loop
+✓ continue starts the next run
+✓ a block of one keyword phrase
+✓ until loops until its condition holds
+✓ for counts through a range
+✓ for takes each item of a list
+✓ continue in a for moves to the next item
+✓ a for inside a for
+✓ a range held in a name counts its ints
+✓ a for loop walks a range, written or named, by its # word: written
+✓ a for loop walks a range, written or named, by its # word: held
+✓ a block indented below a loop is its body
+✓ a range walked without naming its item names it it
+✓ a loop's head ends in a colon: for and while
+✓ a range's end is read once: for i in 0..n { n = 10 } runs n times
+✓ a for over an empty list or a range counting down runs no round
+✓ break leaves a for
+✓ writing a for's item leaves the list's item
+✓ writing the loop's name changes only this round
+✓ a range ending below its start runs no round
+✓ a loop in a function ends by its return
+✓ for walks an instance by its next() until ø
+✓ a for loop walks a falling range
+✓ a for loop walks a list an any holds
+✓ a loop over keys and values is all a block holds
+✓ a sum that starts at 0 adds floats
+✓ a break leaves the loop with the sum so far
+✓ a continue goes on with the sum so far
+✓ a while's condition reads the number its body makes a float
+✓ a sum in nested loops adds floats
+✓ a number a loop replaces by a text is either
+✓ a name a loop gives a number is given a text after it
+✓ a loop's own name is given a text after it
+✓ a name an if gives a number is given a text after it
+— took 4 s
+— ran to its end
+✓ an optional field may be missing
+✓ parsing as an optional gives the number when it parses
+✓ parsing as an optional gives a missing number when it does not
+✓ a value as an optional type converts as plain as does: 3 as float?
+✓ ! throws where the value is missing, and a try catches it
+✓ ! gives the value where there is one
+✓ a lambda assigned straight to an optional function field is that function
+✓ a value found or returned is the list a recursion through its items reads
+✓ an optional conversion raises what its value raises
+✓ an optional value as an optional of its own type stays as it is, missing or not
+✓ an optional number takes an int, a float and none
+✓ an optional float takes an int
+✓ an optional number field takes an int
+✓ a function found present in a map is called, a missing one gives ø
+✓ or gives an optional's value unless it is missing
+✓ an optional function takes a function, a function's name or none
+✓ an optional function's default is a function
+✓ a field holds a function or none
+✓ a number picks the definition taking a number beside an optional function's
+✓ a name that starts as ø holds the number or bool it is given
+✓ a while tests that a name holds a value and its body reads it
+✓ a number that may be missing counts down in a while
+✓ after a while its condition's finding is not taken as known
+✓ or keeps a 0 or an empty text found present before
+✓ a bool found present before is no where it holds no
+✓ and reads a bool found present before by its value
+✓ as takes a value the first part of an or found present
+✓ a declared optional given a number is that number
+✓ a name that starts as ø and is given a number is that number
+✓ or keeps a 0 the name was just given
+✓ a bool the name was just given is read by its value
+✓ a loop that empties the name ends, the name then missing
+✓ a name given a value in a loop's round may still be missing after it
+✓ an optional codepoint is shown, given or missing
+— took 2 s
+— ran to its end
+✓ a call picks the definition its argument's type fits
+✓ a call picks the definition whose result is the type wanted
+✓ a parameter without a type takes each type it is called with
+✓ a written result type
+✓ a typed variable
+✓ two typed parameters
+✓ bools compare equal when both are no: no == no
+✓ a one-letter name the program declares is that type, not a generic letter
+✓ === is equal and of one type: 1 === 1
+✓ === is equal and of one type: 0 === no
+✓ === is equal and of one type: "ab" === "ab"
+✓ === is equal and of one type: 1 !== 2
+✓ an optional int takes an int or ø, its value read where a condition found it present, ?? giving a default: plus_one(4) + plus_one(ø)
+✓ an optional int takes an int or ø, its value read where a condition found it present, ?? giving a default: ø ?? 3
+✓ any value fits any
+✓ an int or a float fits a number
+✓ the written result type wins
+✓ a case with an any field shows it
+✓ a name given only ø is an optional of the type its uses give: text(missing(held))
+✓ a name given only ø is an optional of the type its uses give: text(if missing(held) then 3 else held!)
+✓ a name given only ø is an optional of the type its uses give: text(counted + #late)
+✓ a list of any holds values of several types
+✓ a list is a list, a map a map, whatever their item types: [1] is list
+✓ a list is a list, a map a map, whatever their item types: ["a"] is list
+✓ a list is a list, a map a map, whatever their item types: "a" is list
+✓ a list is a list, a map a map, whatever their item types: {"a": 1} is map
+✓ is with a predicate word calls it: nothing_yet is empty
+✓ is with a predicate word calls it: "a" is empty
+✓ is with a predicate word calls it: 4 is even
+✓ is with a predicate word calls it: 3 is int
+✓ a char literal for a letter bound to text: letters.contains("a")
+✓ a char literal for a letter bound to text: {a: 1}.has_key("c")
+✓ a code point is its text where a text is wanted
+✓ a number tested for int is an int where the test holds: narrowed(3)
+✓ a number tested for int is an int where the test holds: narrowed(2.5)
+✓ a value as a type is the type's function of it
+✓ two lists and two instances are equal by their parts: [1, 2] == [1, 2]
+✓ two lists and two instances are equal by their parts: [1, 2] == [1, 3]
+✓ two lists and two instances are equal by their parts: Q(1) == Q(1)
+✓ two lists and two instances are equal by their parts: Q(1) != Q(2)
+✓ an any cast to the type it holds: text(as_int(3) + 1)
+✓ an any cast to the type it holds: as_text("ab")
+✓ a character is read as its text wherever a text is wanted: read_char
+✓ a character is read as its text wherever a text is wanted: char_at(0)
+✓ a character is read as its text wherever a text is wanted: letter_at(1) ?? "none"
+✓ a character is read as its text wherever a text is wanted: letter_at(0) ?? "none"
+✓ a kind word after is on a Node tests its case, beside a maker of that name; on a text it is the type: kind_of(Text("b")) + kind_of(symbol("a")) + kind_of(Empty)
+✓ a kind word after is on a Node tests its case, beside a maker of that name; on a text it is the type: text(is_text("a"))
+✓ a list of optionals is the type of a result, a field or a variable: #optionals(1)
+✓ a list of optionals is the type of a result, a field or a variable: #C().ps
+✓ a list of optionals is the type of a result, a field or a variable: #d
+✓ a number held as any is no yes/no: is_bool(3)
+✓ a map held as any is no yes/no: is_bool({k: "deep"})
+✓ an empty list typed by as, inside a map: #({items: [] as list<text>}["items"])
+✓ a declared class after is tests the type: is_flagged(3)
+✓ a declared class after is tests the type: is_flagged(Flagged(yes))
+✓ is bool tests the type of a value held as any
+✓ two casts in one expression: cast_last([1, cast_item])["a"]
+✓ where both arms of an if give a name another type, it holds what the taken arm gave
+✓ a type's argument named like another of its parameters stays the argument
+✓ a vector's length and item type are found from the argument
+✓ an instance is called through its call methods
+✓ a class or an enum is given as a type
+✓ a type given beside a checked argument is the result's type
+✓ a result n * int is a list of ints
+— took 3 s
+— ran to its end
+✓ an enum T leaves the types module's list<T> generic: [1, 2].reverse()
+✓ an enum T leaves the types module's list<T> generic: ["x", "y"].join(",")
+✓ an enum T is that type in the program's own code: [T.tea, T.tee].reverse()#1 == T.tee
+— took 1 s
+— ran to its end
+✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: text(1 === 1)
+✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: text(0 === false)
+✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: text("ab" === "ab")
+✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: text(front([7, 8]) + 1)
+✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: front(["x", "y"])
+✓ a type's word after is tests the type, even beside a function of that name
+✓ a program's own class shadows the types module's of the same name
+✓ a program's own class shows by its name where the types module has one of that name
+✓ a program's method of a library word for its own type, beside the library's
+— took 1 s
+— ran to its end
+✓ a value given where a condition is wanted is checked when the program runs
+✓ inside an if of the condition the value needs no check
+✓ an assignment in the if ends what its condition found
+✓ a parameter's condition holds in its body
+✓ a literal argument that meets the condition is no obligation
+✓ a computed argument that meets the condition is no obligation
+✓ a constant that meets the condition is no obligation
+✓ a decided argument leaves the undecided one of its call listed
+✓ in debug mode an obligation left to the run is a warning quoting its code
+✓ wax check --strict refuses an obligation not proved
+✓ a word's sum leaves no check to the run
+✓ a sum past 64 bits keeps its check
+✓ a value computed to meet its result's condition leaves its function Pure
+✓ wax proved runs a program whose conditions are all proved
+✓ wax proved runs a program that shows texts in a list and a map
+✓ wax proved refuses a program with a condition left to the run
+✓ wax proved hands the program its arguments
+✓ wax proved runs a program that reads a value of the library
+✓ a proved law is a fact: the obligation it implies is no line
+✓ a law over a call whose literal argument meets its parameter's subtype is computed
+✓ a call whose literal argument meets its parameter's subtype leaves its caller Pure
+✓ a result computed to meet its condition needs no check whatever the parameters
+✓ a subtype a used module declares by a call is the type its functions take
+✓ a decision that may fail is checked when the program runs
+✓ the code after a decision knows its condition
+✓ the code after a decision knows its condition, whatever else it does
+✓ a decision is no fact: a condition no decision before it settles is still checked
+✓ a law that rests on a decision is refused by effect
+✓ a law proved by the law its `by` names leaves nothing to the run
+✓ a refused law shows its statement as written
+✓ the top level's code after a decision knows its condition
+✓ an assignment after a decision keeps the check of the variable it sets
+✓ an assignment in a function after a decision keeps the check
+✓ a call of a function that sets the global after a decision keeps the check
+✓ a call of a function that sets another global keeps the decision
+✓ an enum with a text field keeps its == as a check where no condition gives it
+✓ a condition on a body's own name left to the run is listed
+✓ a proof of a parameter's value ends where a part of a choice gives the parameter another
+✓ a proof of a parameter's value ends where an arm of a match gives the parameter another
+✓ a proof of a parameter's value ends where a loop gives the parameter another
+✓ a decision before a loop says nothing of the value a round gives its name
+✓ a decision before a while says nothing of the value a round gives its name
+✓ a fact about a list ends where the list is changed in place
+✓ a fact about a list ends where a function it is given to changes it
+✓ a proof is refused where it is passed after a part of a choice gave the name it speaks of another value
+✓ a proof is refused where it is read after the name it speaks of was given another value
+✓ a proof of the statement a call states of its argument is taken
+✓ a proof of a name's value is refused once the name holds another, the refusal naming the name
+✓ a call is refused where the provers read no value of an argument its proof speaks of
+✓ a call's proof the provers cannot give is refused where the program is verified
+✓ a call's proof the provers give from the caller's condition is taken
+✓ a proof a function's call of itself leaves to the provers is refused where they cannot give it
+✓ wax verify runs no program that states no law
+✓ a call of a list typed by a later line ends what an if found of a global it sets
+✓ a call given a function value ends what an if found of a global that function sets
+✓ a library word given a function value ends what an if found of a global it sets
+✓ a failing decision as the last line is raised
+✓ a condition whose later part changes what the first tested proves nothing of it
+✓ a decision whose later part changes what the first tested proves nothing of it
+✓ a condition whose later part sets another global still proves what the first found
+✓ a program whose condition rests on a theorem left unproven is refused, naming the theorem
+✓ a program whose condition rests on an axiom runs
+✓ a call that empties an optional ends that the if found it present
+✓ a decision on a name given a computed value proves what follows it
+✓ a number of a subtype is matched against a number
+✓ a condition left open in a function whose parameter's condition names an earlier one is refused by name
+✓ an optional emptied in an arm or a loop is no longer known present after it
+✓ a loop whose call empties an optional sees it empty in the next round
+✓ a loop that calls a function given to it sees an optional that function empties
+✓ a loop sees an optional that a function held in a field or a list empties
+✓ an optional is still known present in a loop that calls no function of the program
+✓ an optional is still known present after an arm that leaves or changes nothing
+✓ a check inside a function of the language is listed at the program's call of it
+— took 641 s
+— ran to its end
+✓ a program's own text == decides its conditions
+✓ wax check app.wax out.wasm writes the program without the checks the provers proved
+✓ a proof of another statement is refused where a function's body passes it
+— took 89 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1546 s
+— ran to its end
+✓ a value in an any shows itself by its own type's show
+✓ a call deferred till its unknowns settle
+✓ an int given a float holds the float, said nothing
+✓ a map holding a map of its own type holds any
+✓ a word spaced from a map is two items, with a warning
+✓ an any holding a list is shown by its items
+✓ an entry of a map held in an any is read by its key
+✓ an any holding a list is counted as a list
+✓ a value's name nothing defines is refused
+✓ a type's word nothing defines is refused as a value's name is
+✓ a type's head nothing defines is refused as a value's name is
+✓ an item the subtype refuses, added in a list, stops the program before it runs
+✓ a misspelt function names the one near it
+✓ a misspelt field names the one near it
+✓ a misspelt field in braces names the one near it
+✓ a misspelt other word for a function names it
+✓ a misspelt class before braces names the one near it
+✓ a misspelt input type names the one near it
+✓ a nearer variable of the program comes before an input type
+✓ an unknown name with none near it gets no suggestion
+✓ a one-letter name nothing defines is refused
+✓ a list's item that gives nothing is refused where it stands
+✓ print takes an enum's case of one letter
+✓ print takes a constant of one letter
+✓ a function takes a constant of one letter
+✓ a letter nothing names is a type still, beside a constant
+— took 25 s
+— ran to its end
