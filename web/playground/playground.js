@@ -745,6 +745,7 @@ function painted(run, painting) {
 		animates(run);
 	}
 	run.paintings.push(painting);
+	if (makesWay(run)) return; // (`on frame` never sleeps)
 	stopAfterTimeout(run); // a painting is progress, as a sound is (soundMade)
 	clearPreviousRun();
 	showFrame(run.paintings);
@@ -788,7 +789,8 @@ function hungWhere() {
 	return `where it hung: the worker ${worker.fromStandby ? "was the standby" : "started for the page"}, ${worker.isReady ? "ready" : "not ready"}; its last message ${heard}; last stages: ${stages}; page time ${now} ms`;
 }
 // (a run asked while this one still compiled is waiting for it)
-const slept = (run, milliseconds) => queued !== undefined && showsUntilNext(run) ? stopAnimating(run) : stopAfterTimeout(run, run.deadline - Date.now() + milliseconds);
+const makesWay = run => queued !== undefined && showsUntilNext(run) && (stopAnimating(run), true);
+const slept = (run, milliseconds) => makesWay(run) || stopAfterTimeout(run, run.deadline - Date.now() + milliseconds);
 
 // a program that does not stop blocks the worker: replace it
 const ANIMATION_STOPPED = "animation stopped";
