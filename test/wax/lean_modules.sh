@@ -30,11 +30,21 @@ mkdir -p "$modules"
 cp "$language"/{host,forms,forms_apart,unset,forms_meet,keys,silent}.lean "$modules/"
 { echo 'import Lean'; cat "$language/names.lean"; } >"$modules/names.lean"
 { echo 'import names'; cat "$language/words.lean"; } >"$modules/words.lean"
-# a program's exported forms as the module <program>_forms, or of the name given
+# a program's exported forms as the module <program>_forms, or of the name given; where it has many functions these stand in modules
+# <name>_0, <name>_1 … before it, for Lean takes 9 GB for the tool's 15000 at once
+FORMS_AT_ONCE=4000
 forms_module() {
-	local module=${2:-$1_forms}
-	forms_exported "$1" >"$folder/$module.said" || exit 1
-	{ echo 'import forms'; cat "$folder/$module.said"; } >"$modules/$module.lean"
+	local module=${2:-$1_forms} said
+	said="$folder/$module.said"
+	forms_exported "$1" >"$said" || exit 1
+	forms_divided "$said" "$modules/$module"
+}
+forms_divided() {
+	awk -v name="$2" -v most=$FORMS_AT_ONCE -v all="$(/usr/bin/grep -ac '^def exported_f[0-9]' "$1")" '
+		BEGIN { short = name; sub(/.*\//, "", short); for (part = 0; all > most && part * most < all; part++) { print "import " short "_" part >(name ".lean") } print "import forms" >(name ".lean") }
+		/^def exported_f[0-9]/ { file = all > most ? name "_" int(count++ / most) ".lean" : name ".lean"; if (all > most && !(file in begun)) { begun[file]; print "import forms\n" head >file } print >file; next }
+		{ if (!count) head = head $0 "\n"; print >(name ".lean") }
+		END { for (file in begun) print "end Language.Forms" >file }' "$1"
 }
 # a program's functions as Lean's definitions (`wax verify --lean`)
 functions_exported() { "$wax" verify --lean "$folder/$1.export.lean" "$language/$1.wax" >"$folder/$1.export.said" 2>&1 || { cat "$folder/$1.export.said" >&2; return 1; }; }
@@ -74,7 +84,7 @@ shipped_read() {
 	forms_exported ../../prove/verify "$shipped/$library" >"$folder/verify.forms.lean" || return 1
 	{ printf '%s\n' 'import forms' 'set_option maxRecDepth 100000' 'namespace Shipped' 'open Language.Forms'; /usr/bin/grep -E '^def exported_(cases|classes) ' "$folder/verify.forms.lean"; echo 'end Shipped'; } >"$modules/shipped_tags.lean"
 	printf '%s\n' 'import decoded' 'import terms_forms' 'import shipped_tags' 'namespace Language.Wasm' 'open Language.Forms' 'variable [Hosted]' \
-		"compiled_functions shipped \"verify.wasm\" with \"$library\" of Shipped" 'compiled_looked shipped_compiles : shipped.program' 'end Language.Wasm' >"$modules/shipped_code.lean"
+		"compiled_functions shipped \"verify.wasm\" with \"$library\" of Shipped" 'compiled_looked shipped_compiles : shipped.program' 'compiled_looked shipped_runtime_compiles : shipped.runtime' 'end Language.Wasm' >"$modules/shipped_code.lean"
 	parts_read shipped shipped_compiles shipped.program "$1"
 }
 # the shared modules those of the folder stand on, read against this program's own forms
@@ -83,7 +93,7 @@ shared_modules() {
 	while [ "$added" ]; do
 		added=
 		for module in $(sed -nE 's/^import //p' "$modules"/*.lean | sort -u); do
-			for shared in kernel wasm; do
+			for shared in kernel wasm tool; do
 				[ -f "$modules/$module.lean" ] || [ ! -f "$language/$shared/$module.lean" ] || { cp "$language/$shared/$module.lean" "$modules/"; added=yes; }
 			done
 		done
