@@ -151,7 +151,6 @@ let workerStage = "not started"; // the worker's last stage (worker.js stage), f
 const workerStages = []; // the worker's stages so far, each with the page's milliseconds it began at, for playground.state: where a start's time goes
 const stageBegan = stage => workerStages.push({ stage: workerStage = stage, at: Math.round(performance.now()) });
 let workerSettled = "starting"; // workerReady's outcome
-let workerWarmed; // the worker was asked to compile the markup renderer ahead of the first markup run (worker.js warmUp)
 let nextRunId = 0;
 let pending; // {id, resolve, printed, timer} of the run in the worker
 let liveHandover = {}; // the next run's live loops of the run before it: name → {start, period} (host-tasks.js liveCycleStarted)
@@ -275,7 +274,6 @@ function restartStalledWorker(stalledWorker, restarts, resolve, reject) {
 
 // the standby takes over when a run is stopped, else a new worker starts
 function startWorker(restarts = 0) {
-	workerWarmed = false;
 	workerStages.length = 0;
 	worker = standby ?? newWorker(restarts);
 	worker.fromStandby = worker === standby;
@@ -1486,27 +1484,7 @@ async function show(code) {
 		show(next);
 		return;
 	}
-	warmWorker();
 }
-
-// once per worker, after a run is shown and the person did nothing for WARM_UP_QUIET_MS: the warm-up takes the
-// worker for 0.5–4 s, and a run asked meanwhile waited for it, so a Hello clicked right after the page loaded took
-// seconds. A key or a click restarts the wait
-const WARM_UP_QUIET_MS = 5000;
-let warmUpWait;
-function warmWorker() {
-	if (workerWarmed) return;
-	clearTimeout(warmUpWait);
-	warmUpWait = setTimeout(warmNow, WARM_UP_QUIET_MS);
-}
-function warmNow() {
-	warmUpWait = undefined;
-	if (workerWarmed || pending || showing) return;
-	workerWarmed = true;
-	worker.postMessage({ warm: true });
-}
-const quietAgain = () => warmUpWait && warmWorker();
-["keydown", "pointerdown"].forEach(input => addEventListener(input, quietAgain, true));
 
 // a link to the same page with the other compiler build
 function showBuildSwitch() {

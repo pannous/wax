@@ -31,8 +31,7 @@ let live; // the run whose page events are handled (driver.js programRan), until
 let panicMessage; // the compiler's last panic message
 let running; // the code of the evaluation
 
-let warming = false; // the warm-up's run says nothing to the page
-const post = (message, transfer) => warming || self.postMessage(message, transfer);
+const post = (message, transfer) => self.postMessage(message, transfer);
 // the compiler's first compile pays for its tiering and the prelude: ~0.8 s in Chrome, seconds in Safari. It warms up on
 // a tiny program while the page loads, before it is ready, so the first run shown is as quick as the next (card
 // compiler-download-warmup). The program the page already waits to run is that warm-up (playground.js evaluate): its
@@ -42,9 +41,6 @@ let firstProgram = WARM_UP_PROGRAM;
 let named; // called once the page named its first program
 const firstNamed = new Promise(given => named = given);
 let compilerWarm = false; // it compiled once
-// the first markup program compiles the markup renderer (lib/markup.warp's to_html) once: ~0.5 s in Chrome, seconds in
-// Safari. The page asks for it while idle after its first run, so a guide's first ▶ is quick too
-const WARM_UP_CODE = 'html{ p{ "" } }';
 self.keepStored = (name, value, file) => post({ type: "stored", name, value, file }); // host-files.js STD_ADAPTERS.store
 self.keepInDatabase = (store, key, value) => post({ type: "keep", change: { store, key, value } }); // kept-database.js
 self.keepOfBuild = (url, parts) => post({ type: "of build", url, parts }); // driver.js giveFirstCompile
@@ -61,8 +57,8 @@ const hooks = {
 	waits: true,
 	print: (text, stream) => post({ type: "print", text, stream }),
 	module: bytes => {
-		if (!warming) stage("running the compiled program"); // test_in_browser.py COMPILE_SECONDS
-		if (!warming && !self.valueAsData) giveFirstCompile(running, self.programFile || TYPED_FILE); // driver.js: before it runs, as an animation never ends
+		stage("running the compiled program"); // test_in_browser.py COMPILE_SECONDS
+		if (!self.valueAsData) giveFirstCompile(running, self.programFile || TYPED_FILE); // driver.js: before it runs, as an animation never ends
 		post({ type: "module", bytes });
 	},
 	// host-media.js paintFrame: its words move to the page, not copied
@@ -113,7 +109,7 @@ async function evaluate(code) {
 	try {
 		if (!compilesKept.has(compileKey(code, self.programFile || TYPED_FILE))) await compilerLoaded(); // driver.js
 		const report = await evaluatedNatively(code, self.programFile, hooks);
-		if (!report.overflowed || warming) return report;
+		if (!report.overflowed) return report;
 		// this Worker's stack is too small for the compile (Safari's): the page compiles it once, pausing meanwhile
 		stage("waiting for the page's compile");
 		const file = self.programFile || TYPED_FILE;
@@ -130,18 +126,6 @@ let pageCompiled;
 function compiledOnPage(program) {
 	post({ type: "compile", program, build: self.location.search });
 	return new Promise(resolve => pageCompiled = resolve);
-}
-
-// not over a live run (its listeners and timers stay), nor without a compiler (after a crash: the next run loads it)
-async function warmUp() {
-	if (live || !compiler) return;
-	await compiler;
-	warming = true;
-	try {
-		await evaluate(WARM_UP_CODE);
-	} finally {
-		warming = false;
-	}
 }
 
 // a program that comes compiled runs while the compiler still loads; it warms up after that run (handleMessage), for the
@@ -290,7 +274,6 @@ async function waitedFor(name, promise) {
 }
 
 async function handleMessage(data) {
-	if (data.warm) return warmUp();
 	if (data.event) return handleEvent(data);
 	if (data.request) return handleRequest(data);
 	if (data.bundle !== undefined) { // the running program keeps running
