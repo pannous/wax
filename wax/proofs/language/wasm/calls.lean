@@ -2,6 +2,7 @@
    gives, in a heap that holds every whole number a word stands for. -/
 import guards
 import forms
+import index
 namespace Language.Wasm
 open _root_.Wasm Language.Words
 variable [Hosted]
@@ -121,11 +122,11 @@ deriving DecidableEq, Repr
 def Closure.kind (made : Closure) : String := (made.slots.head?.map (·.2)).getD ""
 
 /-- The types whose structs nobody writes: those of the cases, of the functions as values, of what these keep and of the boxes. -/
-def frozenOf (cases : List (String × Shape)) (closing : Option typeidx) (closures : List (String × Closure)) (boxes : List (Ty × typeidx)) : List typeidx :=
-  cases.map (·.2.place) ++ (closing.toList ++ (closures.filterMap (·.2.kept) ++ boxes.map (·.2)))
+def frozenOf (cases : Table Shape) (closing : Option typeidx) (closures : Table Closure) (boxes : List (Ty × typeidx)) : List typeidx :=
+  cases.items.map (·.2.place) ++ (closing.toList ++ (closures.items.filterMap (·.2.kept) ++ boxes.map (·.2)))
 
 /-- The struct an object of this type is. -/
-def holder (classes : List (String × Class)) (lists : List (Ty × Listing)) : Ty → Option typeidx
+def holder (classes : Table Class) (lists : List (Ty × Listing)) : Ty → Option typeidx
   | .record word => (classes.lookup word).map (·.place)
   | .list item => (lists.lookup item).map (·.place)
   | _ => none
@@ -229,14 +230,14 @@ structure Heap (functions : Array funcinst) where
   /-- the struct a text is and the array of its bytes -/
   spelling : Option Listing
   /-- the program's cases, by their words, and the module's types -/
-  cases : List (String × Shape)
-  classes : List (String × Class)
+  cases : Table Shape
+  classes : Table Class
   lists : List (Ty × Listing)
   types : typeidx → Option deftype
   constants : List Constant
   shared : List (String × Shared)
   /-- the functions used as values, by their keys, the struct each such value is, and where the table starts -/
-  closures : List (String × Closure)
+  closures : Table Closure
   closing : Option typeidx
   base : u32
   /-- the structs that hold an int or a truth where it may be missing, by its type -/
@@ -314,11 +315,11 @@ theorem lookup_mem {κ : Type} [BEq κ] [LawfulBEq κ] {key : κ} {table : List 
     · next same => simp_all
     · exact List.mem_cons_of_mem _ (ih h)
 theorem Heap.case_frozen {heap : Heap functions} (known : heap.cases.lookup word = some made) : made.place ∈ heap.frozen :=
-  List.mem_append_left _ (List.mem_map.mpr ⟨_, lookup_mem known, rfl⟩)
+  List.mem_append_left _ (List.mem_map.mpr ⟨_, Table.mem known, rfl⟩)
 theorem Heap.closing_frozen {heap : Heap functions} (known : heap.closing = some place) : place ∈ heap.frozen :=
   List.mem_append_right _ (List.mem_append_left _ (by simp [known]))
 theorem Heap.kept_frozen {heap : Heap functions} (known : heap.closures.lookup key = some made) (kept : made.kept = some place) : place ∈ heap.frozen :=
-  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, lookup_mem known, kept⟩)))
+  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, Table.mem known, kept⟩)))
 theorem Heap.box_frozen {heap : Heap functions} {item : Ty} (known : heap.boxes.lookup item = some place) : place ∈ heap.frozen :=
   List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, lookup_mem known, rfl⟩)))
 

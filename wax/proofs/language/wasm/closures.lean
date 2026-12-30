@@ -69,7 +69,7 @@ theorem table_place_ends {s : Memory} {m : moduleinst} {stack : List val} (serve
   exact straight_ends (code := [.CONST (.I32 _), .BINOP (.inn .I32) (.int .ADD)]) (stack := number (.I32 (heap.base + UInt32.ofNat far)) :: stack) (locals' := locals) rfl h
 
 /-- A call through the table: the function that stands there is called. -/
-theorem indirect_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.table[slot]? = some x) (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee)
+theorem indirect_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.table.items[slot]? = some x) (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee)
     (typed : m.TYPES[place.toNat]? = some callee.TYPE) (valid : Deftype_ok {} callee.TYPE) (ready : heap.ready s)
     (h : Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (heap.base + UInt32.ofNat slot)) :: stack)) (.CALL_INDIRECT 0 (.ofIdx place) :: rest) after outcome) :
     Within d (s, ⟨locals, m⟩) (pushed stack ++ [.REF_FUNC_ADDR address]) (.CALL_REF (syntypeuse.ofIdx place).val :: rest) after outcome := by

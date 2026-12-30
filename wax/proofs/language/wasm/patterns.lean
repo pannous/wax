@@ -1,6 +1,7 @@
 /- The code of a match's patterns: a test leaves whether the value fits, then each name in the pattern is written with its
    part of the value. The code that reads a part stands again wherever the part is used. -/
 import standing
+import index
 namespace Language.Wasm
 open _root_.Wasm Language.Words
 variable [Hosted]
@@ -21,7 +22,7 @@ inductive Prebuilt where | case (word : String) (parts : List Literal) | functio
 deriving DecidableEq, Repr
 def Prebuilt.value : Prebuilt → Value | .case word parts => .case word (parts.map Literal.value) | .function key => .function key []
 /-- The type it stands as, by the module's cases and functions. -/
-def Prebuilt.type (cases : List (String × Shape)) (closures : List (String × Closure)) : Prebuilt → Option Ty
+def Prebuilt.type (cases : Table Shape) (closures : Table Closure) : Prebuilt → Option Ty
   | .case word _ => (cases.lookup word).map (.enum ·.enum)
   | .function key => (closures.lookup key).map (.function ·.kind)
 def prebuilt : Form → Option Prebuilt | .case word forms => (forms.mapM literal).map (.case word) | .function key [] => some (.function key) | _ => none
@@ -52,12 +53,12 @@ structure Places where
   /-- What does an operation on ints past a word: a function of the module, or one that hands on to it; as for each of the functions below. -/
   slow : Row → List funcidx
   /-- The globals that hold the program's texts. -/
-  texts : List (String × globalidx)
+  texts : Table globalidx
   /-- The globals that hold the program's constants, each built once. -/
   built : List (Prebuilt × globalidx)
   /-- The struct a text is with the array of its bytes, and the data segments of those made where they are read. -/
   spelling : Option Listing
-  literals : List (String × dataidx)
+  literals : Table dataidx
   /-- The host's functions, by their names. -/
   outward : List (String × funcidx)
   /-- The function that raises a text. -/
@@ -74,29 +75,29 @@ structure Places where
   /-- The function that spells an int as its digits. -/
   tells : List funcidx
   /-- The program's cases, by their words, and the type every enum's struct is below. -/
-  cases : List (String × Shape)
+  cases : Table Shape
   /-- The program's classes, by their words. -/
-  classes : List (String × Class)
+  classes : Table Class
   /-- The structs and the arrays that hold the program's lists, by their items' types. -/
   lists : List (Ty × Listing)
   /-- The code that raises where a list has not the item asked for, by what it says. -/
   refusals : List (String × List instr)
   /-- How many bits the program's variables need at most, where that is known. -/
-  bounds : List (String × Nat)
+  bounds : Table Nat
   /-- the types a function names, for what its code gives by its struct alone, which types may share: something missing, a list of no items;
       nothing is proven of these, for a wrong one reads as nothing -/
-  wants : List (String × List Ty)
+  wants : Table (List Ty)
   /-- The constants it computes once. -/
   kept : List Keep
   /-- The variables and the constants every function reads. -/
-  shared : List (String × Sharing)
+  shared : Table Sharing
   /-- The program's functions as values, by their keys: the struct such a value is, the globals that say where a part of the table starts, each
       with how far that is from where the first does, what stands in the table from the first on, and what each kind of function takes and gives with the type it is called by. -/
-  closures : List (String × Closure)
+  closures : Table Closure
   closing : Option typeidx
   bases : List (globalidx × Nat)
-  table : List funcidx
-  kinds : List (String × Kind)
+  table : Shelf funcidx
+  kinds : Table Kind
   /-- The structs that hold an int or a truth where it may be missing, by its type. -/
   boxes : List (Ty × typeidx)
   root : typeidx
@@ -115,12 +116,12 @@ def Heap.Closed (heap : Heap functions) (m : moduleinst) (place : typeidx) (size
 /-- What the module's start puts at its places is there from then on: its texts, its constants, the bytes of its texts, and
     where its functions are kept. -/
 structure Heap.Finds (heap : Heap functions) (m : moduleinst) (places : Places) : Prop where
-  texts : ∀ t x, (t, x) ∈ places.texts → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE t
+  texts : ∀ t x, (t, x) ∈ places.texts.items → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE t
   built : ∀ one x, (one, x) ∈ places.built → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧
     ∀ type, one.type heap.cases heap.closures = some type → Stands heap s type one.value [kept.VALUE]
-  literals : ∀ t x, (t, x) ∈ places.literals → ∀ s : Memory, heap.ready s → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ s.DATAS[segment]? = some ⟨t.toUTF8⟩
+  literals : ∀ t x, (t, x) ∈ places.literals.items → ∀ s : Memory, heap.ready s → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ s.DATAS[segment]? = some ⟨t.toUTF8⟩
   base : ∀ x far, (x, far) ∈ places.bases → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 (heap.base + UInt32.ofNat far))
-  tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∀ s : Memory, heap.ready s → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ s.TABLES[at_table]? = some table ∧
+  tabled : ∀ (place : Nat) (x : funcidx), places.table.items[place]? = some x → ∀ s : Memory, heap.ready s → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ s.TABLES[at_table]? = some table ∧
     m.FUNCS[x.toNat]? = some address ∧ table.REFS[(heap.base + UInt32.ofNat place).toNat]? = some (.REF_FUNC_ADDR address)
   memory : m.MEMS[0]? = some heap.memory
   outward : ∀ name x, (name, x) ∈ places.outward → ∃ address callee, m.FUNCS[x.toNat]? = some address ∧ Hosted.function address = some name ∧ functions[address]? = some callee ∧ callee.CODE = .host ()
@@ -180,7 +181,7 @@ theorem global_put {s : store} {m : moduleinst} {stack : List val} (at_address :
   simpa using h
 
 /-- A text's global gives it. -/
-theorem text_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : (t, x) ∈ places.texts) (ready : heap.ready s)
+theorem text_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : (t, x) ∈ places.texts.items) (ready : heap.ready s)
     (h : Within d (s, ⟨locals, m⟩) (pushed stack) (.GLOBAL_GET x :: rest) after outcome) : ∃ v, heap.text s v t ∧ Within d (s, ⟨locals, m⟩) (pushed (v :: stack)) rest after outcome := by
   obtain ⟨address, kept, at_address, at_kept, is⟩ := serves.texts _ _ known s ready
   obtain ⟨under, held, between, given, shape, ⟨got, found, rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
@@ -320,7 +321,7 @@ end
 
 mutual
 /-- The code read as one that binds the pattern's names, each to a local other than the subject's: the names known then, and the code after. -/
-def opened (cases : List (String × Shape)) (size : Nat) (subject : localidx) : Pattern → Ty → List instr → Slots → List instr → Option (Slots × List instr)
+def opened (cases : Table Shape) (size : Nat) (subject : localidx) : Pattern → Ty → List instr → Slots → List instr → Option (Slots × List instr)
   | .name key, type, path, slots, code => match after_code path code with
     | some (.LOCAL_TEE place :: .DROP :: rest) =>
       if type ≠ .nothing ∧ place ≠ subject ∧ slots.free place (.own key) ∧ place.toNat < size ∧ (slots.lookup (.own key) = none ∨ slots.lookup (.own key) = some (place, type)) then
@@ -330,7 +331,7 @@ def opened (cases : List (String × Shape)) (size : Nat) (subject : localidx) : 
     | some shape => if type.there = .enum shape.enum then all_opened cases size subject parts shape.parts path shape.place 0 slots code else none
     | none => none
   | _, _, _, slots, code => some (slots, code)
-def all_opened (cases : List (String × Shape)) (size : Nat) (subject : localidx) : List Pattern → List Ty → List instr → typeidx → Nat → Slots → List instr → Option (Slots × List instr)
+def all_opened (cases : Table Shape) (size : Nat) (subject : localidx) : List Pattern → List Ty → List instr → typeidx → Nat → Slots → List instr → Option (Slots × List instr)
   | pattern :: patterns, type :: types, path, place, at_, slots, code => match opened cases size subject pattern type (part_code path place at_) slots code with
     | some (slots, code) => all_opened cases size subject patterns types path place (at_ + 1) slots code
     | none => none
@@ -568,7 +569,7 @@ theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) 
     next text_is equal_is =>
     rw [List.append_assoc] at h
     cases stands with | @text _ a holds =>
-    obtain ⟨w, there, h⟩ := text_ends serves (Language.Forms.lookup_there text_is) ready (fetch (.same ready) at_ h)
+    obtain ⟨w, there, h⟩ := text_ends serves (Table.mem text_is) ready (fetch (.same ready) at_ h)
     obtain ⟨s', later, h⟩ := equal_ends serves (equal_is ▸ List.mem_cons_self) short ready holds there h
     refine ⟨s', later, ?_⟩
     rw [Pattern.held]; by_cases yes : a = t <;> simpa [yes] using h
@@ -752,14 +753,14 @@ theorem all_opened_grows : ∀ (patterns : List Pattern) {types path place i slo
 end
 
 /-- The cases every value of which fits this pattern. -/
-def takes_all (cases : List (String × Shape)) : Pattern → List String
+def takes_all (cases : Table Shape) : Pattern → List String
   | .case word parts => match cases.lookup word with
     | some made => if parts.length = made.parts.length ∧ parts.all Pattern.fits_any then [word] else []
     | none => []
   | _ => []
 /-- Every value of the type fits this pattern, or is of a case an arm before it took. -/
-def covers (cases : List (String × Shape)) (taken : List String) (pattern : Pattern) : Ty → Bool
-  | .enum name => pattern.fits_any || cases.all fun entry => entry.2.enum != name || (takes_all cases pattern ++ taken).contains entry.1
+def covers (cases : Table Shape) (taken : List String) (pattern : Pattern) : Ty → Bool
+  | .enum name => pattern.fits_any || cases.items.all fun entry => entry.2.enum != name || (takes_all cases pattern ++ taken).contains entry.1
   | _ => pattern.fits_any
 
 theorem any_holds {pattern : Pattern} (h : pattern.fits_any = true) : (pattern.held value).isSome := by
@@ -799,7 +800,7 @@ theorem covers_holds {pattern : Pattern} (stands : Stands heap s type value [v])
   · rcases Bool.or_eq_true _ _ ▸ covered with any | all
     · exact any_holds any
     · obtain ⟨word, made, _, _, parts, _, rfl, _, known, rfl, _⟩ := stands.of_case
-      have := List.all_eq_true.mp all _ (lookup_mem known)
+      have := List.all_eq_true.mp all _ (Table.mem known)
       simp only [bne_self_eq_false, Bool.false_or, List.contains_iff_mem, List.mem_append] at this
       rcases this with here | before
       · exact taken_holds (fun is => by cases is) stands here

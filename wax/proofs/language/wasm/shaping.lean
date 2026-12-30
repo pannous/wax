@@ -23,12 +23,12 @@ def items_written (sources : List subtype) (x : typeidx) : Bool := match sources
 /-- Each type the places name is written as the values that stand in it need it. -/
 def shapes_written (sources : List subtype) (places : Places) : Bool :=
   places.spelling.all (fun made => bytes_written sources made.items && struct_written sources made.place 4) &&
-  places.cases.all (fun (_, made) => struct_written sources made.place (made.parts.length + 1) && decide (made.parts.length + 1 < 2 ^ 32)) &&
-  places.classes.all (fun (_, made) => struct_written sources made.place (made.parts.length + made.front.length) && decide (made.parts.length + made.front.length < 2 ^ 32)) &&
+  places.cases.items.all (fun (_, made) => struct_written sources made.place (made.parts.length + 1) && decide (made.parts.length + 1 < 2 ^ 32)) &&
+  places.classes.items.all (fun (_, made) => struct_written sources made.place (made.parts.length + made.front.length) && decide (made.parts.length + made.front.length < 2 ^ 32)) &&
   places.lists.all (fun (_, made) => struct_written sources made.place 4 && items_written sources made.items) &&
   places.closing.all (struct_written sources · 2) &&
-  places.closures.all (fun (_, made) => made.kept.all (struct_written sources · made.captured.length)) &&
-  places.kinds.all (fun (_, kind) => decide (kind.place.toNat < sources.length)) &&
+  places.closures.items.all (fun (_, made) => made.kept.all (struct_written sources · made.captured.length)) &&
+  places.kinds.items.all (fun (_, kind) => decide (kind.place.toNat < sources.length)) &&
   places.boxes.all (fun (_, place) => struct_written sources place 1)
 
 variable {sources : List subtype} {m : moduleinst} {x : typeidx} {size : Nat}
@@ -68,7 +68,7 @@ theorem items_are (loaded : Loaded sources m.TYPES.toList) (check : items_writte
   obtain ⟨blank, is_blank⟩ := default_put (f := known_type m.TYPES.toList) check
   exact ⟨type, blank, known, _, _, is, rfl, is_blank⟩
 
-theorem all_in {p : α → Bool} {o : Option α} (check : o.all p = true) (is : o = some a) : p a = true := by subst is; exact check
+theorem holds_known {p : α → Bool} {o : Option α} (check : o.all p = true) (is : o = some a) : p a = true := by subst is; exact check
 
 /-- The types written rightly are what the values of a half stand in. -/
 theorem Layout.shaped {layout : Layout} {mine other : layout.Side} {functions : Array funcinst} {first : Memory} (numbers : layout.Numbers mine other functions first) {places : Places}
@@ -85,28 +85,28 @@ theorem Layout.shaped {layout : Layout} {mine other : layout.Side} {functions : 
     exact ⟨type, typed.trans known, known, valid, of_decide_eq_true h.2, fields, is, more⟩
   constructor
   · intro made is
-    obtain ⟨bytes, struct⟩ := Bool.and_eq_true_iff.mp (all_in spelling (named.spelling.trans is) :)
+    obtain ⟨bytes, struct⟩ := Bool.and_eq_true_iff.mp (holds_known spelling (named.spelling.trans is) :)
     obtain ⟨items, known, is_bytes⟩ := bytes_are loaded bytes
     obtain ⟨place, fields, at_place, valid, expands, more⟩ := struct_is loaded struct
     exact ⟨items, place, typed.trans known, typed.trans at_place, is_bytes, ⟨at_place, fields, expands, more⟩, valid⟩
   · intro word made front is
     rcases is with ⟨is, rfl⟩ | ⟨one, is, rfl, rfl⟩
     · rw [← named.cases] at is
-      exact shape (cases _ (lookup_mem is))
+      exact shape (cases _ (Table.mem is))
     · rw [← named.classes] at is
-      exact shape (classes _ (lookup_mem is))
+      exact shape (classes _ (Table.mem is))
   · intro item made is
     rw [← named.lists] at is
     obtain ⟨struct, items⟩ := lists _ (lookup_mem is)
     obtain ⟨type, fields, known, _, expands, more⟩ := struct_is loaded struct
     exact ⟨⟨type, fields, typed.trans known, known, expands, more⟩, items_are loaded items⟩
   · intro place is
-    exact closed (all_in closing (named.closing.trans is) :)
+    exact closed (holds_known closing (named.closing.trans is) :)
   · intro key made place is kept
     rw [← named.closures] at is
-    exact closed (all_in (closures _ (lookup_mem is)) kept :)
+    exact closed (holds_known (closures _ (Table.mem is)) kept :)
   · intro name kind is
-    have inside := of_decide_eq_true (kinds _ (lookup_mem is))
+    have inside := of_decide_eq_true (kinds _ (Table.mem is))
     obtain ⟨type, known, valid, _⟩ := loaded.each _ _ (List.getElem?_eq_getElem inside)
     exact ⟨type, by simpa using known, valid⟩
   · intro item place is

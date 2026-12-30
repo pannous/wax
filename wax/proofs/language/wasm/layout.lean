@@ -7,13 +7,13 @@ variable [Hosted]
 set_option linter.unusedSectionVars false
 
 /-- The type here is one whose structs are written: an object's or a text's. -/
-def Changing (classes : List (String × Class)) (lists : List (Ty × Listing)) (spelling : Option Listing) (place : typeidx) : Prop :=
+def Changing (classes : Table Class) (lists : List (Ty × Listing)) (spelling : Option Listing) (place : typeidx) : Prop :=
   (∃ object, holder classes lists object = some place) ∨ ∃ made, spelling = some made ∧ made.place = place
 /-- What a module's types are for: the structs of its cases, classes, lists, texts, functions as values and boxes; `Heap` says each. -/
 structure Layout where
   spelling : Option Listing
-  cases : List (String × Shape)
-  classes : List (String × Class)
+  cases : Table Shape
+  classes : Table Class
   lists : List (Ty × Listing)
   types : typeidx → Option deftype
   closing : Option typeidx
@@ -36,7 +36,7 @@ def Layout.spells (layout : Layout) (s : Memory) (v : val) (t : String) : Prop :
 
 /-- What is one half's own: its globals, and which functions it has as values. -/
 structure Layout.Side (layout : Layout) where
-  closures : List (String × Closure)
+  closures : Table Closure
   known : ∀ place ∈ frozenOf layout.cases layout.closing closures layout.boxes, place ∈ layout.frozen
   constants : List Constant
   shared : List (String × Shared)
@@ -462,12 +462,12 @@ def Outward (functions : Array funcinst) (m : moduleinst) (places : Places) : Pr
   ∃ address callee, m.FUNCS[x.toNat]? = some address ∧ Hosted.function address = some name ∧ functions[address]? = some callee ∧ callee.CODE = .host ()
 /-- What the module's start puts at its places, in globals neither half writes. -/
 structure Starts (numbers : layout.Numbers mine other functions first) (m : moduleinst) (places : Places) : Prop where
-  texts : ∀ t x, (t, x) ∈ places.texts → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ layout.spells first kept.VALUE t
+  texts : ∀ t x, (t, x) ∈ places.texts.items → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ layout.spells first kept.VALUE t
   built : ∀ one x, (one, x) ∈ places.built → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧
     ∀ type, one.type layout.cases mine.closures = some type → Stands (layout.heap numbers) first type one.value [kept.VALUE]
-  literals : ∀ t x, (t, x) ∈ places.literals → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ first.DATAS[segment]? = some ⟨t.toUTF8⟩
+  literals : ∀ t x, (t, x) ∈ places.literals.items → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ first.DATAS[segment]? = some ⟨t.toUTF8⟩
   base : ∀ x far, (x, far) ∈ places.bases → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 (layout.base + UInt32.ofNat far))
-  tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ first.TABLES[at_table]? = some table ∧
+  tabled : ∀ (place : Nat) (x : funcidx), places.table.items[place]? = some x → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ first.TABLES[at_table]? = some table ∧
     m.FUNCS[x.toNat]? = some address ∧ table.REFS[(layout.base + UInt32.ofNat place).toNat]? = some (.REF_FUNC_ADDR address)
   memory : m.MEMS[0]? = some layout.memory
   outward : Outward functions m places

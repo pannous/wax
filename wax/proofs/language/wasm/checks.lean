@@ -48,7 +48,7 @@ def Module.struct (m : Module) : Ty → Option typeidx
   | .list item => (m.lists.lookup item).map (·.place)
   | .seen item => (m.lists.lookup (.optional item)).map (·.place)
   | .record word => (m.classes.lookup word).map (·.place)
-  | .enum _ => (m.cases.find? (·.2.parts = [])).map (·.2.place)
+  | .enum _ => (m.cases.items.find? (·.2.parts = [])).map (·.2.place)
   | .text => m.spelling.map (·.place)
   | .function _ => m.closing
   | item => m.boxes.lookup item
@@ -59,7 +59,7 @@ theorem Ty.fits_missing {type : Ty} (refers : type.refers = true) : type.fits (.
     and where it names none that, or any, as what is given and dropped. -/
 def Module.missing (m : Module) (wants : List Ty) : heaptype → Option Ty
   | .typeuse (._IDX place) => ((wants.map fun | .optional item => item | type => type).find? (m.struct · = some place)) <|> ((m.boxes.find? (·.2 = place)).map (·.1)) <|>
-      ((m.classes.find? (·.2.place = place)).map (.record ·.1)) <|> ((m.lists.find? (·.2.place = place)).map (.list ·.1)) <|> ((m.spelling.filter (·.place = place)).map fun _ => .text) <|> wanted
+      ((m.classes.items.find? (·.2.place = place)).map (.record ·.1)) <|> ((m.lists.find? (·.2.place = place)).map (.list ·.1)) <|> ((m.spelling.filter (·.place = place)).map fun _ => .text) <|> wanted
   | _ => wanted <|> some .text
 where wanted : Option Ty := wants.findSome? fun | .optional item => some item | _ => none
 
@@ -188,8 +188,8 @@ def used_in (code : List instr) : Used :=
 def Sieving.used_by (m : Sieving) (code : List instr) : Used :=
   let all := all_in code
   let used := used_in code
-  let late (x : globalidx) : Bool := match (m.texts.find? (·.2 = x)).bind fun (t, _) => m.literals.find? fun one => one.1 = t ∧ one.2 ∈ used.data with
-    | some (_, y) => all.findIdx (fun | .ARRAY_NEW_DATA _ made => made = y | _ => false) < all.findIdx fun | .GLOBAL_GET held => held = x | _ => false
+  let late (x : globalidx) : Bool := match (m.texts.items.find? (·.2 = x)).bind fun (t, _) => (m.literals.under t).find? (· ∈ used.data) with
+    | some y => all.findIdx (fun | .ARRAY_NEW_DATA _ made => made = y | _ => false) < all.findIdx fun | .GLOBAL_GET held => held = x | _ => false
     | none => false
   { used with globals := used.globals.filter (!late ·) }
 /-- An arm that needs no test: its names' code and its result, by `self`. -/
@@ -484,7 +484,7 @@ theorem half_read_compiled {m : Module} (h : half_read n code = some rest) : ∃
 def telling (m : Module) (gives : Ty) (slots : Slots) : Form → List instr → Option (List instr)
   | .fits (.name key) patterns results, code => match slots.lookup (.own key) with
     | some (place, .enum enum) => let (blocks, left) := tag_blocks place m.root code
-      if (!blocks.isEmpty && decide (Ty.text.fits gives) && m.cases.all fun (word, made) => made.enum != enum || match told_of word made.parts.length patterns results, blocks.find? (·.1 == made.tag) with
+      if (!blocks.isEmpty && decide (Ty.text.fits gives) && m.cases.items.all fun (word, made) => made.enum != enum || match told_of word made.parts.length patterns results, blocks.find? (·.1 == made.tag) with
         | some t, some block => (letters { m.toSieving with called := used_in block.2 } t).any fun code => all_alike (code ++ [.RETURN]) block.2
         | _, _ => false) = true then some left else none
     | _ => none
@@ -500,7 +500,7 @@ theorem telling_compiled {m : Module} {value : Form} (h : telling m gives slots 
   next right =>
   simp only [Bool.and_eq_true, decide_eq_true_eq] at right
   refine ⟨_, tag_blocks_is _ _ _, .by_tag known (fun word made there of => ?_) right.1.2⟩
-  have right := List.all_eq_true.mp right.2 _ (lookup_mem there)
+  have right := List.all_eq_true.mp right.2 _ (Table.mem there)
   simp only [of, bne_self_eq_false, Bool.false_or] at right
   split at right <;> try cases right
   next t block told found =>
@@ -523,9 +523,9 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | some ([.text], after, .CALL x :: rest) => if x ∈ m.digits ∧ n = n.toNat then some ([.int], after, rest) else none
         | _ => none
       else (half_read n code).map fun rest => ([.narrow], slots, rest)
-    | [.text t], .GLOBAL_GET x :: rest => if (t, x) ∈ m.texts then some ([.text], slots, rest) else none
+    | [.text t], .GLOBAL_GET x :: rest => if x ∈ m.texts.under t then some ([.text], slots, rest) else none
     | [.text t], .CONST (.I32 0) :: .CONST (.I32 n) :: .ARRAY_NEW_DATA items x :: .CONST (.I32 0) :: .CONST (.I32 n') :: .CONST (.I32 0) :: .STRUCT_NEW place :: rest => match m.spelling with
-      | some made => if (t, x) ∈ m.literals ∧ n.toNat = t.toUTF8.size ∧ n' = n ∧ items = made.items ∧ place = made.place then some ([.text], slots, rest) else none
+      | some made => if x ∈ m.literals.under t ∧ n.toNat = t.toUTF8.size ∧ n' = n ∧ items = made.items ∧ place = made.place then some ([.text], slots, rest) else none
       | none => none
     | [.shared key], .GLOBAL_GET x :: rest => match m.shared.lookup key with
       | some sharing => if x = sharing.held then some ([sharing.type], slots, rest) else none
@@ -1286,11 +1286,11 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         cases same
         exact half_read_compiled read
     · split at h <;> cases h
-      next is => exact ⟨[_], rfl, .text is⟩
+      next is => exact ⟨[_], rfl, .text (Table.mem_under is)⟩
     · split at h <;> try cases h
       next spelled =>
       split at h <;> cases h
-      next is => obtain ⟨known, size, rfl, rfl, rfl⟩ := is; exact ⟨text_code _ _ _, rfl, .written spelled known size⟩
+      next is => obtain ⟨known, size, rfl, rfl, rfl⟩ := is; exact ⟨text_code _ _ _, rfl, .written spelled (Table.mem_under known) size⟩
     · split at h <;> try cases h
       next known =>
       split at h <;> cases h
@@ -1822,19 +1822,26 @@ theorem constantOf_is (h : constantOf (program.function key) = some form) :
 /-- A function of a module: its name among the forms, its place and type, and its code. -/
 abbrev Entry := String × Signature × func
 
-/-- What is looked up while a module is read: a function of the program by its key, and the module's functions of a name. -/
+/-- What stands in the table for a function used as a value: no function of the forms, but one that hands its parameters on. -/
+abbrev handing : String := "handing"
+/-- A function's place in the module, as a number. -/
+abbrev Entry.place_number (entry : Entry) : Nat := entry.2.1.place.toNat
+/-- What is looked up while a module is read: a function of the program by its key, the module's functions of a name, and those at a place that hand on what they are given. -/
 structure Looked where
   function : String → Option Function
   named : String → List Entry
-def looked (program : Program) (entries : List Entry) : Looked := ⟨program.function, fun key => entries.filter (·.1 == key)⟩
-/-- The same, found through trees; the numbers are those of the keys. -/
-def looked_by (functions entries : List Nat) (program : Program) (all : List Entry) : Looked :=
-  let functions := Index.among (functions.zip program.functions) KEY_BITS
-  let named := Index.among (entries.zip all) KEY_BITS
-  ⟨fun key => (functions.under (·.key) key).head?, named.under (·.1)⟩
-theorem looked_by_is {program : Program} {all : List Entry} (functions_right : program.functions.map (key_number ·.key) = functions) (entries_right : all.map (key_number ·.1) = entries) :
-    looked_by functions entries program all = looked program all := by
-  simp only [looked_by, looked, Index.under_is functions_right, Index.under_is entries_right, Looked.mk.injEq, and_true]
+  handed : Nat → List Entry
+def looked (program : Program) (entries : List Entry) : Looked where
+  function := program.function
+  named key := entries.filter (·.1 == key)
+  handed number := (entries.filter (·.1 == handing)).filter (·.place_number == number)
+/-- The same, found through trees. -/
+noncomputable def looked_by (functions : Index Function) (named handed : Index Entry) : Looked := ⟨fun key => (functions.under (·.key) key).head?, named.under (·.1), handed.numbered⟩
+theorem looked_by_is {program : Program} {all handing_on : List Entry} {functions : Index Function} {named handed : Index Entry} (bits bits' bits'' : Nat)
+    (functions_right : Index.among (by_keys (·.key) program.functions) bits = functions) (named_right : Index.among (by_keys (·.1) all) bits' = named)
+    (handing_is : named.under (·.1) handing = handing_on) (handed_right : Index.among (by_numbers Entry.place_number handing_on) bits'' = handed) : looked_by functions named handed = looked program all := by
+  subst handing_is
+  simp only [looked_by, looked, Index.numbered_is bits'' handed_right, Index.under_is bits functions_right, Index.under_is bits' named_right, Looked.mk.injEq, and_true]
   funext key; exact List.head?_filter
 
 /-- The module's functions that do something with values of these types: one for each name a type has, `list<char>` and `list<text>`. -/
@@ -1867,8 +1874,6 @@ abbrev caseUnwrapped : String := "case_unwrapped"
 /-- The module's own functions, none of the program's. -/
 abbrev helperKeys : List String := [itemRead, itemAdded, itemSet, itemsSliced, itemPopped, listOwned, memoryHeld, tagEqual, caseUnwrapped]
 
-/-- What stands in the table for a function used as a value: no function of the forms, but one that hands its parameters on. -/
-abbrev handing : String := "handing"
 /-- A function that keeps variables is only ever a value. -/
 def Places.keeping (places : Places) (key : String) : Bool := match places.closures.lookup key with | some made => made.kept.isSome | none => false
 
@@ -1931,7 +1936,7 @@ def Looked.helps (look : Looked) (places : Places) (operation : String) (signatu
         else operation == itemSet && more == [.int, item] && signature.gives == .nothing && f.locals.isEmpty && places.refused noSuchItem fun refusal => all_alike (set_code made (baseOf f.body) owned.place refusal) f.body
     | none => false
   | [.enum one, .enum other] => operation == tagEqual && signature.gives == .truth && f.locals.isEmpty && match tags_read (baseOf f.body) f.body with
-    | some blocks => places.cases.all fun (_, made) => !(made.enum == one || made.enum == other) || made.parts.isEmpty && blocks.all fun (tag, _) => tag != made.tag
+    | some blocks => places.cases.items.all fun (_, made) => !(made.enum == one || made.enum == other) || made.parts.isEmpty && blocks.all fun (tag, _) => tag != made.tag
     | none => false
   | [.int] => operation == memoryHeld && signature.gives == .nothing && one_int f.locals && all_alike held_code f.body
   | [.enum _] => operation == caseUnwrapped
@@ -1958,14 +1963,14 @@ def Looked.closure_right (look : Looked) (places : Places) (key : String) (made 
           | _ => false
         | none => false
       | _, _, _ => false) &&
-  made.slots.all fun (slot, word) => match places.kinds.lookup word, places.table[slot]? with
-    | some kind, some x => match (look.named handing).find? fun (_, signature, _) => signature.place = x with
-      | some (_, signature, f) => decide (f.typeidx_ = kind.place ∧ signature.takes.length = kind.takes.length + 1 ∧ signature.gives = kind.gives ∧ (∀ type ∈ kind.takes, type ≠ .nothing) ∧ kind.takes.length + 1 < 2 ^ 32 ∧ f.locals = []) &&
+  made.slots.all fun (slot, word) => match places.kinds.lookup word, places.table.at_ slot with
+    | some kind, some x => match look.handed x.toNat with
+      | (_, signature, f) :: _ => decide (f.typeidx_ = kind.place ∧ signature.takes.length = kind.takes.length + 1 ∧ signature.gives = kind.gives ∧ (∀ type ∈ kind.takes, type ≠ .nothing) ∧ kind.takes.length + 1 < 2 ^ 32 ∧ f.locals = []) &&
         match made.kept with
         | none => (look.named key).any fun (_, own, _) => decide (own.takes = kind.takes ∧ own.gives = kind.gives) && all_alike (passed 1 kind.takes.length ++ [.CALL own.place]) f.body
         | some inner => made.owns.any fun own => decide (own.takes = .inner key :: kind.takes ∧ own.gives = kind.gives) &&
           all_alike (.LOCAL_GET 0 :: .REF_CAST ⟨.REF (some .NULL) (.typeuse (._IDX inner)), rfl⟩ :: (passed 1 kind.takes.length ++ [.CALL own.place])) f.body
-      | none => false
+      | [] => false
     | _, _ => false
 
 /-- A function's code read as this form, to its end. -/
@@ -1993,10 +1998,12 @@ abbrev Entry.right (program : Program) (places : Places) (entries : List Entry) 
 abbrev Closure.right (program : Program) (places : Places) (entries : List Entry) (key : String) (made : Closure) : Bool := (looked program entries).closure_right places key made
 
 /-- No two words of a table have one tag. -/
-def apart (tag : α → u32) (table : List (String × α)) : Bool := decide (table.map (tag ·.2)).Nodup
-theorem apart_tags {tag : α → u32} {cases : List (String × α)} (h : apart tag cases = true) (one : cases.lookup a = some made) (other : cases.lookup b = some made') (same : tag made = tag made') : a = b := by
-  replace h : (cases.map (tag ·.2)).Nodup := by simpa [apart] using h
-  induction cases with
+def apart (tag : α → u32) (table : Table α) : Bool := decide (table.items.map (tag ·.2)).Nodup
+theorem apart_tags {tag : α → u32} {cases : Table α} (h : apart tag cases = true) (one : cases.lookup a = some made) (other : cases.lookup b = some made') (same : tag made = tag made') : a = b := by
+  replace h : (cases.items.map (tag ·.2)).Nodup := by simpa [apart] using h
+  rw [Table.lookup_is] at one other
+  generalize cases.items = table at h one other
+  induction table with
   | nil => cases one
   | cons first cases ih =>
     obtain ⟨word, shape⟩ := first
@@ -2006,12 +2013,12 @@ theorem apart_tags {tag : α → u32} {cases : List (String × α)} (h : apart t
     · simp_all
     · cases one; exact absurd same.symm (h.1 _ (lookup_mem other))
     · cases other; exact absurd same (h.1 _ (lookup_mem one))
-    · exact ih one other h.2
+    · exact ih h.2 one other
 
 /-- Each function's code is what its forms compile to. The kernel computes it on a real module. -/
 def compiles (program : Program) (places : Places) (entries : List Entry) : Bool :=
   helperKeys.all (fun key => (program.function key).isNone && !places.keeping key) && (program.function handing).isNone && apart (·.tag) places.cases && entries.all (Entry.right program places entries) &&
-    places.closures.all fun (key, made) => made.right program places entries key
+    places.closures.items.all fun (key, made) => made.right program places entries key
 
 /-- Every so many-th of a list, from this one on: what is left to pass over is counted down, for a place counted up would stay a sum as long as the list to the kernel. -/
 def every_so_many (count : Nat) : Nat → List α → List α
@@ -2038,7 +2045,7 @@ theorem all_in_parts {test : α → Bool} {all : List α} (some_ : 0 < count) (p
   exact List.all_eq_true.mp (parts part below) one is
 /-- These of the functions, and of those used as values, are compiled so. -/
 def Looked.compiled_part (look : Looked) (places : Places) (entries : List Entry) (count part : Nat) : Bool :=
-  (every_so_many count part entries).all (look.entry_right places) && (every_so_many count part places.closures).all fun (key, made) => look.closure_right places key made
+  (every_so_many count part entries).all (look.entry_right places) && (every_so_many count part places.closures.items).all fun (key, made) => look.closure_right places key made
 /-- All that a module is asked but its functions' code. -/
 def Looked.compiled_apart (look : Looked) (places : Places) : Bool :=
   helperKeys.all (fun key => (look.function key).isNone && !places.keeping key) && (look.function handing).isNone && apart (·.tag) places.cases
@@ -2050,37 +2057,6 @@ theorem compiles_in_parts {program : Program} {places : Places} {entries : List 
   exact ⟨⟨rest, all_in_parts some_ fun part below => (both part below).1⟩, all_in_parts some_ fun part below => (both part below).2⟩
 theorem one_part_more {holds : Nat → Prop} {count : Nat} (before : ∀ part, part < count → holds part) (last : holds count) : ∀ part, part < count + 1 → holds part := fun part below =>
   if same : part = count then same ▸ last else before part (by omega)
-/-- How many parts a module's functions are read in: the kernel keeps what it has worked out until a theorem's end, so one theorem about them all takes too much room. -/
-def READ_IN_PARTS : Nat := 32
-/-- How many of them one Lean module reads: what Lean keeps of them adds up there too. -/
-def PARTS_AT_ONCE : Nat := 4
-open Lean in
-/-- The names a side's checks go by: what is looked up in it, that this is so, and each part. -/
-def of_side (side : Ident) (part : Name) : Ident := mkIdentFrom side (side.getId ++ part)
-open Lean in
-def of_checks (name : Ident) (part : String) : Ident := mkIdentFrom name (name.getId.appendAfter part)
-open Lean in
-def exported_for (name : Ident) : Ident := mkIdentFrom name `exported
-/-- The functions of a side, found by the numbers of their keys. -/
-syntax "compiled_looked " ident " : " ident : command
-/-- These many parts of a side's functions, from this one of such stretches on. -/
-syntax "compiled_parts " ident " : " ident " at " num : command
-/-- `theorem name : compiles exported side.places side.entries`, from the parts read before. -/
-syntax "compiled_by_parts " ident " : " ident : command
-open Lean in
-macro_rules
-  | `(compiled_looked $name : $side) => do
-  let (look, entries, program) := (of_checks name "_look", of_side side `entries, exported_for name)
-  return mkNullNode #[← `(noncomputable def $look : Looked := looked_by $(mkIdentFrom side (side.getId.getPrefix ++ `numbers)) $(of_side side `numbers) $program $entries),
-    ← `(theorem $(of_checks name "_looks") : $look = looked $program $entries := looked_by_is (by decide +kernel) (by decide +kernel))]
-  | `(compiled_parts $name : $side at $stretch) => do
-  let parts := (Array.range PARTS_AT_ONCE).map (stretch.getNat * PARTS_AT_ONCE + ·)
-  return mkNullNode (← parts.mapM fun part =>
-    `(theorem $(of_checks name s!"_{part}") : ($(of_checks name "_look")).compiled_part $(of_side side `places) $(of_side side `entries) READ_IN_PARTS $(quote part) = true := by decide +kernel))
-  | `(compiled_by_parts $name : $side) => do
-  let every ← (Array.range READ_IN_PARTS).foldlM (init := ← `(fun _ below => absurd below (Nat.not_lt_zero _))) fun before part => `(one_part_more $before $(of_checks name s!"_{part}"))
-  `(theorem $name : compiles $(exported_for name) $(of_side side `places) $(of_side side `entries) = true := compiles_in_parts READ_IN_PARTS (by decide) $(of_checks name "_looks") (by decide +kernel) $every)
-
 /-- The functions stand in a store as the module declares them. -/
 def Installed (functions : Array funcinst) (m : moduleinst) (entries : List Entry) : Prop :=
   ∀ key signature f, (key, signature, f) ∈ entries → ∃ address callee takes gives, m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧
@@ -2154,7 +2130,7 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
     split at right <;> try cases right
     next blocks read =>
     refine tags_operates (tagged_is check serves) at_address found type ⟨count, size⟩ (by rw [code, ← tags_read_is read, ← no_locals]) home fun word made known either => ?_
-    have := List.all_eq_true.mp right _ (lookup_mem (serves.cases ▸ known))
+    have := List.all_eq_true.mp right _ (Table.mem (serves.cases ▸ known))
     rcases either with rfl | rfl <;> simpa using this
   · next is =>
     simp only at is size count at_address
@@ -2206,7 +2182,7 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
 
 theorem closure_right (check : compiles program places entries = true) (known : places.closures.lookup key = some made) : made.right program places entries key = true := by
   simp only [compiles, Bool.and_eq_true] at check
-  exact List.all_eq_true.mp check.2 _ (lookup_mem known)
+  exact List.all_eq_true.mp check.2 _ (Table.mem known)
 theorem compiles_carries {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries)
     (serves : heap.Serves m places room) (machine : room ≠ .endless := by nofun) : Carries (program.within room) functions m heap (moduleOf program places entries) where
   machine := machine
@@ -2299,10 +2275,10 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     split at right <;> try cases right
     next kind x is_kind in_table =>
     split at right <;> try cases right
-    next name signature f adapter =>
-    have is := List.find?_some adapter
-    obtain ⟨member, same⟩ := List.mem_filter.mp (List.mem_of_find?_eq_some adapter)
-    simp only [decide_eq_true_eq] at is
+    next name signature f _ adapter =>
+    obtain ⟨member, is⟩ := List.mem_filter.mp (adapter ▸ List.mem_cons_self : (name, signature, f) ∈ _)
+    obtain ⟨member, same⟩ := List.mem_filter.mp member
+    replace is := UInt32.toNat_inj.mp (beq_iff_eq.mp is)
     cases beq_iff_eq.mp same
     subst is
     simp only [Bool.and_eq_true, decide_eq_true_eq] at right
@@ -2311,7 +2287,7 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     obtain ⟨type', is_type, valid⟩ := serves.kinds _ _ is_kind
     rw [typed] at type_known
     cases type_known.symm.trans is_type
-    refine ⟨kind, _, address, callee, f.typeidx_, takes, given, is_kind, in_table, at_address, found, home, type_known, valid, type, by omega, by rw [size, gives_is], some_values, few, ?_⟩
+    refine ⟨kind, _, address, callee, f.typeidx_, takes, given, is_kind, Shelf.is in_table, at_address, found, home, type_known, valid, type, by omega, by rw [size, gives_is], some_values, few, ?_⟩
     cases kept : made.kept with
     | none =>
       simp only [kept] at right own_right

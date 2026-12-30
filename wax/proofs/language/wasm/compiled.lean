@@ -113,16 +113,16 @@ inductive Sifts (m : Sieving) (size : Nat) (subject : localidx) (of : Ty) (resul
       Sifts m size subject of result slots full labels (sieve :: sieves) (arm :: arms) (test ++ [.IF (._RESULT result) (code ++ arm.code) others])
 
 /-- A match that gives a case's place among its enum's cases: each pattern asks for a case alone, whose tag is as far after the first one's as its result says. -/
-def numbers_from (cases : List (String × Shape)) (enum : String) (first : u32) : Nat → List Pattern → List Form → Bool
+def numbers_from (cases : Table Shape) (enum : String) (first : u32) : Nat → List Pattern → List Form → Bool
   | _, [], [] => true
   | n, .case word parts :: patterns, .number k :: results => k == n && parts.all (· matches .any) && (match cases.lookup word with
     | some made => made.enum == enum && made.tag.toNat == first.toNat + n && made.parts.length == parts.length
     | none => false) && numbers_from cases enum first (n + 1) patterns results
   | _, _, _ => false
 /-- And no case of the enum is left out. -/
-def numbers_all (cases : List (String × Shape)) (enum : String) (first : u32) (patterns : List Pattern) (results : List Form) : Bool :=
+def numbers_all (cases : Table Shape) (enum : String) (first : u32) (patterns : List Pattern) (results : List Form) : Bool :=
   numbers_from cases enum first 0 patterns results && decide (first.toNat + patterns.length < 2 ^ 32) &&
-    cases.all fun (word, made) => made.enum != enum || patterns.any fun | .case asked _ => asked == word | _ => false
+    cases.items.all fun (word, made) => made.enum != enum || patterns.any fun | .case asked _ => asked == word | _ => false
 /-- The number of the case on the stack, from its tag. -/
 def number_code (base : typeidx) (first : u32) : List instr := [.STRUCT_GET none base 0, .CONST (.I32 first), .BINOP (.inn .I32) (.int .SUB), widen]
 
@@ -200,7 +200,7 @@ def table_place (start : globalidx) (place : Nat) : List instr := [.GLOBAL_GET s
 def Class.start (made : Class) : List instr := if made.tagged then [.CONST (.I32 made.tag)] else []
 
 /-- Whether this is the struct of a function that keeps nothing. -/
-def Module.hollow (m : Module) (place : typeidx) : Bool := m.closures.any fun (key, made) => made.kept == some place && match m.closures.lookup key with
+def Module.hollow (m : Module) (place : typeidx) : Bool := m.closures.items.any fun (key, made) => made.kept == some place && match m.closures.lookup key with
   | some made => decide (made.kept = some place ∧ made.captured = [])
   | none => false
 
@@ -229,8 +229,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.share key value] [sharing.type] (code ++ [.GLOBAL_SET sharing.held, .GLOBAL_GET sharing.held]) after
   | keeping {result : Option valtype} : m.shared.lookup key = some sharing → sharing.filled = some filled → sharing.type ≠ .nothing → result.toList.length = 1 → Compiled m size gives false (.arm :: labels) slots [value] [sharing.type] code after →
       Compiled m size gives last labels slots [.kept key value] [sharing.type] (kept_code sharing.held filled result code) slots
-  | text : (t, x) ∈ m.texts → Compiled m size gives last labels slots [.text t] [.text] [.GLOBAL_GET x] slots
-  | written : m.spelling = some made → (t, x) ∈ m.literals → n.toNat = t.toUTF8.size → Compiled m size gives last labels slots [.text t] [.text] (text_code made x n) slots
+  | text : (t, x) ∈ m.texts.items → Compiled m size gives last labels slots [.text t] [.text] [.GLOBAL_GET x] slots
+  | written : m.spelling = some made → (t, x) ∈ m.literals.items → n.toNat = t.toUTF8.size → Compiled m size gives last labels slots [.text t] [.text] (text_code made x n) slots
   | raise : Compiled m size gives false labels slots forms [.text] code after → place ∈ m.raise →
       Compiled m size gives last labels slots [.prim "raise_text" forms] [.never] (code ++ [.CALL place]) after
   | built : prebuilt form = some one → one.type m.cases m.closures = some type → (one, x) ∈ m.built → Compiled m size gives last labels slots [form] [type] [.GLOBAL_GET x] slots
@@ -454,7 +454,7 @@ theorem last_skips (h : values ≠ []) : Language.Forms.last (skipped :: values)
   | nil => exact absurd rfl h
   | cons => simp [Language.Forms.last]
 
-theorem numbers_from_picked {cases : List (String × Shape)} {enum word : String} {first : u32} {made : Shape} {parts : List Value} (known : cases.lookup word = some made) (count : parts.length = made.parts.length) :
+theorem numbers_from_picked {cases : Table Shape} {enum word : String} {first : u32} {made : Shape} {parts : List Value} (known : cases.lookup word = some made) (count : parts.length = made.parts.length) :
     ∀ {patterns : List Pattern} {results : List Form} {n : Nat}, numbers_from cases enum first n patterns results = true → (patterns.any fun | .case asked _ => asked == word | _ => false) = true →
       ∃ k, k < n + patterns.length ∧ Language.Forms.chosen patterns results (.case word parts) = some ([], .number (k : Nat)) ∧ made.tag.toNat = first.toNat + k
   | [], _, _, _, there => by cases there
@@ -475,12 +475,12 @@ theorem numbers_from_picked {cases : List (String × Shape)} {enum word : String
     · obtain ⟨k, few, picked, tag⟩ := numbers_from_picked known count more (by simpa [is] using there)
       refine ⟨k, by simp only [List.length_cons]; omega, ?_, tag⟩
       simp [Language.Forms.chosen, Pattern.held, Ne.symm is, picked]
-theorem numbers_picked {cases : List (String × Shape)} {enum word : String} {first : u32} {made : Shape} {parts : List Value} {patterns : List Pattern} {results : List Form} (all : numbers_all cases enum first patterns results = true)
+theorem numbers_picked {cases : Table Shape} {enum word : String} {first : u32} {made : Shape} {parts : List Value} {patterns : List Pattern} {results : List Form} (all : numbers_all cases enum first patterns results = true)
     (known : cases.lookup word = some made) (is_enum : made.enum = enum) (count : parts.length = made.parts.length) :
     ∃ k : Nat, k < 2 ^ 32 ∧ Language.Forms.chosen patterns results (.case word parts) = some ([], .number k) ∧ made.tag - first = UInt32.ofNat k := by
   simp only [numbers_all, Bool.and_eq_true, decide_eq_true_eq] at all
   obtain ⟨⟨from_, few⟩, every⟩ := all
-  have there := List.all_eq_true.mp every _ (lookup_mem known)
+  have there := List.all_eq_true.mp every _ (Table.mem known)
   simp only [is_enum, bne_self_eq_false, Bool.false_or] at there
   obtain ⟨k, less, picked, tag⟩ := numbers_from_picked known count from_ there
   refine ⟨k, by omega, picked, UInt32.toNat_inj.mp ?_⟩
