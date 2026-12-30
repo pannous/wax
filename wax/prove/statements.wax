@@ -22,6 +22,7 @@ use kernel.numbers
 use kernel.recursors
 use kernel.equality
 use core.analyze.types
+use core.analyze.calls
 use core.analyze.terms
 use core.analyze.dispatch
 use core.analyze.fits
@@ -100,11 +101,18 @@ tails(n: Node) as list<Node> := match unwrapped(n) {
 	Case(subject, arms) => arms.map(arm_result).compact.flat_map(tails)
 	_ => [unwrapped(n)]
 }
-# what a call of a function that is one host operation gives it, `out` and `x` of `out.add(x)`; none for any other node
+/* what a call of a list word that is one host operation gives it, `out` and `x` of `out.add(x)`; none for any other
+   node. A list word is one of the file that declares a list's count, the kernel's own: another function of the same
+   operation may give it other values than its arguments, `add_next(xs, n) := prim list_add(xs, n + 1)` */
 operands(n: Node, operation: text, x: Entering) as list<Node> := match unwrapped(n) {
-	Call(called, arguments) => match single_value(body_of(definition_called(called, x) ?? return []) ?? return []) ?? return [] {
-		Prim(run, taken) => if text(run) == operation then arguments else []
-		_ => []
+	Call(called, arguments) => {
+		word = definition_called(called, x) ?? return []
+		counting = definition_keyed(x.s.kernel_words.get(LIST_COUNT) ?? return [], x.s) ?? return []
+		if word.function.module != counting.module { return [] }
+		match single_value(body_of(word) ?? return []) ?? return [] {
+			Prim(run, taken) => if text(run) == operation then arguments else []
+			_ => []
+		}
 	}
 	_ => []
 }
