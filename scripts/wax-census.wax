@@ -68,7 +68,7 @@ for file in files { own_words_known(language, read_notation(language, file)) }
 # modules are the same values whichever file reaches them, as the compiler makes them (core/pipeline.wax
 # declared_modules, prepared, typed_file)
 # (each file is operated once a run by the pipeline itself, core/pipeline.wax operated_once)
-class Shared { declared: map<text, Node> = {}, prepared: map<text, list<Node>> = {} }
+class Shared { declared: map<text, Node> = {}, prepared: map<text, list<Node>> = {}, named: map<text, list<Node>> = {} }
 shared = Shared()
 declared_once(module: Node) as Node := {
 	global shared
@@ -82,7 +82,26 @@ functions_in(statements: list) as list<Signature> := statements.filter(statement
 # a file with the modules it uses, theirs first, as declared_modules gives them
 modules_of(file: text) as list<Module> := {
 	code = operated_file(language, file)
-	(modules_used(code, used => operated_file(language, used)) + [code]).map(declared_once).map(module_declared)
+	standard_held((modules_used(code, used => operated_file(language, used)) + [code]).map(declared_once).map(module_declared))
+}
+/* the modules with those whose words lib's name without a `use`, as a C function's line names lib/foreign.wax's, the
+   way the compiler brings them in (core/pipeline.wax typed_modules); wax's own files write their uses, or are refused */
+standard_held(modules: list<Module>) as list<Module> := {
+	named = modules.filter(module => not module.file.starts_with(WAX_FOLDER + "/")).flat_map(module => standard_named_once(module, modules))
+	brought = if named is empty then modules else standard_brought(language, modules, named)
+	if modules_said(brought) == modules_said(modules) then modules else standard_held(brought)
+}
+standard_named_once(module: Module, modules: list<Module>) as list<Node> := {
+	global shared
+	key = module.file
+	if not shared.named.has(key) {
+		shared.named[key] = []
+		# one that does not bind is refused where its file is probed
+		try shared.named[key] = standard_named(Block(prepared_once(module, modules))) catch e { return [] }
+		# bound again seeing the modules brought in
+		if shared.named[key] is not empty { shared.prepared.remove(key) }
+	}
+	shared.named[key]
 }
 # a file with the modules it uses but those the types module uses, which are the library's (core/pipeline.wax typed_modules)
 library_held = used_modules(language, types.code).map(module => module.file)
@@ -255,6 +274,7 @@ probe(file: text) as Tally := {
 	# a types file's statements bind in the scope its library's do, all its files' definitions side by side
 	program.scope = library_code.scopes.get(file) ?? program.scope
 	bound_ok = bound_each(program, yes)
+	for name in standard_named(Block(bound_ok)) { report("bind", "${place_of(name)}: ${name} is defined in ${standard_sources(name).join(" and ")}, which this file does not use") }
 	# typing: each function alone in the run's state (functions_probe), then the whole file as the compiler types it
 	# and emits it when no module of its closure refuses a form (whole_once); a types file is no program of its own
 	# but every program's library, typed function by function
