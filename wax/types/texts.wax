@@ -391,10 +391,11 @@ is_no_word_byte(b: int) as bool := b < 128 and not is_alphanumeric(byte_text(b))
 is_blank_byte(b: int) as bool := b in BLANK_BYTES
 # the parts of t between its separators, in order: `"a/b".split("/")` is ["a", "b"], a text without one is its only part
 split(t: text, separator: text) as list<text> := {
+	if separator == "" { raise "an empty text separates nothing; t.chars gives the characters of a text t" }
 	parts: list<text> = []
 	start = 0
 	at = 0
-	while at <= byte_count(t) - byte_count(separator) and byte_count(separator) > 0 {
+	while at <= byte_count(t) - byte_count(separator) {
 		if bytes_match_at(t, separator, at) {
 			parts.add(bytes_between(t, start, at))
 			at += byte_count(separator)
