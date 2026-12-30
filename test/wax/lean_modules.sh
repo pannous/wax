@@ -32,8 +32,9 @@ cp "$language"/{host,forms,forms_apart,unset,forms_meet,keys,silent}.lean "$modu
 { echo 'import names'; cat "$language/words.lean"; } >"$modules/words.lean"
 # a program's exported forms as the module <program>_forms, or of the name given
 forms_module() {
-	forms_exported "$1" >"$folder/$1.forms.lean" || exit 1
-	{ echo 'import forms'; cat "$folder/$1.forms.lean"; } >"$modules/${2:-$1_forms}.lean"
+	local module=${2:-$1_forms}
+	forms_exported "$1" >"$folder/$module.said" || exit 1
+	{ echo 'import forms'; cat "$folder/$module.said"; } >"$modules/$module.lean"
 }
 # a program's functions as Lean's definitions (`wax verify --lean`)
 functions_exported() { "$wax" verify --lean "$folder/$1.export.lean" "$language/$1.wax" >"$folder/$1.export.said" 2>&1 || { cat "$folder/$1.export.said" >&2; return 1; }; }
@@ -65,7 +66,7 @@ program_read() {
 	parts_read program program_compiles module.program 32  # as program_read.lean says
 }
 # the tool `wax verify` as it is shipped beside the compiler, joined with the types module it imports and read against terms_forms,
-# with the tags its own program gives the cases and classes
+# with the tags its own program gives the cases and classes; in so many parts as the theorem says that joins them
 shipped_read() {
 	local shipped="$(dirname "$wax")/wax-seed" library
 	[ -f "$shipped/verify.wasm" ] || "$wax" verify "$language/squares.wax" >"$folder/verify.said" 2>&1  # the tool is compiled at its first run
@@ -74,7 +75,7 @@ shipped_read() {
 	{ printf '%s\n' 'import forms' 'set_option maxRecDepth 100000' 'namespace Shipped' 'open Language.Forms'; /usr/bin/grep -E '^def exported_(cases|classes) ' "$folder/verify.forms.lean"; echo 'end Shipped'; } >"$modules/shipped_tags.lean"
 	printf '%s\n' 'import decoded' 'import terms_forms' 'import shipped_tags' 'namespace Language.Wasm' 'open Language.Forms' 'variable [Hosted]' \
 		"compiled_functions shipped \"verify.wasm\" with \"$library\" of Shipped" 'compiled_looked shipped_compiles : shipped.program' 'end Language.Wasm' >"$modules/shipped_code.lean"
-	parts_read shipped shipped_compiles shipped.program 32  # as shipped_checker.lean says
+	parts_read shipped shipped_compiles shipped.program "$1"
 }
 # the shared modules those of the folder stand on, read against this program's own forms
 shared_modules() {
