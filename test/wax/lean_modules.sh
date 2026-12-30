@@ -36,8 +36,9 @@ FORMS_AT_ONCE=4000
 forms_module() {
 	local module=${2:-$1_forms} said
 	said="$folder/$module.said"
-	forms_exported "$1" >"$said" || exit 1
-	forms_divided "$said" "$modules/$module" || exit 1
+	forms_exported "$1" >"$said" 2>"$said.wrong" && forms_divided "$said" "$modules/$module" 2>>"$said.wrong" && return
+	check "the forms of $1 are exported" "$(tail -n 3 "$said.wrong"; tail -c 300 "$said")" ""
+	exit "$failures"
 }
 forms_divided() {
 	awk -v name="$2" -v most=$FORMS_AT_ONCE -v all="$(/usr/bin/grep -ac '^def exported_f[0-9]' "$1")" '
