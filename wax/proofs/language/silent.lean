@@ -36,15 +36,16 @@ theorem operate_much {state : State} (machine : program.room ≠ .endless) (much
   have much : program.outgrown state operation values = true := by unfold Program.outgrown; split <;> simp_all
   simp [Program.operate, much]
 
-/-- Whether a form is a literal or one of these names: it gives its value at once. -/
-def atomic (held : String → Bool) : Form → Bool
+/-- Whether a form is a literal or one of these names, or calls a function that is one: it gives its value at once. -/
+def atomic (function : String → Option Function) (held : String → Bool) : Form → Bool
   | .number _ | .truth _ | .text _ | .nothing => true
   | .name key => held key
+  | .call key [] => (function key matches some ⟨_, [], .number _⟩)
   | _ => false
 /-- Whether nothing is said of the first of these forms that is no literal and no name. -/
-def hushed (self : Form → Bool) (held : String → Bool) : List Form → Bool
+def hushed (function : String → Option Function) (self : Form → Bool) (held : String → Bool) : List Form → Bool
   | [] => false
-  | form :: forms => self form || atomic held form && hushed self held forms
+  | form :: forms => self form || atomic function held form && hushed function self held forms
 /-- Whether an operation has no meaning for the one type it names last. -/
 def meaningless (operation : String) (forms : List Form) : Bool := unmeant.contains operation || naming.contains operation && match forms.getLast? with
   | some (.text word) => operation == "cast" || word != "int"
@@ -53,12 +54,13 @@ def meaningless (operation : String) (forms : List Form) : Bool := unmeant.conta
 def silent (function : String → Option Function) : Nat → (String → Bool) → Form → Bool
   | 0, _, _ => false
   | fuel + 1, held, form => match form with
-    | .prim operation forms => hushed (silent function fuel held) held forms || forms.all (atomic held) && meaningless operation forms
-    | .call key forms => hushed (silent function fuel held) held forms || forms.all (atomic held) && match function key with
+    | .prim operation forms => hushed function (silent function fuel held) held forms || forms.all (atomic function held) && meaningless operation forms
+    | .call key forms => hushed function (silent function fuel held) held forms || forms.all (atomic function held) && match function key with
       | some ⟨_, parameters, body⟩ => parameters.length = forms.length && silent function fuel parameters.contains body
       | none => false
-    | .block forms | .record _ _ forms | .case _ forms | .listed forms => hushed (silent function fuel held) held forms
+    | .block forms | .record _ _ forms | .case _ forms | .listed forms => hushed function (silent function fuel held) held forms
     | .choose first _ _ | .give first | .get first _ | .set _ first | .share _ first | .fits first _ _ | .sifts first _ _ | .loop first _ => silent function fuel held first
+    | .other _ => true
     | _ => false
 
 /-- What a form asks for first, one after the other, before anything of its own. -/
@@ -75,7 +77,7 @@ theorem Stops.operands {outcome : Outcome} {state after : State} (h : Stops prog
     | exact h.get | exact h.set | exact h.share | exact h.give | exact h.choose | exact h.fits | exact h.sifts
     | exact absurd h.2.choose_spec (by simp [Form.operands, runAll])
 
-theorem atomic_gives {state : State} (known : ∀ key, held key = true → ∃ value, state.read key = some value) (h : atomic held form = true) : ∃ value, Ends program state form state (.value value) := by
+theorem atomic_gives {state : State} {function : String → Option Function} (defined : ∀ key body, function key = some body → program.function key = some body) (known : ∀ key, held key = true → ∃ value, state.read key = some value) (h : atomic function held form = true) : ∃ value, Ends program state form state (.value value) := by
   unfold atomic at h
   split at h
   · exact ⟨_, .number⟩
@@ -83,26 +85,29 @@ theorem atomic_gives {state : State} (known : ∀ key, held key = true → ∃ v
   · exact ⟨_, .text⟩
   · exact ⟨_, .nothing⟩
   · obtain ⟨_, is⟩ := known _ h; exact ⟨_, .name is⟩
+  · split at h
+    · next is => exact ⟨_, .call .nil (defined _ _ is) rfl .number (by simp [called])⟩
+    · cases h
   · cases h
-theorem atoms_give {state : State} (known : ∀ key, held key = true → ∃ value, state.read key = some value) : ∀ {forms : List Form}, forms.all (atomic held) = true → ∃ values, Give program state forms state values ∧ values.length = forms.length
+theorem atoms_give {state : State} {function : String → Option Function} (defined : ∀ key body, function key = some body → program.function key = some body) (known : ∀ key, held key = true → ∃ value, state.read key = some value) : ∀ {forms : List Form}, forms.all (atomic function held) = true → ∃ values, Give program state forms state values ∧ values.length = forms.length
   | [], _ => ⟨[], .nil, rfl⟩
   | form :: forms, h => by
     simp only [List.all_cons, Bool.and_eq_true] at h
-    obtain ⟨value, one⟩ := atomic_gives known h.1
-    obtain ⟨values, more, count⟩ := atoms_give known h.2
+    obtain ⟨value, one⟩ := atomic_gives defined known h.1
+    obtain ⟨values, more, count⟩ := atoms_give defined known h.2
     exact ⟨value :: values, .cons one more, by simp [count]⟩
-theorem hushed_stops {self : Form → Bool} {state : State} (ih : ∀ form, self form = true → ∃ after, Ends program state form after (.stuck unsaid)) (known : ∀ key, held key = true → ∃ value, state.read key = some value) :
-    ∀ {forms : List Form}, hushed self held forms = true → ∃ after, Stops program state forms after (.stuck unsaid)
+theorem hushed_stops {self : Form → Bool} {state : State} {function : String → Option Function} (defined : ∀ key body, function key = some body → program.function key = some body) (ih : ∀ form, self form = true → ∃ after, Ends program state form after (.stuck unsaid)) (known : ∀ key, held key = true → ∃ value, state.read key = some value) :
+    ∀ {forms : List Form}, hushed function self held forms = true → ∃ after, Stops program state forms after (.stuck unsaid)
   | [], h => by cases h
   | form :: forms, h => by
     simp only [hushed, Bool.or_eq_true, Bool.and_eq_true] at h
     rcases h with h | ⟨one, h⟩
     · obtain ⟨after, ends⟩ := ih form h
       exact ⟨after, (ends.stops (by simp)).here⟩
-    · obtain ⟨value, one⟩ := atomic_gives known one
-      obtain ⟨after, stops⟩ := hushed_stops ih known h
+    · obtain ⟨value, one⟩ := atomic_gives defined known one
+      obtain ⟨after, stops⟩ := hushed_stops defined ih known h
       exact ⟨after, .later (.cons one .nil) stops⟩
-theorem meaningless_much (h : meaningless operation forms = true) {state : State} (give : Give program state forms state values) (atoms : forms.all (atomic held) = true) (known : ∀ key, held key = true → ∃ value, state.read key = some value) :
+theorem meaningless_much {function : String → Option Function} (defined : ∀ key body, function key = some body → program.function key = some body) (h : meaningless operation forms = true) {state : State} (give : Give program state forms state values) (atoms : forms.all (atomic function held) = true) (known : ∀ key, held key = true → ∃ value, state.read key = some value) :
     ∃ values, Give program state forms state values ∧ state.outgrown operation values = true := by
   simp only [meaningless, Bool.or_eq_true, Bool.and_eq_true, List.contains_iff_mem] at h
   rcases h with h | ⟨h, last⟩
@@ -112,7 +117,7 @@ theorem meaningless_much (h : meaningless operation forms = true) {state : State
       obtain ⟨first, rfl⟩ : ∃ first, forms = first ++ [.text word] := by
         obtain ⟨first, same⟩ := List.getLast?_eq_some_iff.mp is; exact ⟨first, same⟩
       simp only [List.all_append, Bool.and_eq_true] at atoms
-      obtain ⟨values, gives, _⟩ := atoms_give (program := program) known atoms.1
+      obtain ⟨values, gives, _⟩ := atoms_give (program := program) defined known atoms.1
       refine ⟨values ++ [word].map .text, gives.append (.cons .text .nil), naming_much h (by simp) ?_ _ _⟩
       simpa using last
     · cases last
@@ -132,14 +137,14 @@ theorem silent_ends (machine : program.room ≠ .endless) {function : String →
   | zero => intro _ _ _ h; cases h
   | succ fuel ih =>
     intro held form state h known
-    have first {forms : List Form} (h : hushed (silent function fuel held) held forms = true) := hushed_stops (program := program) (state := state) (fun _ h => ih h known) known h
+    have first {forms : List Form} (h : hushed function (silent function fuel held) held forms = true) := hushed_stops (program := program) (state := state) defined (fun _ h => ih h known) known h
     unfold silent at h
     split at h
     · rw [Bool.or_eq_true, Bool.and_eq_true] at h
       rcases h with h | ⟨atoms, h⟩
       · obtain ⟨after, stops⟩ := first h; exact ⟨after, stops.prim.ends⟩
-      · obtain ⟨_, give, _⟩ := atoms_give (program := program) known atoms
-        obtain ⟨values, give, much⟩ := meaningless_much h give atoms known
+      · obtain ⟨_, give, _⟩ := atoms_give (program := program) defined known atoms
+        obtain ⟨values, give, much⟩ := meaningless_much defined h give atoms known
         exact ⟨state, .prim give (operate_much machine much) (by simp)⟩
     · rw [Bool.or_eq_true, Bool.and_eq_true] at h
       rcases h with h | ⟨atoms, h⟩
@@ -147,7 +152,7 @@ theorem silent_ends (machine : program.room ≠ .endless) {function : String →
       · split at h
         · next is =>
           simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-          obtain ⟨values, give, count⟩ := atoms_give (program := program) known atoms
+          obtain ⟨values, give, count⟩ := atoms_give (program := program) defined known atoms
           obtain ⟨after, ends⟩ := ih (state := { state with locals := List.zip _ values }) h.2 fun key held => by
             rw [List.contains_iff_mem] at held
             exact zip_reads (by rw [h.1, count]) held
@@ -157,7 +162,7 @@ theorem silent_ends (machine : program.room ≠ .endless) {function : String →
     · obtain ⟨after, stops⟩ := first h; exact ⟨after, stops.record.ends⟩
     · obtain ⟨after, stops⟩ := first h; exact ⟨after, stops.case.ends⟩
     · obtain ⟨after, stops⟩ := first h; exact ⟨after, stops.listed.ends⟩
-    all_goals first | (cases h; done) | obtain ⟨after, ends⟩ := ih h known
+    all_goals first | (cases h; done) | exact ⟨state, .other machine⟩ | obtain ⟨after, ends⟩ := ih h known
     · exact ⟨after, (ends.stops (by simp)).choose.ends⟩
     · exact ⟨after, (ends.stops (by simp)).give.ends⟩
     · exact ⟨after, (ends.stops (by simp)).get.ends⟩

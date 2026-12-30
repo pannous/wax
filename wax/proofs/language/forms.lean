@@ -416,8 +416,8 @@ def of_word : String → List Value → Outcome
   | "int.small", [.bare _] => .value (.truth false)
   /- the library's `text (int)`, taken by its meaning: its own forms write bytes into a text before it is whole -/
   | "int.text", [.int a] => if inWord a then .value (.text (toString a)) else .stuck pastWord
-  | "int.reinterpret_i64", [.int a] => .value (.int a)
-  | "int.reinterpret_i64", [.bare a] => .value (.bare a)
+  | "int.reinterpret_i64", [.int a] | "i64.reinterpret_int", [.int a] => .value (.int a)
+  | "int.reinterpret_i64", [.bare a] | "i64.reinterpret_int", [.bare a] => .value (.bare a)
   | "int.of_i64", [.int a] | "i64.of_int", [.int a] => if inWord a then .value (.int a) else .stuck pastWord
   /- a missing value and one of another type are said nothing of -/
   | "boxed_test", [.int _, .text "int"] => .value (.truth true)
@@ -746,7 +746,7 @@ def run (program : Program) : Nat → State → Form → State × Outcome
       match (run program depth state body).2.caught with
       | some value => run program depth ((run program depth state body).1.write key value) handler
       | none => run program depth state body
-    | .other word => (state, .stuck s!"the form {word}")
+    | .other word => (state, .stuck (if program.room ≠ .endless then unsaid else s!"the form {word}"))
 
 /-! ### More depth changes nothing about a run that ends -/
 
@@ -925,6 +925,10 @@ theorem run_within (program : Program) (whole : program.room = .endless) (room :
         split at h
         · exact absurd rfl h
         · next is => rw [whole, ite_eq_right is]; rfl
+    case other word =>
+      split at h
+      · exact absurd rfl h
+      · next is => rw [whole, ite_eq_right is]; rfl
     case block statements =>
       rw [all]; intro e; apply h; split <;> simp_all
     case prim name arguments =>
@@ -1118,6 +1122,9 @@ theorem Ends.nothing : Ends program state .nothing state (.value .nothing) := �
 
 theorem Ends.name {key : String} {value : Value} (h : state.read key = some value) : Ends program state (.name key) state (.value value) :=
   ⟨by simp, 1, by simp only [run, h]⟩
+
+/-- A machine with some room says nothing of a form without a meaning. -/
+theorem Ends.other {word : String} (machine : program.room ≠ .endless) : Ends program state (.other word) state (.stuck unsaid) := ⟨by simp, 1, by simp only [run]; rw [ite_eq_left machine]⟩
 
 theorem Ends.block {forms : List Form} {values : List Value} (h : Give program state forms after values) :
     Ends program state (.block forms) after (.value (last values)) := by

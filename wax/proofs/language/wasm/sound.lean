@@ -1673,7 +1673,8 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · cases one with | bare is large =>
       exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, StandAll.cons .truth .nil, later1, good1.scratch unused,
         straight_ends (code := .LOCAL_SET _ :: (result_test _ ++ [.TESTOP (.inn .I32) .EQZ])) ((straight_small there).trans (by rw [decide_eq_false (is ▸ large)]; rfl)) h⟩
-  | reread _ ih =>
+  | reread named _ ih =>
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at named
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun give1 stand1 later1 good1 h => ?_
@@ -1682,8 +1683,8 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
     · exact .unsaid give1 much
     cases one with
-    | int one => exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.int one).all, later1, good1, straight_ends (code := [.NOP]) rfl h⟩
-    | bare is large => exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.bare is large).all, later1, good1, straight_ends (code := [.NOP]) rfl h⟩
+    | int one => exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans (by rcases named with rfl | rfl <;> rfl)) (by simp)) .nil, (Stands.int one).all, later1, good1, straight_ends (code := [.NOP]) rfl h⟩
+    | bare is large => exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans (by rcases named with rfl | rfl <;> rfl)) (by simp)) .nil, (Stands.bare is large).all, later1, good1, straight_ends (code := [.NOP]) rfl h⟩
   | taken _ plain known a_unused o_unused inside ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
