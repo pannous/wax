@@ -119,7 +119,6 @@ wax/test_overloading_wanted.wax: a program's own case none, a word for ø, is re
 wax/test_overloading_wanted.wax: a program's own True := 0 replacing the language's word is refused, naming True
 wax/test_overloading_wanted.wax: a program's own refl() replacing the language's word is refused, naming refl
 wax/test_proof_refusals_wanted.wax: a tested law proves nothing
-wax/test_proof_refusals_wanted.wax: an axiom is reported
 wax/test_proposition_refusals_wanted.wax: False has no proof
 wax/test_proposition_refusals_wanted.wax: a proof decides no data
 wax/test_proposition_refusals_wanted.wax: a while on a proposition nobody can decide is refused too
@@ -241,7 +240,6 @@ test_quotient_wanted.wax: law lift_of(a: fraction): quotient.of(a).lift(f => sig
 test_quotient_wanted.wax: law same: add_one == one_more := function_extensionality(n => add_commutes(n, 1))
 test_quotient_wanted.wax: made_set: set<int> = quotient.of([2, 1, 2])
 test_quotient_wanted.wax: quotient.of finds each relation from the type wanted
-test_subtype_wanted.wax: the type of i names the argument before it
 test_type_wanted.wax: a result type computed from the arguments' types
 test_type_wanted.wax: a type computes: vector(int, 2 + 1) is vector(int, 3)
 test_type_wanted.wax: type of a value
