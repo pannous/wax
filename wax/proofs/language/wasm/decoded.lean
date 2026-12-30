@@ -1129,7 +1129,10 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       let reads := (runs.filterMap fun x => funcs[x.toNat - taken]?).flatMap fun f => everywhere (fun | .GLOBAL_GET x :: _ => some x | _ => none) f.body
       let all_entries := entries
       let half (part : Name) (runtime : Bool) := do
+        /- a function used as a value may stand in both halves: the runtime's has the places it reaches -/
+        let reached_of (made : Closure) : Closure := { made with slots := made.slots.filter fun (slot, _) => (tabled[slot]?).any runs.contains, owns := made.owns.filter (runs.contains ·.place) }
         let (places, entries) := accepted tables { places with
+          closures := if runtime then .of ((places.closures.items.map fun (key, made) => (key, reached_of made)).filter (!·.2.owns.isEmpty)) else places.closures
           kept := places.kept.filter fun one => reads.contains one.held == runtime
           shared := places.shared.filter fun (_, one) => reads.contains one.held == runtime
           equal := places.equal.filter fun x => !runtime || runs.contains x

@@ -7,23 +7,26 @@ variable [Hosted] {module : module_} {imported : Nat} {s : store} {m : moduleins
 
 namespace Layout
 /-- Whether each slow word of the program is the runtime's function for that operation of ints, and each function that reads digits the runtime's reading of them. -/
-def answered (program runtime : Places) (entries : List Entry) : Bool :=
-  [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].all fun row => (program.slow row).all fun place => (carried row).any fun key =>
-    ((moduleOf Language.Forms.exported runtime entries).functions key).any fun one => one.place == place && decide (one.takes = [.int, .int]) && decide (one.gives = if row.compares then .truth else .int)
-theorem answered_from {program runtime : Places} {entries : List Entry} (check : answered program runtime entries = true) : Answered program runtime entries := by
-  intro row plain place among
-  have at_row := List.all_eq_true.mp (List.all_eq_true.mp check row (by cases row <;> first | cases plain; done | simp)) place among
-  obtain ⟨key, is, found⟩ := (Option.any_eq_true ..).mp at_row
+def answers (runtime : Places) (entries : List Entry) (row : Row) (place : funcidx) : Bool := (carried row).any fun key =>
+  ((moduleOf Language.Forms.exported runtime entries).functions key).any fun one => one.place == place && decide (one.takes = [.int, .int]) && decide (one.gives = if row.compares then .truth else .int)
+theorem answers_from {runtime : Places} {entries : List Entry} {row : Row} {place : funcidx} (check : answers runtime entries row place = true) : DoesRow runtime entries row place := by
+  obtain ⟨key, is, found⟩ := (Option.any_eq_true ..).mp check
   obtain ⟨one, known, same⟩ := List.any_eq_true.mp found
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at same
   exact ⟨key, one, is, known, same.1.1, same.1.2, same.2⟩
-def digits_read (program runtime : Places) (entries : List Entry) : Bool := program.digits.all fun place =>
+def answered (module : module_) (imported : Nat) (program runtime : Places) (entries : List Entry) : Bool :=
+  [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].all fun row => (program.slow row).all (helping module imported 2 (answers runtime entries row))
+theorem answered_from {module : module_} {imported : Nat} {program runtime : Places} {entries : List Entry} (check : answered module imported program runtime entries = true) :
+    ∀ row : Row, row.bitwise = false → ∀ place ∈ program.slow row, Helping module imported 2 (DoesRow runtime entries row) place := fun row plain place among =>
+  helping_from answers_from (List.all_eq_true.mp (List.all_eq_true.mp check row (by cases row <;> first | cases plain; done | simp)) place among)
+def reads_digits (runtime : Places) (entries : List Entry) (place : funcidx) : Bool :=
   ((moduleOf Language.Forms.exported runtime entries).functions (key% "int_of_digits (text) -> int")).any fun one => one.place == place && decide (one.takes = [.text]) && decide (one.gives = .int)
-theorem digits_read_from {program runtime : Places} {entries : List Entry} (check : digits_read program runtime entries = true) : ∀ place ∈ program.digits, DigitsRead runtime entries place := by
-  intro place among
-  obtain ⟨one, known, same⟩ := List.any_eq_true.mp (List.all_eq_true.mp check place among)
+theorem reads_digits_from {runtime : Places} {entries : List Entry} {place : funcidx} (check : reads_digits runtime entries place = true) : DigitsRead runtime entries place := by
+  obtain ⟨one, known, same⟩ := List.any_eq_true.mp check
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at same
   exact ⟨one, known, same.1.1, same.1.2, same.2⟩
+theorem digits_read_from {module : module_} {imported : Nat} {program runtime : Places} {entries : List Entry} (check : program.digits.all (helping module imported 1 (reads_digits runtime entries)) = true) :
+    ∀ place ∈ program.digits, Helping module imported 1 (DigitsRead runtime entries) place := fun place among => helping_from reads_digits_from (List.all_eq_true.mp check place among)
 /-- Such few and short ints a runtime may keep. -/
 theorem allowed_short {kept : List Int} (check : (decide (kept.length < 2 ^ 29) && kept.all fun n => decide (n.natAbs * 1000000000 * 1000000000 < 1000000000 ^ 100)) = true) : Allowed kept := by
   have ⟨few, short⟩ := Bool.and_eq_true_iff.mp check
@@ -55,8 +58,8 @@ structure Serving (s : store) (m : moduleinst) (module : module_) (imported : Na
   installed : Installed s.FUNCS m entries
   compiled : compiles Language.Forms.exported runtime entries = true
   alone : runtime.equal = [] ∧ runtime.digits = []
-  answered : Layout.Answered program runtime entries
-  digits : ∀ place ∈ program.digits, Layout.DigitsRead runtime entries place
+  answered : ∀ row : Row, row.bitwise = false → ∀ place ∈ program.slow row, Helping module imported 2 (Layout.DoesRow runtime entries row) place
+  digits : ∀ place ∈ program.digits, Helping module imported 1 (Layout.DigitsRead runtime entries) place
   spellable : ∀ n ∈ program.large, Spellable n.natAbs
   compares : ∀ place ∈ program.equal, ∃ x, Relayed s.FUNCS m 2 place x ∧ Layout.Compares s.FUNCS m (moduleOf Language.Forms.exported runtime entries) x
 namespace Serving
@@ -70,7 +73,7 @@ theorem other_half (numbers : serving.begins.layout.Numbers serving.begins.other
 abbrev heap (kept : List Int) : Heap s.FUNCS := serving.begins.layout.heap (Layout.machine (first := s.fresh) (functions := s.FUNCS) kept serving.begins.apart)
 /-- It has all that the program's functions ask of a heap. -/
 theorem serves {kept : List Int} (allowed : Layout.Allowed kept) (large : ∀ n ∈ program.large, n ∈ kept) : (serving.heap kept).Serves m program (.machine kept) :=
-  Layout.program_serves allowed serving.begins.apart serving.compiled serving.installed serving.alone serving.answered (serving.other_half _) (serving.half _) (fun place is => ⟨serving.digits place is, fun n member => ⟨large n member, serving.spellable n member⟩⟩) serving.compares
+  Layout.program_serves allowed serving.begins.apart serving.compiled serving.installed serving.alone (fun row plain place is => (serving.answered row plain place is).relayed serving.installs) (serving.other_half _) (serving.half _) (fun place is => (serving.digits place is).relayed serving.installs) (fun n member => ⟨large n member, serving.spellable n member⟩) serving.compares
 end Serving
 rests_on Layout.answered_from
 rests_on Layout.digits_read_from
