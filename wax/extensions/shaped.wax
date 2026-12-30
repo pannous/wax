@@ -87,7 +87,7 @@ shaped_written(language: Language, file: text, shaped: Node, path: text) as bool
 	sources = [file] + sources_used(language, file, [file])
 	if operated.includer != ø or not sources.all(source => source.ends_with(SOURCE_ENDING_KEPT)) { return yes }
 	part = path + PART_ENDING + random_bytes(PART_BYTES).join("")
-	try write(part, "") catch { return no }
+	try write(part, "") catch (e: text) { return no }
 	entry = match file_entry(file, Operated(operated.code, operated.words, declared: shaped)) { Key(name, op, List(parts, square, comma)) => parts; _ => [] }
 	unparsed = language.unparsed.get(file) ?? {}
 	words = List(unparsed.keys.map(word => Key(Text(word), Colon, Text(unparsed[word]))), Square, Comma)
