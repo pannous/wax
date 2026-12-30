@@ -443,9 +443,11 @@ linked_to(linking: list<Linking>, reached: list<Term>) as list<Linking> := {
 }
 /* the unknowns of a term as its skeleton meets them, minus taken off (`-x` and x are linked by `x + -x == 0`): read
    without the proof its normal form carries */
-atoms_of(s: Sums, t: Term) as list<Term> := {
+atoms_of(s: Sums, t: Term) as list<Term> := atoms_met(s, [t, spread_or_same(s, t).right])
+# the unknowns of the sides as skeleton meets them, each once
+atoms_met(s: Sums, sides: list<Term>) as list<Term> := {
 	found: list<Term> = []
-	for side in [t, spread_or_same(s, t).right] {
+	for side in sides {
 		skeleton(s, side, atom => {
 			found.add(atom)
 			atom
@@ -465,28 +467,23 @@ generalized(s: Sums, bounds: list<Bound>, t: Term, u: Term) as Gap? := {
 }
 # generalized over sums whose products are spread
 generalized_sums(s: Sums, bounds: list<Bound>, t: Term, u: Term) as Gap? := {
-	# the unknowns as skeleton meets them, each once, so each it stands in for has its variable
-	atoms: list<Term> = []
-	for side in [t, u] + bounds.flat_map(bound_sides) {
-		skeleton(s, side, atom => { if not atoms.any(found => same(found, atom)) { atoms.add(atom) }; atom })
-	}
+	atoms = atoms_met(s, [t, u] + bounds.flat_map(bound_sides))
 	unknowns = atoms.map(atom => hypothesis(s.c, ATOM, s.i.type))
 	standing = (side: Term) => skeleton(s, side, atom => unknowns#(atoms.index_where(found => same(found, atom))))
 	facts = bounds.map(bound => standing_bound(s, standing(bound.left), standing(bound.difference), standing(bound.right)))
+	# a term over the variables read in the atoms they stand for
+	in_atoms = (term: Term) => (0 .. #atoms).fold(term, (inner, at) => replaced_by(inner, variable_id(unknowns[at]), atoms[at]))
 	met = #s.cuts
 	gap = eliminated(s, facts, standing(t), standing(u))
 	if gap is ø {
-		# the cuts elimination met, read in the atoms the variables stand for
-		for at in met .. #s.cuts {
-			s.cuts[at] = (0 .. #atoms).fold(s.cuts[at], (inner, place) => replaced_by(inner, variable_id(unknowns[place]), atoms[place]))
-		}
+		for at in met .. #s.cuts { s.cuts[at] = in_atoms(s.cuts[at]) }
 		return ø
 	}
 	given = unknowns + facts.flat_map(bound_proofs)
 	proved_by_lemma = (type: Term, proof: Term) => apply_all(lemma_declared(s, closed_sharing(s.c, type, given, no), () => closed_sharing(s.c, proof, given, yes)), atoms + bounds.flat_map(bound_proofs))
 	equal = proved_by_lemma(int_stated(s, gap.equated.left, gap.equated.right), gap.equated.proof)
 	nonnegative = proved_by_lemma(nonnegative_stated(s, gap.gap), gap.nonnegative)
-	gap_given = (0 .. #atoms).fold(gap.gap, (inner, at) => replaced_by(inner, variable_id(unknowns[at]), atoms[at]))
+	gap_given = in_atoms(gap.gap)
 	Gap(gap_given, int_identity(s, added(s, t, gap_given), u, equal), nonnegative)
 }
 /* closed_over for a term of many shared parts, as a sum's proof is: all the variables in one walk, each shared part
@@ -559,7 +556,7 @@ eliminated(s: Sums, hypotheses: list<Bound>, t: Term, u: Term) as Gap? := {
 	# the goal's row once, or not at all where the hypotheses refute themselves and the goal's row says nothing
 	if times[#bounds] > 1 or summands(times) > COPIES_LIMIT { return ø }
 	refuting = (0 .. total).map(at => times[at] * rows[at].number).sum()
-	used = (0 .. #bounds).flat_map(at => copies(bounds[at], times[at]))
+	used = (0 .. #bounds).flat_map(at => spread(bounds[at], times[at]))
 	kept = Part(int_term(s, -refuting - 1), truth_computed(s))
 	gap = summed_parts(s, used.map(bound => Part(bound.difference, bound.nonnegative)) + [kept])
 	widened = added(s, t, gap.term)
@@ -584,7 +581,6 @@ distinct_terms(terms: list<Term>) as list<Term> := terms.fold(NO_TERMS, with_new
 difference_row(unknowns: list<Term>, a: Normal, b: Normal) as Row := Row(unknowns.map(atom => counted(a, atom) - counted(b, atom)), a.number - b.number, [])
 counted(found: Normal, atom: Term) as int := #found.unknowns.filter(x => same(x, atom))
 unit(at: int, size: int) as list<int> := (0 .. size).map(place => if place == at then 1 else 0)
-copies(item: T, times: int) as list<T> := (0 .. times).map(place => item)
 divisor(a: int, b: int) as int := if b == 0 then a else divisor(b, a % b)
 # how many of each row sum to a negative number, the unknowns eliminated one by one; ø where none does
 refuted(rows: list<Row>, unknowns: int, fractional: list<Row>) as list<int>? := {
@@ -617,7 +613,7 @@ elimination_order(rows: list<Row>, unknowns: int) as list<int> := {
 }
 # how many of each row a sum takes, less the rows it takes with their opposites, which add nothing to it
 without_opposites(rows: list<Row>, times: list<int>) as list<int> := {
-	left = times.map(count => count)
+	left = copy(times)
 	for at in 0 .. #rows {
 		other = (at + 1 .. #rows).find(place => left[at] > 0 and left[place] > 0 and opposite_rows(rows[at], rows[place])) ?? continue
 		both = min(left[at], left[other])
@@ -640,7 +636,7 @@ common_divisor(row: Row) as int := row.coefficients.fold(0, (d, c) => divisor(d,
 # The cut `x + n ÷ g` of a fractional row `g·x + n >= 0`, its unknowns' copies summed.
 cut_of(s: Sums, unknowns: list<Term>, row: Row) as Term := {
 	common = common_divisor(row)
-	parts = (0 .. #unknowns).flat_map(at => copies(if row.coefficients[at] < 0 then minus_of(s, unknowns[at]) else unknowns[at], abs(row.coefficients[at]) ÷ common))
+	parts = (0 .. #unknowns).flat_map(at => spread(if row.coefficients[at] < 0 then minus_of(s, unknowns[at]) else unknowns[at], abs(row.coefficients[at]) ÷ common))
 	added(s, summed(s, parts), int_term(s, row.number ÷ common))
 }
 row_sum(p: Row, a: int, q: Row, b: int) as Row := {
