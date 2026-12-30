@@ -22,6 +22,7 @@ check("a call passing over a used module's function names both and how to call i
 write(staged("raising.wax"), "raised(x) := x ^ 3\n")
 READ_AFTER := "use \"raising.wax\"\nclass Fraction { top: int; bottom: int }\n@read Fraction(n: int): Fraction := Fraction(n, 1)\n*(a: Fraction, b: Fraction): Fraction := Fraction(a.top * b.top, a.bottom * b.bottom)\nadded(w: Fraction): int := raised([1, 2])[1] + (w * 5).top\nprint added(Fraction(3, 1))"
 check("a file's own @read holds after a used module's function was tried on a list and then on its items", ran("read_after_trial", READ_AFTER).split("\n").last, "23")
+check("a library file of another folder than the compiler's own is compiled as the library's", said([script.wax, script.compiler, path_join(script.tree, "lib/extra/real_field.wax"), module_of("other_library")]), "")
 check("a used module's function for other types is passed over silently", ran("module_beside", "use math\nprint abs(-3)"), "3")
 write(staged("ping.wax"), "use \"pong.wax\"\nping() := print(\"ping\")\nserve() := rally()\n")
 write(staged("pong.wax"), "use \"ping.wax\"\npong() := print(\"pong\")\nrally() := {\n	ping()\n	pong()\n}\n")

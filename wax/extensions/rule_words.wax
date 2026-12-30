@@ -25,7 +25,9 @@ with_led_uses(language: Language, code: Node) as Node := {
 	if [library, in_folder(language.build.folder, folder_of(TYPES_FILE)) + "/"].any(folder => file_of(code)!.starts_with(folder)) { return code }
 	uses = used_files(code)
 	defined = word => uses.any(file => used_module(language, operated_file(language, file)).signatures.any(own => own.name == word))
-	brings = word => language.build.ruled.has(word) and not language.build.ruled[word].any(source => source in uses) and not defined(word)
+	# a file beside the word's module in any copy of the library is the library's own, a tree's read by an installed wax too
+	beside = source => file_of(code)!.starts_with(folder_of(own_library_file(source, file_of(code)!)) + "/")
+	brings = word => language.build.ruled.has(word) and not language.build.ruled[word].any(source => source in uses or beside(source)) and not defined(word)
 	ruled = words_in_phrases(code).filter(brings).unique
 	units = words_measured(code).filter(word => brings(measured(word))).unique
 	if ruled is empty and units is empty { return code }
