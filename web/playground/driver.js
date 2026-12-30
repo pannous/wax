@@ -324,23 +324,62 @@ function ranSaying(exports, print, exitCode, awaits = false, finishers) {
 // wax.wasm run with the words after its own path, each run a fresh instance: { status, said }, said all it wrote to
 // standard error, its refusals included, which a run that went on prints after its output
 function compilerRan(words, print) {
-	let exports, wrote = "";
-	const saying = (text, stream) => stream === STDERR ? wrote += text : print(text, stream);
+	const compiler = compilerStarted(words, print);
+	return compilerSaying(compiler, compiler.exports);
+}
+
+// the compiler's instance with its words, not entered yet: { exports, print, wrote }, wrote what it said on stderr
+function compilerStarted(words, print) {
+	let exports;
+	const compiler = { print, wrote: "" };
+	const saying = (text, stream) => stream === STDERR ? compiler.wrote += text : compiler.print(text, stream);
 	const linked = new Map(); // the lib modules its module_word linked, by name
 	const wasi = wasiImports(() => exports.memory, [COMPILER_LIBRARY + "/wax.wasm", ...words], saying, programFiles, ENVIRONMENT);
 	const imports = withWasi(compilerHostWords(() => exports, () => imports, linked), wasi);
 	compilerModule ??= new WebAssembly.Module(getSync(COMPILER_URL, 0, true)); // a program compiled before asks for it while it still loads
 	exports = new WebAssembly.Instance(compilerModule, imports).exports;
-	return afterwards(ranSaying(exports, print), ran => {
-		if (ran.status === 0 && wrote) print(wrote, STDERR);
-		return { ...ran, said: (wrote + ran.said).trimEnd() };
+	return Object.assign(compiler, { exports });
+}
+
+function compilerSaying(compiler, entries) {
+	return afterwards(ranSaying(entries, (text, stream) => compiler.print(text, stream)), ran => {
+		if (ran.status === 0 && compiler.wrote) compiler.print(compiler.wrote, STDERR);
+		return { ...ran, said: (compiler.wrote + ran.said).trimEnd() };
 	});
+}
+
+// one compiler that read its own library ahead and waits for the file's next compile (wax/compiler.wax given_compiled):
+// used once, for that file only
+let waitingCompiler;
+function compilerPrepared(file) {
+	if (waitingCompiler?.file === file) return;
+	waitingCompiler = undefined; // (never two at once)
+	const compiler = compilerStarted(["--waiting", file, COMPILED_PATH], () => {});
+	const { status, said } = compilerSaying(compiler, compiler.exports);
+	if (status !== 0) return console.warn(`no compiler waits for ${file}: ${said}`);
+	waitingCompiler = Object.assign(compiler, { file });
+}
+const waitingCompilerDropped = () => waitingCompiler = undefined;
+
+// the waiting compiler compiles its file as it is now, a raise it ends in written as its own main writes it
+function waitingCompilerRan(print) {
+	const compiler = Object.assign(waitingCompiler, { print }), { exports } = compiler;
+	waitingCompiler = undefined;
+	const _start = () => {
+		try {
+			exports.given_compiled();
+		} catch (failure) {
+			if (!(failure instanceof WebAssembly.Exception && failure.is(exports.raised))) throw failure;
+			exports["wax/uncaught"](failure.getArg(exports.raised, 0));
+		}
+	};
+	return compilerSaying(compiler, { ...exports, _start });
 }
 
 // warp.wasm compiles the file: { module } the bytes it wrote, else { failure, overflowed } what it said and whether the
 // compile overflowed this thread's stack
 function compiledProgram(file, print) {
-	const { status, said } = compilerRan([file, COMPILED_PATH], print);
+	const { status, said } = waitingCompiler?.file === file ? waitingCompilerRan(print) : compilerRan([file, COMPILED_PATH], print);
 	const module = programFiles.written.get(COMPILED_PATH);
 	programFiles.written.delete(COMPILED_PATH);
 	if (status !== 0 || !module?.length) return { failure: said || `wax.wasm wrote no module of ${file} (status ${status})`, overflowed: status === STACK_OVERFLOW_STATUS };

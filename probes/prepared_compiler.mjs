@@ -41,47 +41,30 @@ const load = file => vm.runInContext(readFileSync(join(ROOT, "web/playground", f
 vm.runInContext("HOST_PART_FILES", page).forEach(load);
 ["components.js", "wasi.js", "driver.js"].forEach(load);
 page.compilerModule_ = new WebAssembly.Module(readFileSync(join(seed, "wax.wasm")));
-// compilerRan (driver.js) in two halves: the instance started with its words, then the compile it waits with
 vm.runInContext(`
 	compilerModule = compilerModule_;
-	function compilerStarted(words) {
-		let exports, wrote = "";
-		const saying = text => { wrote += text; };
-		const wasi = wasiImports(() => exports.memory, [COMPILER_LIBRARY + "/wax.wasm", ...words], saying, programFiles, ENVIRONMENT);
-		const imports = withWasi(compilerHostWords(() => exports, () => imports, new Map()), wasi);
-		exports = new WebAssembly.Instance(compilerModule, imports).exports;
-		const status = ranToEnd(exports, saying);
-		return { exports, status, saying, said: () => wrote };
-	}
-	// a raise leaving the export is written and ends the program as main does it
-	function givenCompiled(exports) {
-		try { exports.given_compiled(); } catch (failure) {
-			if (!(failure instanceof WebAssembly.Exception && failure.is(exports.raised))) throw failure;
-			exports["wax/uncaught"](failure.getArg(exports.raised, 0));
-		}
-	}
-	function wentOn({ exports, status, saying, said }) {
-		return { exports, status: status || ranToEnd({ ...exports, main: undefined, _start: () => givenCompiled(exports) }, saying), said };
-	}
-	const written = programFiles.written, COMPILED = COMPILED_PATH, encoded = text => utf8.encode(text);
-	this.host = { compilerStarted, wentOn, written, COMPILED, encoded };
+	const waits = file => waitingCompiler?.file === file;
+	const encoded = text => utf8.encode(text);
+	this.host = { compilerPrepared, waitingCompilerDropped, waits, compiledProgram, encoded, written: programFiles.written };
 `, page);
-const { compilerStarted, wentOn, written, COMPILED, encoded } = page.host;
+const { compilerPrepared, waitingCompilerDropped, waits, compiledProgram, encoded, written } = page.host;
 
-const result = ({ status, said }) => {
-	const made = Buffer.from(written.get(COMPILED) ?? []).toString("base64");
-	written.delete(COMPILED);
-	return { made, status, said: said() };
-};
+// a compile as the page makes it: its module, what it printed and what it said when it failed
+function compiled(program) {
+	let printed = "";
+	const { module, failure, overflowed } = compiledProgram(program, text => printed += text);
+	return { made: Buffer.from(module ?? []).toString("base64"), printed, failure, overflowed };
+}
 const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
-const waiting = program => compilerStarted(["--waiting", program, COMPILED]);
 let red = 0;
 function check(name, holds) { console.log(`${holds ? "✓" : "✗"} ${name}`); if (!holds) red++; }
 function sameAsFresh(name, program, change = () => {}) {
-	const instance = waiting(program);
-	change(); // the edit comes while the instance waits
-	const prepared = result(wentOn(instance)), fresh = result(compilerStarted([program, COMPILED]));
-	const outcome = ({ made, status, said }) => `${Buffer.from(made, "base64").length} bytes, status ${status}${said && `: ${said.trim().slice(0, 160)}`}`;
+	compilerPrepared(program);
+	check(`a compiler waits for ${program}`, waits(program));
+	change(); // the edit comes while the compiler waits
+	const prepared = compiled(program), used = !waits(program), fresh = compiled(program);
+	check("it is used once", used);
+	const outcome = ({ made, printed, failure }) => `${Buffer.from(made, "base64").length} bytes${printed && `, printed ${printed.trim().slice(0, 80)}`}${failure ? `: ${failure.trim().slice(0, 160)}` : ""}`;
 	check(`${name}: ${outcome(fresh)}`, same(prepared, fresh));
 	if (!same(prepared, fresh)) console.log(`  waiting: ${outcome(prepared)}`);
 	return prepared;
@@ -103,7 +86,13 @@ check("a change in the other file is seen", !same(first, sameAsFresh("the other 
 sameAsFresh("a file made while the instance waits", "edited.wax", () => { write("added.wax", "more() := 7\n"); write("edited.wax", "use added\nprint more()\n"); });
 
 const used = () => { gc(); gc(); return process.memoryUsage().heapUsed; };
-const none = used(), held = waiting("edited.wax"), one = used();
+waitingCompilerDropped();
+const none = used();
+compilerPrepared("edited.wax");
 const megabytes = bytes => (bytes / 2 ** 20).toFixed(1);
-console.log(`one waiting instance holds ${megabytes(one - none)} MB of heap and ${megabytes(held.exports.memory.buffer.byteLength)} MB of linear memory`);
+console.log(`one waiting compiler holds ${megabytes(used() - none)} MB of heap`);
+compiled("other.wax");
+check("another file's compile leaves it waiting", waits("edited.wax"));
+compilerPrepared("other.wax");
+check("only the last file's compiler waits", waits("other.wax") && !waits("edited.wax"));
 process.exit(red ? 1 : 0);

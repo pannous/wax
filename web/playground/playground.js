@@ -294,7 +294,11 @@ function startWorker(restarts = 0) {
 // of starting a worker then, whose compiler loads and warms up first (0.5–1 s, seconds on a slow machine: card
 // playground-progressive-slowdown, Hello after a shader)
 let standby;
-const prepareStandby = () => standby ??= newWorker();
+function prepareStandby(file) {
+	if (standby) return;
+	standby = newWorker();
+	standby.postMessage({ nextFile: file }); // worker.js prepareCompiler
+}
 
 // the compiler and its library as the first worker loaded them, handed to each later one: a stopped run ends its worker,
 // and the next must not download the compiler again (card compiler-loading)
@@ -478,6 +482,7 @@ function tellSystemValues() {
 }
 darkMode.addEventListener("change", tellSystemValues);
 document.addEventListener("visibilitychange", () => worker && tellSystemValues());
+document.addEventListener("visibilitychange", () => document.hidden && [worker, standby].forEach(one => one?.postMessage({ hidden: true }))); // the waiting compilers' memory
 ["pointerdown", "keydown"].forEach(type => addEventListener(type, () => { if (!worker) return; tellSystemValues(); tellEnvironment(); }, { once: true, capture: true }));
 new ResizeObserver(() => worker && tellSystemValues()).observe($("output"));
 document.addEventListener("fullscreenchange", () => worker && tellSystemValues());
@@ -515,7 +520,7 @@ function startsFrame(run, output) {
 	run.framesShown[output] = run.frame;
 	if (starts) {
 		animates(run);
-		prepareStandby();
+		prepareStandby(run.file);
 	}
 	return starts;
 }
@@ -965,7 +970,7 @@ function runInWorker(code, file, asData, eventsFor) {
 	// load (7.5 s on an iPad) reacts as any run does, and Stop cancels it. Its report
 	// never waits on the loading worker itself: a stopped worker's ready never settles. Its time limit counts from the
 	// worker's start of it
-	const run = { id: ++nextRunId, printed: [], paintings: [], frame: 0, framesShown: {}, eventsFor };
+	const run = { id: ++nextRunId, file, printed: [], paintings: [], frame: 0, framesShown: {}, eventsFor };
 	const reported = new Promise((resolve, reject) => Object.assign(run, { resolve, reject }));
 	run.stopTimer = setTimeout(() => pending === run && showStop(true), STOP_GRACE_MS);
 	pending = run;

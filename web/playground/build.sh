@@ -56,7 +56,7 @@ ROOT_FILES=(index.html version.js coi-serviceworker.js primer.md)
 PRELOADED_SOURCES=('nodes.wax' 'kernel/*.wax' 'types/*.wax' 'sugar/*.wax' 'extensions/**/*.wax' 'lib/**/*.wax')
 # the exports of warp.wasm the page calls (driver.js, values.js): the browser's copy keeps only these, and Binaryen drops
 # what they never reach and the name section (1.35 → 1.26 MB gzipped); an export missing here fails the tour loudly
-COMPILER_EXPORTS=(main memory)
+COMPILER_EXPORTS=(main memory given_compiled raised wax/uncaught)
 # core/commands/commands.warp WASM_OPT's features: Binaryen's -all would add exact references Firefox refuses
 WASM_OPT_FEATURES=(--enable-gc --enable-reference-types --enable-bulk-memory --enable-multivalue --enable-sign-ext
 	--enable-nontrapping-float-to-int --enable-mutable-globals --enable-tail-call --enable-simd --enable-extended-const
