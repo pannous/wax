@@ -1,0 +1,22 @@
+# The laws of the collections module (collections.wax), read by `wax verify`.
+use collections
+
+# the set and the counter of some numbers
+set_of(xs: list<int>): Set := Set(xs as list<any>)
+counted(xs: list<int>): Counter := Counter(xs as list<any>)
+
+# a stack gives the last item put on it, a queue the first
+law stack_top(xs: list<int>, x: int): peek(Stack(xs + [x])) == x
+law queue_front(xs: list<int>, x: int): peek(Queue([x] + xs)) == x
+# a priority queue gives an item none is smaller than
+law smallest_first(xs: list<int>, x: int): (xs + [x]).all(each => peek(PriorityQueue(xs + [x])) <= each)
+
+# a set counts each value once, and what it holds is what was put in
+law counted_once(xs: list<int>): #set_of(xs + xs) == #set_of(xs)
+law union_holds(a: list<int>, b: list<int>, x: int): union(set_of(a), set_of(b)).contains(x) == (a.contains(x) or b.contains(x))
+law intersection_holds(a: list<int>, b: list<int>, x: int): intersection(set_of(a), set_of(b)).contains(x) == (a.contains(x) and b.contains(x))
+law difference_holds(a: list<int>, b: list<int>, x: int): difference(set_of(a), set_of(b)).contains(x) == (a.contains(x) and not b.contains(x))
+law union_size(a: list<int>, b: list<int>): #union(set_of(a), set_of(b)) + #intersection(set_of(a), set_of(b)) == #set_of(a) + #set_of(b)
+
+# a counter counts what was added
+law added_counts(xs: list<int>, x: int): get(counted(xs + [x]), x) == get(counted(xs), x) + 1
