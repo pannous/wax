@@ -328,7 +328,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- whether a word is the word of a small int -/
   | small : Compiled m size gives false labels slots [form] [.int] code after → after.unused o → o.toNat < size →
       Compiled m size gives last labels slots [.prim "int.small" [form]] [.truth] (code ++ .LOCAL_SET o :: (result_test o ++ [.TESTOP (.inn .I32) .EQZ])) after
-  | reread : Compiled m size gives false labels slots [form] [.int] code after → Compiled m size gives last labels slots [.prim "int.reinterpret_i64" [form]] [.int] (code ++ [.NOP]) after
+  | reread {operation : String} : operation ∈ ["int.reinterpret_i64", "i64.reinterpret_int"] → Compiled m size gives false labels slots [form] [.int] code after →
+      Compiled m size gives last labels slots [.prim operation [form]] [.int] (code ++ [.NOP]) after
   /-- a machine word taken for an int, and an int for a word -/
   | taken {a o tested : localidx} {operation : String} : Compiled m size gives false labels slots [form] [type] code after → type.plain = .int → (operation, tested) ∈ [("int.of_i64", o), ("i64.of_int", a)] → after.unused a → after.unused o → a.toNat < size ∧ o.toNat < size →
       Compiled m size gives last labels slots [.prim operation [form]] [type] (code ++ taken_code a o tested slow) after
@@ -510,7 +511,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | row _ _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih | digits _ _ _ ih => exact ih
   | sieved _ ih | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | foreign _ ih | itself _ _ _ ih | alike _ ih | named _ _ _ _ ih | whether_int _ _ _ ih | held_int _ _ _ ih | helped _ _ ih | counted _ _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih | joined _ _ ih | told _ _ ih | hand_told _ _ _ _ ih | boxed _ _ _ ih | missing _ _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
-  | word _ _ ih | worded _ _ ih | reread _ ih | halved _ ih | whole _ ih | signed _ ih | taken _ _ _ _ _ _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih | view _ _ _ _ _ _ _ ih => exact ih
+  | word _ _ ih | worded _ _ ih | reread _ _ ih | halved _ ih | whole _ ih | signed _ ih | taken _ _ _ _ _ _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih | view _ _ _ _ _ _ _ ih => exact ih
   | call _ _ ih | closure _ _ _ _ _ ih | apply_own _ _ ih | hand_own _ _ _ _ ih => exact ih
   | _ => exact id
 

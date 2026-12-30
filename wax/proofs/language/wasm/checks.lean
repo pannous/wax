@@ -697,7 +697,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
     | [.prim "int.small" [form]], code => match self false labels slots [form] code with
       | some ([type], after, .LOCAL_SET o :: rest) => if type.plain = .int ∧ after.unused o ∧ o.toNat < size then (after_code (result_test o ++ [.TESTOP (.inn .I32) .EQZ]) rest).map fun rest => ([.truth], after, rest) else none
       | _ => none
-    | [.prim "int.reinterpret_i64" [form]], code => match self false labels slots [form] code with
+    | [.prim "int.reinterpret_i64" [form]], code | [.prim "i64.reinterpret_int" [form]], code => match self false labels slots [form] code with
       | some ([type], after, .NOP :: rest) => if type.plain = .int then some ([.int], after, rest) else none
       | _ => none
     | [.prim "int.of_i64" [form]], code => reads_taken size (own false labels) slots false form code
@@ -1583,12 +1583,13 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨first, rfl, first_is⟩ := ih inner
       rw [after_code_is tail]
       exact ⟨first ++ .LOCAL_SET _ :: (result_test _ ++ [_]), by simp, .small (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted) unused inside⟩
-    · split at h <;> try cases h
+    iterate 2
+      split at h <;> try cases h
       next inner =>
       split at h <;> cases h
       next plain =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨first ++ [_], by simp, .reread (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted)⟩
+      exact ⟨first ++ [_], by simp, .reread (by simp) (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted)⟩
     · exact reads_taken_is own_ih (by simp) h
     · exact reads_taken_is own_ih (by simp) h
     · rw [Option.map_eq_some_iff] at h
