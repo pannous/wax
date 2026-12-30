@@ -2,7 +2,7 @@
    file for each module beside the compiler, packed as the warm state packs its entries (warm.wax). It holds the hash of
    the module's source and of every source it uses or includes, itself or through others, and is taken only where all of them are
    as they were; the compiler's own hash is in the files' stem. Any module is kept, the library's and a program's own;
-   what the warm state brought in is not. The stem comes from who runs the compiler (`--shaped <stem>`): without it
+   what the warm state brought in is not, nor the file compiled, which no program uses here. The stem comes from who runs the compiler (`--shaped <stem>`): without it
    nothing is kept or taken. */
 use hash
 use extensions.packed
@@ -29,7 +29,7 @@ source_hash(file: text) as text := source_hashes.get(file) ?? { source_hashes[fi
 folder_takes = yes
 /* A used file already kept at the stem is taken from there; one this compile shapes is kept there, once and whole. Files
    the warm state holds are its own. A folder that takes no file leaves the compile as it is, nothing kept. */
-shaped_kept(language: Language, stem: text) := {
+shaped_kept(language: Language, stem: text, compiled: text) := {
 	warm: map<text, bool> = {}
 	for file in language.operated.keys { warm[file] = yes }
 	taken: map<text, Node> = {}
@@ -41,7 +41,7 @@ shaped_kept(language: Language, stem: text) := {
 	language.build.shaping = (reading, file, work) => taken.get(file) ?? {
 		shaped = work()
 		global folder_takes
-		if folder_takes and not warm.has(file) { folder_takes = shaped_written(reading, file, shaped, shaped_path(stem, file)) }
+		if folder_takes and file != compiled and not warm.has(file) { folder_takes = shaped_written(reading, file, shaped, shaped_path(stem, file)) }
 		shaped
 	}
 }

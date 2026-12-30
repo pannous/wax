@@ -94,7 +94,6 @@ shown_by(language)
    module's exact ones are not), the types module's files, operated in the warm state */
 warm = warmed(language, program.folder, if from_sources then "" else WARM_STATE, BUILD_RULES, if given#1 == WARM_COMMAND then read(in_folder(program.folder, LIBRARY_MODULE)) else if from_sources or given#1 == NATIVE_COMMAND or language.build.fast then "" else LIBRARY, given#1)
 types = warm.types
-if shaped_at > 0 { shaped_kept(language, optioned#(shaped_at + 1)) }
 /* a program's file by its path from the root, so every file its uses reach has one path, the one the types module's uses
    spell; standard input keeps its name */
 source_file(named: text) as text := {
@@ -112,6 +111,7 @@ written_module(file: text) as list := {
 }
 # The program in the file becomes a module (extensions/wasm/library.wax module_written).
 compiled(file: text) as list := {
+	if shaped_at > 0 { shaped_kept(language, optioned#(shaped_at + 1), file) }
 	built = written_module(file)
 	# what the run says of a program with laws wax verify has not certified, the native wax says it (extensions/certified.wax)
 	said = if certificate_asked then uncertified_said(program_operated(language, file), file, program.folder) else ""
