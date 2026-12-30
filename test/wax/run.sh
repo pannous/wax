@@ -50,7 +50,7 @@ KILLED_STATUS=137  # guarded.sh's, for what it killed
 # test_native.sh builds a native wax for its checks, the costliest test by far: a run of some tests runs it only where
 # the changes since origin/main touch what it sees; a run of all of them, the cloud's, always runs it
 NATIVE_TEST="$here/test_native.sh"
-NATIVE_SEEN=(wax/extensions/native lib/native wax/core/emit wax/core/format.wax test/wax/test_native.sh)
+NATIVE_SEEN=(wax/extensions/native wax/extensions/shaped.wax wax/compiler.wax lib/native wax/core/emit wax/core/format.wax test/wax/test_native.sh)
 # the last line of a test's output once it ran to its end and its status was judged; an output without it was cut
 # short (a signal, a memory or time guard, a crash) and its later checks never printed
 ENDED="— ran to its end"
