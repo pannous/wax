@@ -3,6 +3,7 @@
    `use colors version 1.2.0` uses the package colors: its version is chosen where packages are fetched
    (extensions/packages/fetch.wax), and only a package has versions to choose. */
 use kernel.forms
+use core.errors
 use core.paths
 use core.stage
 use core.language
