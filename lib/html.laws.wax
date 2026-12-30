@@ -1,0 +1,13 @@
+# The laws of the html module (html.wax), read by `wax verify`.
+use html
+
+# a text escaped is read back, and escaped it begins no tag
+law escape_read(t: text): html_unescape(html_escape(t)) == t
+law tag_read(t: text): html_unescape(html_escape("<b>" + t + "</b> & \"'")) == "<b>" + t + "</b> & \"'"
+law no_tag(t: text): not html_escape("<" + t + ">").contains("<")
+
+# escaping piece by piece is escaping the whole
+law piecewise(a: text, b: text): html_escape(a + b) == html_escape(a) + html_escape(b)
+
+# a number needs no escaping
+law number_plain(n: int): html_escape("${n}") == "${n}"
