@@ -350,7 +350,7 @@ const compilesKept = new Map();
 const MODULE_FILE = /\.(wax|wasm)$/;
 function otherFiles(code, file) {
 	const others = [...programFiles.written.entries()].filter(([path]) => path !== file && path !== COMPILED_PATH);
-	return others.some(([path]) => MODULE_FILE.test(path) || code.includes(path.split("/").pop().replace(/\.[^.]*$/, ""))) ? others : [];
+	return others.some(([path]) => MODULE_FILE.test(path) || code.includes(path.split("/").pop())) ? others : [];
 }
 const sameFiles = (kept, now) => kept.length === now.length && kept.every(([path, bytes], at) => now[at][0] === path && now[at][1] === bytes);
 function compiledOnce(code, file, print) {
