@@ -42,11 +42,11 @@ EXPONENT_BIAS := 1075
 EXPONENT_ALL_ONES := 2047
 from_float(x: float): exact := {
 	bits = float_bits(x)
-	# TODO (sent to wax-lead) `&` once ints have it: the sign and exponent bits, then the fraction bits below them
+	# DONE (sent to wax-lead) `&` once ints have it: the sign and exponent bits, then the fraction bits below them
 	high = bits >>> FRACTION_BITS
 	exponent = high % (EXPONENT_ALL_ONES + 1)
 	if exponent == EXPONENT_ALL_ONES { raise "from_float of ${x}: infinities and NaN have no fraction" }
-	low = bits - (high << FRACTION_BITS)
+	low = bits & ((1 << FRACTION_BITS) - 1)
 	mantissa = if exponent == 0 then low else low + (1 << FRACTION_BITS)
 	value = exact(mantissa) * exact(2) ^ ((if exponent == 0 then 1 else exponent) - EXPONENT_BIAS)
 	if bits < 0 then -value else value
