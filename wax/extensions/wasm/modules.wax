@@ -53,9 +53,9 @@ module_read(path: text) as text := held_modules.get(path) ?? read(path)
 # A held module is written beside the path it stands for, in a file named by its hash.
 held_file(path: text) as text := path.replace(".wasm", "-${fingerprint(held_modules[path])}.wasm")
 /* the name a module importing the one at the path links it by, resolved now: a held module's file name, which the host
-   finds beside the importing module, in its own seed's folder or in the one the module records (library_section), else
-   the path */
-linked_name(path: text) as text := if held_modules.has(path) then file_name(held_file(path)) else short_path(path)
+   finds beside the importing module, in its own seed's folder or in the one the module records (library_section); a
+   library module's path from the compiler's folder, `lib/math.wasm`, found in the same folders; else the path */
+linked_name(path: text) as text := if held_modules.has(path) then file_name(held_file(path)) else short_path(short_path(path, program.folder + "/"))
 # Each held module is written to its file if the file does not exist.
 held_written() := for path in held_modules.keys {
 	file = held_file(path)
@@ -123,7 +123,7 @@ section_brought(language: Language, path: text, section: text, module: text) as 
 				Key(Text(at), op, List(kept, square, comma)) => if at == KERNEL_ENTRY then carried_brought(kept, path) else if #kept < READY_PARTS then file_brought(language, at, kept) else {
 					read_brought(language, at, kept)
 					language.operated[at].declared = kept#3
-					language.lowered[module_key(at)] = Block(items_of(kept#READY_PARTS))
+					language.lowered[module_key(at)] = kept#READY_PARTS
 				}
 				_ => raise "${path}: its wax section holds no file: compile it again"
 			}
@@ -284,7 +284,7 @@ ready_entry(language: Language, file: text, module: Module, own: Operated, stubb
 	}), Bracket.None, Newline), declared)
 	lowered = lowered_module(language, Module(file, own.declared!, module.uses, signatures_of(own.declared!)), language.modules.values, types)
 	parts = match file_entry(file, own) { Key(name, op, List(kept, square, comma)) => kept; _ => [] }
-	data_entry(file, data_list(parts + read_kept(language, file) + [data_list([]), data_list(statements_in(lowered).map(statement => if runs_at_start(statement) then with_fact(statement, STARTS, True) else statement))]))
+	data_entry(file, data_list(parts + read_kept(language, file) + [data_list([]), refitted(Block(statements_in(lowered).map(statement => if runs_at_start(statement) then with_fact(statement, STARTS, True) else statement)), lowered)]))
 }
 # what the first statement of each definition gives, by the definition's place
 by_definition(statements: list, given: (Node) -> Node?) as map<text, Node> := {
@@ -389,8 +389,13 @@ carried_files(file: text) as list<text> := {
 files_used_by(files: list<text>) as list<text> := files.flat_map(file => files_named(notation(read(file), file), ModuleWord.Use)).filter(used => used.ends_with(SOURCE_ENDING)).unique
 file_name(path: text) as text := path.split("/").last
 /* the folder the library stands in, for a module whose compiler is in no seed; every wax finds its seed's, so a module
-   made by one names no folder and has the same bytes wherever it is made */
-library_section(folder: text) as list<int> := if (folder + "/").ends_with("/" + SEED_FOLDER) then [] else custom_section(LIBRARY_SECTION, folder.bytes)
+   made by one names no folder and has the same bytes wherever it is made. A library module made ready stands in that
+   folder itself and names it from its own, `..`, so the folder can move */
+library_section(folder: text, file: text, ready: bool) as list<int> := {
+	inside = short_path(file, folder + "/")
+	if ready and inside != file { return custom_section(LIBRARY_SECTION, inside.split("/").drop(1).map(part => "..").join("/").bytes) }
+	if (folder + "/").ends_with("/" + SEED_FOLDER) then [] else custom_section(LIBRARY_SECTION, folder.bytes)
+}
 # what the module declares that a later line of the console may use or replace (native/console.wax); its values are exports
 declared_section(module: Module) as list<int> := {
 	declared = module.signatures.filter(signature => not is_value(signature) or has_fact(signature.definer, TYPE_NAMED)).map(declared_line)

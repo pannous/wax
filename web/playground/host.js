@@ -317,9 +317,9 @@ const UNICODE_MODULE = "warp/unicode";
 const compiledLibraries = new Map(); // by url: {module, descriptors}, compiled once per worker
 // (a deployed site has no compiler folder: its runtime and modules beside the page)
 function libraryUrl(file) { return typeof COMPILER_FOLDER === "undefined" ? file : `../../${COMPILER_FOLDER}/${file}`; }
-// (wax's modules beside the compiler, which a program imports by their file names: the types module, its runtime, and
-// parse.wasm, the parser lib/code.wax asks)
-const MODULE_BESIDE_COMPILER = /^(types-[0-9]+|parse)\.wasm$/;
+// (wax's modules beside the compiler, which a program imports by their paths from there: the types module, its runtime,
+// parse.wasm, the parser lib/code.wax asks, and the library's modules made ready, `lib/math.wasm`)
+const MODULE_BESIDE_COMPILER = /^(types-[0-9]+|parse|lib\/.+)\.wasm$/;
 function libraryFile(name) {
 	if (MODULE_BESIDE_COMPILER.test(name)) return name;
 	if (name === RUNTIME_MODULE) return "runtime.wasm";

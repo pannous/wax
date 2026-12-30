@@ -168,9 +168,9 @@ word_brought(words: map<text, list<text>>, entry: Node) := match entry {
 /* The library holds a standard module as its source, or the compiled module if the source is absent (a seed folder
    holds no source, scripts/refresh-seed.sh). */
 held_module(file: text) as text := (sources_named(file_module_name(file), folder_of(file)) + [file])#1
-# A lowered library module appears in its entry as `"<wax>/types.wasm": code`.
+# A lowered library module appears in its entry as `"<wax>/types.wasm": code`, the code with its file, by which its definitions are numbered.
 lowered_brought(language: Language, entry: Node) := match entry {
-	Key(Text(file), op, Block(statements)) => (language.lowered[file] = Block(statements))
+	Key(Text(file), op, code) => (language.lowered[file] = code)
 	_ => raise "warm state: no lowered module: ${text(entry)}"
 }
 
