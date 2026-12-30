@@ -1,0 +1,14 @@
+# The laws of the encoding module (encoding.wax), read by `wax verify`.
+use encoding
+
+# a text written in an encoding is read back
+law base64_read(t: text): base64_decode(base64_encode(t)) == t
+law base32_read(t: text): base32_decode(base32_encode(t)) == t
+law hex_read(t: text): hex_decode(hex_encode(t)) == t
+law base58_read(t: text): base58_decode(base58_encode(t)) == t
+law ascii85_read(t: text): ascii85_decode(ascii85_encode(t)) == t
+
+# how long the written text is
+law base64_size(t: text): #base64_encode(t) == (#t.bytes + 2) ÷ 3 * 4
+law base32_size(t: text): #base32_encode(t) == (#t.bytes + 4) ÷ 5 * 8
+law hex_size(t: text): #hex_encode(t) == 2 * #t.bytes
