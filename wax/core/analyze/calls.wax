@@ -730,7 +730,7 @@ made_from_map(n: Node, called: Node, candidates: list<Signature>, given: list, e
 	if record == ø or #given != 1 or key_type(value_type(given#1)) == ø and value_type(given#1) != ANY_TERM or candidates.any(definition => (not casting or definition.result == expected) and takes_fitting(definition, given, s)) {
 		return ø
 	}
-	instance_from_map(n, record, given#1, casting, s)
+	instance_from_map(n, record, given#1, casting, expected, s)
 }
 # the scopes a call chooses in, a type's own words first and out of the others
 owned_first(called: Node, given: list, scopes: list, s: TypingState) as list := {

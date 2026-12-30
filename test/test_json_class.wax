@@ -50,3 +50,9 @@ check("a list of maps given as a list of a class stops the call, naming the cast
 quake_read(json: text) := try "${(parse(json) cast Quake).mag}" catch (e: text) { e.message }
 check("a field cast does not find is still required", quake_read("{\"other\": 1}"), "mag is required")
 check("a value of another type is named under cast too", quake_read("{\"mag\": \"x\"}"), "mag must be float, received text \"x\"")
+
+# a class with letters takes them from the type wanted where the map is converted
+class Paged<T> { items: list<T>; total: int; next: T? }
+paged: Paged<int> = Paged(parse("{\"items\": [\"1\", 2], \"total\": \"2\"}"))
+check("a class with a letter made from a map takes the letter of the type wanted", "${paged.items.sum} ${paged.total} ${paged.next ?? 9}", "3 2 9")
+check("cast makes a class with a letter from a map", (parse("{\"items\": [\"a\"], \"total\": 1, \"extra\": 0}") cast Paged<text>).items, ["a"])
