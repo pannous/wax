@@ -97,7 +97,7 @@ definition_row(language: Language, items: list<Node>) as Node := {
 		joins = groups is not empty and not defines(language, item)
 		groups = if joins then before_last(groups) + [joined(language, groups.last, item)] else groups + [item]
 	}
-	if #groups == 1 then groups#1 else comma_row(groups)
+	only(groups) ?? comma_row(groups)
 }
 /* a row led by an item that ends in a gathering group, `f(x): int ! IO, FFI := x`: the bare items up to the first
    definition and that definition's left side go into the group, and the definition defines the whole; ø for any other */
@@ -431,7 +431,7 @@ juxtaposed(left: Node, right: Node, separator: Separator) as Node := match left 
 		if joined == separator then List(before_last(items) + followed(items.last, right), Bracket.None, separator)
 		else List([left, right], Bracket.None, separator)
 	}
-	_ => { parts = followed(left, right); if #parts == 1 then parts#1 else List(parts, Bracket.None, separator) }
+	_ => { parts = followed(left, right); only(parts) ?? List(parts, Bracket.None, separator) }
 }
 followed(word: Node, right: Node) as list<Node> := {
 	if right is Empty and word is symbol then [Key(word, Op.None, right)] else [word, right]

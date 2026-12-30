@@ -250,7 +250,7 @@ own_called(call: Term, k: Compiling, x: Entering) as Term? := {
    a proof a certificate gives is closed over every binder it is asked under, the recursion below its value among them */
 argument_fact(statement: Term, x: Entering) as Term? := {
 	known = x.variables.filter(variable => is_proposition(x.c, type_of(x.c, variable)))
-	needed = scope_closed(x.c, free_variables(statement).map(id => free(id)) + known)
+	needed = scope_closed(x.c, free_variables(statement).map(free) + known)
 	kept = (1 to #x.variables).filter(at => needed.contains(x.variables#at))
 	measure_proved(statement, reread(x, kept.map(at => x.binders#at), kept.map(at => x.variables#at), kept.map(at => x.entered#at)))
 }

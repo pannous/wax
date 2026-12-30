@@ -251,7 +251,7 @@ escaped(r: Reader, at: int) as Escape? := {
 		return Escape(text(digits_value(slice_of(r, at + 2, at + 4)) as codepoint), 4)
 	}
 	if c == 'u' and peek_at(r, at + 2) == '{' {
-		end = run_end(r, at + 3, c => is_hex_digit(c))
+		end = run_end(r, at + 3, is_hex_digit)
 		if end > at + 3 and peek_at(r, end) == '}' {
 			return Escape(text(digits_value(slice_of(r, at + 3, end)) as codepoint), end + 1 - at)
 		}
@@ -291,7 +291,7 @@ is_glyph(c: text) as bool := {
 in_block(c: text, block: list<text>) as bool := c >= block#1 and c <= block#2
 
 # where the name that starts at `at` ends
-name_end(r: Reader, at: int) as int := run_end(r, at, c => is_name_char(c))
+name_end(r: Reader, at: int) as int := run_end(r, at, is_name_char)
 # where the characters from `at` on stop to fit
 run_end(r: Reader, at: int, fits: (text) -> bool) as int := {
 	while at < r.n and fits(r.code[at]) { at += 1 }

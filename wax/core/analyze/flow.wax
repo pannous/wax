@@ -122,7 +122,7 @@ met(n: Node, typed: list, ends: list<list<Bound>>, entry: list<Bound>, s: Typing
 definer_type(name: Node, definer: Node, s: TypingState, f: TypeFrame) as Term := filled(s.el, type_keyed(place_key(definer), variables_of(name, s, f)) ?? refused(definer, "a binding met without its type"))
 # Unlike types where paths meet join as any, with a message after typing is done.
 any_joined(name: Node, types: list<Term?>, n: Node, s: TypingState) as Term := {
-	s.retypings.add(place_of(n) + "${name} holds ${types.map(type => type_text(type)).join(" or ")} where these paths meet, ${HOLDS_ANY}")
+	s.retypings.add(place_of(n) + "${name} holds ${types.map(type_text).join(" or ")} where these paths meet, ${HOLDS_ANY}")
 	ANY_TERM
 }
 # A definer of its own for a name's new binding, placed where the binding starts.

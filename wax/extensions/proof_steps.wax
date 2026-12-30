@@ -107,7 +107,7 @@ is_dropped(claim: Node) as bool := not (UNNAMED_LAWS.asked or is_colon_key(claim
 
 # Peel a leading `law` / `theorem` off the left spine of an infix statement like `law 2 + 2 == 4`.
 law_peeled(node: Node) as list<Node>? := match words_of(node) {
-	[word, ...claim] if LAW_HEAD_WORDS.contains(text(word)) and claim is not empty and (#claim == 1 or not claim.any(is_colon_key)) => [word, if #claim == 1 then claim#1 else refitted(phrase_list(claim), node)]
+	[word, ...claim] if LAW_HEAD_WORDS.contains(text(word)) and claim is not empty and (#claim == 1 or not claim.any(is_colon_key)) => [word, only(claim) ?? refitted(phrase_list(claim), node)]
 	[infix, left, right] => {
 		law = law_peeled(left) ?? return ø
 		[law#1, reworded(node, [infix, law#2, right])]

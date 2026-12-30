@@ -85,7 +85,7 @@ call_told(n: Node, definitions: list<list<Node>>, events: list<text>) as Node :=
 	defined = operands(inside, Op.Define)
 	if defined is empty { return inside }
 	names = parameters_written(defined#1).map(parameter => symbol(head_word(parameter)))
-	given = if #names == 1 then names#1 else data_list(names)
+	given = only(names) ?? data_list(names)
 	event = word => Text("${word} ${head_word(defined#1)}")
 	body = if text(event(AFTER_WORD)) in events then library_call(ENDED_WORD, [event(AFTER_WORD), given, read_later(defined#2)], n) else defined#2
 	if text(event(BEFORE_WORD)) in events { body = refitted(List([library_call(EMITTED_WORD, [event(BEFORE_WORD), given], n)] + (if is_block(body) then items_of(body) else [body]), Curly, Newline), body) }

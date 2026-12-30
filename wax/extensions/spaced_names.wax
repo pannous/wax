@@ -40,7 +40,7 @@ words_joined(n: Node, first: Node, second: Node) as Node := {
 		led = led_by(item, second, symbol("${first}${NAME_JOINER}${second}"))
 		if led != item and joined is not empty and joined.last == first then joined#(#joined) = led else joined.add(item)
 	}
-	if #joined == 1 then joined#1 else refitted(List(joined, Bracket.None, Space), n)
+	only(joined) ?? refitted(List(joined, Bracket.None, Space), n)
 }
 # an operand whose first word is replaced, `name{…}` and `name.given` as `full-name{…}` and `full-name.given`
 led_by(n: Node, word: Node, name: Node) as Node := match n { Key(head, op, value) => refitted(Key(led_by(head, word, name), op, value), n); Call(sign, parts) => refitted(Call(sign, [led_by(parts#1, word, name)] + parts[1 ..]), n); _ => if n == word then placed_like(name, n) else n }

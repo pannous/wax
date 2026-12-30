@@ -102,6 +102,9 @@ refitted(built: Node, original: Node) as Node := {
 # a list without its last item
 before_last(xs: list<T>) as list<T> := xs.take(#xs - 1)
 
+# the item of a list that has just one, ø for any other list
+only(xs: list<T>) as T? := if #xs == 1 then xs#1 else ø
+
 # the values of a list in which none is missing, ø where one is
 all_given(values: list<T?>) as list<T>? := if values.any(value => value == ø) then ø else values.compact()
 
@@ -253,7 +256,7 @@ data_entry(name: text, value: Node) as Node := Key(Text(name), Colon, value)
 # words written as one phrase, `f x y`: a list without brackets, its items apart by spaces
 phrase_list(items: list) as Node := List(items, Bracket.None, Space)
 # one word as it is, several as a phrase
-single_phrase(words: list<Node>) as Node := if #words == 1 then words#1 else phrase_list(words)
+single_phrase(words: list<Node>) as Node := only(words) ?? phrase_list(words)
 # whether a stage has learned the fact of that name; one that holds ø is learned too, `o: text? = ø` a default
 has_fact(n: Node, name: text) as bool := fact_of(n, name) != ø
 # A fact's text is ø when there is none.
@@ -416,7 +419,7 @@ definer_keyed(key: text) as bool := is_digits(key.split(DEFINER_MARK)#1) or key.
 numbered_in(key: text, keys: list<text>) as text? := {
 	if keys.contains(key) { return key }
 	found = keys.filter(own => unplaced(own) == unplaced(key))
-	if #found == 1 then found#1 else ø
+	only(found)
 }
 # Give a defining name its existing id or the counter's next id.
 identified(definer: Node, ids: Definers) as Node := {

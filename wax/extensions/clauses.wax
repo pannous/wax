@@ -81,4 +81,4 @@ type_dropped(parameter: Node) as Node := match parameter { Key(name, Colon, type
 # a clause's parameter, each name in its pattern marked one the function takes
 named_parameter(pattern: Node) as Node := if pattern is symbol then with_fact(pattern, PARAMETER_NAME, True) else rebuilt(pattern, named_parameter)
 # one value as it is, several as a row, `(a, b)`
-row(items: list<Node>) as Node := if #items == 1 then items#1 else List(items, Round, Comma)
+row(items: list<Node>) as Node := only(items) ?? List(items, Round, Comma)

@@ -638,7 +638,7 @@ claims_in(definition: Node) as bool := match definition {
 # The text is Pure, one effect, or several effects in parentheses, with Fail written as given.
 effects_text(found: list<Effect>, failing: text = text(Effect.Fail)) as text := {
 	named = EFFECT_ORDER.filter(effect => found.contains(effect)).map(effect => if effect == Effect.Fail then failing else text(effect))
-	if named is empty then PURE_WORD else if #named == 1 then named#1 else "(${named.join(" ")})"
+	if named is empty then PURE_WORD else only(named) ?? "(${named.join(" ")})"
 }
 
 # `f(x): T ! IO := …`: the body, which f's effects are checked against the effects its signature writes

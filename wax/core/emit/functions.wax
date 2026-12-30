@@ -45,7 +45,7 @@ function_placed(form: Define, p: Emission) as Placed := match form {
 		}
 		placed = filed(p.functions, Placed(function_place, reserved_function(p.m, types, results_of(signed)), signed, types))
 		named_function(p.m, placed.index, header_line(form))
-		word = runtime_word(name_text(name), items_of(parameters).map(parameter => type_given(parameter)))
+		word = runtime_word(name_text(name), items_of(parameters).map(type_given))
 		if word != ø { p.helpers[word!] = placed.index }
 		placed
 	}

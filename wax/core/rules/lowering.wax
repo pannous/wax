@@ -96,14 +96,19 @@ taken_apart(language: Language, statement: Node) as list<Node>? := match stateme
 	List(items, Bracket.None, Comma) => {
 		at = (2 to #items).find(at => defines(language, items#at)) ?? return ø
 		if defines(language, items#1) { return ø }
-		match items#at { Call(called, parts) => {
-			names = items.take(at - 1) + [parts#1]
-			values = [parts#2] + items.drop(at)
-			if #values > 1 and #values != #names { refused(statement, "${#names} names take ${#values} values apart: write as many names as values") }
-			held = fresh_symbol(HELD)
-			checked = if #values == 1 then [placed_like(counted_as(language, held, #names, values#1), statement)] else []
-			[placed_like(Set(held, if #values == 1 then values#1 else data_list(values)), statement)] + checked + (1 to #names).map(place => placed_like(Call(called, [names#place, Get(held, Number(place))]), names#place))
-		}; _ => ø }
+		match items#at {
+			Call(called, parts) => {
+				names = items.take(at - 1) + [parts#1]
+				values = [parts#2] + items.drop(at)
+				if #values > 1 and #values != #names {
+					refused(statement, "${#names} names take ${#values} values apart: write as many names as values")
+				}
+				held = fresh_symbol(HELD)
+				checked = if #values == 1 then [placed_like(counted_as(language, held, #names, values#1), statement)] else []
+				[placed_like(Set(held, only(values) ?? data_list(values)), statement)] + checked + (1 to #names).map(place => placed_like(Call(called, [names#place, Get(held, Number(place))]), names#place))
+			}
+			_ => ø
+		}
 	}
 	_ => ø
 }
@@ -485,7 +490,7 @@ linked(language: Language, n: Node) as Node? := {
 	names: map<text, Node> = {}
 	for name in used {
 		twins = named(name).map(at => fresh#at)
-		names[name] = if #twins == 1 then twins#1 else data_list(twins)
+		names[name] = only(twins) ?? data_list(twins)
 	}
 	wired = (part: Node) => tag_wired(part, tags, fresh, names)
 	made = (1 to #tags).map(at => {

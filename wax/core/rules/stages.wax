@@ -265,7 +265,7 @@ proof_body(statement: Node) as Node := match phrase_after(statement, text(ProofA
 }
 # A proof written on its own lines, `proof j:⏎ refl`, is the statement inside the block.
 alone(body: Node) as Node := match body {
-	List(items, Curly, separator) => if #items == 1 then items#1 else body
+	List(items, Curly, separator) => only(items) ?? body
 	_ => body
 }
 # the law a statement states without a proof, `k` of `law k: 2 + 2 == 4` and of `law k(n: nat): n + 0 == n`
