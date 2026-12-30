@@ -2,6 +2,7 @@
 # wax verify's proof certificates (wax/prove/certificates.wax): a proof certified once is taken in a later
 # run without its search, and the verdicts stay the ones a search gives.
 # Run it with bash test/wax/test_certificates.sh; its modules run on the native wax on PATH
+# seconds: 7200
 source "$(dirname "$0")/compile.sh"
 wax=$(tools_built) || exit 1
 seed=$(dirname "$wax")/wax-seed
