@@ -1,0 +1,237 @@
+✓ wax verify proves a law
+✓ wax verify writes the certificates of the proofs it found beside the program
+✓ a law proved with the certificates of an earlier run is proved
+✓ wax verify --again trusts no certificate and writes them afresh
+✓ a second wax verify of a law found by searching turns no certificate down
+✓ a law by a law of an earlier run turns no certificate down in the next
+✓ a proof by a module's axioms turns no certificate down in the next run
+✓ a changed definition gets the changed program's verdicts
+✓ a missing certificate file is said in a line, the law proved by searching
+✓ a certificate file wax's key did not sign is refused by name
+✓ the types module's certificates leave every verdict as it is without them
+✓ wax verify of a library file leaves wax's own certificates as they are
+✓ certified runs say what runs without certificates say, the axioms too
+✓ the certificates of a program named with letters beyond ASCII bear its name
+✓ a law proved by an assumed value rests on it, with its certificate too
+✓ wax verify --all checks the laws of the modules the program uses
+✓ only wax build --certificates writes certificates
+✓ every law program has the verdicts of a search whether it reads the certificates its own first run wrote
+✓ the certificate check gives no verdict on a program whose runs end at a limit
+✓ kept declarations the key did not sign turn their certificates off in a line, the law proved by searching
+✓ a run with verify's warm state says what the run without it said
+✓ a program with laws is not certified until wax verify certifies it
+✓ wax verify --stage-costs says each stage's cost
+✓ wax verify without a program says how it is called
+✓ wax verify refuses an option it has not
+✓ a certificate one build signed is taken by another build of the same kernel
+✓ a class's own text keeps the certificates of what calls it
+✓ the first wax verify in a fresh build folder proves a law
+— took 2049 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 5 s
+— ran to its end
+✓ a native hello
+✓ a native program calls C
+✓ a native program with an if and a match as statements
+✓ a native program with an if as a while body's last statement
+✓ a native program compares two instances
+✓ a native program's finished() runs after its main
+✓ a native program's finished() runs after exit(0)
+✓ a native program's finished() stays out of a failed run
+✓ wax hello.wax prints Hello
+✓ wax help lists the commands and the options
+✓ wax --help and wax -h are wax help
+✓ wax version shows wax's version, when the native wax was built and the compiler's stamp, as warp version does
+✓ wax help starts with the version line
+✓ a stored variable is kept across runs
+✓ a program given as code keeps its values for the run
+✓ stored values lie beside the program that keeps them
+✓ wax run runs a program
+✓ wax repl is the console
+✓ an unknown option is refused with the options, never run as code
+✓ a native wax run shows the program's value
+✓ a native wax run of a program through a link
+✓ wax test runs the areas' tests
+✓ wax test runs the tree's tests from a folder below it
+✓ wax build makes a program a native executable named as it
+✓ wax build builds a program of a map
+✓ a built program catches a raise
+✓ a built program's on exit runs at its end
+✓ a built program collects its garbage
+✓ a built program leaves no build folder
+✓ wax build downloads its wasm2c the first time
+✓ a wasm2c of another checksum is refused
+✓ a release's wasm2c goes beside its native wax
+✓ wax runs code given in place of a file
+✓ a native list read and write past the end raise, and try catches them
+✓ a native list's places run from 1 and from -1, and one outside them is neither read nor written
+✓ wax --no-window refuses a program that opens a window
+✓ wax runs code given in place of a file without a TMPDIR
+✓ a program file stays after its run
+✓ the console keeps a definition and runs each line once
+✓ the console runs a line that only prints once, after a value
+✓ a native wax run links a module the program uses
+✓ a missing module is said once
+✓ the console keeps a value for the lines after it
+✓ the native wax keeps the compiler's machine code beside it, one for each heap size
+✓ a program runs again from its kept machine code, compiled anew when a file it uses changes
+✓ a copy of a program names its own file in an error
+✓ wax runs a compiled module with its arguments
+✓ a run names the word its module no longer exports
+✓ a used module's finished runs at the run's end
+✓ a link to the native wax runs a program
+✓ the native wax runs wax's compiler from its source
+✓ wax's compiler run from its source uses a library module
+✓ C calls back a function of the program the native wax runs
+✓ a native program's texts
+✓ a native program matches a text it built against a literal
+✓ a native program's lists
+✓ a native program's lists joined and copied
+✓ a native program's records
+✓ a native program's maps
+✓ a native program's slices
+✓ a native slice and its list each keep their items when the other is written
+✓ C calls back the export of a module the program uses
+✓ a run past its time cap stops, naming the cap and the program
+✓ Ctrl+C ends the running line and the console stays
+✓ the console edits its line: arrows, Home/End, Ctrl+A/E, deletes, word moves, the lines before
+✓ a native program picks and compares an enum's cases
+✓ a native program's uncaught raise says its text and exits with 1
+✓ a native list<float32> crosses as C's floats, and C's writes are seen
+✓ C's doubles cross both ways, whatever their bits
+✓ wax names the line of code given in place of a file
+✓ a misspelled event is named
+✓ a program run again says its compile's hints again
+✓ wax fast runs a program's file, its ints wrapping
+✓ a plain run after a fast one is exact
+✓ an event of the page is known
+✓ the console names the line of an error
+✓ code given uses a file of the current folder
+✓ wax - runs the program standard input gives
+✓ a compiler with no library beside it compiles hello
+✓ a compiler with no library beside it nor above it says so where a program uses it
+✓ a compiler in wax's tree, the library beside its folder, compiles hello
+✓ wax --no-window runs the program windowless
+✓ wax verify gives each axiom and law its verdict, from any folder
+✓ a module two others use starts once in a direct run
+✓ a law whose trial runs out of stack is Untested, saying why
+✓ a law without a name whose trial stops is shown once, by its statement
+✓ a counterexample is found before a larger trial runs out of stack
+✓ a law whose trial raises is FAILED
+✓ wax verify lists the kernel's files on its rests-on line
+✓ wax check and wax trust are wax verify, with a note
+✓ wax verify of a program names the axioms its laws rest on first
+✓ wax verify of a file it cannot read says so and nothing more
+✓ a standalone wax runs a program and verifies a file with no seed folder beside it
+✓ a standalone wax keeps its seed in the system's cache folder
+✓ a standalone wax follows XDG_CACHE_HOME
+✓ a new standalone wax deletes the old seeds no run holds
+✓ a run marks its seed as used
+⊘ a standalone wax needs no library but the system's: skipped, no static libwarp_wasmtime.a beside this machine's wax
+✓ wax format prints the program in canonical spelling
+✓ a native record crosses to C as the struct its fields make
+✓ a native function value runs, its captures kept and a function given by name
+✓ a native optional holds a number, a record or ø
+✓ a native optional holds an enum's first case
+✓ a native record after a text reads its float
+✓ a native program's C calls back a function value
+✓ a record crosses to C as its struct and comes back as C wrote it
+✓ wax runs a class extending another
+✓ a native program calls C from a library named by its path
+✓ wax format keeps an else-if chain over lines
+✓ wax format writes a result type after as
+✓ wax format keeps an atom before .. unbracketed
+✓ a program compiled by a compiler named by a relative path runs from any folder
+✓ a native program shows a class without fields
+✓ a native program with an enum beside a class
+✓ an error in a used module names its full path
+✓ a changed module is read anew by the module and the program using it
+✓ a changed file is read anew by the module including it
+✓ a file a kept module includes is refused as a module beside it
+✓ a module's operator and alias are known in the first run and the next
+✓ an operator and an alias of a file a module includes are known in the first run and the next
+✓ runs at the same moment get 48 temporary files of their own
+✓ wax format check exits 0 when nothing would change
+✓ wax format check lists each line that would change and exits 1
+✓ wax release runs the program
+✓ wax format spaces an operator of a used module
+✓ wax format spaces an operator of a used module that refuses a form
+✓ a file both included and used is refused, naming both
+✓ wax build --wasm links a program and its modules into app.full.wasm, which runs alone
+✓ wax build --wasm links a program and its modules into app.wasm, which runs alone
+✓ a module linked by wax build --wasm is started, its raise caught by the program
+✓ a linked module starts after the one it uses, its top-level values made
+✓ wax build --wasm --trim=none keeps the linked module whole, the default trims it
+✓ a program compiles to the same bytes in any folder
+✓ wax build --wasm drops what a program never reaches
+✓ a trimmed module keeps the functions it exports, which another program calls
+✓ a linked module names no folder to find modules in
+✓ wax verify file.wax out.wasm compiles the program, its prints too
+✓ a seed folder holding no wax source compiles hello and a program using a library module
+✓ a seed folder holding no wax source builds a native executable
+✓ wax build works from a folder outside the tree
+✓ a native build refuses raising a number, naming the fix
+✓ the console sets a value an earlier line gave
+✓ the console replaces a function a later line defines again
+✓ the console keeps an overload of other parameter types
+✓ the console keeps a class
+✓ the console keeps a function without parameter types, and its replacement
+✓ the console keeps an enum
+✓ the console keeps a library a line uses
+✓ the console takes a use after a value, and keeps both
+✓ the console reads a class of several lines
+✓ the console reads an entry of several lines
+✓ wax format check --since lists only the lines changed since the ref
+✓ a program is compiled anew when a module it uses by name changes
+✓ wax format keeps \e and \0 written as escapes
+✓ wax format check lists the lines format drops and rewrites, not the unchanged ones after them
+✓ a run holds 64 MB in the default heap
+✓ a run whose live data outgrows half its heap stops
+✓ a run makes many times its heap of garbage, collected
+✓ a run without a collector stops once it has allocated its heap
+✓ a program that paused collecting stops when its heap is full
+✓ a program that resumed collecting runs on
+✓ a program collecting itself while paused runs on
+✓ wax format keeps #ys!.last as it reads
+✓ a script a test run starts tests the run's compiler
+✓ a run past its GC heap names the heap and its option
+✓ wax --stage-costs says what each stage of the program's compile cost
+✓ a program uses a plain wasm module's exported function
+✓ a wasm module is used by its file's name, and takes a program's ints
+✓ a program may be named types/types.wax
+✓ parse reads a text as code, and raises where it cannot
+✓ print shows parsed code as code
+✓ a list shows the code it holds as code
+✓ a text shows the code in its hole as code
+✓ a program's last line shows its code as code
+✓ parsed code is the same code however it is spaced
+✓ data quotes code and takes it apart
+✓ a node's parts are read by their names
+✓ a program that is a function takes the result piped into it
+✓ a function of a text takes the piped text as it is
+✓ a function named in the console is shown as its type, the lines after it left alone
+✓ every user reads the machine code kept
+⊘ machine code that cannot be read is said to be so: skipped, root reads every file
+⊘ a program ending in a sound of 3 s runs until it is heard: skipped, SDL3 is not part of this system's setup
+✓ wax --portable runs a program
+✓ wax debug runs a program
+✓ wax lint is wax format, with a note
+✓ wax format help shows its usage
+✓ wax format and wax optimize without a file say how they are used
+✓ an option wax build does not have is refused, and nothing is built
+✓ wax build --help shows each form of it
+— took 813 s
+— ran to its end
