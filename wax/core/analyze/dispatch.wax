@@ -212,8 +212,12 @@ refusal(dispatch: Dispatch, tested: list<Signature>, s: TypingState) as Node := 
 	tests = tests_of(tested#1, dispatch.reads, dispatch.types, s, dispatch.name)
 	(1 to #missed - 1).reverse.fold(missed.last, (later, at) => placed_like(If(tests#at, later, missed#at), dispatch.name))
 }
-# These definitions take the values once their tests pass.
-taking_of(dispatch: Dispatch, s: TypingState) as list<Signature> := dispatch.order.filter(definition => takes_fitting(definition, tested_reads(definition, dispatch.reads, dispatch.types, s), s))
+# These definitions take the values once their tests pass, one making a new type of an argument only where none alike takes it without.
+taking_of(dispatch: Dispatch, s: TypingState) as list<Signature> := {
+	taking = dispatch.order.filter(definition => takes_fitting(definition, tested_reads(definition, dispatch.reads, dispatch.types, s), s))
+	made = definition => made_places(definition, dispatch.types, s)
+	taking.filter(definition => made(definition) is empty or not taking.any(other => made(other) is empty and (1 to #dispatch.types).all(at => at in made(definition) or other.parameters#at == definition.parameters#at)))
+}
 /* the place where a definition takes a list or a map of its own letters, `xs: list<T>`, or any list or map, `xs: list`,
    that an any or a union holding one is given at, or a list<any> it writes itself, not one its letter stands for;
    ø where it takes none */
