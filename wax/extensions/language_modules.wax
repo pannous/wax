@@ -1,6 +1,9 @@
 /* `use python math` uses the module python, then says `python math`, which that module's own rule reads (wiki/use.md):
-   any module whose rule takes a name after its own word brings in another language's modules so. */
+   any module whose rule takes a name after its own word brings in another language's modules so.
+   `use colors version 1.2.0` uses the package colors: its version is chosen where packages are fetched
+   (extensions/packages/fetch.wax), and only a package has versions to choose. */
 use kernel.forms
+use core.paths
 use core.stage
 use core.language
 use core.parse.cascade
@@ -8,9 +11,25 @@ use core.parse.operators
 use core.analyze.declarations
 use core.rules.patterns
 
-language_modules_shaped(language: Language) := language.build.shapers.add(program => rebuilt_statements(program, top_level_statements(program).flat_map(use_split)))
+language_modules_shaped(language: Language) := {
+	language.build.readers.add(program => if top_level_statements(program).any(is_versioned) then refitted(List(top_level_statements(program).map(version_dropped), Bracket.None, Newline), program) else program)
+	language.build.shapers.add(program => rebuilt_statements(program, top_level_statements(program).flat_map(use_split)))
+}
 use_split(statement: Node) as list<Node> := {
 	words = phrase_items(statement)
 	if #words != 3 or not words.all(is_name) or text(words#1) != text(ModuleWord.Use) { return [statement] }
 	[placed_like(phrase_list(words.take(2)), statement), placed_like(phrase_list(words.drop(1)), statement)]
+}
+is_versioned(statement: Node) as bool := {
+	words = phrase_items(statement)
+	#words == 4 and text(words#1) == text(ModuleWord.Use) and VERSION_WORDS.contains(text(words#3))
+}
+# `use colors` alone of a line that goes on with a version, read before `>=` is an operator; any other statement as it is
+version_dropped(statement: Node) as Node := {
+	if not is_versioned(statement) { return statement }
+	used = placed_like(phrase_list(phrase_items(statement).take(2)), statement)
+	if not used_files(used).all(file => folder_of(folder_of(file)).ends_with("/" + PACKAGES_FOLDER)) {
+		refused(statement, "only a package has versions to choose, and ${text(phrase_items(statement)#2)} is none")
+	}
+	used
 }

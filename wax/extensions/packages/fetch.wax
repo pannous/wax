@@ -26,20 +26,24 @@ TAG_LISTED := "refs/tags/"
 LINK_MODES := ["120000", "160000"]
 MODULE_ENDING := ".wasm"
 VERSION_MARK := "@"
-# the words of wiki/use.md "versions" a `use` line may go on with
-VERSION_WORDS := ["version", "from", ">=", ">", "<=", "<", "=", "=="]
+# comparisons a `use` line does not take
+OTHER_COMPARISONS := [">", "<=", "<", "=", "=="]
 FETCH_WORD := "fetch"
 COMMENT_MARK := "#"
 COMMENT_MARKS := ["//", COMMENT_MARK]
 # the quotes around a value
 QUOTES := "^[\"']|[\"']$"
 PACKAGE_NAME := "^[a-z_][a-z0-9_]*$"
-VERSION := "^[0-9]+\\.[0-9]+\\.[0-9]+[A-Za-z0-9.+-]*$"
+VERSION := «^[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+-]*$»
+# a version as a `use` line writes it, a missing part 0
+VERSION_ASKED := «^v?[0-9]+(\.[0-9]+){0,2}$»
 # `owner/repo` or an https address: nothing git reads as an option, a local path or another protocol
 REPOSITORY := "^(https://)?[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_.-]+)+$"
 
 # where a package comes from: the repository's url, the version asked for ("" for none), in the registry or on its own
 class Origin { url: text; version: text; registry: bool }
+# a package a `use` line names, that line and its file for messages, and the versions it takes, a semver range, "" for any
+class Asked { name: text; line: text; range: text }
 # the entries of a file of lines `name: value`, none where there is no file
 entries_of(path: text) as map<text, text> := if exists(path) then entries_in(read(path).split("\n"), path) else {}
 # lines `name: value` as texts, so 1.10 stays as written; a line further in belongs to the value above it
@@ -71,24 +75,32 @@ origin_of(name: text, project: text) as Origin := {
 }
 version_checked(name: text, version: text) as text := if version matches VERSION then version else raise "${PINS_FILE}: ${name}: ${version} is no version, write 1.2.3"
 repository_url(written: text) as text := {
-	if not written matches REPOSITORY { raise "${PINS_FILE}: ${written} is no repository: write owner/repo or an ${SECURE} address" }
+	if not written matches REPOSITORY {
+		raise "${PINS_FILE}: ${written} is no repository: write owner/repo or an ${SECURE} address"
+	}
 	if written.starts_with(SECURE) then written else GITHUB + written
 }
 
 git(words: list<text>) as text := printed(run(GIT + words, seconds: GIT_SECONDS), "git " + words.join(" "))
 tags_of(url: text) as list<text> := git(["ls-remote", "--tags", "--refs", "--", url]).split("\n").filter(line => line.contains(TAG_LISTED)).map(line => line.split(TAG_LISTED)#2)
-/* the tag to fetch: the registry's `name@version`, the highest without a version; a repository's own `v1.2.3` or
-   `1.2.3`; "" for its default branch; ø where the registry has no such package */
-tag_wanted(name: text, origin: Origin) as text? := {
-	if not origin.registry and origin.version == "" { return "" }
-	tags = tags_of(origin.url)
-	named = name + VERSION_MARK
-	if origin.version != "" {
-		wanted = if origin.registry then [named + origin.version] else [origin.version, "v" + origin.version]
-		return wanted.find(tag => tags.contains(tag)) ?? raise "no version ${origin.version} of ${name} in ${origin.url}"
+# the version a tag stands for: the registry's `name@1.2.3`, a repository's own `v1.2.3` or `1.2.3`
+version_of(name: text, tag: text) as text := if tag.starts_with(name + VERSION_MARK) then tag[#name + 1 ..] else if tag.starts_with("v") then tag[1 ..] else tag
+takes(asked: Asked, version: text) as bool := asked.range == "" or version matches VERSION and satisfies(version, asked.range)
+# what packages.wax and the `use` lines want of a package, as messages say it
+wishes(name: text, origin: Origin, asks: list<Asked>) as text := ((if origin.version == "" then [] else ["${PINS_FILE} pins ${name} ${origin.version}"]) + asks.filter(asked => asked.range != "").map(asked => asked.line)).join(" and ")
+/* the tag to fetch: of the registry's or the repository's own tags the highest version packages.wax and the `use` lines
+   take; "" for a repository's default branch, where none asks for a version; ø where the registry has no such package */
+tag_wanted(name: text, origin: Origin, asks: list<Asked>) as text? := {
+	if not origin.registry and wishes(name, origin, asks) == "" { return "" }
+	tags: map<text, text> = {}
+	for tag in tags_of(origin.url).filter(tag => not origin.registry or tag.starts_with(name + VERSION_MARK)) {
+		version = version_of(name, tag)
+		if version matches VERSION { tags[version] = tag }
 	}
-	versions = tags.filter(tag => tag.starts_with(named)).map(tag => tag[#named ..])
-	if versions is empty then ø else named + semver_sort(versions).last
+	if origin.registry and tags is empty { return ø }
+	fitting = tags.keys.filter(version => (origin.version == "" or version == origin.version) and asks.all(asked => takes(asked, version)))
+	if fitting is empty { raise "no version of ${name} in ${origin.url} fits: ${wishes(name, origin, asks)}" }
+	tags[semver_sort(fitting).last]
 }
 # a downloaded package wax does not take, refused before it gets its name
 package_checked(name: text, folder: text, listed: text) := {
@@ -107,8 +119,8 @@ package_checked(name: text, folder: text, listed: text) := {
 }
 /* a package downloaded into a part folder, checked, its origin and commit recorded, then given its name in one step;
    no where the registry has none, said */
-downloaded(name: text, packages: text, origin: Origin) as bool := {
-	tag = tag_wanted(name, origin) ?? { eprint("wax: no package ${name} in ${origin.url}"); return no }
+downloaded(name: text, packages: text, origin: Origin, asks: list<Asked>) as bool := {
+	tag = tag_wanted(name, origin, asks) ?? { eprint("wax: no package ${name} in ${origin.url}"); return no }
 	run(["mkdir", "-p", packages])
 	part = run(["mktemp", "-d", "${packages}/${PART_FOLDER}"]).out
 	try {
@@ -134,19 +146,26 @@ downloaded(name: text, packages: text, origin: Origin) as bool := {
 	}
 }
 /* a package's folder, in the nearest packages/ from the project up, fetched where none holds it, ø where the registry has
-   none; one already there stays as it is; one of another version than packages.wax pins is refused, not replaced */
-fetched(name: text, project: text) as text? := {
+   none; one already there stays as it is; one of another version than packages.wax pins or a `use` line asks for is
+   refused, not replaced */
+fetched(name: text, project: text, asks: list<Asked>) as text? := {
 	if not name matches PACKAGE_NAME { raise "${name} is no package name: small letters, digits and _" }
 	inside = "${PACKAGES_FOLDER}/${name}"
 	origin = origin_of(name, project)
 	home = holding_above("${project}/${PINS_FILE}", folder => exists("${folder}/${inside}"))
-	if home == ø and sandboxed() { raise "the package ${name} is not here, and wax --sandbox fetches none: wax fetch ${name} does" }
-	if home == ø { return if downloaded(name, "${project}/${PACKAGES_FOLDER}", origin) then "${project}/${inside}" else ø }
+	if home == ø and sandboxed() {
+		raise "the package ${name} is not here, and wax --sandbox fetches none: wax fetch ${name} does"
+	}
+	if home == ø {
+		return if downloaded(name, "${project}/${PACKAGES_FOLDER}", origin, asks) then "${project}/${inside}" else ø
+	}
 	folder = "${home!}/${inside}"
 	record = entries_of("${folder}/${FETCHED_RECORD}")
-	if origin.version == "" or not record.has("commit") { return folder }
-	there = record["tag"]
-	if not [name + VERSION_MARK + origin.version, origin.version, "v" + origin.version].contains(there) { raise "${PINS_FILE} pins ${name} ${origin.version}, ${folder} holds ${there}: remove that folder to fetch the pinned one" }
+	if not record.has("commit") { return folder }
+	there = version_of(name, record["tag"])
+	if origin.version != "" and there != origin.version or not asks.all(asked => takes(asked, there)) {
+		raise "${wishes(name, origin, asks)}, ${folder} holds ${if there == "" then "the default branch" else record["tag"]}: remove that folder to fetch the version asked for, pinned in ${PINS_FILE} where several files ask"
+	}
 	folder
 }
 
@@ -155,10 +174,10 @@ project_of(file: text) as text := normalized_path(absolute_path(holding_above(fi
 
 /* the packages a file and the files it uses name: `use name` no module beside it or in the library answers; read by
    its `use` lines, as the compiler reads them first (core/pipeline.wax line_told) */
-packages_used(file: text, seen: list<text>) as list<text> := {
+packages_used(file: text, seen: list<text>) as list<Asked> := {
 	if seen.contains(file) { return [] }
 	seen.add(file)
-	needed: list<text> = []
+	needed: list<Asked> = []
 	for line in read(file).split("\n").filter(line => line.starts_with(USE_HEAD)) {
 		written = COMMENT_MARKS.fold(line[#USE_HEAD ..], (rest, mark) => rest.split(" " + mark)#1).trim()
 		words = written.split(" ")
@@ -171,28 +190,41 @@ packages_used(file: text, seen: list<text>) as list<text> := {
 		else if words#1 matches PACKAGE_NAME and not (UNBUILT_SCOPES + [text(Folder)]).contains(words#1) {
 			found = modules_found(words#1, file)
 			if found is empty or folder_of(found#1).ends_with("/${PACKAGES_FOLDER}/${words#1}") {
-				if #words == 1 { needed += [words#1] }
-				else if VERSION_WORDS.contains(words#2) { raise "${file}: `${line.trim()}` names a version, which wax does not read here yet: write `use ${words#1}` and pin it in ${PINS_FILE}, `${words#1}: 1.0.0`" }
+				if #words == 1 or (VERSION_WORDS + OTHER_COMPARISONS).contains(words#2) {
+					needed += [asked_by(words, "${file}: `${line.trim()}`")]
+				}
 			}
 			else { needed += packages_within(found#1, seen) }
 		}
 	}
-	needed.unique
+	needed
+}
+# what the words of a `use` line ask for: `version 1.0.0` exactly that one, `from 1.0` and `>= 1.0` that one or later
+asked_by(words: list<text>, line: text) as Asked := {
+	if #words == 1 { return Asked(words#1, line, "") }
+	if OTHER_COMPARISONS.contains(words#2) {
+		raise "${line}: write ${VERSION_WORDS.join(", ")} before a version"
+	}
+	if #words != 3 or not words#3 matches VERSION_ASKED { raise "${line} names no version, write ${words#2} 1.2.3" }
+	Asked(words#1, line, (if words#2 == VERSION_WORDS#1 then "=" else ">=") + range_low(replace_all(words#3, "^v", "")))
 }
 # the packages a file a `use` line leads to names, none of the library's own or of a compiled module
-packages_within(used: text, seen: list<text>) as list<text> := if SOURCE_ENDINGS.any(ending => used.ends_with(ending)) and exists(used) and not used.starts_with(library_of(program.folder)) then packages_used(used, seen) else []
-# the packages of a program fetched, then those they use themselves; one the registry has not is refused by the compile, at its line
+packages_within(used: text, seen: list<text>) as list<Asked> := if SOURCE_ENDINGS.any(ending => used.ends_with(ending)) and exists(used) and not used.starts_with(library_of(program.folder)) then packages_used(used, seen) else []
+/* the packages of a program fetched, then those they use themselves, each again where a package asks for a version of one
+   already there; one the registry has not is refused by the compile, at its line */
 program_fetched(file: text) := {
 	project = project_of(file)
 	seen: list<text> = []
+	asks: list<Asked> = []
 	waiting = packages_used(file, seen)
-	done: list<text> = []
 	while waiting is not empty {
-		name = waiting#1
-		folder = fetched(name, project)
-		own = if folder == ø then [] else packages_used("${folder!}/${name}.wax", seen)
-		done += [name]
-		waiting = (waiting + own).unique.filter(other => not done.contains(other))
+		asks += waiting
+		own: list<Asked> = []
+		for name in waiting.map(asked => asked.name).unique {
+			folder = fetched(name, project, asks.filter(asked => asked.name == name))
+			if folder != ø { own += packages_used("${folder!}/${name}.wax", seen) }
+		}
+		waiting = own
 	}
 }
 names_fetched(names: list<text>) := {
@@ -200,7 +232,7 @@ names_fetched(names: list<text>) := {
 	wanted = if names is empty then entries_of("${project}/${PINS_FILE}").keys else names
 	if wanted is empty { raise "no package named, and no ${PINS_FILE} here or above names one" }
 	for name in wanted {
-		folder = fetched(name, project)
+		folder = fetched(name, project, [])
 		if folder == ø { exit(1) }
 		print "${name} is in ${folder!}"
 	}

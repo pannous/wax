@@ -47,6 +47,8 @@ SOURCE_ENDINGS := [".wax", ".warp"]
 MODULE_ENDINGS := SOURCE_ENDINGS + [".wasm"]
 # the scopes wiki/use.md names that are not built yet
 UNBUILT_SCOPES := ["package", "project"]
+# the words before a package's version in a `use` line (wiki/use.md "versions"), the first for exactly that one
+VERSION_WORDS := ["version", "from", ">="]
 # A top-level statement that declares nothing receives this message.
 NO_DECLARATION := "a module declares a name with its signature, or a type"
 
