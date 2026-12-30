@@ -458,7 +458,7 @@ theorem since_start {numbers : layout.Numbers mine other functions first} (ready
       rw [← same]; exact (List.getElem?_append_left (List.getElem?_eq_some_iff.mp there).1).trans there⟩
 
 /-- The host's functions stand where the module takes them from. -/
-def Outward (functions : Array funcinst) (m : moduleinst) (places : Places) : Prop := ∀ name x, places.outward.lookup name = some x →
+def Outward (functions : Array funcinst) (m : moduleinst) (places : Places) : Prop := ∀ name x, (name, x) ∈ places.outward →
   ∃ address callee, m.FUNCS[x.toNat]? = some address ∧ Hosted.function address = some name ∧ functions[address]? = some callee ∧ callee.CODE = .host ()
 /-- What the module's start puts at its places, in globals neither half writes. -/
 structure Starts (numbers : layout.Numbers mine other functions first) (m : moduleinst) (places : Places) : Prop where

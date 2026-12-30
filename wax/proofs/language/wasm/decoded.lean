@@ -210,7 +210,7 @@ def declaredNamed (cases : List α) (case : α → String × String) (class_of :
     whose key begins with `56#631 λ`. The checker reads every use of what is guessed here. -/
 partial def typeNamed (functions words : List String) (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
   | "int" | "nat" | "i64" => some .int | "codepoint" | "i32" => some .narrow | "bool" => some .truth | "text" | "char" => some .text | "ø" => some .nothing | "never" => some .never
-  | "any" => some .any | "number" => some (.optional .int) | "float" => some .unsaid
+  | "any" => some .any | "number" => some .any | "float" => some .unsaid
   | name => if let some whole := pickedFrom name then typeNamed functions words cases classes whole else if let some held := optionalNamed name then (typeNamed functions words cases classes held).map Ty.maybe else if name.startsWith "(" then some (.function (kindNamed name)) else match itemsNamed name with
     | some item => (typeNamed functions words cases classes item).map (Ty.list · |>.viewed)
     | none => match name.dropPrefix? "fn " with
@@ -492,7 +492,7 @@ partial def heldNamed (m : module_) (words : List String) (cases : List Case) (c
   match name with
   | "int" | "nat" | "i64" => some (.int, .numtype (.inn .I64)) | "codepoint" | "i32" => some (.narrow, .numtype (.inn .I32)) | "bool" => some (.truth, .numtype (.inn .I32))
   | "text" | "char" => (textType m).map fun place => (.text, struct place)
-  | "any" => some (.any, .reftype (.REF (some .NULL) (.abs .ANY))) | "number" => some (.optional .int, .reftype (.REF (some .NULL) (.abs .ANY)))
+  | "any" => some (.any, .reftype (.REF (some .NULL) (.abs .ANY))) | "number" => some (.any, .reftype (.REF (some .NULL) (.abs .ANY)))
   | "float" => some (.unsaid, .numtype .F64)
   | name => if let some whole := pickedFrom name then heldNamed m words cases classes lists whole
     else if let some item := optionalNamed name then do
@@ -968,7 +968,8 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let types_there := (typesOf m).toArray
   /- the struct of a function that keeps nothing: of the empty ones the one the code makes -/
   let nothing_kept := m.funcs.findSome? fun f => seek (fun | .STRUCT_NEW x :: _ => if types_there[x.toNat]? matches some (.SUB _ _ (.STRUCT [])) then some x else none | _ => none) f.body
-  let Found := (String × Closure) × Option (String × Kind) × List Entry
+  let held := heldNamed m words cases (classes.map fun (word, one) => (word, one.place)) lists_named
+  let Found := (String × Closure) × List (String × Kind) × List Entry
   let first_own (one : Found) : Nat := (one.1.2.owns.head?.map (·.place.toNat)).getD 0
   /- `named_as` is the name of the function in the emitted code: of a function made for several types each has one, and all are the one value -/
   let known (key : String) (names_kept : List String) (named_as : String := key) : List Found := ((do
@@ -980,21 +981,21 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     let gives ← named gives
     let held ← held.mapM named
     if held.length ≠ names_kept.length then none
-    let made (slots : List Nat) (inner : Option typeidx) (own : Signature) : String × Closure := (key, ⟨kind, slots, names_kept.zip held, inner, [own]⟩)
+    let made (slots : List (Nat × String)) (inner : Option typeidx) (own : Signature) : String × Closure := (key, ⟨slots, names_kept.zip held, inner, [own]⟩)
     let placed := (adapters_named.getD (unconditioned s!"adapter {withoutPlaces named_as} {spelled}") []).filterMap fun (slot, x, f) => (do
       let inner := f.body.findSome? fun | .REF_CAST ⟨.REF _ (.typeuse (._IDX inner)), _⟩ => some inner | _ => none
       let own ← f.body.findSome? fun | .CALL own => some own | _ => none
       let more : List Entry ← match inner with
         | none => if (named_so (inForms key)).contains own.toNat then some [] else (body own).map fun g => [(key, ⟨own, takes, gives⟩, g)]
         | some _ => (body own).map fun g => [(key, ⟨own, .inner key :: takes, gives⟩, g)]
-      return (made [slot] inner ⟨own, if inner.isSome then .inner key :: takes else takes, gives⟩, some (kind, ⟨takes, gives, f.typeidx_⟩), (handing, ⟨x, .function kind :: takes, gives⟩, f) :: more) : Option Found)
+      return (made [(slot, kind)] inner ⟨own, if inner.isSome then .inner key :: takes else takes, gives⟩, [(kind, ⟨takes, gives, f.typeidx_⟩)], (handing, ⟨x, .function kind :: takes, gives⟩, f) :: more) : Option Found)
     /- one that is only called by its own name has no place in the table -/
     let near := (named_so own_name).filterMap fun place => (do
       let own := UInt32.ofNat place
       if handed_on.contains own then none
       let g ← body own
       let inner ← if held.isEmpty then nothing_kept else g.body.findSome? fun | .STRUCT_GET none x _ => some x | _ => none
-      return (made [] (some inner) ⟨own, .inner key :: takes, gives⟩, none, [(key, ⟨own, .inner key :: takes, gives⟩, g)]) : Option Found)
+      return (made [] (some inner) ⟨own, .inner key :: takes, gives⟩, [], [(key, ⟨own, .inner key :: takes, gives⟩, g)]) : Option Found)
     /- of several of one name the emitted code has them in the program's order -/
     let word := withoutPlaces key
     let before := (alike.takeWhile (·.1 ≠ key)).countP (·.2 = word)
@@ -1002,7 +1003,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     let placed := placed.drop before ++ placed.take before
     /- and the code around it, where that has a name of its own, says its place in the table -/
     let around := (keeping.getD key []).flatMap fun word => (named_so word).filterMap fun place => funcs[place - taken]?
-    let placing (one : Found) : Bool := around.any fun f => (everywhere (slotMade bases functions_built) f.body).any (one.1.2.slots.contains ·)
+    let placing (one : Found) : Bool := around.any fun f => (everywhere (slotMade bases functions_built) f.body).any ((one.1.2.slots.map (·.1)).contains ·)
     return placed.filter placing ++ placed.filter (!placing ·) ++ near) : Option (List Found)).getD []
   /- the kinds only a parameter or a field names: their function's type is the one that takes and gives the same after the function itself -/
   let same_type (one other : valtype) : Bool := match one, other with
@@ -1011,7 +1012,6 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let types_named := once_each ((((once_each (program.functions.map (·.key) ++ program.functions.flatMap fun f => calledIn f.body)).flatMap typesNamed ++ parts_named).map kindNamed).filter (·.startsWith "("))
   let kinds_named : List (String × Kind) := types_named.filterMap fun kind => do
     let (_, takes, gives) ← headed kind
-    let held := heldNamed m words cases (classes.map fun (word, one) => (word, one.place)) lists_named
     let takes ← takes.mapM held
     let gives ← if gives = "ø" then some (Ty.nothing, []) else (held gives).map fun (type, one) => (type, [one])
     let place ← (typesOf m).findIdx? fun
@@ -1020,13 +1020,13 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       | _ => false
     return (kind, ⟨takes.map (·.1), gives.1, UInt32.ofNat place⟩)
   let candidates := (used.map fun (key, names) => known key names).filter (!·.isEmpty)
-  let slots := Std.HashSet.ofList (candidates.flatMap fun several => several.flatMap (·.1.2.slots))
+  let slots := Std.HashSet.ofList (candidates.flatMap fun several => several.flatMap fun one => one.1.2.slots.map (·.1))
   let built_there := functions_built.filter fun (slot, _) => slots.contains slot
   /- the functions as values, each with the code and the places that are right for it beside these entries -/
   let chosen_among (all : List Entry) : List Found × Places × List Entry :=
     let closed (chosen : List Found) : Places × List Entry :=
-      let standing : Std.HashMap Nat (List String) := chosen.foldr (init := {}) fun one there => if one.1.2.captured.isEmpty then one.1.2.slots.foldl (init := there) fun there slot => there.insert slot (one.1.1 :: there.getD slot []) else there
-      ({ places with closures := chosen.map (·.1), built := places.built ++ built_there.flatMap fun (slot, x) => (standing.getD slot []).map (.function ·, x), kinds := once_each (chosen.filterMap (·.2.1) ++ kinds_named) }, all ++ helpers ++ chosen.flatMap (·.2.2))
+      let standing : Std.HashMap Nat (List String) := chosen.foldr (init := {}) fun one there => if one.1.2.captured.isEmpty then one.1.2.slots.foldl (init := there) fun there (slot, _) => there.insert slot (one.1.1 :: there.getD slot []) else there
+      ({ places with closures := chosen.map (·.1), built := places.built ++ built_there.flatMap fun (slot, x) => (standing.getD slot []).map (.function ·, x), kinds := once_each (chosen.flatMap (·.2.1) ++ kinds_named) }, all ++ helpers ++ chosen.flatMap (·.2.2))
     let seen (chosen : List Found) : Places × Looked := let (places, entries) := closed chosen; (places, tables entries)
     let right (there : Places × Looked) (one : Found) : Bool := there.2.closure_right there.1 one.1.1 one.1.2
     /- the same with one of them in the place of what stands under its key -/
@@ -1034,8 +1034,8 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       let gone := (chosen.filter (·.1.1 = one.1.1)).flatMap (·.2.2)
       ({ there.1 with
           closures := one.1 :: there.1.closures.filter (·.1 ≠ one.1.1)
-          built := (if one.1.2.captured.isEmpty then (built_there.filter (one.1.2.slots.contains ·.1)).map fun (_, x) => (.function one.1.1, x) else []) ++ there.1.built.filter fun (made, _) => match made with | .function key => key ≠ one.1.1 | _ => true
-          kinds := one.2.1.toList ++ there.1.kinds },
+          built := (if one.1.2.captured.isEmpty then (built_there.filter fun (slot, _) => one.1.2.slots.any (·.1 = slot)).map fun (_, x) => (.function one.1.1, x) else []) ++ there.1.built.filter fun (made, _) => match made with | .function key => key ≠ one.1.1 | _ => true
+          kinds := one.2.1 ++ there.1.kinds },
         { there.2 with named := fun key => (there.2.named key).filter (fun entry => !gone.any fun old => old.1 = entry.1 && old.2.1.place = entry.2.1.place) ++ one.2.2.filter (·.1 = key) })
     /- one that keeps another is right only beside the right one of that: as many rounds as change something -/
     let rec settled (fuel : Nat) (chosen : List Found) : List Found := match fuel with
@@ -1053,11 +1053,10 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     let widened (chosen : List Found) : List Found :=
       let there := seen chosen
       chosen.map fun (one : Found) =>
-        let others : List Found := (made_for.getD (made_word one.1.1) []).filter (· ≠ one.1.1) |>.flatMap fun other => (known one.1.1 (one.1.2.captured.map (·.1)) other).map fun (other : Found) =>
-          ((other.1.1, { other.1.2 with slots := [] }), none, other.2.2.filter (·.1 = one.1.1))
+        let others : List Found := (made_for.getD (made_word one.1.1) []).filter (· ≠ one.1.1) |>.flatMap fun other => known one.1.1 (one.1.2.captured.map (·.1)) other
         ((candidates.find? fun (several : List Found) => several.any (·.1.1 = one.1.1)).getD [] ++ others).foldl (init := one) fun (one other : Found) =>
           if other.1.2.kept ≠ one.1.2.kept ∨ other.1.2.slots.all one.1.2.slots.contains ∧ other.1.2.owns.all one.1.2.owns.contains then one else
-            let both : Found := ((one.1.1, { one.1.2 with slots := one.1.2.slots ++ other.1.2.slots, owns := (one.1.2.owns ++ other.1.2.owns).eraseDups }), one.2.1, one.2.2 ++ other.2.2)
+            let both : Found := ((one.1.1, { one.1.2 with slots := one.1.2.slots ++ other.1.2.slots, owns := (one.1.2.owns ++ other.1.2.owns).eraseDups }), one.2.1 ++ other.2.1, one.2.2 ++ other.2.2)
             let (places, look) := with_one chosen there both
             if look.closure_right places both.1.1 both.1.2 ∧ ((look.named one.1.1).filter fun (_, own, _) => own ∈ other.1.2.owns).all (look.entry_right places) then both else one
     /- one that keeps another in a place of its copy is right only beside all places of that; what is right in none goes -/

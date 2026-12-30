@@ -101,6 +101,8 @@ def standing_at (s : store) (value : Option val) (slot : Nat) : Bool := match (s
   | some (.val (.num (.CONST (.I32 n)))) => n = UInt32.ofNat slot
   | _ => false
 
+/-- The place in the table that a function built as a constant says. -/
+def Closure.constant_at (made : Closure) (s : store) (v : Option val) : Option (Nat × String) := made.slots.find? fun (slot, kind) => kind = made.kind && standing_at s v slot
 /-- What the start of a module leaves for one half of its program: its texts, its constants, its texts' bytes, its functions that
     are values, and no constant there yet. -/
 structure Began (s : store) (m : moduleinst) (places : Places) : Prop where
@@ -111,8 +113,8 @@ structure Began (s : store) (m : moduleinst) (places : Places) : Prop where
     places.caseConstants.map fun ((word, parts), x) => ((places.cases.lookup word).map fun _ => parts.map Literal.left, some (.ref (.REF_STRUCT_ADDR (pointed (value_at s m x)))),
       (places.cases.lookup word).bind fun made => struct_of m made.place (.val (number (.I32 made.tag)) :: (parts.zipIdx.map (Literal.inside s (value_at s m x))).map .val).toArray)
   functions : places.functionConstants.map (fun (_, x) => (value_at s m x, s.STRUCTS[pointed (value_at s m x)]?)) = places.functionConstants.map fun (key, x) => (some (.ref (.REF_STRUCT_ADDR (pointed (value_at s m x)))),
-    (do struct_of m (← places.closing) #[.val (number (.I32 (UInt32.ofNat (← (← places.closures.lookup key).slots.find? (standing_at s (value_at s m x)))))), .val (.ref .REF_NULL_ADDR)]))
-  alone : ((places.functionConstants.isEmpty || places.closing.isSome) && places.functionConstants.all fun (key, x) => (places.closures.lookup key).any fun made => made.kept.isNone && made.slots.any (standing_at s (value_at s m x))) = true
+    (do struct_of m (← places.closing) #[.val (number (.I32 (UInt32.ofNat (← (← places.closures.lookup key).constant_at s (value_at s m x)).1))), .val (.ref .REF_NULL_ADDR)]))
+  alone : ((places.functionConstants.isEmpty || places.closing.isSome) && places.functionConstants.all fun (key, x) => (places.closures.lookup key).any fun made => made.kept.isNone && (made.constant_at s (value_at s m x)).isSome) = true
   within : places.within.map (fun (_, x, i) => text_seen s (part_at s (value_at s m x) i)) =
     places.within.map fun (t, x, i) => text_meant s m (places.spelling.getD ⟨0, 0⟩) t (part_at s (value_at s m x) i)
   literals : places.literals.map (fun (_, x) => (m.DATAS[x.toNat]?).bind (s.DATAS[·]?)) = places.literals.map fun (t, _) => some ⟨t.toUTF8⟩
@@ -182,12 +184,11 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
       simp only [at_places, Option.any_some, Bool.and_eq_true, Option.isNone_iff_eq_none] at keeps
       simp only [shapes_written, Bool.and_eq_true] at shapes
       obtain ⟨type, _, type_known, _⟩ := struct_is loaded (all_in (p := (struct_written sources · 2)) shapes.1.1.1.2 closing)
-      cases found : made.slots.find? (standing_at first (value_at first m x)) with
-      | none =>
-        obtain ⟨slot, among, stands⟩ := List.any_eq_true.mp keeps.2
-        exact absurd stands (List.find?_eq_none.mp found slot among)
-      | some slot =>
+      obtain ⟨slot, found⟩ := Option.isSome_iff_exists.mp keeps.2
       have placed := List.mem_of_find?_eq_some found
+      have as_made := List.find?_some found
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at as_made
+      rw [← as_made.1]
       simp only [closing, at_places, found, struct_of, type_known, Option.bind_eq_bind, Option.bind_some, Option.map_some] at struct
       rw [value]
       exact .closure (beside := .ref .REF_NULL_ADDR) at_closure placed (named.closing.symm.trans closing) (typed_at.trans type_known) (by rw [struct]; simp [heap, no_base]) (.free at_closure keeps.1)

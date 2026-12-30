@@ -10,15 +10,21 @@ open Language.Forms (Value State Object inWord pastMemory pastWord low met)
 
 /-- A byte read as a word. -/
 def byte_read : loadop .I32 := .mk .S8 .U (by decide)
-/-- The code of an operation on so many words of 32 bits, and the type of what it gives. -/
-def Places.crossing (m : Places) : String → Nat → Option (Ty × List instr)
-  | "i32.load", 1 => some (.small 32, [.LOAD .I32 none 0 ⟨2, 0⟩, widen])
-  | "i32.load8_u", 1 => some (.small 32, [.LOAD .I32 (some byte_read) 0 ⟨0, 0⟩, widen])
-  | "i32.store", 2 => some (.nothing, [.STORE .I32 none 0 ⟨2, 0⟩])
-  | "i32.store8", 2 => some (.nothing, [.STORE .I32 (some .byte_i32) 0 ⟨0, 0⟩])
-  | "fd_write", 4 => (m.outward.lookup "fd_write").map fun place => (.small 32, [.CALL place, widen])
-  | "proc_exit", 1 => (m.outward.lookup "proc_exit").map fun place => (.never, [.CALL place])
-  | _, _ => none
+/-- The places where the module holds this function of the host's: one for each module it is made of that takes it in. -/
+def Places.hosted (m : Places) (name : String) : List funcidx := (m.outward.filter (·.1 = name)).map (·.2)
+theorem Places.hosted_is {m : Places} {name : String} (h : place ∈ m.hosted name) : (name, place) ∈ m.outward := by
+  simp only [hosted, List.mem_map, List.mem_filter, decide_eq_true_eq] at h
+  obtain ⟨⟨_, _⟩, ⟨there, rfl⟩, rfl⟩ := h
+  exact there
+/-- The codes of an operation on so many words of 32 bits, each with the type of what it gives. -/
+def Places.crossing (m : Places) : String → Nat → List (Ty × List instr)
+  | "i32.load", 1 => [(.small 32, [.LOAD .I32 none 0 ⟨2, 0⟩, widen])]
+  | "i32.load8_u", 1 => [(.small 32, [.LOAD .I32 (some byte_read) 0 ⟨0, 0⟩, widen])]
+  | "i32.store", 2 => [(.nothing, [.STORE .I32 none 0 ⟨2, 0⟩])]
+  | "i32.store8", 2 => [(.nothing, [.STORE .I32 (some .byte_i32) 0 ⟨0, 0⟩])]
+  | "fd_write", 4 => (m.hosted "fd_write").map fun place => (.small 32, [.CALL place, widen])
+  | "proc_exit", 1 => (m.hosted "proc_exit").map fun place => (.never, [.CALL place])
+  | _, _ => []
 
 variable {functions : Array funcinst} {heap : Heap functions} {m : moduleinst}
 
@@ -235,21 +241,21 @@ theorem exit_crosses {s : Memory} {state : State} {stack : List val} (ready : he
 
 /-- The code of an operation on the memory or of a call of the host's does what `host.lean` says. -/
 theorem crosses {places : Places} {s : Memory} {state : State} {stack : List val} (finds : heap.Finds m places) (ready : heap.ready s) (outside : heap.outside s state.world)
-    (known : places.crossing operation count = some (type, code)) (stand : StandAll heap s (List.replicate count .narrow) values vs) (h : Within d (s.tostore, ⟨locals, m⟩) (pushed (vs ++ stack)) (code ++ rest) final outcome) :
+    (known : (type, code) ∈ places.crossing operation count) (stand : StandAll heap s (List.replicate count .narrow) values vs) (h : Within d (s.tostore, ⟨locals, m⟩) (pushed (vs ++ stack)) (code ++ rest) final outcome) :
     Crosses heap m state operation values type s d locals stack rest final outcome := by
   unfold Places.crossing at known
   split at known
-  · cases known; exact load_crosses ready outside finds.memory stand h
-  · cases known; exact load_byte_crosses ready outside finds.memory stand h
-  · cases known; exact store_crosses ready outside finds.memory stand h
-  · cases known; exact store_byte_crosses ready outside finds.memory stand h
-  · obtain ⟨x, there, is⟩ := Option.map_eq_some_iff.mp known
+  · cases List.mem_singleton.mp known; exact load_crosses ready outside finds.memory stand h
+  · cases List.mem_singleton.mp known; exact load_byte_crosses ready outside finds.memory stand h
+  · cases List.mem_singleton.mp known; exact store_crosses ready outside finds.memory stand h
+  · cases List.mem_singleton.mp known; exact store_byte_crosses ready outside finds.memory stand h
+  · obtain ⟨x, there, is⟩ := List.mem_map.mp known
     cases is
-    obtain ⟨address, callee, at_address, named, found, code⟩ := finds.outward _ _ there
+    obtain ⟨address, callee, at_address, named, found, code⟩ := finds.outward _ _ (Places.hosted_is there)
     exact write_crosses ready outside finds.memory at_address named found code stand h
-  · obtain ⟨x, there, is⟩ := Option.map_eq_some_iff.mp known
+  · obtain ⟨x, there, is⟩ := List.mem_map.mp known
     cases is
-    obtain ⟨address, callee, at_address, named, found, code⟩ := finds.outward _ _ there
+    obtain ⟨address, callee, at_address, named, found, code⟩ := finds.outward _ _ (Places.hosted_is there)
     exact exit_crosses ready outside at_address named found code stand h
   · cases known
 end Language.Wasm

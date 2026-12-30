@@ -123,7 +123,7 @@ structure Heap.Finds (heap : Heap functions) (m : moduleinst) (places : Places) 
   tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∀ s : Memory, heap.ready s → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ s.TABLES[at_table]? = some table ∧
     m.FUNCS[x.toNat]? = some address ∧ table.REFS[(heap.base + UInt32.ofNat place).toNat]? = some (.REF_FUNC_ADDR address)
   memory : m.MEMS[0]? = some heap.memory
-  outward : ∀ name x, places.outward.lookup name = some x → ∃ address callee, m.FUNCS[x.toNat]? = some address ∧ Hosted.function address = some name ∧ functions[address]? = some callee ∧ callee.CODE = .host ()
+  outward : ∀ name x, (name, x) ∈ places.outward → ∃ address callee, m.FUNCS[x.toNat]? = some address ∧ Hosted.function address = some name ∧ functions[address]? = some callee ∧ callee.CODE = .host ()
 
 /-- The heap is of these places: its constants and variables are the globals there, its types the ones there. -/
 structure Heap.Named (heap : Heap functions) (m : moduleinst) (places : Places) : Prop where
