@@ -1,0 +1,21 @@
+# a module made ready stands compiled beside its source, and a program using the source prints what it prints without it
+use file
+use process
+use test.check
+use test.wax.scripted
+
+# makes a module ready beside its source: what the compiler says
+made_ready(name: text): text := run([script.wax, script.compiler, "--ready", staged(name + ".wax"), module_of(name)], merged: yes).out
+MEASURES := "circumfix operator ‖ ‖ := size_of\nsize_of(n: int) as int := if n < 0 then -n else n\nsize_of(xs: list<int>) as int := #xs\nrule thrice $x => $x + $x + $x\nclass Span {low: int, high: int}\nlength(span: Span) as int := ‖span.high - span.low‖\nLIMIT := 5\n"
+COUNTER := "use \"ready_measures.wax\"\nglobal count = 0\ncounted(n: int) as int := { global count; count += ‖n‖; count }\nfirst_of(xs: list<T>) as T := xs#1\nLIMIT := 5\nprint \"the counter starts\"\n"
+PROGRAM := "use \"ready_measures.wax\"\nuse \"ready_counter.wax\"\nprint ‖-7‖\nprint ‖[4, 5]‖\nprint thrice 4\nprint length(Span(9, 2))\nspan = Span(1, 2)\nprint span\nprint counted(-3)\ncounted(4)\nprint count\nprint first_of([\"a\", \"b\"])\nprint LIMIT"
+SHOWN := "the counter starts\n7\n2\n12\n7\nSpan{low: 1, high: 2}\n3\n7\na\n5"
+
+written("ready_measures", MEASURES)
+written("ready_counter", COUNTER)
+check("a program using two modules of source", ran("ready_user", PROGRAM), SHOWN)
+check("a module is made ready after those it uses", "ready_measures.wax, which it uses" in made_ready("ready_counter"), yes)
+check("modules are made ready, those they use first", made_ready("ready_measures") + made_ready("ready_counter"), "")
+check("the operators, rules, classes, values and state of ready modules are their sources'", ran("ready_user", PROGRAM), SHOWN)
+written("ready_measures", MEASURES.replace("LIMIT := 5", "LIMIT := 5\nsize_of(t: text) as int := #t"))
+check("a module edited after it was made ready is read from its source, and so are those using it", ran("ready_user", PROGRAM + "\nprint ‖\"four\"‖"), SHOWN + "\n4")
