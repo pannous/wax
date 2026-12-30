@@ -97,6 +97,7 @@ operators = [
 	# element-wise arithmetic, NumPy's broadcasting: `[1, 2] .* [3, 4]` is [3, 8], `[1, 2, 3] .+ 4` is [5, 6, 7]
 	Operator(".*", "multiply_each", infix: "multiplicative"),
 	Operator("./", "divide_each", infix: "multiplicative"),
+	Operator(".÷", "div_each", infix: "multiplicative"),
 	Operator("rem", "remainder", infix: "multiplicative"),
 	Operator("+", "add", infix: "additive", prefix: "unary"),
 	Operator("-", "subtract", infix: "additive", prefix: "unary"),

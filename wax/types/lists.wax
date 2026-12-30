@@ -129,21 +129,25 @@ law zeroed_repeat(value: T, count: int, held: count >= 0, fits: count <= LONGEST
 .-(xs: list<T>, ys: list<U>) := paired(xs, ys, (a, b) => a - b)
 .*(xs: list<T>, ys: list<U>) := paired(xs, ys, (a, b) => a * b)
 ./(xs: list<T>, ys: list<U>) as list<float> := paired(xs, ys, (a, b) => a / b)
+.÷(xs: list<T>, ys: list<U>) := paired(xs, ys, (a, b) => a ÷ b)
 .^(xs: list<T>, ys: list<U>) := paired(xs, ys, (a, b) => a ^ b)
 .+(xs: list<T>, y: U) := xs .+ spread(y, #xs)
 .-(xs: list<T>, y: U) := xs .- spread(y, #xs)
 .*(xs: list<T>, y: U) := xs .* spread(y, #xs)
 ./(xs: list<T>, y: U) as list<float> := xs ./ spread(y, #xs)
+.÷(xs: list<T>, y: U) := xs .÷ spread(y, #xs)
 .^(xs: list<T>, y: U) := xs .^ spread(y, #xs)
 .+(x: T, ys: list<U>) := spread(x, #ys) .+ ys
 .-(x: T, ys: list<U>) := spread(x, #ys) .- ys
 .*(x: T, ys: list<U>) := spread(x, #ys) .* ys
 ./(x: T, ys: list<U>) as list<float> := spread(x, #ys) ./ ys
+.÷(x: T, ys: list<U>) := spread(x, #ys) .÷ ys
 .^(x: T, ys: list<U>) := spread(x, #ys) .^ ys
 .+(x: T, y: U) := x + y
 .-(x: T, y: U) := x - y
 .*(x: T, y: U) := x * y
 ./(x: T, y: U) := x / y
+.÷(x: T, y: U) := x ÷ y
 .^(x: T, y: U) := x ^ y
 # Removing an item at a place counting from 0 moves the items after it down one, in their order.
 remove_at(xs: list<T>, at: int) as T := {

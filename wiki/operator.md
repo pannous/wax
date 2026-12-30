@@ -143,7 +143,7 @@ refused, naming both.
 So wherever an item fits, a list of such items fits too.  
 
 ### Dotted Operators  
-The dotted operators `.+ .- .* ./ .^` work item by item.  
+The dotted operators `.+ .- .* ./ .÷ .^` work item by item.  
 The dot syntax is available automatically for all existing and new operators  
 
 ### [[each]]  
