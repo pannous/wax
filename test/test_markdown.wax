@@ -12,3 +12,5 @@ check("a nested list", markdown_html("- a\n  - b"), "<ul>\n<li>a\n<ul>\n<li>b</l
 check("a loose list wraps its items in paragraphs", markdown_html("- a\n\n- b"), "<ul>\n<li>\n<p>a</p>\n</li>\n<li>\n<p>b</p>\n</li>\n</ul>\n")
 check("escapes, an image, an autolink, a hard break", markdown_html("\\*x\\* ![cat](c.png) <https://a.b>  \nnext"), "<p>*x* <img src=\"c.png\" alt=\"cat\" /> <a href=\"https://a.b\">https://a.b</a><br />\nnext</p>\n")
 check("a rule and an intraword underscore", markdown_html("snake_case_name\n\n---"), "<p>snake_case_name</p>\n<hr />\n")
+check("a tight item that starts with emphasis, code or a link stays on one line", markdown_html("- **Note** this\n- `code`\n- [a](b)"), "<ul>\n<li><strong>Note</strong> this</li>\n<li><code>code</code></li>\n<li><a href=\"b\">a</a></li>\n</ul>\n")
+check("a tight item of two lines", markdown_html("- one\n  more\n- # Title"), "<ul>\n<li>one\nmore</li>\n<li>\n<h1>Title</h1>\n</li>\n</ul>\n")

@@ -103,9 +103,9 @@ table_html(head: text, delimiter: text, rows: list<text>): text := {
 
 # --- blocks
 
-# the HTML of lines; in a tight list item its paragraphs go without <p>
+# the HTML of lines; in a tight list item its paragraphs go without <p>, on the line of the item's tags
 blocks_html(lines: list<text>, tight: bool): text := {
-	out = ""
+	out = if tight then "\n" else ""
 	i = 0
 	while i < #lines {
 		line = lines[i]
@@ -194,17 +194,15 @@ blocks_html(lines: list<text>, tight: bool): text := {
 			}
 			paragraph = paragraph.map(l => l[indent_of(l):])
 			content = inline_html(paragraph.join("\n").trim_end_spaces())
-			out += if tight then content + "\n" else "<p>${content}</p>\n"
+			out = if not tight then out + "<p>${content}</p>\n" else (if out == "\n" then "" else out) + content + (if i < #lines then "\n" else "")
 		}
 	}
 	out
 }
-# a list item: a tight one's lone paragraph inline, its other blocks on their own lines
+# a list item: a tight one's paragraph inline, its other blocks on their own lines
 list_item_html(lines: list<text>, tight: bool): text := {
 	inner = blocks_html(lines, tight)
-	if inner == "" then "<li></li>\n"
-	else if tight and not inner.starts_with("<") then "<li>" + (if inner.split("\n").count == 2 then inner[0:#inner - 1] else inner) + "</li>\n"
-	else "<li>\n" + inner + "</li>\n"
+	if is_blank(inner) then "<li></li>\n" else "<li>" + (if tight then "" else "\n") + inner + "</li>\n"
 }
 trim_end_spaces(t: text): text := {
 	end = #t
