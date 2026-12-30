@@ -89,7 +89,7 @@ sources_read_beside(file: text) as ReadySources := {
 	section = if file.ends_with(SOURCE_ENDING) and exists(module_beside(file)) then custom_text(read(module_beside(file)), SOURCES_SECTION) else ""
 	if section == "" { return ReadySources(ø) }
 	kept = items_of(unpack(section, unmarking(program.folder)))
-	if text(kept#1) != BUILD.mark { other_build_said(file); return ReadySources(ø) }
+	if BUILD.mark == "" or text(kept#1) != BUILD.mark { other_build_said(file); return ReadySources(ø) }
 	modules = items_of(kept#2)
 	included = items_of(kept#3)
 	ReadySources(if (modules + included).all(source => is_current(source)) then modules.map(source => source_path(source)) else ø, included.map(source => source_path(source)))
@@ -278,7 +278,7 @@ ready_entry(language: Language, file: text, module: Module, own: Operated, stubb
 	}), Bracket.None, Newline), declared)
 	lowered = lowered_module(language, Module(file, own.declared!, module.uses, signatures_of(own.declared!)), language.modules.values, types)
 	parts = match file_entry(file, own) { Key(name, op, List(kept, square, comma)) => kept; _ => [] }
-	data_entry(file, data_list(parts + read_kept(language, file) + [data_list([]), data_list(statements_in(lowered))]))
+	data_entry(file, data_list(parts + read_kept(language, file) + [data_list([]), data_list(statements_in(lowered).map(statement => if runs_at_start(statement) then with_fact(statement, STARTS, True) else statement))]))
 }
 # what the first statement of each definition gives, by the definition's place
 by_definition(statements: list, given: (Node) -> Node?) as map<text, Node> := {
