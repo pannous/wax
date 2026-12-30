@@ -13,7 +13,6 @@ use prove.verdicts
 # The run calls the used modules' `finished()` functions at its end, using their context, count and host extern block.
 finishing: int = 0
 finishing_instances: list<int> = []
-finisher_count: int = 0
 FINISHERS := 16
 # The run keeps the program's module in a temporary file until it ends.
 module_file: text = ""
@@ -390,22 +389,19 @@ imported_modules(module: int) as list<text> := {
 }
 # the instance of a module, the program's or one it uses, its `finished()`, when it exports one, kept for the run's end
 finisher_kept(context: int, instance: int) as int := {
-	global finisher_count
-	item = finishers + EXTERN_BYTES * finisher_count
-	if finisher_count < FINISHERS and export_found(context, instance, FINISHED_NAME, item) {
+	item = finishers + EXTERN_BYTES * #finishing_instances
+	if #finishing_instances < FINISHERS and export_found(context, instance, FINISHED_NAME, item) {
 		global finishing = context
 		finishing_instances.add(instance)
-		global finisher_count = finisher_count + 1
 	}
 	instance
 }
 /* each kept `finished()` called, in the order its module was used; a failure inside one ends the run with its status.
    After an exit(0) inside one it is called again, for what the exit left undone: `on exit` after a timer's exit */
 each_finished() := {
-	global finisher_count
 	global finishing
 	i = 0
-	while i < finisher_count {
+	while i < #finishing_instances {
 		trap_at = host_block(8)
 		error = called(finishing, finishers + EXTERN_BYTES * i, trap_at)
 		if raise_said(finishing, finishing_instances#(i + 1), trap_at) or failed(error, trap_at) { ended(run_status()) }
@@ -523,6 +519,8 @@ laws_ran(module: int, path: text, output: text) as list<text> := {
 	if names is empty { return [] }
 	context = wasmtime_store_context(store_made([path], output: output))
 	instance = instance_ran(linker_made(), context, module, path, no)
+	# a check is no run of the program: its modules' ends are never called, here or by a run that follows
+	global finishing_instances = []
 	if instance == 0 { return [] }
 	item = host_block(EXTERN_BYTES)
 	trap_at = host_block(8)

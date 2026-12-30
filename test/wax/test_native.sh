@@ -436,6 +436,12 @@ check "a counterexample is found before a larger trial runs out of stack" "$(cd 
 both: FAILED, counterexample a = 0, b = 1"
 printf '%s\n' 'at(i: int): int := if i > 5 then raise "past" else i' 'law kept(i: int): at(i) == i' >"$stage/raising.wax"
 check "a law whose trial raises is FAILED" "$(cd "$stage" && "$native_wax" verify raising.wax 2>/dev/null | grep -c '^kept: FAILED')" "1"
+# a check is no run of the program: what waits for the run's end (`on exit`, events) is not called, and wax proved runs
+# it once, after the program
+printf '%s\n' 'on exit { eprint "left" }' 'law same(n: int): n == n + 0' 'print "runs"' >"$stage/leaving.wax"
+check "wax verify leaves a program's on exit alone" "$(cd "$stage" && "$native_wax" verify leaving.wax 2>&1 | grep -v '^rests on: ')" "same: Proved"
+check "wax proved runs a program's on exit once, at its end" "$(cd "$stage" && "$native_wax" proved leaving.wax 2>&1)" "runs
+left"
 # `wax verify` ends with the line of what the verdicts rest on (wiki/cli.md "Proofs"): a program's axioms its laws rest
 # on, the kernel's claims and its files; wax check and wax trust are wax verify
 check "wax verify lists the kernel's files on its rests-on line" "$(cd "$stage" && "$native_wax" verify axiom_only.wax 2>&1 | grep -c '^rests on: .*kernel/terms.wax')" "1"
