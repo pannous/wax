@@ -456,6 +456,8 @@ STOP_WHILE_LOADING_WAIT_MS = 1500  # past STOP_GRACE_MS, before SLOW_START_MS le
 MADE_BEFORE = "(an animation starts without compiling: a gallery sample, and one's own opened again)"
 MADE_BEFORE_SAMPLE = "shader_trails"
 MADE_BEFORE_CODE = "step = 0\non frame {\n\tglobal step\n\tstep += 1\n\tpaint([1..64 .* step, 1..64 .* 7])\n}\n"
+MADE_BEFORE_WAIT_MS = 60_000
+MADE_BEFORE_KEPT_MS = 8_000  # the typed animation compiles, runs and is kept
 # each GET the server began and finished, (seconds since it started, path, finished): shown after a failed tour, which
 # then says whether the browser asked for a stalled worker's scripts at all
 served = []
@@ -1258,19 +1260,27 @@ def stop_while_loading_wrong(page_url):
 def made_before_wrong(page_url):
 	"""the page opened with a gallery animation, then again with an animation typed and run before: each runs, and nothing
 	was compiled before it"""
-	def opened_stages(address, code=None):
-		if code:
-			browser("eval", f"sessionStorage.setItem('warp code over a reload', {json.dumps(code)})")
+	def stages_until_running():
+		script = f"""(async () => {{
+			const stages = () => playground.state().stages.map(({{ stage }}) => stage), ran = "running the compiled program";
+			for (let waited = 0; waited < {MADE_BEFORE_WAIT_MS} && !stages().includes(ran); waited += 50) await new Promise(done => setTimeout(done, 50));
+			return JSON.stringify(stages().includes(ran) ? stages().slice(0, stages().indexOf(ran)) : ["it never ran"]);
+		}})()"""
+		shown = browser("eval", script)
+		return json.loads(json.loads(shown)) if shown.startswith('"') else ["it never ran", str(shown or browser_complaint)]
+	def opened(address):
 		open_page("about:blank")
 		open_page(address)
 		wait_for_isolation()
-		wait_for_first_run()
-		stages = json.loads(json.loads(browser("eval", "JSON.stringify(playground.state().stages.map(({ stage }) => stage))")))
-		return stages[:stages.index("running the compiled program")] if "running the compiled program" in stages else ["it never ran"]
-	opened = {f"samples/{MADE_BEFORE_SAMPLE}": opened_stages(f"{page_url}#{MADE_BEFORE_SAMPLE}")}
-	run_code(MADE_BEFORE_CODE)
-	opened["one's own animation opened again"] = opened_stages(page_url, MADE_BEFORE_CODE)
-	return [f"{name}: {stages}" for name, stages in opened.items() if "warming up the compiler" in stages or "it never ran" in stages]
+		return stages_until_running()
+	stages = {f"samples/{MADE_BEFORE_SAMPLE}": opened(f"{page_url}#{MADE_BEFORE_SAMPLE}")}
+	stop_running()
+	typed = json.dumps(MADE_BEFORE_CODE)
+	browser("eval", f"playground.runCode({typed}); new Promise(done => setTimeout(() => done(true), {MADE_BEFORE_KEPT_MS}))")
+	browser("eval", f"sessionStorage.setItem('warp code over a reload', {typed})")
+	stages["one's own animation opened again"] = opened(page_url)
+	stop_running()
+	return [f"{name}: {before}" for name, before in stages.items() if "warming up the compiler" in before or "it never ran" in before]
 
 
 def growing_wrong(page_url):
