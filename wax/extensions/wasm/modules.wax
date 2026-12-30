@@ -125,7 +125,7 @@ source_named(name: text) as text := sources_read.keys.find(read => read == name 
 # a file's name inside the compiled module that carries it, `types.wasm/prelude.wax`, as each program reading it has it
 library_name(path: text) as text := {
 	parts = path.split("/")
-	inside = (1 to #parts).list().filter(at => parts#at.ends_with(MODULE_ENDING))
+	inside = (1 to #parts).filter(at => parts#at.ends_with(MODULE_ENDING))
 	if inside is empty then steady_path(path) else parts.drop(inside.last - 1).join("/")
 }
 # `x: int = prim foreign("m.wasm", "x: int")`: m's global, the one x every module using m shares
@@ -167,7 +167,7 @@ open_functions(code: list<Node>) as list<text> := {
 	reached = defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES))
 	while reached {
 		for define in reached { open[function_key(define)] = yes }
-		reached = (1 to #defines).list().filter(at => not open.has(function_key(defines#at)) and calls#at.any(key => open.has(key))).map(at => defines#at)
+		reached = (1 to #defines).filter(at => not open.has(function_key(defines#at)) and calls#at.any(key => open.has(key))).map(at => defines#at)
 	}
 	defines.filter(define => open.has(function_key(define))).map(define => definition_key(defined_name(define)))
 }
@@ -196,7 +196,7 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	stubs = operated_lines(language, file, values.map(item => foreign_value(LINKED_MARK, item.header)) + function_lines + ran.take(1).map(place => MODULE_LINK))
 	# the module computes its values: an assignment of one after the first is its own, the stub stands for them all
 	value_names = values.map(item => value_name(item.header))
-	stub_at = (statement: Node) => (1 to #places).list().find(at => places#at == placed(statement))
+	stub_at = (statement: Node) => (1 to #places).find(at => places#at == placed(statement))
 	stubbed = (path: text) => {
 		operated = language.operated[path]
 		Operated(with_facts_of(List(top_level_statements(operated.code).filter(statement => stub_at(statement) != ø or not (assigns(statement, value_names) or ran.contains(placed(statement)))).map(statement => {

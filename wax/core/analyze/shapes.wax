@@ -142,7 +142,7 @@ shape_taken(type: Term, s: TypingState) as Node? := {
 	case_taken(case_declaring(s.records, case_bound(symbol(type_text(type)), shape_narrows(type, s), s)))
 }
 # a case with a hole for each of its fields, `Dot($size)`
-case_taken(case: Node) as Node := Call(symbol(text(case_name(case))), case_fields(case).map(field => symbol(HOLE_SIGN + text(declared_name(field)))))
+case_taken(case: Node) as Node := Call(symbol(text(case_name(case))), case_fields(case).map(field => symbol(HOLE_SIGN + name_text(field))))
 # A shape's pattern is marked with the declared pattern it names, whose holes then hold an arm's names.
 shape_marked(pattern: Node, type: Term, s: TypingState) as Node := if form_named(type_text(type), s) == ø then pattern else with_fact(pattern, SHAPE_OF, symbol(type_text(type)))
 

@@ -145,7 +145,7 @@ major_of(t: Term, c: Checker) as Term? := {
 course_made(typed: TypedFunction, place: int, recursed: Term, wrap: (Term) -> Term, domain: Term, body: Term, x: Entering, by_equations: Checker) as Term? := {
 	s = x.s
 	result = kernel_result(typed, x.by_key, s) ?? return ø
-	others = (1 to #typed.arguments).list().filter(at => at != place)
+	others = (1 to #typed.arguments).filter(at => at != place)
 	# GUESS (item 4): the motive and the step's binders read the others' types with the recursed parameter taken for the step's own
 	locals = parameters_locals(typed, s, x.by_key)
 	recursed_id = variable_id(locals#place.variable)
@@ -251,13 +251,10 @@ own_called(call: Term, k: Compiling, x: Entering) as Term? := {
 argument_fact(statement: Term, x: Entering) as Term? := {
 	known = x.variables.filter(variable => is_proposition(x.c, type_of(x.c, variable)))
 	needed = scope_closed(x.c, free_variables(statement).map(id => free(id)) + known)
-	kept = (1 to #x.variables).list().filter(at => needed.contains(x.variables#at))
+	kept = (1 to #x.variables).filter(at => needed.contains(x.variables#at))
 	measure_proved(statement, reread(x, kept.map(at => x.binders#at), kept.map(at => x.variables#at), kept.map(at => x.entered#at)))
 }
-compiled_all(terms: list<Term>, k: Compiling, x: Entering) as list<Term>? := {
-	read = terms.map(t => compiled(t, k, x))
-	if read.any(t => t == ø) then ø else read.map(t => t!)
-}
+compiled_all(terms: list<Term>, k: Compiling, x: Entering) as list<Term>? := all_given(terms.map(t => compiled(t, k, x)))
 # the term known of a value, the innermost first, the values compared by the count's equations too
 known_term(known: list<Known>, value: Term, k: Compiling) as Term? := (known.reverse.find(each => equal(k.course.by_equations, value, each.value)) ?? return ø).term
 # a term's parts compiled, each binder's body under a variable of its domain
@@ -319,10 +316,10 @@ taken_apart_at(value: Term, motive_over: (Term) -> Term, read: (int, Term, list<
 		# the minor's fields and hypotheses, one for each field of a type of the block, a nested container's too
 		bound = inside.variables.drop(#x.variables).take(#inside.variables - #x.variables - (if below == ø then 0 else 1))
 		# the values below a case's value: for each recursive field in turn a pair of its hypothesis and the values below it
-		carried = if below == ø or k.course.measured != ø then [] else (1 to #recursive).list().map(place => projection(pair, 1, (2 to place).list().fold(last(inside.variables), (path, step) => projection(pair, 2, path))))
-		belows = (1 to #carried).list().map(place => Known(recursive#place, projection(pair, 2, carried#place)))
+		carried = if below == ø or k.course.measured != ø then [] else (1 to #recursive).map(place => projection(pair, 1, (2 to place).fold(last(inside.variables), (path, step) => projection(pair, 2, path))))
+		belows = (1 to #carried).map(place => Known(recursive#place, projection(pair, 2, carried#place)))
 		# a call of itself names its parameter, `wrap` of the value below
-		hypotheses = (1 to #carried).list().map(place => Known(k.course.value_read(k.course.wrap(recursive#place)), projection(pair, 1, carried#place)))
+		hypotheses = (1 to #carried).map(place => Known(k.course.value_read(k.course.wrap(recursive#place)), projection(pair, 1, carried#place)))
 		# what rode into the case is known there by the case's own binder
 		moved = (known: list<Known>) => known.map(each => Known(at(each.value), if below != ø and same(each.term, below!) then last(inside.variables) else each.term))
 		read(cases.index_where(case => named_id(TYPES.environment, case.name) == id), case_value, bound, inside, Compiling(k.course, moved(k.belows) + belows, moved(k.hypotheses) + hypotheses, k.depth))
@@ -414,8 +411,7 @@ items_compiled(t: Term, m: Measured, k: Compiling, x: Entering) as Term? := {
 	at = #given - #typed.arguments + parameter_names(typed).index_of(text(annotated(typed.define!, OnItems) ?? return ø))
 	if #k.belows != 1 or at <= #given - #typed.arguments { return ø }
 	item = item_type(computed(x.c, type_of(x.c, given#at))) ?? return ø
-	read = given.map(argument => if names_constant(argument, k.course.key) then itemwise(argument, item, m, k, x) else compiled(argument, k, x))
-	if read.any(term => term == ø) then ø else apply_all(head(t), read.map(term => term!))
+	apply_all(head(t), all_given(given.map(argument => if names_constant(argument, k.course.key) then itemwise(argument, item, m, k, x) else compiled(argument, k, x))) ?? return ø)
 }
 # the word a constant is: a typed function's own, or the word written `@kernel(list.map)` for that kernel constant
 word_of(name: text, x: Entering) as TypedFunction? := x.by_key.get(name) ?? instances_of(x.s.kernel_words.get(name) ?? return ø, x.s).find(typed => typed.define is Define)

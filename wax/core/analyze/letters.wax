@@ -156,7 +156,7 @@ definer_settled(definer: Node, s: TypingState) as Node := {
 # Settle the unknowns in a node's type and signature.
 facts_settled(n: Node, s: TypingState) as Node := {
 	for fact in [TYPE, SIGNATURE] {
-		type = fact_type(fact_of(n, fact))
+		type = type_fact_of(n, fact)
 		if type != ø and has_unknowns(type, s.el) { n = with_fact(n, fact, type_fact(filled(s.el, type!))) }
 	}
 	member_settled(n, s, ø)
@@ -217,7 +217,7 @@ level_names(definition: Signature) as list<text> := definition.parameters.compac
 /* the letter a definition's parameter at that place is named by, bound to the type it is given; as bound where it is
    named otherwise */
 letter_named(definition: Signature, at: int, s: TypingState, letters: list<Binding>, given: Term) as bool := {
-	hole = type_keyed(text(declared_name(parameters_in(definition, s)#at)), letters) ?? return yes
+	hole = type_keyed(name_text(parameters_in(definition, s)#at), letters) ?? return yes
 	bound_into(hole, given, s)
 }
 /* the level letters a definition's parameters write, `u` of `T: Sort(u)`, each a level hole of the call's own (two
@@ -276,7 +276,7 @@ lettered(definition: Signature, s: TypingState) as Lettered := {
    declared is its own type, never a letter of the same name */
 under_letters(names: list<text>, type: Term) as Term := {
 	letter = (body: Term, at: int) => constants_in(type).filter(word => type_text(word) == names#at and declared_by(word) == ø).fold(body, (inner, word) => bound_from(inner, #names - at, constant_id(word), yes))
-	(1 to #names).list().fold(type, letter)
+	(1 to #names).fold(type, letter)
 }
 # A type under the letters' variables, each a loose variable again, the first outermost.
 under(letters: list<Binding>, type: Term) as Term := body_under(pis(letters.map(letter => Local(letter.key, DATA_TERM, letter.type)), type), #letters)

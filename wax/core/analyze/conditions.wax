@@ -127,7 +127,7 @@ first_argument_type(tested: Node) as Term? := match tested {
 /* the variable a typed condition finds of a type, in the then-arm: `x is int` of a number x, a narrowing's test of a
    value of its parent (core/analyze/shapes.wax narrowing_test), its subject the value it tests */
 type_tested(tested: Node) as Finding? := {
-	type = fact_type(fact_of(tested, TESTED)) ?? return ø
+	type = type_fact_of(tested, TESTED) ?? return ø
 	# a boxed value's test is read by its holding, tested first, a subtype's of a subtype by its own condition
 	simple = match tested { If(holding, then_part, else_part) => if holding is Prim then holding else then_part; _ => tested }
 	subject = match simple {
@@ -157,7 +157,7 @@ subset_found(tested: Node, s: TypingState, f: TypeFrame) as Finding? := {
 	statement = read ?? return ø
 	for subtype in subtypes {
 		subject = condition_subject(statement, subtype.word, reading) ?? continue
-		place = (1 to #reading.variables).list().find(at => variable_id(reading.variables#at) == variable_id(subject)) ?? continue
+		place = (1 to #reading.variables).find(at => variable_id(reading.variables#at) == variable_id(subject)) ?? continue
 		return found_keyed(reading.binders#place, subtype.word)
 	}
 	ø
@@ -220,7 +220,9 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	}
 	typed = typed_form(subject, s, f, if refines_int(written) then ø else result_chosen(subject, written, s))
 	type = value_of(typed, "to test")
-	if has_fact(typed, DENOTES) and universe_level(written) == ø { return known_tested(typed, converts_freely(fact_type(fact_of(typed, DENOTES)), written, s), n, s, f) }
+	if has_fact(typed, DENOTES) and universe_level(written) == ø {
+		return known_tested(typed, converts_freely(type_fact_of(typed, DENOTES), written, s), n, s, f)
+	}
 	# A Node kind's word, `n is symbol`, tests the kind (core/analyze/shapes.wax kind_named).
 	kind = kind_named(tested, type, s)
 	if kind != ø { return typed_form(narrowing_test(subject, kind, n, s), s, f) }

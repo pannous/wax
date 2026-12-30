@@ -48,7 +48,7 @@ enums_entered(records: list<Node>, s: TypingState) := {
 	keys = enums.keys
 	# An enum names the enums in its fields and the types in its index domains, whose constructors its indices may use.
 	# A field still open names them as it is written: `Odd(n)`, of an n its case finds.
-	open = (key: text) => enums[key].cases.flat_map(case => (1 to #case.fields).list().filter(at => case.fields#at == ø).flat_map(at => names_used(declared_type(case_fields(case.node!)#at)!)))
+	open = (key: text) => enums[key].cases.flat_map(case => (1 to #case.fields).filter(at => case.fields#at == ø).flat_map(at => names_used(declared_type(case_fields(case.node!)#at)!)))
 	named = (key: text) => (enums[key].cases.flat_map(case => case.fields).map(field => field ?? DATA_TERM) + domains_of(header_of(enums[key]))).flat_map(type => constants_in(type).map(word => word_key(constant_id(word)))).filter(other => keys.contains(other)) + open(key).flat_map(name => keys.filter(other => type_text(enums[other].word) == name))
 	for group in groups_of(keys, named) { block_entered(group.map(key => enums[key]), s) }
 }
@@ -76,10 +76,10 @@ class CaseTyped {
 class LetterFound { word: Term; domain: Term; variable: Term? = ø }
 enum_cases(record: Node, letters: list<Term>) as list<CaseTyped> := record_cases(record).map(case => {
 	found = case_letters(case, letters)
-	allowed = letters + found.map(each => each.word) + case_fields(case).map(field => named_word(text(declared_name(field))))
+	allowed = letters + found.map(each => each.word) + case_fields(case).map(field => named_word(name_text(field)))
 	written = case_result(case)
 	result = if written == ø then ø else closed_type(written_type(written), allowed)
-	CaseTyped(text(case_name(case)), place_key(case_name(case)), case_fields(case).map(field => text(declared_name(field))), case_fields(case).map(field => closed_type(kernel_type(written_type(declared_type(field))), allowed)), found, result, written != ø and result == ø, case)
+	CaseTyped(text(case_name(case)), place_key(case_name(case)), case_fields(case).map(name_text), case_fields(case).map(field => closed_type(kernel_type(written_type(declared_type(field))), allowed)), found, result, written != ø and result == ø, case)
 })
 # an enum's cases, a class's its one case, its constructor taking its fields (C1b: a class is a one-case block)
 record_cases(record: Node) as list<Node> := if is_structure(record) then [refitted(Call(record_declared(record), fields_of(record)), record)] else cases_of(record)
@@ -93,7 +93,7 @@ record_letter_terms(record: Node) as list<Term> := record_letters(record_declare
    names by what the scope defines, else by the bindings scope gave them
    (a case's own field names are no letters it finds: `m` of `pair(m: nat, e: Even(m))` is a field) */
 found_written(case: Node, own: list<Term>, scope: Scope? = ø) as list<LetterFound> := {
-	named = own + case_fields(case).map(field => word_term(text(declared_name(field))))
+	named = own + case_fields(case).map(field => word_term(name_text(field)))
 	(case_fields(case).map(declared_type) + [case_result(case)]).flat_map(written => if written == ø then [] else found_in(if scope == ø then written! else type_named_bound(written!, scope!), named, scope))
 }
 /* a name in a family's value place that nothing defines and the enum does not take, `n` of `Even(n)`: a letter its
@@ -105,7 +105,7 @@ found_in(n: Node, own: list<Term>, scope: Scope?) as list<LetterFound> := {
 	domains = domains_of(family_type(call#1) ?? DATA_TERM)
 	items = call.drop(1)
 	left = #left_out(call)
-	(1 to #items).list().flat_map(at => if takes_value(call, at) and is_found_name(items#at, own, scope) then [LetterFound(word_term(text(items#at)), domains#(left + at))] else found_in(items#at, own, scope))
+	(1 to #items).flat_map(at => if takes_value(call, at) and is_found_name(items#at, own, scope) then [LetterFound(word_term(text(items#at)), domains#(left + at))] else found_in(items#at, own, scope))
 }
 # A case's letters appear once each; a letter with two types is refused.
 case_letters(case: Node, letters: list<Term>) as list<LetterFound> := found_distinct(found_written(case, letters), text(case_name(case)))
@@ -125,7 +125,7 @@ found_distinct(all: list<LetterFound>, case: text) as list<LetterFound> := {
    case_type to abstract over */
 case_indexed(case: CaseTyped, letters: list<Term>, s: TypingState) as CaseTyped := {
 	node = case.node!
-	c = checker(TYPES.environment, [])
+	c = environment_checker()
 	values = case.found.filter(each => each.domain != DATA_TERM)
 	locals = values.map(each => entered(c, type_text(each.word), each.domain))
 	found = case.found.map(each => {
@@ -154,9 +154,8 @@ case_read(written: Node?, letters: list<Term>, values: list<LetterFound>, define
 	if written == ø { return ø }
 	arrow = written_parts_of(FUNCTION_ARROW, written!)
 	if arrow != ø {
-		read = (arrow!).map(part => case_read(part, letters, values, definers, reading, s))
-		if read.any(part => part == ø) { return ø }
-		return read.reverse.drop(1).fold(read.last!, (body, domain) => pi("_", domain!, body))
+		read = all_given(arrow!.map(part => case_read(part, letters, values, definers, reading, s))) ?? return ø
+		return read.reverse.drop(1).fold(read.last, (body, domain) => pi("_", domain, body))
 	}
 	call = call_written(written!)
 	if call != ø and (call!)#1 is symbol and letters.any(letter => type_text(letter) == text((call!)#1)) {
@@ -170,7 +169,7 @@ case_read(written: Node?, letters: list<Term>, values: list<LetterFound>, define
    the case finds, each a parameter named by the case, then as a term over their locals. A function an index calls is
    entered on the way, before the enum: it may use a constructor of an earlier group, never one of this enum */
 index_read(item: Node, values: list<LetterFound>, definers: list<Node>, reading: () -> Entering, s: TypingState) as Term := {
-	written = (1 to #values).list().fold(item, (body, at) => substituted(body, type_text(values#at.word), definers#at))
+	written = (1 to #values).fold(item, (body, at) => substituted(body, type_text(values#at.word), definers#at))
 	if not is_value_written(written) { return type_term(item) }
 	frame = TypeFrame()
 	for at in 1 to #values { frame.variables += [Binding(place_key(definers#at), values#at.domain)] }
@@ -209,7 +208,7 @@ block_entered(enums: list<EnumRead>, s: TypingState) := {
 			}
 		}
 		if indexed.any(cases => cases.any(is_open)) { return enums_assumed(enums, ENUM_OPEN, "a field's type is open") }
-		types = (1 to #enums).list().map(at => BlockType(enums#at.key, headers#at, indexed#at.map(case => WrittenCase(case_constructed(enums#at.key, case.name), case_type(case, enums#at, ids, keys, headers)))))
+		types = (1 to #enums).map(at => BlockType(enums#at.key, headers#at, indexed#at.map(case => WrittenCase(case_constructed(enums#at.key, case.name), case_type(case, enums#at, ids, keys, headers)))))
 		if not equality_bound(enums#1, types) {
 			inductive_declared(TYPES.environment, InductiveBlock([], #arguments(enums#1.whole), types))
 		}
@@ -240,7 +239,7 @@ cases_assumed(enums: list<EnumRead>) := {
 		kept_opaque(enum.key)
 		for case in enum.cases {
 			node = case.node!
-			fields: list<Term?> = (1 to #case.fields).list().map(at => case.fields#at ?? field_type(case_fields(node)#at))
+			fields: list<Term?> = (1 to #case.fields).map(at => case.fields#at ?? field_type(case_fields(node)#at))
 			result = case.result ?? written_type(case_result(node)) ?? enum.whole
 			type = any_items(case_over(CaseTyped(case.name, case.definer, case.binders, fields, case.found, result), enum, []))
 			axiom_added(TYPES.environment, case_constructed(enum.key, case.name), type)
@@ -294,7 +293,7 @@ enums_counted(ids: list<int>, why: text) := for id in ids { TYPES.enums[id] = wh
    parameters, of the type its header gives it, under one for each type of the block; each binder stands where a field
    names its type */
 case_type(case: CaseTyped, enum: EnumRead, ids: list<int>, keys: list<text>, headers: list<Term>) as Term := {
-	(1 to #keys).list().reverse.fold(case_over(case, enum, ids), (body, at) => pi(keys#at, headers#at, body))
+	(1 to #keys).reverse.fold(case_over(case, enum, ids), (body, at) => pi(keys#at, headers#at, body))
 }
 # a case's type under its enum's letters, the words of `outer` bound before them
 case_over(case: CaseTyped, enum: EnumRead, outer: list<int>) as Term := {
@@ -302,11 +301,11 @@ case_over(case: CaseTyped, enum: EnumRead, outer: list<int>) as Term := {
 	if head(result) != head(enum.whole) {
 		refused(case.node!, "${case.name} gives ${type_text(result)}, and a case of ${type_text(enum.word)} gives a ${type_text(enum.word)}")
 	}
-	fields = (1 to #case.fields).list().reverse.fold(result, (body, at) => pi(case.binders#at, case.fields#at!, words_bound(body, [constant_id(named_word(case.binders#at))])))
+	fields = (1 to #case.fields).reverse.fold(result, (body, at) => pi(case.binders#at, case.fields#at!, words_bound(body, [constant_id(named_word(case.binders#at))])))
 	letters = arguments(enum.whole)
 	domains = domains_of(header_of(enum))
-	found = (1 to #case.found).list().reverse.fold(fields, (body, at) => pi(type_text(case.found#at.word), case.found#at.domain, found_closed(body, case.found#at)))
-	(1 to #letters).list().reverse.fold(words_bound(found, outer + letters.map(constant_id)), (body, at) => pi(type_text(letters#at), domains#at, body))
+	found = (1 to #case.found).reverse.fold(fields, (body, at) => pi(type_text(case.found#at.word), case.found#at.domain, found_closed(body, case.found#at)))
+	(1 to #letters).reverse.fold(words_bound(found, outer + letters.map(constant_id)), (body, at) => pi(type_text(letters#at), domains#at, body))
 }
 
 /* A case's value as a term: the constructor of the case its definer declares applied to its enum's parameters, read off the
@@ -358,7 +357,7 @@ found_solved(el: Elaboration, id: int, constructor: Declaration, parameters: lis
 	if holes.terms.any(made => is_hole(el, filled(el, made))) and wanted != ø { unified(el, type, wanted!) }
 	if not problems_retried(el) { return ø }
 	solved = holes.terms.map(made => filled(el, made))
-	open = (1 to #solved).list().filter(at => is_hole(el, solved#at)).map(at => names#at)
+	open = (1 to #solved).filter(at => is_hole(el, solved#at)).map(at => names#at)
 	if open is not empty {
 		raise("${constructor.name} cannot tell which ${open.join(", ")} it means: write the type wanted, or an argument that has it")
 	}

@@ -118,7 +118,7 @@ signature_from(name: Node, parameters: list<Node>, result: Node?, read: (Node?) 
    parameter: they bind as the condition's own first parameters where it is read (core/rules/typed.wax written_bound). */
 depending(parameter: Node, earlier: list<Node>) as Node := parameter_retyped(parameter, type => type_depending(type, earlier)!)
 # a function's parameters, or a class's fields, each reading those before it
-all_depending(parameters: list<Node>) as list<Node> := (1 to #parameters).list().map(at => depending(parameters#at, parameters.take(at - 1)))
+all_depending(parameters: list<Node>) as list<Node> := (1 to #parameters).map(at => depending(parameters#at, parameters.take(at - 1)))
 parameter_retyped(parameter: Node, retyped: (Node) -> Node) as Node := match parameter {
 	Key(name, Colon, type) => refitted(Key(name, Colon, retyped(type)), parameter)
 	Set(place, value) => refitted(Set(parameter_retyped(place, retyped), value), parameter)
@@ -127,7 +127,9 @@ parameter_retyped(parameter: Node, retyped: (Node) -> Node) as Node := match par
 # A parameter's or result's type marks the words of its condition that name earlier parameters.
 type_depending(written: Node?, earlier: list<Node>) as Node? := {
 	type = letters_marked(written ?? return ø, earlier)
-	if type is symbol and earlier.any(each => text(declared_name(each)) == text(type) and text(declared_type(each) ?? Empty) == BOOL_TYPE) { return with_fact(type, STATED, type) }
+	if type is symbol and earlier.any(each => name_text(each) == text(type) and text(declared_type(each) ?? Empty) == BOOL_TYPE) {
+		return with_fact(type, STATED, type)
+	}
 	subset = subset_written(type) ?? return type
 	condition = parameters_marked(subset#2, earlier)
 	if condition_reads(condition) is empty then type else refitted(Call((call_written(type!)!)#1, [subset#1, condition]), type!)
@@ -135,13 +137,13 @@ type_depending(written: Node?, earlier: list<Node>) as Node? := {
 /* This marks each word in a type that names an earlier parameter holding a type as that letter (core/type_notation.wax
    word_named): `a` of `given(a: Type, p: a)`, whatever its spelling, its fact the sort the parameter declares. */
 letters_marked(type: Node, earlier: list<Node>) as Node := {
-	named = if type is symbol then earlier.find(each => is_type_parameter(each) and text(declared_name(each)) == text(type)) else ø
+	named = if type is symbol then earlier.find(each => is_type_parameter(each) and name_text(each) == text(type)) else ø
 	if named != ø then with_fact(type, LETTER, declared_type(named!)!) else rebuilt(type, part => letters_marked(part, earlier))
 }
 /* each word in a type that names an earlier parameter marked as it, as the body reads it: `m` of `e: Even(m)` that
    parameter, a type parameter's word its letter (core/analyze/terms.wax held_read) */
 parameters_marked(type: Node, earlier: list<Node>) as Node := {
-	named = if type is symbol then earlier.find(each => text(declared_name(each)) == text(type)) else ø
+	named = if type is symbol then earlier.find(each => name_text(each) == text(type)) else ø
 	if named == ø then rebuilt(type, part => parameters_marked(part, earlier)) else if is_type_parameter(named!) then letters_marked(type, earlier) else with_fact(with_definer(type, DefinitionKind.Parameter, declared_name(named!)), PARAMETER_TYPE, declared_type(named!) ?? Empty)
 }
 # A parameter holds a type when its declared type is a universe.
@@ -187,8 +189,8 @@ signature_text(name: Node, parameters: list<Node>, result: Term?, arrow: text) a
 parameter_text(parameter: Node) as text := {
 	type = if type_given(parameter) == ø then (if declared_type(parameter) == ø then ø else code(declared_type(parameter)!)) else type_text(type_given(parameter)!)
 	default = fact_of(parameter, DEFAULT)
-	text(declared_name(parameter)) + (if type == ø then "" else ": " + type!) + (if default == ø then "" else " = " + code(default!))
+	name_text(parameter) + (if type == ø then "" else ": " + type!) + (if default == ø then "" else " = " + code(default!))
 }
 /* A parameter's type comes from an earlier typing, or from the written type. A generic function's instance takes its
    own types, and typing a typed program again changes nothing. */
-type_given(parameter: Node, read: (Node?) -> Term? = written_type) as Term? := fact_type(fact_of(declared_name(parameter), TYPE)) ?? read(declared_type(parameter) ?? block_named(parameter))
+type_given(parameter: Node, read: (Node?) -> Term? = written_type) as Term? := valued_type(declared_name(parameter)) ?? read(declared_type(parameter) ?? block_named(parameter))

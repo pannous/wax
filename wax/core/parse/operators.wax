@@ -439,7 +439,7 @@ followed(word: Node, right: Node) as list<Node> := {
 
 # Round brackets around one item group the item itself.
 ungrouped(n: Node) as Node := match n {
-	List(items, Round, separator) => if #items == 1 then ungrouped(items#1) else n
+	List([one], Round, _) => ungrouped(one)
 	_ => n
 }
 

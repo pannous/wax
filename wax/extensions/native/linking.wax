@@ -166,7 +166,7 @@ STARTING_NAME := "starting"
 modules_starting(modules: list<Linked>) as text := {
 	started = modules.filter(linked => export_names_of(module_compiled(linked.path)).contains(INIT_NAME))
 	imports = started.map(linked => "(import \"${linked.name}\" \"${INIT_NAME}\" (func))")
-	calls = (1 to #started).list().map(at => "(call ${at - 1})")
+	calls = (1 to #started).map(at => "(call ${at - 1})")
 	"(module ${imports.join(" ")} (func ${calls.join(" ")}) (start ${#started}))"
 }
 /* the exports a trimmed module keeps, as wasm-metadce reads them: those of the program itself, and what its run's end

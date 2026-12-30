@@ -441,14 +441,14 @@ runtime_words_held(n: Node) as list<text> := match n {
 values_read(values: list, code: list<Node>) as list := {
 	# each value's name, yes once some code read it
 	read: map<text, bool> = {}
-	for value in values { read[text(declared_name(value))] = no }
+	for value in values { read[name_text(value)] = no }
 	reading = code
 	while reading is not empty {
 		found = reading.flat_map(names_used).filter(name => read.get(name) == no).unique
 		for name in found { read[name] = yes }
-		reading = values.filter(value => found.contains(text(declared_name(value))))
+		reading = values.filter(value => found.contains(name_text(value)))
 	}
-	values.filter(value => read[text(declared_name(value))])
+	values.filter(value => read[name_text(value)])
 }
 /* the globals of a compiled library declared with their type, a host value `c_outs: int = prim foreign(…)` or a table
    the library keeps (types/big.wax kept_bigs): typed before the program, and those its code reads run before its first statements, so the program
@@ -555,9 +555,9 @@ whole_type(n: Node, value: int, expected: Term?) as Term := {
 	word_term(word)
 }
 # The type of a typed form's value, or ø when it gives none.
-value_type(n: Node) as Term? := if n is Empty then EMPTY_TERM else fact_type(fact_of(n, TYPE))
+value_type(n: Node) as Term? := if n is Empty then EMPTY_TERM else valued_type(n)
 # a node of a new type holds the term of that type; one keeping its type keeps its term
-with_type_of(n: Node, type: Term?) as Node := if type == ø or fact_type(fact_of(n, TYPE)) == type then n else with_term_of(with_fact(n, TYPE, type_fact(type!)))
+with_type_of(n: Node, type: Term?) as Node := if type == ø or valued_type(n) == type then n else with_term_of(with_fact(n, TYPE, type_fact(type!)))
 /* a function's Γ where its body starts: its locals, after the binders around a function value, its calls promising
    their callees; none where its parameters are no kernel binders; opened `anew` at each typing of its body, on the
    checker that typing has */
@@ -663,7 +663,10 @@ block_typed(n: Node, written: list, s: TypingState, f: TypeFrame, expected: Term
 result_read(statement: Node, above: list<Node>, s: TypingState, f: TypeFrame) as Node := {
 	if statement is Define or f.typed_function != ø { return statement }
 	unbound = nodes_in(statement).find(reads_result) ?? return statement
-	at = (1 to #above).list().reverse.find(at => match above#at { Set(place, value) => IT_WORD == text(place); _ => valued(value_type(above#at)) and not in_prop(value_type(above#at)) }) ?? undefined_refused(unbound)
+	at = (1 to #above).reverse.find(at => match above#at {
+		Set(place, value) => IT_WORD == text(place)
+		_ => valued(value_type(above#at)) and not in_prop(value_type(above#at))
+	}) ?? undefined_refused(unbound)
 	if not above#at is Set {
 		result = above#at
 		name = with_type_of(with_binding(name_once(IT_WORD, result, s), Global), value_type(result)!)
@@ -691,7 +694,7 @@ variables_named(code: Node) as list<text> := nodes_in(code).filter(n => n is sym
 /* A statement whose value is a proof, `assert(n > 0)`, is known by the statements after it in its block, and a choice's
    answer where its other arm never finishes, `n != 0` after `if n == 0 { return 0 }`. */
 known_after(before: Entering?, typed: Node, f: TypeFrame) as Node := {
-	if in_prop(fact_type(fact_of(typed, TYPE))) { knowing(typed, before, f) }
+	if in_prop(valued_type(typed)) { knowing(typed, before, f) }
 	match typed { If(tested, then_part, else_part) => { if jumps(then_part) != jumps(else_part) { knowing(tested, before, f, truth_case(jumps(else_part))) } }; _ => ø }
 	typed
 }
@@ -729,11 +732,11 @@ own_typed(held: Signature, s: TypingState, at: Node) as TypedFunction? := {
 letters_fixed(definition: Signature, s: TypingState) as list<Term?>? := {
 	if (1 to #definition.parameters).any(at => definition.parameters#at == ø and not typed_held(parameters_in(definition, s), at)) { return ø }
 	levels = level_names(definition)
-	fixed = lettered(definition, s).names.map(letter => Binding(letter, own_letter(parameters_in(definition, s).find(each => text(declared_name(each)) == letter)) ?? word_keyed(letter, "${definition.key} ${letter}")))
+	fixed = lettered(definition, s).names.map(letter => Binding(letter, own_letter(parameters_in(definition, s).find(each => name_text(each) == letter)) ?? word_keyed(letter, "${definition.key} ${letter}")))
 	opened(definition, fixed + levels_bound(levels, levels.map(name => level_above(Zero, 1))), s)
 }
 # a parameter's own letter, in the universe its type writes: `p` of `(p: Prop)` a proposition
-own_letter(parameter: Node?) as Term? := if parameter == ø then ø else letter_word(text(declared_name(parameter!)), universe_written(declared_type(parameter!) ?? Empty))
+own_letter(parameter: Node?) as Term? := if parameter == ø then ø else letter_word(name_text(parameter!), universe_written(declared_type(parameter!) ?? Empty))
 # a definition as the typing stage holds it
 held_function(definition: Node, s: TypingState) as Signature := definition_keyed(function_key(definition), s) ?? function_of(definition)
 /* a definition's Define as it is now, found by its record's key; a record whose Define typing never saw is the
@@ -889,7 +892,7 @@ varying_set(n: Node, held: Node, key: Node, value: Node, s: TypingState, f: Type
 	if not letter_field(field, record) and not reads_fields(field) or [GETTER_WORD, SET_WORD].any(word => hooked(word, holder, s, f)) { return ø }
 	wanted = field_type_in(field, holder!, record)
 	given = typed_form(value, s, f, wanted)
-	refitted(Set(with_type_of(refitted(Get(held, key), n), if letter_field(field, record) then ANY_TERM else wanted), field_checked(given, field, holder!, record, value, s, f, fields: fields_of(record).map(each => typed_form(placed_like(Get(held, Text(text(declared_name(each)))), n), s, f)))), n)
+	refitted(Set(with_type_of(refitted(Get(held, key), n), if letter_field(field, record) then ANY_TERM else wanted), field_checked(given, field, holder!, record, value, s, f, fields: fields_of(record).map(each => typed_form(placed_like(Get(held, Text(name_text(each))), n), s, f)))), n)
 }
 # a receiver's field named bare in a method, `c`, as the Get `self.c` (core/analyze/scope.wax receiver_fields)
 receiver_field(name: Node) as Node := placed_like(Get(receiver_of(name), Text(text(name))), name)

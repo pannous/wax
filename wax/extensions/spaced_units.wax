@@ -28,7 +28,7 @@ spaced_units_read(language: Language) := language.build.readers.add(code => {
 /* a unit glued to its number stays the unit where the file names a value like it: with `m = 4`, `3m` is three metres,
    read by the unit's name as data is */
 units_kept(hidden: list<text>, n: Node) as Node := match n {
-	List(items, Bracket.None, Separator.None) => refitted(List((1 to #items).list().map(at => {
+	List(items, Bracket.None, Separator.None) => refitted(List((1 to #items).map(at => {
 		if at == 1 or not items#(at - 1) is Number or not items#at is symbol or not text(items#at) in hidden { return units_kept(hidden, items#at) }
 		written = "${items#(at - 1)}${items#at}"
 		eprint("got it: ${written} is in the unit ${items#at}, not times the value ${items#at}: write ${items#(at - 1)} * ${items#at} for that")

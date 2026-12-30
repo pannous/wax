@@ -468,7 +468,7 @@ class Verdict { law: text; said: text }
 # Return the verdict a line states, or ø for a line that states none, a refusal.
 verdict_read(line: text) as Verdict? := {
 	parts = line.split(LAW_SEPARATOR)
-	at = (2 to #parts).list().find(at => VERDICT_WORDS.any(word => parts#at.starts_with(word))) ?? return ø
+	at = (2 to #parts).find(at => VERDICT_WORDS.any(word => parts#at.starts_with(word))) ?? return ø
 	Verdict(parts.take(at - 1).join(LAW_SEPARATOR), parts.drop(at - 1).join(LAW_SEPARATOR))
 }
 # the verdicts the lines state
@@ -554,7 +554,7 @@ layout_listed(file: text, only: list<int>? = ø) as bool := {
 	hunks = if refused then [] else hunks_of("--no-index -- ${quoted(file)} ${quoted(canonical)}")
 	unlink(canonical)
 	if refused { return yes }
-	listed = hunks.flat_map(hunk => (0 .. max(hunk#2, hunk#4)).list().filter(at => only == ø or only!.contains(hunk_line(hunk, at))).map(at => "${file}:${hunk_line(hunk, at)}: layout: ${if at < hunk#4 then wanted[hunk#3 + at - 1] else ""}"))
+	listed = hunks.flat_map(hunk => (0 .. max(hunk#2, hunk#4)).filter(at => only == ø or only!.contains(hunk_line(hunk, at))).map(at => "${file}:${hunk_line(hunk, at)}: layout: ${if at < hunk#4 then wanted[hunk#3 + at - 1] else ""}"))
 	for line in listed { print line }
 	listed is not empty
 }

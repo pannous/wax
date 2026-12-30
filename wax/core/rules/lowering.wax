@@ -70,7 +70,11 @@ lowered_program(language: Language, program: Node) as Block := costed(Stage.Lowe
 	block = lowered_block(language, statements_of(program))
 	replaced(program, block)
 })
-global_named(n: Node) as list<text> := match n { Variable(name, kind) => if is_kind_word(kind, Global) then [text(declared_name(name))] else []; Call(called, parts) => if #parts == 2 then global_named(parts#1) else []; _ => [] }
+global_named(n: Node) as list<text> := match n {
+	Variable(name, kind) => if is_kind_word(kind, Global) then [name_text(name)] else []
+	Call(called, parts) => if #parts == 2 then global_named(parts#1) else []
+	_ => []
+}
 
 /* Statements become one Block. A Variable alone, `global x`, names the variable x throughout the block without code.
    The Block records it in the VARIABLES fact, [x: global] (core/analyze/scope.wax). */
@@ -125,7 +129,7 @@ exits_held(n: Node) as Node := match n {
 		if returning is empty { return n }
 		# the last argument that may return is held, and each one before it that can act
 		holds = (at: int) => at == returning.last or at < returning.last and direct_parts(unwrapped(arguments#at)) is not empty
-		held = (1 to #arguments).list().map(at => if holds(at) then fresh_symbol(HELD) else arguments#at)
+		held = (1 to #arguments).map(at => if holds(at) then fresh_symbol(HELD) else arguments#at)
 		Block((1 to #arguments).filter(at => not same_object(held#at, arguments#at)).map(at => placed_like(Set(held#at, arguments#at), arguments#at)) + [Call(called, held)])
 	}
 	_ => n
@@ -307,7 +311,7 @@ celled(body: Node, globals: list<text>) as Node := {
 }
 # the names a function's code assigns at its own level, or, written, those the blocks it gives assign
 sets_in(n: Node, written: bool, globals: list<text>) as list<text> := match n {
-	Set(place, value) => (if declared_name(place) is symbol and has_fact(n, Fact.CallerWritten) == written and (written or is_kind_word(fact_of(n, Fact.Assigns), DefinitionKind.Local) or not globals.contains(text(declared_name(place)))) then [text(declared_name(place))] else []) + sets_in(value, written, globals)
+	Set(place, value) => (if declared_name(place) is symbol and has_fact(n, Fact.CallerWritten) == written and (written or is_kind_word(fact_of(n, Fact.Assigns), DefinitionKind.Local) or not globals.contains(name_text(place))) then [name_text(place)] else []) + sets_in(value, written, globals)
 	Fn(parameters, body) => if written then sets_in(body, written, globals) else []
 	Define(name, parameters, body) => []
 	_ => direct_parts(n).flat_map(part => sets_in(part, written, globals))

@@ -240,7 +240,7 @@ anew(x: Entering) as Entering? := {
 /* Γ as a proof reads it where its function changes a value in place or calls what may (effects.wax changes_values),
    the top level too: each name of a value a call can change entered again, so nothing known of the value is known of
    it; a reading that is no function's Γ, a prover's own or one read anew already, is as it is */
-after_changes(x: Entering) as Entering := if x.whose == ø or not changes_values((x.whose!)(), effects_joined(x.s)) then x else again(x, (1 to #x.binders).list().filter(at => changeable(x.c, x.variables#at)).map(at => x.binders#at))
+after_changes(x: Entering) as Entering := if x.whose == ø or not changes_values((x.whose!)(), effects_joined(x.s)) then x else again(x, (1 to #x.binders).filter(at => changeable(x.c, x.variables#at)).map(at => x.binders#at))
 # whether a binder holds a value a call can change in place: any but one no call changes, a type and a proof
 changeable(c: Checker, variable: Term) as bool := {
 	type = if variable_id(variable) == 0 then return no else hypothesis_of(c, variable_id(variable)).type
@@ -267,12 +267,12 @@ chain_term(called: Node, steps: list<Node>, x: Entering) as Term? := {
 	}
 	later = (2 to #steps).list()
 	parts = steps.map(step_parts)
-	values = parts.map(step => term_of(step#1, x))
-	if values.any(value => value == ø) { return ø }
-	type = type_of(x.c, values#1!)
-	proofs = later.map(at => proof_by(equated(TYPES.environment, TYPE_LEVEL, type, values#(at - 1)!, values#at!), parts#at.drop(1), x))
-	if proofs.any(proof => proof == ø) { return ø }
-	followed(x.c, later.map(at => Identity(type, values#(at - 1)!, values#at!, proofs#(at - 1)!))).proof
+	values = all_given(parts.map(step => term_of(step#1, x))) ?? return ø
+	type = type_of(x.c, values#1)
+	followed(x.c, all_given(later.map(at => {
+		proof = proof_by(equated(TYPES.environment, TYPE_LEVEL, type, values#(at - 1), values#at), parts#at.drop(1), x) ?? return ø
+		Identity(type, values#(at - 1), values#at, proof)
+	})) ?? return ø).proof
 }
 /* a let of a name: its body read with the name a free variable of the type, closed over it again, under the key of
    the binding the name holds, so an assignment to a name bound before binds it again (statements.wax); a statement
@@ -297,7 +297,7 @@ carried(term: Term, given: Term, wanted: Term, x: Entering, quiet: bool = no) as
 	# a let's name unfolded to its value, as the provers read it; what is said keeps the name
 	held = x.lets_unfolded(given)
 	goal = x.lets_unfolded(wanted)
-	(1 to #arguments(held)).list().fold(x.lets_unfolded(term), (proof, at) => {
+	(1 to #arguments(held)).fold(x.lets_unfolded(term), (proof, at) => {
 		here = arguments(goal).take(at - 1)
 		after = arguments(held).drop(at)
 		from = arguments(held)#at

@@ -102,6 +102,9 @@ refitted(built: Node, original: Node) as Node := {
 # a list without its last item
 before_last(xs: list<T>) as list<T> := xs.take(#xs - 1)
 
+# the values of a list in which none is missing, ø where one is
+all_given(values: list<T?>) as list<T>? := if values.any(value => value == ø) then ø else values.compact()
+
 /* n with each fact of the original whose name it holds no fact of: what n learned itself wins; Empty carries none, and
    no node its term, which is derived from its own parts */
 with_facts_of(n: Node, original: Node) as Node := {
@@ -358,7 +361,8 @@ declared_name(n: Node) as Node := match n {
 	_ => n
 }
 # whether two written names, bare or typed, name the same thing: a field and an instance's item, two parameters
-same_name(a: Node, b: Node) as bool := text(declared_name(a)) == text(declared_name(b))
+same_name(a: Node, b: Node) as bool := name_text(a) == name_text(b)
+name_text(n: Node) as text := text(declared_name(n))
 declared_type(n: Node) as Node? := match n {
 	Key(name, Colon, type) => type
 	Call(called, arguments) => if is_default_given(n) then declared_type(arguments#1) else ø
@@ -641,7 +645,7 @@ read_declared(statement: Node) as Read := match statement {
 		if #taken != 1 { refused(statement, "a word declared @read takes one value, the one it reads") }
 		given = written_type(declared_type(taken#1)) ?? refused(taken#1, "a word declared @read writes the type it reads")
 		read = written_type(declared_type(name)) ?? refused(name, "a word declared @read writes the type it reads as")
-		Read(given, read, text(declared_name(name)), place_key(declared_name(name)), no, file_of(statement) ?? "")
+		Read(given, read, name_text(name), place_key(declared_name(name)), no, file_of(statement) ?? "")
 	}
 	_ => refused(statement, "@read declares a word")
 }
@@ -674,7 +678,7 @@ record_parameters(name: Node) as list<Node> := {
 }
 # the letters written parameters' types write that none of them names, each once, in the order written
 implicit_letters(written: list<Node>) as list<text> := {
-	named = written.map(parameter => text(declared_name(parameter)))
+	named = written.map(name_text)
 	written.map(declared_type).compact().flat_map(names_used).filter(name => is_letter_text(name) and not named.contains(name)).unique()
 }
 # These parameter names are the words that a record's field types and uses fill.

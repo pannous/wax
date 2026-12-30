@@ -420,7 +420,7 @@ laws_quantified(code: Node, modules: list<Module>, types: Module, language: Lang
 	top_level_statements(code).map(statement => {
 		law = law_read(statement) ?? return statement
 		stated = (if law.proved then law.result else law.body) ?? return statement
-		binders = items_of(law.arguments).map(binder => ungrouped(binder))
+		binders = items_of(law.arguments).map(ungrouped)
 		written = names_used(law.arguments) + nodes_in(stated).flat_map(words_introduced)
 		free = names_used(stated).unique.filter(name => not written.contains(name) and (stands_for_value(name, stated, modules) or names_nothing(name, scope) and never_a_value(name, language) and not is_type_written(symbol(name)) and not PROOF_SPELLINGS.contains(name) and declaration(TYPES.environment, name) == ø))
 		assumed = (binders.filter(binder => declared_type(binder) == ø).map(text) + free).map(name => refitted(Key(symbol(name), Op.Colon, type_asked(name, stated, modules) ?? symbol(INT_TYPE)), stated))
@@ -431,7 +431,7 @@ laws_quantified(code: Node, modules: list<Module>, types: Module, language: Lang
 		}
 		UNNAMED_LAWS.labels[law_word(law.name)] = "${shown_law_name(law.name)}, for every ${assumed.map(binder => formatted(language, binder)).join(", ")}"
 		typed = binders.map(binder => assumed.find(each => same_name(each, binder)) ?? binder)
-		law_written(law, law.name, refitted(List(typed + assumed.filter(binder => free.contains(text(declared_name(binder)))), Bracket.Round, Comma), law.head), law.body, statement)
+		law_written(law, law.name, refitted(List(typed + assumed.filter(binder => free.contains(name_text(binder))), Bracket.Round, Comma), law.head), law.body, statement)
 	})
 }
 # whether the library's modules make a name a function of parameters only, `x` of wgsl, which a law's x never means; `pi` keeps its value
@@ -461,16 +461,16 @@ stands_for_value(name: text, code: Node, modules: list<Module>) as bool := {
 parameters_met(name: text, code: Node, modules: list<Module>) as list<Node> := {
 	for call in nodes_in(code).flat_map(each => [each] + (if fact_of(each, READINGS_WRITTEN) != ø then nodes_in(other_written(each)) else [])) {
 		words = match call { Call(called, given) => [called] + given; Key(called, Op.None, given) => [called] + items_of(given); List(items, Bracket.None, Space) => items; _ => [] }
-		at = (2 to #words).list().find(at => words#at is symbol and text(words#at) == name) ?? continue
+		at = (2 to #words).find(at => words#at is symbol and text(words#at) == name) ?? continue
 		return modules.reverse.map(module => parameters_at(module, text(words#1), at - 1, #words - 1)).find(met => met is not empty) ?? continue
 	}
 	[]
 }
-parameters_at(module: Module, function: text, at: int, count: int) as list<Node> := top_level_statements(module.code).map(statement => declaration_of(statement)).compact().filter(declared => declares_function(declared) and text(declared_name(declared)) == function and #declared_parameters(declared) == count).map(declared => declared_parameters(declared)#at)
+parameters_at(module: Module, function: text, at: int, count: int) as list<Node> := top_level_statements(module.code).map(statement => declaration_of(statement)).compact().filter(declared => declares_function(declared) and name_text(declared) == function and #declared_parameters(declared) == count).map(declared => declared_parameters(declared)#at)
 hypotheses_apart(statement: Node, split: Split) as list := {
 	law = law_read(statement) ?? return [statement]
 	binders = items_of(law.arguments)
-	names = binders.map(binder => text(declared_name(binder)))
+	names = binders.map(name_text)
 	given = binders.filter(binder => is_hypothesis(binder, names, split.language))
 	caller = trial_caller(law, binders, given, split.language)
 	if caller != ø { split.trials += [caller!] }
@@ -479,7 +479,7 @@ hypotheses_apart(statement: Node, split: Split) as list := {
 	split.binders[law.name] = names
 	if given is empty { return [statement] }
 	values = with_items(law.arguments, binders.filter(binder => not is_hypothesis(binder, names, split.language)))
-	split.given[law.name] = given.map(binder => Given(text(declared_name(binder)), "${law.name}${LAW_GIVEN}${declared_name(binder)}"))
+	split.given[law.name] = given.map(binder => Given(name_text(binder), "${law.name}${LAW_GIVEN}${declared_name(binder)}"))
 	[law_written(law, law.name, values, law.body, statement)] + given.map(binder => law_written(law, "${law.name}${LAW_GIVEN}${declared_name(binder)}", values, declared_type(binder)!, statement))
 }
 /* A law's trial caller, `tried_positive() := { print "positive: Untested, its trial started"; law_tried("positive",
@@ -494,8 +494,8 @@ trial_caller(law: LawRead, binders: list<Node>, given: list<Node>, language: Lan
 	values = binders.filter(binder => not given.contains(binder))
 	if values.any(binder => declared_type(binder) == ø) { return ø }
 	if law.proved and not is_truth_written(law.result ?? return ø, language) { return ø }
-	call = if law.proved then formatted(language, law.result!) else "${law.name}(${values.map(binder => text(declared_name(binder))).join(", ")})"
-	names = binders.map(binder => text(declared_name(binder)))
+	call = if law.proved then formatted(language, law.result!) else "${law.name}(${values.map(name_text).join(", ")})"
+	names = binders.map(name_text)
 	tried_type = (binder: Node) => {
 		between = condition_between(binder, names)
 		if between == ø then declared_type(binder)! else (between!).parent
@@ -597,7 +597,7 @@ proof_verdict(law: TypedLaw, d: Declaration) as TypedVerdict := if not d.kind is
    steps"), a law's name a law's step, over the binders around it */
 by_answer(by: ByHole, split: Split) as Term? := {
 	e = TYPES.environment
-	steps = (1 to #by.laws).list().map(at => {
+	steps = (1 to #by.laws).map(at => {
 		name = cited(by.laws#at)
 		given = if at <= #by.values then by.values#at else ø
 		STEPS.get(name) ?? law_step(lemma(e, name, by.function, split) ?? unproved_refused(name), given)
@@ -621,10 +621,7 @@ lemma(e: Environment, name: text, function: (text) -> Term?, split: Split) as De
 	declaration(e, name) ?? lemma_proved(e, name, function, split)
 }
 # a law's hypotheses as premises, each the id of its function's declaration as `id` finds it; ø where one has none
-premises(written: list<Given>, id: (text) -> int?) as list<Premise>? := {
-	ids = written.map(each => id(each.function))
-	if ids.any(found => found == ø) then ø else (1 to #written).list().map(at => Premise(written#at.binder, ids#at!))
-}
+premises(written: list<Given>, id: (text) -> int?) as list<Premise>? := all_given(written.map(each => Premise(each.binder, id(each.function) ?? return ø)))
 # (with its hypotheses' functions as the split wrote them, so it states what its own verdict reads)
 lemma_proved(e: Environment, name: text, function: (text) -> Term?, split: Split) as Declaration? := {
 	law = declared_at(e, constant_id(function(LAW_FUNCTION + name) ?? return ø))!

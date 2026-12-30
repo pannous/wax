@@ -81,7 +81,7 @@ container_minors(b: Built, own: (Induction) -> Term, type: Term, value: Term) as
 # a case's hypotheses, at a field of the type itself of the type own gives, at a container's of the constant one
 hypotheses_of(b: Built, case: CaseMade, own: (Induction) -> Term, type: Term) as list<Local> := case.inductions.map(induction => entered(b.m.c, INDUCTION, if induction.of == 1 then own(induction) else type))
 # These are the places of a case's hypotheses at fields of the type itself, which hold the values below those fields.
-own_places(case: CaseMade) as list<int> := (1 to #case.inductions).list().filter(at => case.inductions#at.of == 1)
+own_places(case: CaseMade) as list<int> := (1 to #case.inductions).filter(at => case.inductions#at.of == 1)
 # A definition takes the indices and the value after the parameters and the motive.
 class Major { indices: list<Local>; value: Local }
 major_entered(b: Built) as Major := {

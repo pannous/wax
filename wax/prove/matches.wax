@@ -105,7 +105,7 @@ case_read(id: int, rows: list<MatchRow>, r: Recursed, riding: (Term) -> Term?, x
 opened(row: MatchRow, id: int, value: Term, domain: Term, count: int) as MatchRow := {
 	pattern = row.patterns#1
 	if pattern_constructor(pattern) == id { return repatterned(row, pattern_fields(pattern) + row.patterns.drop(1)) }
-	named_row(repatterned(row, (1 to count).list().map(at => symbol(WILDCARD)) + row.patterns.drop(1)), pattern, value, domain)
+	named_row(repatterned(row, (1 to count).map(at => symbol(WILDCARD)) + row.patterns.drop(1)), pattern, value, domain)
 }
 /* the rows read on the values left, each giving the type expected, the motive at the case taken apart: the first row's
    result where none is left; a value every row fits with a name or `_` bound and dropped; else the recursor on it, its

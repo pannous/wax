@@ -23,14 +23,14 @@ PENDING_NAME := "·pending"
 postponed(n: Node, x: Entering, s: TypingState, f: TypeFrame) as Node := {
 	params = if f.typed_function == ø then [] else variables(f.typed_function!.locals)
 	# the binders inside the function around the node, a let's and a case's: its term may read each
-	over = (1 to #x.entered).list().filter(at => {
+	over = (1 to #x.entered).filter(at => {
 		v = x.entered#at
 		id = variable_id(v)
 		if id == 0 or binder_place(x, x.binders#at) != at or params.contains(v) { return no }
 		name = hypothesis_of(x.c, id).binder
 		if variable_id(x.lets_unfolded(v)) != id { return yes }
 		if name.starts_with("·") { return no }
-		last_at = (1 to #x.entered).list().reverse.find(i => variable_id(x.entered#i) != 0 and hypothesis_of(x.c, variable_id(x.entered#i)).binder == name) ?? at
+		last_at = (1 to #x.entered).reverse.find(i => variable_id(x.entered#i) != 0 and hypothesis_of(x.c, variable_id(x.entered#i)).binder == name) ?? at
 		last_at == at
 	}).map(at => x.entered#at)
 	local = entered(x.c, PENDING_NAME, closed_over(x.c, value_headed(n, x) ?? return n, over, no))
