@@ -288,8 +288,9 @@ theorem viewed_is (h : viewed text start stop = some part) : ∃ before after, t
   · rw [← String.toList_inj]; simp [all]
   · show start = (String.ofList before).toByteArray.size; rw [String.toByteArray_ofList, first_size]; omega
   · show stop = start + (String.ofList part').toByteArray.size; rw [String.toByteArray_ofList, size]; omega
-/-- What is asked of one word, what makes a text of a word or of a part of a text, and the operations on two words. -/
+/-- What is asked of one word, whether two objects are one, what makes a text of a word or of a part of a text, and the operations on two words. -/
 def of_word : String → List Value → Outcome
+  | "same_object", [.object a, .object b] => .value (.truth (a = b))
   | "int.small", [.int a] => .value (.truth (inWord a))
   | "int.small", [.bare _] => .value (.truth false)
   /- the library's `text (int)`, taken by its meaning: its own forms write bytes into a text before it is whole -/

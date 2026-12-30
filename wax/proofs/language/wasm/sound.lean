@@ -1599,6 +1599,23 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
     · exact .unsaid give1 much
     exact .inl ⟨_, s2, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.boxed known typed (by simpa using there) plain (value.later quiet.later)).all, later1.trans quiet.later, good1.quiet quiet, h⟩
+  | itself _ ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun {_ s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons one more =>
+    cases more with | cons two none =>
+    cases none
+    rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
+    · exact .unsaid give1 much
+    cases one with | @record place address _ there =>
+    cases two with | @record place' address' _ there' =>
+    have h := identity_ends h
+    have equals : decide (address = address') = decide (place = place') := by
+      rw [decide_eq_decide]
+      exact ⟨fun is => one_place later1.1 there (is ▸ there'), fun is => by subst is; rw [there] at there'; cases there'; rfl⟩
+    rw [equals] at h
+    exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, .cons .truth .nil, later1, good1, h⟩
   | missing _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h

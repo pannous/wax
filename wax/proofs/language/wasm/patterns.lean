@@ -398,6 +398,22 @@ theorem absent_ends {z : state} {stack : List val} (h : Within d z (pushed (.ref
   rcases more with ⟨_, rfl⟩ | ⟨no, _⟩
   · rw [pushed_cons]; exact values_within (values_cons (val_to_instr_is_val (number (.I32 1))) values_nil) h
   · exact absurd rfl no
+/-- Two references are one where their addresses are. -/
+theorem identity_ends {s : Memory} {m : moduleinst} {stack : List val} {one two : structaddr}
+    (h : Within d (s, ⟨locals, m⟩) (pushed (.ref (.REF_STRUCT_ADDR two) :: .ref (.REF_STRUCT_ADDR one) :: stack)) (.REF_EQ :: rest) after outcome) :
+    Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (decide (one = two)))) :: stack)) rest after outcome := by
+  obtain ⟨under, held, between, given, shape, ⟨_, _, r, r', rfl, is_r, is_r', rfl, which⟩, goes⟩ := follows.ends rfl rfl h
+  rw [pushed_cons, pushed_cons, List.append_assoc] at shape
+  obtain ⟨rfl, same⟩ := List.append_inj' shape rfl
+  cases same
+  cases is_r
+  cases is_r'
+  rw [pushed_cons]
+  rcases which with ⟨same, rfl⟩ | ⟨apart, rfl⟩
+  · cases same
+    simpa [boolToU32] using values_within (values_cons (val_to_instr_is_val (number (.I32 1))) values_nil) goes
+  · have apart : one ≠ two := fun is => apart (by rw [is])
+    simpa [boolToU32, apart] using values_within (values_cons (val_to_instr_is_val (number (.I32 0))) values_nil) goes
 /-- What must be there traps where it is missing. -/
 theorem missing_traps {z : state} {stack : List val} (h : Within d z (pushed (.ref .REF_NULL_ADDR :: stack)) (.REF_AS_NON_NULL :: rest) after outcome) : after = z ∧ outcome = .trap := by
   obtain ⟨under, held, between, given, shape, ⟨value, r, rfl, is, rfl, more⟩, h⟩ := follows.ends rfl rfl h

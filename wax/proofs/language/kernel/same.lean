@@ -1,11 +1,14 @@
 /- The kernel's comparison of two terms, `same`. -/
 import compared
+import one_term
 namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
 theorem same_there : exported.function (key% "same (Term, Term) -> bool") = some (function% "same (Term, Term) -> bool") := by known
 theorem same_shape_there : exported.function (key% "same_shape (Shape, Shape) -> bool") = some (function% "same_shape (Shape, Shape) -> bool") := by known
 
+/-- Two objects of the program are one where they stand at one place. -/
+theorem same_object_is (a b : Nat) : Gives exported (key% "same_object (Term, Term) -> bool") [.object a, .object b] (.truth (a = b)) := by word_does [of_word]
 /-- `same` says yes only of one term, where the comparison of the shapes does. -/
 theorem same_of_shapes {one other : Term} {x y : Value} (state : State) (hx : Held state.objects one x) (hy : Held state.objects other y)
     (shapes : ∀ (s t : Value) (state' : State), state'.objects = state.objects → Shaped state.objects one s → Shaped state.objects other t → Calls exported (key% "same_shape (Shape, Shape) -> bool") [s, t] state' (New state' (Says (one = other) True))) :
@@ -13,8 +16,10 @@ theorem same_of_shapes {one other : Term} {x y : Value} (state : State) (hx : He
   obtain ⟨s, _, hs, sx⟩ := hx.compared
   obtain ⟨t, _, ht, sy⟩ := hy.compared
   refine .of_does same_there rfl ?_
-  body_does [sx, sy, ↓(same_ints _ _).calls]
-  refine ⟨fun _ => Calls.new (state := State.mk _ _ _ _) (shapes s t _ rfl hs ht) ?_, fun _ => New.same ⟨false, rfl, by simp, by simp⟩⟩
+  obtain ⟨a, _, _, rfl, _⟩ := Held.is.mp hx
+  obtain ⟨b, _, _, rfl, _⟩ := Held.is.mp hy
+  body_does [sx, sy, ↓(same_ints _ _).calls, ↓(same_object_is _ _).calls]
+  refine ⟨fun _ => ⟨fun one_object => New.same ⟨_, rfl, fun _ => hx.once (one_object ▸ hy), by simp⟩, fun _ => Calls.new (state := State.mk _ _ _ _) (shapes s t _ rfl hs ht) ?_⟩, fun _ => New.same ⟨false, rfl, by simp, by simp⟩⟩
   intro value more is
   body_does
   exact ⟨_, _, rfl, rfl, is⟩

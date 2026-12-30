@@ -216,10 +216,21 @@ theorem worded_stuck (name : String) {values : List Value} (all : values.all Val
       cases a <;> simp [Value.inside] at one <;> cases b <;> simp [Value.inside] at other <;> simp [Value.plain] at all
     · exact ⟨_, rfl⟩
   · exact ⟨_, rfl⟩
-theorem of_word_stuck (name : String) {values : List Value} (all : values.all Value.plain = false) : ∃ why, of_word name values = .stuck why := by
+theorem of_word_stuck (name : String) {values : List Value} (all : values.all Value.plain = false) : (∃ why, of_word name values = .stuck why) ∨ name = "same_object" ∧ ∃ a b, values = [.object a, .object b] := by
   unfold of_word
-  split <;> first | exact worded_stuck _ all | simp [Value.plain] at all
-theorem operation_like (name : String) {values others : List Value} (h : AllLike places values others) : EndsLike places (operation name values) (operation name others) := by
+  split <;> first | exact .inl (worded_stuck _ all) | exact .inr ⟨rfl, _, _, rfl⟩ | simp [Value.plain] at all
+theorem same_object_like (single : places.Nodup) {a b c d : Nat} (one : places[a]? = some c) (other : places[b]? = some d) : (a = b) = (c = d) :=
+  propext ⟨fun same => by subst same; exact Option.some.inj (one.symm.trans other),
+    fun same => by subst same; exact (List.Nodup.getElem?_inj (List.getElem?_eq_some_iff.mp one).1 single).mp (one.trans other.symm)⟩
+theorem of_word_like (single : places.Nodup) (name : String) {values others : List Value} (h : AllLike places values others) (all : values.all Value.plain = false) : EndsLike places (of_word name values) (operation name others) := by
+  rcases of_word_stuck name all with ⟨_, is⟩ | ⟨rfl, a, b, rfl⟩
+  · rw [is]; exact .stuck _ _
+  · cases h with | cons one rest => cases rest with | cons two rest =>
+    cases rest
+    cases one with | object one => cases two with | object two =>
+    simp only [operation, of_word, same_object_like single one two]
+    exact .value (.truth _)
+theorem operation_like (single : places.Nodup) (name : String) {values others : List Value} (h : AllLike places values others) : EndsLike places (operation name values) (operation name others) := by
   cases all : values.all Value.plain with
   | true => rw [h.plain all]; exact operation_itself name all
   | false =>
@@ -227,7 +238,7 @@ theorem operation_like (name : String) {values others : List Value} (h : AllLike
     unfold operation at is
     split at is <;> subst is <;> first
       | (simp [Value.plain] at all; done)
-      | (obtain ⟨_, is⟩ := of_word_stuck _ all; rw [is]; exact .stuck _ _)
+      | exact of_word_like single name h all
       | (cases h with | cons one rest => cases rest; cases one <;> first | (simp [Value.plain] at all; done) | (simp only [operation]; first | exact .value (.truth _) | exact .value (by constructor; assumption)))
       | (cases h with | cons one rest => cases rest with | cons other rest => cases rest; cases one with | case _ a => cases a; cases other with | case _ b => cases b; exact .value (.truth _))
 theorem low_like {world : Host.World} {n : Int} {go : UInt32 → Host.World × Outcome} (h : ∀ word, EndsLike places (go word).2 (go word).2) : EndsLike places (low world n go).2 (low world n go).2 := by
@@ -249,7 +260,7 @@ theorem outside_itself (world : Host.World) (name : String) {values : List Value
   · exact low_like fun _ => .stopped _
   · exact operation_itself _ all
 /-- What an operation does with the memory asks for no object. -/
-theorem outside_like (world : Host.World) (name : String) {values others : List Value} (h : AllLike places values others) :
+theorem outside_like (single : places.Nodup) (world : Host.World) (name : String) {values others : List Value} (h : AllLike places values others) :
     EndsLike places (outside world name values).2 (outside world name others).2 ∧ ((∃ why, (outside world name values).2 = .stuck why) ∨ (outside world name others).1 = (outside world name values).1) := by
   cases all : values.all Value.plain with
   | true => rw [h.plain all]; exact ⟨outside_itself world name all, .inr rfl⟩
@@ -261,7 +272,7 @@ theorem outside_like (world : Host.World) (name : String) {values others : List 
       induction values generalizing others with
       | nil => cases h; rfl
       | cons _ _ ih => cases h with | cons one rest => simp only [List.all_cons, ih rest]; congr 1; cases one <;> rfl
-    rw [alone all, alone other]; exact ⟨operation_like name h, .inr rfl⟩
+    rw [alone all, alone other]; exact ⟨operation_like single name h, .inr rfl⟩
 
 /-! ### Two states -/
 
@@ -324,7 +335,7 @@ theorem Alike.put (h : Alike constants theirs places state other) {address place
     by_cases same : a = address
     · subst same; cases is.symm.trans at_
       exact ⟨one, two, by simp [(List.getElem?_eq_some_iff.mp there).1], by simp [(List.getElem?_eq_some_iff.mp here).1], like⟩
-    · have apart : place ≠ b := fun e => same ((List.getElem?_inj (List.getElem?_eq_some_iff.mp at_).1 h.single).mp (at_.trans (e ▸ is.symm)))
+    · have apart : place ≠ b := fun e => same ((List.Nodup.getElem?_inj (List.getElem?_eq_some_iff.mp at_).1 h.single).mp (at_.trans (e ▸ is.symm)))
       exact ⟨x, y, by rw [List.getElem?_set_ne (Ne.symm same)]; exact there, by rw [List.getElem?_set_ne apart]; exact here, alike⟩
   · refine (h.missing key unset).imp id fun ⟨constant, among, named, kept, known, stands⟩ => ⟨constant, among, named, kept, known, stands.still fun b at_ => ?_⟩
     exact List.getElem?_set_ne (by rintro rfl; exact ((h.inside key unset).2 _ at_).2 mine)
@@ -453,7 +464,7 @@ theorem operate_like (h : Alike constants theirs places state other) (name : Str
         | (exfalso; cases all with | cons one rest => cases rest with | cons two rest => cases rest with | cons three rest => cases rest; cases two; cases one; exact n4 _ _ _ rfl rfl)
         | (exfalso; cases all with | cons one rest => cases rest with | cons two rest => cases rest with | cons three rest => cases rest; cases three; cases two; cases one; exact n6 _ _ _ rfl rfl)
     rw [same, h.world]
-    obtain ⟨ends, stuck | now⟩ := outside_like state.world name all
+    obtain ⟨ends, stuck | now⟩ := outside_like h.single state.world name all
     · exact .inl stuck
     · have after : Alike constants theirs places { state with world := (outside state.world name values).1 } { other with world := (outside state.world name others).1 } :=
         ⟨now, h.locals, h.long, h.single, h.objects, h.found, h.missing, h.inside, h.apart⟩
