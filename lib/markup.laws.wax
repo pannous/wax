@@ -1,0 +1,16 @@
+# The laws of the markup module (markup.wax), read by `wax verify`.
+use markup
+use html
+
+# a text in an element stands in the page's HTML as itself, escaped
+law text_written(said: text): to_html(p { said }) == "<p>" + html_escape(said) + "</p>"
+
+# the words of an element are what it was given, in order, however deep
+law words_kept(said: text, more: text): words(div { b { said }; i { more } }) == said + more
+
+# a list makes one element for each of its items, in order
+law items_listed(items: list<text>): words(ul { for item in items { li { item } } }) == items.join("")
+law items_counted(items: list<text>): #elements(ul { for item in items { li { item } } }) == #items + 1
+
+# an attribute is written in quotes, escaped
+law attribute_written(target: text): to_html(a({href: target}) { "x" }) == "<a href=\"" + html_escape(target) + "\">x</a>"
