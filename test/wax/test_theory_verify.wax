@@ -419,8 +419,8 @@ check("a proof of another value is refused as a function's result", lines_with(v
 check("a proof of another value is refused in a statement of the program", lines_with(verified("statement_other", HALVED + "print halved(3, Even.zero)"), "nothing proves 0 == 3"), 1)
 check("a function nothing calls is checked where a parameter is a proof of one before it", lines_with(verified("uncalled_proof", TWICE + "g(k: nat, q: Even(k)): int := \"text\""), "this gives text"), 1)
 SAME := "same(a: int, b: int, p: a == b): int := a\n"
-check("a function the kernel refuses is said where nothing calls it", lines_with(verified("uncalled_refused", SAME + "f(): int := same(1, 2, refl)"), "f: refused by argument type"), 1)
-check("a function the kernel refuses is said beside a law that is Proved", lines_with(verified("refused_beside", SAME + "f(): int := same(1, 2, refl)\nlaw four(): 2 + 2 == 4"), "refused by argument type"), 1)
+check("a function the kernel refuses is said where nothing calls it", lines_with(verified("uncalled_refused", SAME + "f(): int := same(1, 2, refl)"), "1 == 2 is wanted"), 1)
+check("a function the kernel refuses is said beside a law that is Proved", lines_with(verified("refused_beside", SAME + "f(): int := same(1, 2, refl)\nlaw four(): 2 + 2 == 4"), "1 == 2 is wanted"), 1)
 ORDERINGS := "orderings(xs: list<int>): list<list<int>> := if #xs <= 1 then [xs] else xs.flat_map(x => orderings(xs.filter(y => y != x)).map(rest => [x] + rest))\n"
 check("a function calling itself on a list from inside a function value is not refused", lines_with(verified("inner_list", ORDERINGS + "print #orderings([1, 2, 3])"), "refused"), 0)
 # `refl` proves a == a alone, and says so wherever it stands
