@@ -57,6 +57,7 @@ echo 'law 1 + 1 == 2' >"$target/law.wax" && "$packed/wax" verify "$target/law.wa
 [ -s "$packed/wax-seed/verify.warm" ] || fail "wax verify kept no state"
 # each library module compiled once (scripts/lib/wax-beside.sh)
 wax_library_ready "$packed/wax-seed/wax.wasm" >&2
+while read -r module; do code_made "$module"; done < <(find "$packed/wax-seed/$WAX_LIBRARY" -name '*.wasm')
 touch "$target/made"
 "$root/packaging/check.sh" "$packed/wax" || fail "the packed wax fails its check"
 find "$packed/wax-seed" -name "$PROGRAM_CODE" -delete
