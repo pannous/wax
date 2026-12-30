@@ -74,7 +74,7 @@ rewritten_goal(goal: Goal) as Goal? := {
 	rest = stated(equation, left.terms.last, right.terms.last)
 	met = hole(el, REWRITTEN_GOAL, rest)
 	middle = Rewrite(equation_of(el.c, rest)!, met, t => t, "")
-	if unified(el, goal.proof!, joined(goal, equation, left.steps + [middle], right.steps)) then Goal(el, goal.parameters, rest, goal.named, goal.depth, met) else ø
+	if unified(el, goal.proof!, joined(goal, equation, left.steps + [middle], right.steps)) then restated(goal, rest, met) else ø
 }
 # Carry a proof of `left == t` along a rewrite of a part of t.
 continued(goal: Goal, equation: Equation, step: Rewrite, proof: Term) as Term := carried(goal.el.c, step.equation, step.proof, proof, t => stated(equation, equation.left, step.around(t)))
@@ -138,14 +138,10 @@ rewritten(goal: Goal, rules: list<Rewriter>, side: Term) as Rewritten := {
 /* Find the first rewrite of a term or one of its parts, starting with the outermost. around builds the whole term,
    path names the part's place, and used holds the places rewritten so far. */
 step_in(goal: Goal, rules: list<Rewriter>, t: Term, around: (Term) -> Term, path: text, used: list<text>) as Rewrite? := {
-	for rule in rules {
+	rules.first_given(rule => {
 		place = rule.name + PLACE_MARK + path
-		if not (rule.once and place in used) {
-			step = rewrite_at(goal, rule, t, around, place)
-			if step is not ø { return step }
-		}
-	}
-	match t.shape {
+		if rule.once and place in used then ø else rewrite_at(goal, rule, t, around, place)
+	}) ?? match t.shape {
 		Apply(function, argument) => step_in(goal, rules, function, inner => around(apply(inner, argument)), path + "f", used) ?? step_in(goal, rules, argument, inner => around(apply(function, inner)), path + "a", used)
 		_ => ø
 	}

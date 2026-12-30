@@ -57,8 +57,6 @@ along(goal: Goal, value: Term) as Term? := {
 	if not uses(reverted.statement, value) or calls_recursion(el.c.environment, reverted.statement) and not recursion_takes(el.c.environment, reverted.statement, value) { return ø }
 	apply_all(below_proved(reverted, value, type, recursor) ?? return ø, about)
 }
-# a goal with another statement, under the same binders
-restated(goal: Goal, statement: Term) as Goal := Goal(goal.el, goal.parameters, statement, goal.named, goal.depth)
 /* the goal at a value whose type holds itself, by its course (courses.wax): each case has the goal at every value below
    its own, `fibonacci(n - 1)` and `fibonacci(n - 2)`, not only at its fields; at a value of any other type by its cases */
 below_proved(goal: Goal, value: Term, type: Term, recursor: Declaration) as Term? := {

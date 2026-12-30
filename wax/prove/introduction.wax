@@ -28,11 +28,7 @@ by_introduction(goal: Goal) as Term? := {
 		Inductive(facts) => facts.block
 		_ => return ø
 	}
-	for case in (block.types.find(type => type.name == enum) ?? return ø).cases {
-		proof = applied_law(goal, declaration(el.c.environment, case.name) ?? return ø, instance => yes, premise => premise_answered(goal, premise))
-		if proof is not ø { return proof }
-	}
-	ø
+	(block.types.find(type => type.name == enum) ?? return ø).cases.first_given(case => applied_law(goal, declaration(el.c.environment, case.name) ?? return ø, instance => yes, premise => premise_answered(goal, premise)))
 }
 # A hypothesis whose type is the goal, or a conjunct of an And hypothesis.
 by_hypothesis(goal: Goal) as Term? := goal.parameters.flat_map(parameter => hypothesis_parts(goal.el, parameter)).find(part => kept_if(goal.el, () => unified(goal.el, type_of(goal.el.c, part), goal.statement)))

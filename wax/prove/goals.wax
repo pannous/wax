@@ -28,6 +28,8 @@ class Goal {
 	depth: int = 0
 	proof: Term? = ø
 }
+# a goal with another statement, under the same binders
+restated(goal: Goal, statement: Term, proof: Term? = ø) as Goal := Goal(goal.el, goal.parameters, statement, goal.named, goal.depth, proof)
 # what the function gives for the first item it gives a value for, the items after it not tried; ø when for none
 first_given(xs: list<T>, found: (T) -> U?) as U? := {
 	for x in xs {

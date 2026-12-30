@@ -61,7 +61,7 @@ equal_goal(goal: Goal) as Goal := {
 	el = goal.el
 	equation = bridged_equation(el, goal.statement) ?? return goal
 	wanted = equal_stated(el, equation)
-	inner = Goal(el, goal.parameters, wanted, goal.named, goal.depth, hole(el, EQUAL_GOAL, wanted))
+	inner = restated(goal, wanted, hole(el, EQUAL_GOAL, wanted))
 	if unified(el, goal.proof!, truth_proved(equation, inner.proof!)) then inner else goal
 }
 # The remaining goals are those left after a step runs on each goal it fits.
