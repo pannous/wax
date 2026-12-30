@@ -160,7 +160,10 @@ form_lean(form: Node) as text := match form {
 	Continue() => ".again"
 	Prim(operation, arguments) => prim_lean(form, text(operation), arguments)
 	Text(value) => ".text ${quoted(value)}"
-	Number(value) => if value is int then ".number (${value})" else ".prim ${quoted(NUMBER_LITERAL)} [.text ${quoted(text(value))}]"
+	Number(value) => {
+		digits = big_written(form) ?? (if value is int then "${value}" else ø)
+		if digits then ".number (${digits})" else ".prim ${quoted(NUMBER_LITERAL)} [.text ${quoted(text(value))}]"
+	}
 	True => ".truth true"
 	False => ".truth false"
 	Empty => ".nothing"
