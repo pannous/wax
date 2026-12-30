@@ -11,15 +11,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - { engine: chromium, os: ubuntu-latest }
-        - { engine: firefox, os: ubuntu-latest }
-        - { engine: webkit, os: ubuntu-latest }
-        - { engine: chromium, os: macos-26 }
-        - { engine: webkit, os: macos-26 }
+        - { engine: chromium, os: macos-26, programs: "lava_lamp cheap_on_frame", variants: "wax;wax, no suspending (busy wait);pause each 100 ms, else spin;pause each 100 ms, else wait;pause each 500 ms, else wait;pause each 2000 ms, else wait;pause each 500 ms, else wait, asked each 60 s" }
+        - { engine: chromium, os: macos-26, programs: "growing", variants: "wax;pause each 100 ms, else wait;pause each 500 ms, else wait;pause each 2000 ms, else wait" }
+        - { engine: chromium, os: macos-26, programs: "function_fields", variants: "wax;wax;wax, no suspending (busy wait);wax, no suspending (busy wait);wax, no memory watch;pause each 500 ms, else wait" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
-      SAY: 1
+      MEASURED_MS: 45000
+      PROGRAMS: ${{ matrix.programs }}
+      VARIANTS: ${{ matrix.variants }}
     steps:
     - uses: actions/checkout@v7
     - name: Vulkan in software, for Firefox

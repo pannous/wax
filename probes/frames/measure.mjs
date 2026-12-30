@@ -30,10 +30,33 @@ const PROGRAMS = {
 	lava_lamp: { sample: "lava_lamp" },
 	function_fields: { sample: "function_fields" },
 	ocean: { sample: "ocean" },
+	growing: CHEAP_SHADER + "kept = []\nround = 0\non frame {\n\tglobal round\n\tround += 1\n\tkept.add([round..round + 20000])\n\tpaint(cheap, 320, 240)\n}\n",
 };
+const GROWING_LIMIT_MB = 200;
+const GROWING_WAIT_MS = 120_000;
 const NO_MEMORY_WATCH = [[/const measuresMemory = [^;]*;/, "const measuresMemory = false;"]];
 const NO_FRAME_PAUSE = [[/holder\.framePainted = \(\) => \{/, "$& return;"]];
 const NO_SUSPENDING = [[/const JSPI = [^;]*;/, "const JSPI = false;"]];
+// a run's sleep gives the thread back at most each so many milliseconds; else it spins, or waits on a cell nobody wakes
+const SPINS = "while (Date.now() < until) {}";
+const WAITS = "const cell = new Int32Array(new SharedArrayBuffer(4)); while (Date.now() < until) Atomics.wait(cell, 0, 0, Math.min(until - Date.now(), 10));";
+const pausingEach = (milliseconds, waits = SPINS) => [
+	[/holder\.pause = async milliseconds => \{/, `let nextPause = 0;
+	holder.pause = async milliseconds => {
+		const until = Date.now() + milliseconds;
+		if (Date.now() >= nextPause) {
+			holder.suspendable = false;
+			await new Promise(done => setTimeout(done, 0));
+			checkPoint();
+			holder.suspendable = true;
+			nextPause = Date.now() + ${milliseconds};
+		}
+		${waits}
+		checkPoint();
+	};
+	holder.pausedBefore = async milliseconds => {`],
+	[/const FRAME_PAUSE_MILLISECONDS = 100/, `const FRAME_PAUSE_MILLISECONDS = ${milliseconds}`],
+];
 const VARIANTS = {
 	"warp": { site: "warp" },
 	"wax": { site: "wax" },
@@ -41,7 +64,13 @@ const VARIANTS = {
 	"wax, no pause after a frame": { site: "wax", patches: NO_FRAME_PAUSE },
 	"wax, no suspending (busy wait)": { site: "wax", patches: NO_SUSPENDING },
 	"wax, busy wait and no memory watch": { site: "wax", patches: [...NO_SUSPENDING, ...NO_MEMORY_WATCH] },
+	"pause each 100 ms, else spin": { site: "wax", patches: pausingEach(100) },
+	"pause each 100 ms, else wait": { site: "wax", patches: pausingEach(100, WAITS) },
+	"pause each 500 ms, else wait": { site: "wax", patches: pausingEach(500, WAITS) },
+	"pause each 2000 ms, else wait": { site: "wax", patches: pausingEach(2000, WAITS) },
+	"pause each 500 ms, else wait, asked each 60 s": { site: "wax", patches: [...pausingEach(500, WAITS), [/const MEMORY_PAUSE_MS = 2000/, "const MEMORY_PAUSE_MS = 60000"]] },
 };
+const wantedVariants = process.env.VARIANTS?.split(";");
 const EVERY_VARIANT = new Set(["cheap_on_frame", "lava_lamp"]);
 
 // each GPU job and each painting told to the page: when it ended, how long it took, the shader's text
@@ -58,7 +87,7 @@ function gpuJob(word, job, ...rest) {
 	}
 }
 `;
-const PATCHED_ALWAYS = [[/function gpuJob\(/, JOB_TOLD + "function measuredGpuJob("]];
+const PATCHED_ALWAYS = [[/canvasFailure = failure\.message;/g, "$& jobsTold.postMessage({ failed: canvasFailure });"], [/function gpuJob\(/, JOB_TOLD + "function measuredGpuJob("]];
 
 const fetched = new Map();
 const original = url => {
@@ -85,8 +114,8 @@ function serve(site, patches, port) {
 // in the page, before its scripts: the times of the jobs, of the paintings, of its own frames and of the memory questions
 const PAGE_WATCH = () => {
 	self.PLAYGROUND_NO_STALE_RELOAD = true;
-	const seen = self.seen = { jobs: [], paintings: [], page: [], memory: [] };
-	new BroadcastChannel("measured frames").onmessage = ({ data }) => seen.jobs.push(data);
+	const seen = self.seen = { jobs: [], paintings: [], page: [], memory: [] }; self.asking = undefined;
+	new BroadcastChannel("measured frames").onmessage = ({ data }) => data.failed ? console.log(`CANVAS FAILED: ${data.failed}`) : seen.jobs.push(data);
 	const PageWorker = self.Worker;
 	self.Worker = class extends PageWorker {
 		constructor(...values) {
@@ -98,8 +127,8 @@ const PAGE_WATCH = () => {
 	requestAnimationFrame(ticked);
 	const measure = performance.measureUserAgentSpecificMemory?.bind(performance);
 	if (measure) performance.measureUserAgentSpecificMemory = async () => {
-		const asked = performance.timeOrigin + performance.now();
-		try { return await measure(); } finally { seen.memory.push([asked, performance.timeOrigin + performance.now()]); }
+		const asked = self.asking = performance.timeOrigin + performance.now();
+		try { return await measure(); } finally { self.asking = undefined; seen.memory.push([asked, performance.timeOrigin + performance.now()]); }
 	};
 };
 
@@ -126,7 +155,7 @@ async function measured(program, variant) {
 	page.on("pageerror", error => said.push(error.message));
 	try {
 		await page.addInitScript(PAGE_WATCH);
-		await page.goto(`http://localhost:${ports[variant]}/?no_stale_reload`);
+		await page.goto(`http://localhost:${ports[variant]}/?no_stale_reload${program === "growing" ? `&memory_limit=${GROWING_LIMIT_MB}` : ""}`);
 		await page.waitForFunction(() => self.playground?.state().ready, undefined, { timeout: START_MS });
 		await page.mouse.click(5, 5); // a page nobody touched shows no window
 		await page.evaluate(given => {
@@ -136,10 +165,17 @@ async function measured(program, variant) {
 			playground.runCode(code);
 		}, PROGRAMS[program]);
 		await page.waitForFunction(() => seen.paintings.length > 2, undefined, { timeout: START_MS });
+		if (program === "growing") {
+			const started = Date.now();
+			await page.waitForFunction(() => /over the limit/.test(document.querySelector("#output").innerText), undefined, { timeout: GROWING_WAIT_MS });
+			const said = await page.evaluate(() => document.querySelector("#output").innerText.match(/stopped: .*/)?.[0]);
+			console.log(`growing, ${variant}: stopped after ${(Date.now() - started) / 1000} s: ${said}`);
+			return;
+		}
 		await page.waitForTimeout(WARM_UP_MS);
 		await page.evaluate(() => { for (const times of Object.values(seen)) times.length = 0; });
 		await page.waitForTimeout(MEASURED_MS);
-		const { seen, shown, isolated, gpu } = await page.evaluate(async () => ({ seen: self.seen, shown: document.querySelector("#output")?.innerText.slice(0, 300), isolated: crossOriginIsolated, gpu: navigator.gpu ? String((await navigator.gpu.requestAdapter())?.info?.description ?? "no adapter") : "none" }));
+		const { seen, asking, shown, isolated, gpu } = await page.evaluate(async () => ({ seen: self.seen, asking: self.asking, shown: document.querySelector("#output")?.innerText.slice(0, 300), isolated: crossOriginIsolated, gpu: navigator.gpu ? String((await navigator.gpu.requestAdapter())?.info?.description ?? "no adapter") : "none" }));
 		const paints = seen.jobs.filter(({ word }) => /paint|render/.test(word));
 		const waits = paints.map(({ took }) => took).sort((a, b) => a - b);
 		const row = { program, variant, ...gaps(seen.paintings.map(({ at }) => at)), gpuMedian: rounded(waits[waits.length >> 1]), gpuSlowest: rounded(waits.at(-1)),
@@ -149,16 +185,22 @@ async function measured(program, variant) {
 		rows.push(row);
 		console.log(JSON.stringify(row));
 		if (process.env.SAY) console.log(`   isolated ${isolated}, gpu ${gpu}; shown: ${shown}`);
+		// the frames of each second, `?` where a memory question was open
+		const from = Math.min(...seen.paintings.map(({ at }) => at));
+		const open = at => (asking && at >= asking) || seen.memory.some(([asked, answered]) => at >= asked && at <= answered);
+		const seconds = Array.from({ length: MEASURED_MS / 1000 }, (_, second) => `${seen.paintings.filter(({ at }) => Math.floor((at - from) / 1000) === second).length}${open(from + second * 1000 + 500) ? "?" : ""}`);
+		console.log(`   each second: ${seconds.join(" ")}`);
+		said.filter(text => text.startsWith("CANVAS")).slice(0, 2).forEach(text => console.log(`   ${text}`));
 	} catch (failure) {
 		const shown = await page.evaluate(() => document.querySelector("#output")?.innerText.slice(0, 500)).catch(() => "");
 		console.log(`✗ ${program}, ${variant}: ${failure.message.split("\n")[0]}; shown: ${shown}; said: ${said.slice(-5).join(" | ").slice(0, 600)}`);
 	}
-	await context.close();
+	finally { await context.close(); }
 }
 
 for (const program of Object.keys(PROGRAMS)) {
 	if (only && !only.includes(program)) continue;
-	for (const variant of Object.keys(VARIANTS)) if (EVERY_VARIANT.has(program) || ["warp", "wax", "wax, no suspending (busy wait)"].includes(variant)) await measured(program, variant);
+	for (const variant of wantedVariants ?? Object.keys(VARIANTS)) if (wantedVariants || EVERY_VARIANT.has(program) || ["warp", "wax", "wax, no suspending (busy wait)"].includes(variant)) await measured(program, variant);
 }
 const COLUMNS = ["program", "variant", "perSecond", "median", "p95", "p99", "slowest", "gpuMedian", "gpuSlowest", "toCanvas", "pixels", "shaders", "shaderLength", "pageSlowest", "memoryAsked"];
 const table = [COLUMNS, COLUMNS.map(() => "---"), ...rows.map(row => COLUMNS.map(name => row[name]))].map(cells => `| ${cells.join(" | ")} |`).join("\n");
