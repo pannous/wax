@@ -1286,10 +1286,10 @@ def made_before_wrong(page_url):
 	stop_running()
 	typed = json.dumps(MADE_BEFORE_CODE)
 	browser("eval", f"""(async () => {{
-		const pause = milliseconds => new Promise(done => setTimeout(done, milliseconds)), runs = () => playground.state().stages.filter(({{ stage }}) => stage === "running the compiled program").length;
-		const before = runs();
+		const pause = milliseconds => new Promise(done => setTimeout(done, milliseconds)), before = playground.state().pending;
+		const runs = ({{ pending, queued, stages }}) => !queued && pending !== before && stages.some(({{ stage }}) => stage === "running the compiled program");
 		playground.runCode({typed});
-		for (let waited = 0; waited < {MADE_BEFORE_WAIT_MS} && runs() === before; waited += 50) await pause(50);
+		for (let waited = 0; waited < {MADE_BEFORE_WAIT_MS} && !runs(playground.state()); waited += 50) await pause(50);
 		await pause({MADE_BEFORE_KEPT_MS});
 		return true;
 	}})()""")
