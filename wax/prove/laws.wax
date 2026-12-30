@@ -104,7 +104,9 @@ class ProgramTyped {
 	modules: list<Module>
 	program: text
 }
-program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "") as ProgramTyped := {
+# a used module with none of its functions exported, so each is typed only where something reaches it (core/pipeline.wax called_only)
+unexported_module(module: Module) as Module := Module(module.file, with_fact(module.code, EXPORTS, data_list([])), module.uses, module.signatures, module.named)
+program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "", hosted: bool = yes) as ProgramTyped := {
 	front = extended_language()
 	RULE_WORDS.said = yes
 	shown_by(front)
@@ -133,7 +135,7 @@ program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "
 	terms_made()
 	vouching_ready(TYPES.environment)
 	TYPES.proving = yes
-	modules = used_modules(front, split.code) + [module_declared(declared_program(split.code))]
+	modules = used_modules(front, split.code).map(module => if hosted then module else unexported_module(module)) + [module_declared(declared_program(split.code))]
 	typed = typed_modules(front, modules, warm.types, program)
 	verify_warm_kept(front, wax_folder, warm.types)
 	refusals = TYPES.refused!
@@ -213,8 +215,8 @@ sources_beside(folder: text) as list<text> := ([folder] + listed_in(folder).filt
    function it rests on names that function, whose own reason and module are said once a run; the keys of the laws
    left unproven, those of the modules it uses too */
 class LawsTyped { laws: list<TypedLaw>; answers: list<text>; asked: list<text>; reached: (text) -> Declaration?; front: ProgramTyped; unproven: list<text> }
-laws_typed(wax_folder: text, program: text, tried: bool = no) as LawsTyped := {
-	front = program_typed(wax_folder, program, tried: tried)
+laws_typed(wax_folder: text, program: text, tried: bool = no, hosted: bool = yes) as LawsTyped := {
+	front = program_typed(wax_folder, program, tried: tried, hosted: hosted)
 	split = front.split
 	refusals = front.refusals
 	defines = statements_in(front.typed).filter(statement => statement is Define)
