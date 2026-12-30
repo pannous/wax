@@ -27,7 +27,7 @@ theorem all_ints {depth list : Nat} {items : List Value} {key : String} {held : 
   have inverse (less : Nat) (low : less < before) (done : Nat) (item : Value) (now : State) (at_ : items[done]? = some item) (is : kept done now.objects) (g : now.globals = state.globals) (w : now.world = state.world) :
       Calls (checking less) (key% "λ (fn λ<(int) -> bool>, int) -> bool" ∈ "all (list<int>, (int) -> bool) -> bool") [item] now (Right fun value after => ∃ (yes : Bool) (objects : List Object), value = .truth !yes ∧ after = { now with objects := objects } ∧ kept (if yes then done + 1 else done) objects)
         [(variable% "fits" ∈ "all (list<int>, (int) -> bool) -> bool", .function key held)] := by
-    refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
+    refine Calls.right (function := _) (by known) (by known) (by rfl) fun last _ => ?_
     straight []
     refine ⟨_, _, ⟨rfl, rfl⟩, ?_⟩
     onward each last (by omega) done item (State.mk _ _ _ _) at_ (by exact is) g w
@@ -107,7 +107,7 @@ theorem levels_paired (depth : Nat) {as bs : List Level} {x y : Value} {key : St
   case each =>
     rintro less _ done item ⟨locals, _, _, _⟩ at_ ⟨more', rfl, listed, before⟩ rfl rfl
     obtain ⟨low, rfl⟩ := counted_item _ _ _ at_
-    refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
+    refine Calls.right (function := _) (by known) (by known) (by rfl) fun last _ => ?_
     straight []
     refine (pick_level _ _ _ (hx.later more') done as[done].held (by simp [low]) _ (by rfl) _).mpr ?_
     straight []
@@ -173,7 +173,7 @@ theorem pairwise_terms (depth : Nat) {as bs : List Term} {x y : Value} {key : St
   case each =>
     rintro less _ done item ⟨locals, _, _, _⟩ at_ ⟨types', since, listed, seen, before⟩ rfl rfl
     obtain ⟨low, rfl⟩ := counted_item _ _ _ at_
-    refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
+    refine Calls.right (function := _) (by known) (by known) (by rfl) fun last _ => ?_
     obtain ⟨u, u_at, hu⟩ := one_each done as[done] (by simp [low])
     obtain ⟨v, v_at, hv⟩ := two_each done bs[done] (by simp [long ▸ low])
     straight []
