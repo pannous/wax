@@ -25,6 +25,17 @@ jobs:
         gh release download v0.1.0 -R ${{ github.repository }} -p 'wax-lang_0.1.0_amd64.deb'
         sudo apt-get install -y ./wax-lang_0.1.0_amd64.deb
         /usr/bin/wax version && /usr/bin/wax '1 + 1'
+    - uses: actions/cache/restore@v4
+      with:
+        path: built
+        key: hosting-wax-newest
+        restore-keys: hosting-wax-
+        fail-on-cache-miss: false
+    - name: the author's newer wax, beside the server's
+      run: |
+        sudo mv built /opt/author && sudo chmod -R a+rX /opt/author
+        /opt/author/wax version
+        sed -i 's|^SEED = .*|SEED = pathlib.Path("/opt/author/wax-seed")|' web/hosting/test_hosting.py
     - name: addresses of the machine as a server has them
       run: |
         sudo ip link add public type dummy && sudo ip link set public up
@@ -37,7 +48,7 @@ jobs:
         sudo web/hosting/install.sh $options
     - name: the hosting asked
       run: |
-        sudo python3 web/hosting/test_hosting.py | tee checks.txt
+        sudo env PATH="/opt/author:$PATH" python3 web/hosting/test_hosting.py | tee checks.txt
         exit "${PIPESTATUS[0]}"
     - name: what the units said
       if: ${{ !cancelled() }}
