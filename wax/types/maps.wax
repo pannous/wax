@@ -89,7 +89,7 @@ first(m: map<K, V>) as V := held_values(m)#1
 # Read a map's value by its key: `m["a"]`, `m.a`. A missing key raises an error.
 #(m: map<K, V>, key: K) as V := {
 	at = key_place(m, key)
-	if at == 0 { raise "this map has no key ${show(key)}; write m[key] default 0 or m.get(key)" }
+	if at == 0 { raise "this map has no key ${show(key)}; write m[key] default 0 or m.get(key), or m.word() for a function" }
 	held_values(m)#at
 }
 /* Set a key's value with `set v of: m key: k`, as `m#k = v` and `m["a"] = 1` do: change the value of an existing key,
