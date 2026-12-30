@@ -196,6 +196,7 @@ theorem of_word_itself (name : String) {values : List Value} (all : values.all V
   unfold of_word
   split <;> first
     | exact .value (Like.itself rfl)
+    | exact .stuck _ _
     | exact worded_like _ _
     | (split <;> first | exact .value (Like.itself rfl) | exact .stuck _ _)
 theorem operation_itself (name : String) {values : List Value} (all : values.all Value.plain = true) : EndsLike places (operation name values) (operation name values) := by
@@ -218,7 +219,7 @@ theorem worded_stuck (name : String) {values : List Value} (all : values.all Val
   · exact ⟨_, rfl⟩
 theorem of_word_stuck (name : String) {values : List Value} (all : values.all Value.plain = false) : (∃ why, of_word name values = .stuck why) ∨ name = "same_object" ∧ ∃ a b, values = [.object a, .object b] := by
   unfold of_word
-  split <;> first | exact .inl (worded_stuck _ all) | exact .inr ⟨rfl, _, _, rfl⟩ | simp [Value.plain] at all
+  split <;> first | exact .inl (worded_stuck _ all) | exact .inl ⟨_, rfl⟩ | exact .inr ⟨rfl, _, _, rfl⟩ | simp [Value.plain] at all
 theorem same_object_like (single : places.Nodup) {a b c d : Nat} (one : places[a]? = some c) (other : places[b]? = some d) : (a = b) = (c = d) :=
   propext ⟨fun same => by subst same; exact Option.some.inj (one.symm.trans other),
     fun same => by subst same; exact (List.Nodup.getElem?_inj (List.getElem?_eq_some_iff.mp one).1 single).mp (one.trans other.symm)⟩
