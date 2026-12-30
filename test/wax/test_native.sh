@@ -532,6 +532,13 @@ check "wax runs a class extending another" "$(cd "$stage" && "$native_wax" exten
 printf '%s\n' 'long doubled(long x) { return 2 * x; }' >"$stage/doubled.c" && cc -shared -o "$stage/libdoubled.dylib" "$stage/doubled.c"
 check "a native program calls C from a library named by its path" "$(native_ran doubled_by_path "doubled(x: i64): i64 from '$stage/libdoubled.dylib'
 exit(doubled(21))" >/dev/null; echo $?)" "42"
+# a library whose file name holds its version, as Linux names Python's: the newest is taken (lib/native/libraries.h)
+mkdir -p "$stage/versions"
+for version in 3.9 3.12; do
+	printf '%s\n' "long minor_version(void) { return ${version#3.}; }" >"$stage/version.c" && cc -shared -o "$stage/versions/libwaxversioned$version.so.1.0" "$stage/version.c"
+done
+check "a native program calls C from the newest library that names its version" "$(LD_LIBRARY_PATH="$stage/versions" native_ran versioned "minor_version(): i64 from 'waxversioned'
+exit(minor_version())" >/dev/null; echo $?)" "12"
 # wax format keeps an else-if chain written over lines as it reads, and the formatted program runs (card format-else-if)
 printf '%s\n' 'x = 2' 'if x == 1 { print 1 }' 'else if x == 2 { print 2 }' 'else { print 3 }' >"$stage/else_if.wax"
 check "wax format keeps an else-if chain over lines" "$(format_read else_if.wax else_if_formatted.wax)
