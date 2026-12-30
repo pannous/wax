@@ -231,9 +231,13 @@ laws_typed(wax_folder: text, program: text, tried: bool = no) as LawsTyped := {
 	}
 	/* what typing refused is left out of the program: a law's, a hypothesis's (its law's) or a definition's of the
 	   program is a failed verdict of its own, any other's is said on standard error; a trial caller's goes with its
-	   law, whose verdict says why */
+	   law, whose verdict says why; a definition still in the program counts as left out where it states nothing, as no
+	   verdict says its refusal */
 	stated = top_level_statements(split.code).map(defined_word)
-	dropped = refusals.keys.filter(key => not (definer_keyed(key) and keys.has(key_word(key))) and not key_word(key).starts_with(TRIAL_FUNCTION))
+	# The program's own laws, proofs and axioms get verdicts; library statements are given to the kernel.
+	own = defines.filter(statement => stated.contains(text(defined_name(statement))))
+	unjudged = own.filter(statement => proof_of(statement) == ø and not is_axiom(statement) and not split.laws.contains(text(defined_name(statement)))).map(statement => text(defined_name(statement)))
+	dropped = refusals.keys.filter(key => (unjudged.contains(key_word(key)) or not (definer_keyed(key) and keys.has(key_word(key)))) and not key_word(key).starts_with(TRIAL_FUNCTION))
 	left = dropped.filter(key => stated.contains(key_word(key)))
 	/* an enum the kernel refused stays data; one the program or a library it uses declares is said, the language's own
 	   are its own */
@@ -242,8 +246,6 @@ laws_typed(wax_folder: text, program: text, tried: bool = no) as LawsTyped := {
 		eprint refusals[key]
 	}
 	left_names = left.map(key_word)
-	# The program's own laws, proofs and axioms get verdicts; library statements are given to the kernel.
-	own = defines.filter(statement => stated.contains(text(defined_name(statement))))
 	laws: list<TypedLaw> = []
 	# Each function refused for its own reason is reported once, with the module that must fix it.
 	said: map<text, bool> = {}
