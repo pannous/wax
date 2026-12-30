@@ -745,6 +745,8 @@ item_type(type: Term?) as Term? := if narrowed_type(type) == ø then only_term(p
 map_type(key: Term, value: Term) as Term := apply_all(MAP_TERM, [key, value])
 key_type(type: Term?) as Term? := map_part(type, 1)
 held_type(type: Term?) as Term? := map_part(type, 2)
+# what a list or a map holds: a list's items, a map's values
+content_type(type: Term?) as Term? := item_type(type) ?? held_type(type)
 map_part(type: Term?, at: int) as Term? := {
 	parts = parts_of_type(MAP_TYPE, type) ?? return ø
 	if #parts == 2 then parts#at else ø
