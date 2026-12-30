@@ -1,0 +1,30 @@
+✓ a guarded command's output and status are its own
+✓ a command past the memory cap is killed and its input named
+✓ a command whose processes pass the memory cap only together is killed, the tree named as the holder
+✓ a command past the time cap is killed, its children too
+✓ a script of short runs may take longer than the time cap
+✓ a script of short runs past the cap given for it as a whole is killed
+/home/user/wax/test/wax/run.sh: line 310: 18409 Killed                  "$guarded" --whole-seconds "${own_seconds:-$TEST_SECONDS}" bash "${BASH_SOURCE[0]}" one_test "$@" > "$output" 2>&1
+✓ a test killed partway with its runner is red: it did not run to its end
+✓ a test the guard killed says after how long
+✓ a run asked for tests that do not exist runs the others, names the missing and is red
+✓ a run of tests that all exist is green
+✓ a run asked only for tests that do not exist runs none
+✓ a run whose only test that exists is not needed is red for the missing one
+— took 16 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
