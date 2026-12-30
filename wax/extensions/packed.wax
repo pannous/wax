@@ -228,32 +228,29 @@ node_unpacked(u: Unpacker) as Node := {
 	n
 }
 
+# (the tags code holds most are asked first)
 node_of(u: Unpacker, tag: int) as Node := {
-	if tag == EMPTY_TAG { return Empty }
-	if tag == TRUE_TAG { return True }
-	if tag == FALSE_TAG { return False }
-	if tag == INT_TAG { return Number(leb_read(u.read, yes)) }
-	if tag == FLOAT_TAG { return Number(bits_float(leb_read(u.read, yes))) }
-	if tag == TEXT_TAG { return Text(u.restored(text_unpacked(u))) }
-	if tag == SYMBOL_TAG { return Symbol(text_unpacked(u)) }
-	if tag == ERROR_TAG { return Error(node_unpacked(u)) }
-	if tag == KEY_TAG { op = text_unpacked(u) as Op; left = node_unpacked(u); return Key(left, op, node_unpacked(u)) }
+	if tag == META_TAG { node = node_unpacked(u); return meta_unpacked(node, items_of(node_unpacked(u))) }
 	if tag == LIST_TAG {
 		count = leb_read(u.read)
 		bracket = text_unpacked(u) as Bracket
 		separator = text_unpacked(u) as Separator
 		return List(((0) .. count).map(i => node_unpacked(u)), bracket, separator)
 	}
-	if tag == META_TAG { node = node_unpacked(u); return meta_unpacked(node, items_of(node_unpacked(u))) }
+	if tag == SYMBOL_TAG { return Symbol(text_unpacked(u)) }
+	if tag == INT_TAG { return Number(leb_read(u.read, yes)) }
+	if tag == KEY_TAG { op = text_unpacked(u) as Op; left = node_unpacked(u); return Key(left, op, node_unpacked(u)) }
+	if tag == TEXT_TAG { return Text(u.restored(text_unpacked(u))) }
+	if tag == EMPTY_TAG { return Empty }
+	if tag == TRUE_TAG { return True }
+	if tag == FALSE_TAG { return False }
+	if tag == FLOAT_TAG { return Number(bits_float(leb_read(u.read, yes))) }
+	if tag == ERROR_TAG { return Error(node_unpacked(u)) }
 	raise "packed: no node has the tag ${tag} at byte ${u.read.at - 1}"
 }
 
 # a Meta packed as its node and the list [line, column, facts…], whatever a Meta holds them in
-meta_unpacked(node: Node, data: list<Node>) as Node := {
-	n = positioned(node, int_in(data#1)!, int_in(data#2)!)
-	for fact in data.drop(2) { n = with_attribute(n, fact) }
-	n
-}
+meta_unpacked(node: Node, data: list<Node>) as Node := Meta(node, Metadata(int_in(data#1)!, int_in(data#2)!, data.drop(2)))
 text_unpacked(u: Unpacker) as text := {
 	place = leb_read(u.read)
 	if place < u.texts.length { return u.texts[place] }
