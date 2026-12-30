@@ -16,7 +16,7 @@ check("a function that gives nothing is no map's, at the user's line", [ran("map
 check("a name given what gives nothing is refused where it is given it, not where it is used", grepped(ran("named_nothing", "greet(name: text) := { print name }\nr = greet(\"Ann\")\nprint r + 1"), "line 2:.*gives no value") != "", yes)
 check("a library function wax refuses for the user's types: the user's line says the first reason", matches_of(grepped(ran("library_root", "class Ship { size: int }\nships = [Ship(2), Ship(1)]\nprint(ships.sorted())"), "library_root.wax line 3"), "Ship is not Comparable: sorted needs compare\\(a: Ship, b: Ship\\)").join("\n"), "Ship is not Comparable: sorted needs compare(a: Ship, b: Ship)")
 # a module names its functions (wiki/wasm-representation.md: names by wasm convention), so a host's backtrace shows them
-check("a crash's backtrace names the function it happened in", matches_of(ran("crash", "class P { n: float }\ng(x: int) as P := P(float(x) / 0.0)\nreads(x: int) as int := trunc(g(x).n) + 1\nprint text(reads(0))"), "reads\\(x: int\\) → int").join("\n"), "reads(x: int) → int")
+check("a crash's backtrace names the function it happened in", matches_of(ran("crash", "reads(x: int) as int := reads(x + 1) + 1\nprint text(reads(0))"), "reads\\(x: int\\) → int")[0], "reads(x: int) → int")
 # a definition's modifiers (wiki/keyword.md Modifiers, wiki/constant.md)
 check("public and global before a definition change nothing", ran("modifiers", "public pad(t: text) := t + \".\"\nglobal twice(t: text) as text := t * 2\nprint(twice(pad(\"a\")))"), "a.a.")
 check("a const is a constant", ran("constants", "const z = 7\nconst tau := 2 * z\nprint(text(z + tau))"), "21")

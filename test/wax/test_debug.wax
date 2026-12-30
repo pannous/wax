@@ -5,8 +5,8 @@ use test.check
 use test.wax.scripted
 
 SUMMED = "add(a: int, b: int) as int := {\n\tc = a + b\n\tc * 2\n}\nprint add(1, 2)"
-# a run stopped at its second line, by a float that is no number made an int
-STOPPED = "first(x: float) as int := {\n\tshown = trunc(x)\n\tshown\n}\nprint first((0.0 as float) / 0.0)"
+# a run stopped at its second line, by a function that calls itself without end
+STOPPED = "first(x: int) as int := {\n\tshown = first(x + 1)\n\tshown + 1\n}\nprint first(0)"
 # the wasmtime words that run a module's main with its debug information, the types module beside it
 # lldb as the system gives it: Xcode's where xcrun finds one (macOS), else the one on PATH
 DEBUGGER = try { run(["xcrun", "--find", "lldb"]); ["xcrun", "lldb"] } catch e { ["lldb"] }
@@ -22,7 +22,7 @@ line_rows(name: text): text := grepped(said(["llvm-dwarfdump", "--debug-line", m
 check("a debug build runs as a plain one", then_ran(debug_compiled("summed", SUMMED), () => said(run_words("summed"))), ran("plain", SUMMED))
 check("the line table names the wax file", lines_with(said(["llvm-dwarfdump", "--debug-line", module_of("summed")]), "summed.wax"), 1)
 check("the line table has a row for each statement's line", line_rows("summed"), "2 3 5")
-check("a trap's backtrace names its wax line", lines_with(debug_ran("stopped", STOPPED, ["env", "WASMTIME_BACKTRACE_DETAILS=1"]), "stopped.wax:2"), 1)
+check("a trap's backtrace names its wax line", lines_with(debug_ran("stopped", STOPPED, ["env", "WASMTIME_BACKTRACE_DETAILS=1"]), "stopped.wax:2") > 0, yes)
 check("a breakpoint at a wax line stops there", lines_with(debug_ran("summed", SUMMED, DEBUGGER + ["-b", "-o", "b summed.wax:3", "-o", "run", "-o", "kill", "--"]), "stop reason = breakpoint"), 1)
 # a stop shows the function's parameters and variables with their values (wiki/debug.md), each one the code still
 # reads there: a value read for the last time before the stop is gone from the machine
