@@ -23,9 +23,13 @@ UNDECIDABLE := "refused by undecidable condition: whether this holds is a propos
 if_typed(n: Node, condition: Node, then_part: Node, else_part: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	before = f.gamma
 	operand = annotation(n, Annotation.Operand) != ø
-	kept = if annotated(n, Annotation.Operand) != ø and else_part is False and (expected == ø or base_or_self(expected) != BOOL_TERM) then operand_kept(n, condition, then_part, s, f) else ø
-	if kept != ø { return typed_form(kept!, s, f, expected) }
-	tested = condition_typed(condition, s, f, yes)
+	keeps = annotated(n, Annotation.Operand) != ø and else_part is False and (expected == ø or base_or_self(expected) != BOOL_TERM)
+	# the first part of an `and` is typed once, here, and only read by the condition
+	first = if keeps then with_fact(typed_form(condition, s, f), Fact.TypedHole, True) else condition
+	if keeps and not (value_type(first) == ø or typed_bool(first) or is_prop(value_type(first))) {
+		return typed_form(operand_kept(n, first, then_part, s), s, f, expected)
+	}
+	tested = condition_typed(first, s, f, yes)
 	/* an If's kind rules fire once its condition is typed, before its arms: over a proposition `a and b` is And and `a or
 	   b` Or (sugar/conditions.wax); any other If on a proposition is refused */
 	arms = [then_part, else_part].map(arm => with_fact(arm, Fact.TypedHole, False))
@@ -49,10 +53,8 @@ if_typed(n: Node, condition: Node, then_part: Node, else_part: Node, s: TypingSt
 	joined_of(refitted(If(tested, chosen#1, chosen#2), n), chosen, s, expected)
 }
 /* `a and b` with a itself where a is falsy, `0 and 5` is 0 (wiki/truthiness.md): a held once, or read again where it is
-   a path, so what it finds holds in b; ø of a bool or a proposition a */
-operand_kept(n: Node, condition: Node, second: Node, s: TypingState, f: TypeFrame) as Node? := {
-	first = typed_form(condition, s, f)
-	if value_type(first) == ø or typed_bool(first) or is_prop(value_type(first)) { return ø }
+   a path, so what it finds holds in b */
+operand_kept(n: Node, first: Node, second: Node, s: TypingState) as Node := {
 	# typed with the block it is in, which binds it
 	kept = if path_key(first) != ø then [first] else held_value(first, s, ø)
 	refitted(Block(before_last(kept) + [refitted(If(kept.last, second, kept.last), n)]), n)
