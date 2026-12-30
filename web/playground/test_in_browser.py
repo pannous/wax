@@ -457,7 +457,7 @@ MADE_BEFORE = "(an animation starts without compiling: a gallery sample, and one
 MADE_BEFORE_SAMPLE = "shader_trails"
 MADE_BEFORE_CODE = "step = 0\non frame {\n\tglobal step\n\tstep += 1\n\tpaint([1..64 .* step, 1..64 .* 7])\n}\n"
 MADE_BEFORE_WAIT_MS = 60_000
-MADE_BEFORE_KEPT_MS = 8_000  # the typed animation compiles, runs and is kept
+MADE_BEFORE_KEPT_MS = 2_000  # the typed animation, running, is kept
 OWN_MODULE = "(one's own module replaces the one a ready-made sample was compiled with)"
 OWN_MODULE_SAMPLE = "fish"
 OWN_MODULE_FILE = "samples/gpu/fish_mesh.wax"
@@ -1285,7 +1285,14 @@ def made_before_wrong(page_url):
 	stages = {f"samples/{MADE_BEFORE_SAMPLE}": opened(address)}
 	stop_running()
 	typed = json.dumps(MADE_BEFORE_CODE)
-	browser("eval", f"playground.runCode({typed}); new Promise(done => setTimeout(() => done(true), {MADE_BEFORE_KEPT_MS}))")
+	browser("eval", f"""(async () => {{
+		const pause = milliseconds => new Promise(done => setTimeout(done, milliseconds)), runs = () => playground.state().stages.filter(({{ stage }}) => stage === "running the compiled program").length;
+		const before = runs();
+		playground.runCode({typed});
+		for (let waited = 0; waited < {MADE_BEFORE_WAIT_MS} && runs() === before; waited += 50) await pause(50);
+		await pause({MADE_BEFORE_KEPT_MS});
+		return true;
+	}})()""")
 	browser("eval", f"sessionStorage.setItem('warp code over a reload', {typed})")
 	stages["one's own animation opened again"] = opened(address)
 	stop_running()
