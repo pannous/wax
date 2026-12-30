@@ -1,0 +1,212 @@
+✓ use draw gives a canvas to paint on
+✓ a circle covers its center
+✓ clear(paper) leaves the paper where nothing is drawn
+✓ a rect covers the pixels it spans
+✓ a line covers the pixels it runs through
+painted 320×200: /tmp/warp-oP96WP/paint.png
+✓ save writes the canvas as a PNG
+painted 40×40: /tmp/warp-oP96WP/paint-2.png
+✓ plot draws a function's graph from its lowest value to its highest
+✓ window.possible tells that a run without a window opens none
+✓ text_mask gives a width, a height and a number for each pixel
+✓ and the words cover some of them
+✓ the canvas takes a list of pixels, its size as it was
+✓ a canvas given another size is blank again
+— took 14 s
+— ran to its end
+painted 640×480: /tmp/warp-fRFdYB/paint.png
+✓ show() shows the canvas a used module drew on
+— took 28 s
+— ran to its end
+✓ writing canvas.width and canvas.height makes a canvas of that many pixels
+— took 9 s
+— ran to its end
+✓ the last listener's value is the emit's
+✓ every listener ran, in order
+✓ a once listener is gone after its run
+✓ a removed listener runs no more
+✓ an event nobody listens to gives ø
+✓ cleared, an event has no listeners
+✓ a listener that gives no value runs
+✓ an event is sent by its name with its data, one nobody handles does nothing
+✓ an emit's value is its handler's answer
+✓ trigger sends an event as emit does
+✓ on an event's name runs at each such event, a frame's handler apart
+✓ it is the event's data in its handler
+✓ a click's handler is given where the pointer is
+✓ a name of several words needs no quotes
+✓ a handler's code may follow a colon
+✓ before is given the call's argument, after runs past a return, the value stays
+✓ several arguments are named each, or it is their list
+✓ an event may have the name of a library's function
+— took 8 s
+— ran to its end
+⊘ paint([ones: one]): skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+✓ cpu { … } keeps a map exact
+hint: gpu { … } runs on the CPU here, exact in f64
+✓ gpu { … } runs a map on the graphics card
+✓ @cpu before a definition is cpu { … } around it
+✗ a field drawn on the graphics card is read back on the CPU: got 0, expected 1
+— took 379 s
+— ran to its end
+✓ a made picture has its size
+✓ a made picture's pixel is its function's
+✓ a mirrored picture swaps left and right
+✓ a flipped picture keeps a column's colors
+✓ a cropped picture keeps its part
+✓ a grayed picture's red has equal channels
+✓ a picture saved as PNG reads back
+✓ a picture saved as BMP reads back
+— took 13 s
+— ran to its end
+✓ a key is its browser name
+✓ ESC is the escape key
+✓ RETURN is the enter key
+✓ a letter key shows as its letter
+✓ no key is held without a window
+✓ on key runs its block naming the key that went down
+✓ on key Key.escape runs for that key alone
+✓ a text names its key
+— took 4 s
+— ran to its end
+✓ a point's place is its coordinates
+✓ a sphere and a line through its center meet at two points
+✓ a sphere and a plane through its center meet in one circle
+✓ a sphere and a plane past it meet nowhere
+✓ two lines through one point are coplanar
+✓ skew lines are not coplanar
+✓ a point's distance from a line
+✓ a point's distance from a plane
+✓ the closest points of two skew lines
+✓ a line turned by a rotor of space is still a line
+— took 11 s
+— ran to its end
+✓ a raw block keeps its own operators and words
+✓ a block without an entry is a fragment shader's body
+✓ a block with its own entry stays as written
+✓ a pass names the values of its own
+✓ and leaves the shader it was made of
+— took 23 s
+— ran to its end
+✓ without a window the paint loop runs once
+✓ each frame emits the frame event
+— took 5 s
+— ran to its end
+✓ A4 is 440
+✓ midi(A4) is 69
+✓ a note an octave up is the next octave's
+✓ a sharp note by its letter
+✓ note(445Hz) is A4 and its cents off it
+✓ a Note equals the text of its name
+✓ note names are frequencies
+✓ notes added are a chord, shown as written
+✓ a chord by kind word
+✓ a scale by kind word
+✓ a note tied longer
+✓ euclid spreads three notes over eight steps
+✓ a MIDI file saved reads back as its notes, each note's frequency
+✓ a tone's spectrum is loudest in its band
+✓ pause alone is a rest
+✓ a sharp written ♯ is the note of #
+✓ a word of music after its amount is that long
+✓ save … as: writes the file named
+✓ a filter takes its frequency in Hz
+✓ a fraction of a beat, and a number divided by beats
+— took 11 s
+— ran to its end
+✓ a flat note by name
+✓ a note by a flat name
+✓ a chord kind by its bare word
+✓ a generic letter named like a note stays a letter
+— took 6 s
+— ran to its end
+✓ a handler never runs in the middle of main
+✓ a local time is a value, an entry's too, and a slice stays one
+✓ a weekly timer comes again seven days later, an hour of summer time aside
+✓ a timer beats beside the daily ones, which wait for their hour
+— took 24 s
+— ran to its end
+✓ display's words compile
+✓ frames's words compile
+✓ gpu_passes's words compile
+✓ pga_draw's words compile
+✓ splats's words compile
+✓ keys's words compile
+✓ shown_frames's words compile
+✓ a picture saved as BMP reads back with its size and pixels
+✓ a picture saved as PNG reads back with its size
+✓ shown_frames runs headless for its time
+— took 61 s
+— ran to its end
+✓ the frames start after the program
+✓ without a window one frame runs, then the exit
+✓ on click hears the click event
+✓ on frame needs no use
+✓ on frame stands beside the keys
+✓ a program's own frame and click win
+✓ the timers run beside the frames, until one ends the run
+✓ a program ending in a listener prints nothing for it
+✓ without a window the pointer rests at 0, its button up
+✓ exit still ends a run beside on exit
+✓ on every needs no use
+✓ a handler of one if runs
+✓ an error in on exit is said
+✓ so is a raised value that is no text
+✓ and ends the run as a failure
+✓ the window's size is read and written as a field
+✓ on exit runs beside any module's own events
+✓ on exit runs once the timers end the run
+— took 89 s
+— ran to its end
+✓ on exit runs once the run ends
+— took 6 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
+left to the page: // an unclear line is an error that offers its readings say(x) := x : playground.wax line 3:1: say 3 == 3 reads two ways: say(3) == 3 or say(3 == 3): say 3 == 3
+✓ the page's window takes the width a program gives it
+✓ a raylib program paints its frames in the page
+✓ fetch gives a program the text of a file the page serves
+✓ uniscript is spelled out in the page
+✓ a program reaches the page's JavaScript
+⊘ the tour in the page: skipped, no browser here
+— took 187 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1592 s
+— ran to its end
+✓ every playing word compiles
+✓ a tone played muted is saved: half a second at 22050 Hz, mono, 16-bit
+⊘ a saved sound reads back as a sample of its rate, channels and frames: skipped, tone.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ a list of notes plays one after the other, a chord at once
+✓ a list of notes held as an any sounds all their pitches
+⊘ the MIDI outputs are listed, none sounding: skipped, MIDI is not built into this wax yet (macOS has it)
+⊘ --muted is --mute, said: skipped, MIDI is not built into this wax yet (macOS has it)
+⊘ a file played gives a sound of the file's length: skipped, tone.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+— took 89 s
+— ran to its end
+✓ a timer runs its block at each period once main is over, until the run ends
+✓ two timers keep their own beats
+✓ exit in a timer's block ends the run with its status
+✓ a weekly timer waits for its day and hour
+— took 15 s
+— ran to its end
