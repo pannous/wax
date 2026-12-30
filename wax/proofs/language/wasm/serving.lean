@@ -5,6 +5,27 @@ namespace Language.Wasm
 open _root_.Wasm
 variable [Hosted] {module : module_} {imported : Nat} {s : store} {m : moduleinst}
 
+namespace Layout
+/-- Whether each slow word of the program is the runtime's function for that operation of ints, and each function that reads digits the runtime's reading of them. -/
+def answered (program runtime : Places) (entries : List Entry) : Bool :=
+  [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].all fun row => (program.slow row).all fun place => (carried row).any fun key =>
+    ((moduleOf Language.Forms.exported runtime entries).functions key).any fun one => one.place == place && decide (one.takes = [.int, .int]) && decide (one.gives = if row.compares then .truth else .int)
+theorem answered_from {program runtime : Places} {entries : List Entry} (check : answered program runtime entries = true) : Answered program runtime entries := by
+  intro row plain place among
+  have at_row := List.all_eq_true.mp (List.all_eq_true.mp check row (by cases row <;> first | cases plain; done | simp)) place among
+  obtain ⟨key, is, found⟩ := (Option.any_eq_true ..).mp at_row
+  obtain ⟨one, known, same⟩ := List.any_eq_true.mp found
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at same
+  exact ⟨key, one, is, known, same.1.1, same.1.2, same.2⟩
+def digits_read (program runtime : Places) (entries : List Entry) : Bool := program.digits.all fun place =>
+  ((moduleOf Language.Forms.exported runtime entries).functions (key% "int_of_digits (text) -> int")).any fun one => one.place == place && decide (one.takes = [.text]) && decide (one.gives = .int)
+theorem digits_read_from {program runtime : Places} {entries : List Entry} (check : digits_read program runtime entries = true) : ∀ place ∈ program.digits, DigitsRead runtime entries place := by
+  intro place among
+  obtain ⟨one, known, same⟩ := List.any_eq_true.mp (List.all_eq_true.mp check place among)
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at same
+  exact ⟨one, known, same.1.1, same.1.2, same.2⟩
+end Layout
+
 /-- One half of a loaded module: its types, what it calls of the host, and its helpers. -/
 structure HalfTold (s : store) (m : moduleinst) (module : module_) (imported : Nat) (places : Places) : Prop where
   shapes : shapes_written (written_types module.types) places = true
@@ -43,5 +64,7 @@ abbrev heap (kept : List Int) : Heap s.FUNCS := serving.begins.layout.heap (Layo
 theorem serves {kept : List Int} (allowed : Layout.Allowed kept) (large : ∀ n ∈ program.large, n ∈ kept) : (serving.heap kept).Serves m program (.machine kept) :=
   Layout.program_serves allowed serving.begins.apart serving.compiled serving.installed serving.alone serving.answered (serving.other_half _) (serving.half _) (fun place is => ⟨serving.digits place is, fun n member => ⟨large n member, serving.spellable n member⟩⟩) serving.compares
 end Serving
+rests_on Layout.answered_from
+rests_on Layout.digits_read_from
 rests_on Serving.serves
 end Language.Wasm

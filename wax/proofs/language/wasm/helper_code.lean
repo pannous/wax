@@ -52,10 +52,10 @@ def without_last : funcidx := called_first ((writing module imported place).head
 def remaindering : funcidx := called_last (body_of module imported (last_digit module imported place))
 def quotienting : funcidx := called_last (body_of module imported (without_last module imported place))
 def opposite : funcidx := called_first (body_of module imported place)
-def joiner : funcidx := places.join.headD 0
+def joiner : funcidx := match (last_choice (spelling_choice module imported place).2).1.getLast? with | some (.CALL x) => x | _ => 0
 structure Speller : Prop where
   spelled : places.spelling = some places.texting
-  joined : places.join.contains (joiner places) = true
+  joined : places.join.contains (joiner module imported place) = true
   minus : ("-", (places.literals.lookup "-").getD 0) ∈ places.literals.items
   numerals : places.texts.lookup "0123456789" = some ((places.texts.lookup "0123456789").getD 0)
   last : Written module imported (last_digit module imported place) 2 1 0 [.LOCAL_GET 0, .LOCAL_GET 1, .RETURN_CALL (remaindering module imported place)]
@@ -64,18 +64,43 @@ structure Speller : Prop where
   quotient : Written module imported (quotienting module imported place) 2 1 6 (quotient_code (last_choice (body_of module imported (quotienting module imported place))).1 places.carrier)
   opposes : Written module imported (opposite module imported place) 1 1 0 (not_code (choice_type (body_of module imported (opposite module imported place))))
   writes : Written module imported (writer module imported place) 1 1 16 (negated_code places.texting places.carrier (last_digit module imported place) (without_last module imported place) (called_owner ((writing module imported place).getLastD [])) ((places.texts.lookup "0123456789").getD 0))
-  tells : Written module imported place 1 1 4 (told_code places.texting places.carrier (opposite module imported place) (called_last (spelling_choice module imported place).1) (writer module imported place) (joiner places) ((places.literals.lookup "-").getD 0)
+  tells : Written module imported place 1 1 4 (told_code places.texting places.carrier (opposite module imported place) (called_last (spelling_choice module imported place).1) (writer module imported place) (joiner module imported place) ((places.literals.lookup "-").getD 0)
     (choice_type (body_of module imported place)))
 /-- The function that raises throws what it was given with the module's first tag. -/
 abbrev raising_code : List instr := [.LOCAL_GET 0, .LOCAL_GET 0, .THROW 0]
+structure Raiser : Prop where
+  raises : Written module imported place 1 0 0 raising_code
+  tagged : function_written (written_types module.types) (thrown_type module) 2 0 = true
+/-- The function that compares two texts puts the texts it is given in variables of its own and then does what the forms of the runtime's comparing say. -/
+structure Comparer (signatures : Module) : Prop where
+  own : decide (imported ≤ place.toNat) = true
+  there : module.funcs[place.toNat - imported]? = some ⟨(own_function module imported place).typeidx_, (own_function module imported place).locals, oneText ++ (body_of module imported place).drop oneText.length⟩
+  typed : function_written (written_types module.types) (own_function module imported place).typeidx_ 2 1 = true
+  compares : compared signatures (own_function module imported place).locals ((body_of module imported place).drop oneText.length) = true
 end
+/-- A module has a helper once, or twice where it is joined of two. -/
+theorem each_of_one {α : Type} {holds : α → Prop} {places : List α} {none_ : α} (is : places = [places.headD none_]) (one : holds (places.headD none_)) : ∀ place ∈ places, holds place :=
+  fun _ member => List.mem_singleton.mp (is ▸ member) ▸ one
+theorem each_of_two {α : Type} {holds : α → Prop} {places : List α} {none_ : α} (is : places = [places.headD none_, places.getLastD none_]) (one : holds (places.headD none_)) (two : holds (places.getLastD none_)) :
+    ∀ place ∈ places, holds place := fun _ member => by
+  rw [is] at member
+  rcases List.mem_cons.mp member with rfl | member
+  · exact one
+  · exact List.mem_singleton.mp member ▸ two
 
 /-! ### So they do what they are for -/
 
 theorem Joiner.joining {places : Places} {place : funcidx} (is : Installation s m module imported) (joiner : Joiner module imported places place) : Joining s.FUNCS m places.texting place := ⟨_, _, _, _, joiner.joins.coded is, joiner.copies.coded is⟩
+theorem Raiser.raising {place : funcidx} (is : Installation s m module imported) (raiser : Raiser module imported place)
+    (tag : (tag_z (s, ⟨#[], m⟩) 0).bind (as_deftype ·.TYPE) = m.TYPES[(thrown_type module).toNat]?) : Layout.Raising s.FUNCS m s place :=
+  raising_from is (of_decide_eq_true raiser.raises.own) ((List.eq_nil_of_length_eq_zero raiser.raises.counted) ▸ raiser.raises.there) raiser.raises.typed tag raiser.tagged
+theorem Comparer.comparing {signatures : Module} {place : funcidx} (is : Installation s m module imported) (comparer : Comparer module imported place signatures) : Layout.Compares s.FUNCS m signatures place :=
+  compares_from is (of_decide_eq_true comparer.own) comparer.there comparer.typed comparer.compares
 theorem Speller.telling {places : Places} {place : funcidx} (is : Installation s m module imported) (speller : Speller module imported places place) : Telling s.FUNCS m places place :=
   ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, speller.spelled, List.contains_iff_mem.mp speller.joined, speller.minus, speller.numerals, ⟨_, _, _, _, speller.last.coded is, speller.remainder.coded is, speller.tenth.coded is, speller.quotient.coded is⟩,
     speller.opposes.coded is, speller.writes.coded is, speller.tells.coded is⟩
+rests_on Raiser.raising
+rests_on Comparer.comparing
 rests_on Joiner.joining
 rests_on Speller.telling
 end Language.Wasm
