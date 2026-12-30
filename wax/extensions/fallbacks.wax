@@ -1,6 +1,6 @@
 # `x default y` is y when x raises or is missing, else x, a falsy x kept (wiki/Error.md): `m["a"] default 0`
 rule $value default $fallback => (try $value else ø) ?? $fallback
-# a try before it adds nothing, `try 1/0 except 6` is 6: no error is left for it to keep
-rule try ($value default $fallback) => $value default $fallback
+# a try before it leaves no error and gives the whole call the fallback: `try 1/0 except 6`, `try read file except ""`
+rule try $called... ($value default $fallback) => ($called... $value) default $fallback
 # `assert x > 0 else "x must be positive"` raises the text after else (wiki/Error.md)
 rule assert $condition... else $message... => assert($condition, $message)

@@ -106,3 +106,6 @@ sign_doubled(n: int) := n * 2
 halved = try 10 / 2
 check("an Error used in a calculation or given to a function that takes none is raised with its own message", [try text(sign_next(0 - 1)) catch e { e.message }, try text(sign_doubled(sign_refused(0 - 1))) catch e { e.message }, text(sign_next(3)), text(sign_doubled(sign_refused(3)))], ["neg", "neg", "4", "6"])
 check("a value that may be an Error calculates as the value it is", max(halved * 2, 3), 10)
+measured(t: text, least: int): int := if #t < least then raise "short" else #t
+unmeasured = try measured "ab" 3 except 0
+check("try X except Y gives the fallback for a call written with spaces", [unmeasured, try measured "abcd" 3 except 0], [0, 4])
