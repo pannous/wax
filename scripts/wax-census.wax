@@ -270,11 +270,11 @@ probe(file: text) as Tally := {
 	used = used_around(file)
 	# each statement read in the file's own grammar, as the compiler reads it, so the rules it declares stay the file's
 	lowered_ok = read_in(language, file, () => each_lowered(statements))
-	program = identified_program(Block(lowered_ok), types.signatures, used)
+	program = identified_program(Block(lowered_ok), types.signatures, used, unruled(language.build.standard, grammar_of(language, file).typed_rules))
 	# a types file's statements bind in the scope its library's do, all its files' definitions side by side
 	program.scope = library_code.scopes.get(file) ?? program.scope
 	bound_ok = bound_each(program, yes)
-	for name in standard_named(Block(bound_ok)) { report("bind", "${place_of(name)}: ${name} is defined in ${standard_sources(name).join(" and ")}, which this file does not use") }
+	for name in standard_named(Block(bound_ok)).filter(name => standard_sources(name) is not empty) { report("bind", "${place_of(name)} ${name} is defined in ${standard_sources(name).join(" and ")}, which this file does not use") }
 	# typing: each function alone in the run's state (functions_probe), then the whole file as the compiler types it
 	# and emits it when no module of its closure refuses a form (whole_once); a types file is no program of its own
 	# but every program's library, typed function by function
