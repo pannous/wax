@@ -357,13 +357,13 @@ function withLinkedInstances(descriptors, imports, instances) {
 	return new Proxy(imports, { get: (modules, module) => linked[module] ?? modules[module] });
 }
 // a module linked by its import's name: a standard one's file, or a program's own module warp built (`import shapes`
-// beside shapes.wasm, imported by its path), which imports runtime.wasm's words as a standard module does
+// beside shapes.wasm, a library's module made ready, imported by its path), which imports the runtime's or the library's words as a standard module does
 function linkedUrl(name) {
 	const file = libraryFile(name);
 	if (file) return libraryUrl(file);
 	if (!MODULE_PATH.test(name)) return null;
 	const url = servedModuleUrl(name);
-	return compiledLibrary(url).descriptors.some(entry => entry.module === RUNTIME_MODULE) ? url : null;
+	return compiledLibrary(url).descriptors.some(entry => entry.module === RUNTIME_MODULE || MODULE_BESIDE_COMPILER.test(entry.module)) ? url : null;
 }
 function compiledLibrary(url) {
 	if (!compiledLibraries.has(url)) {

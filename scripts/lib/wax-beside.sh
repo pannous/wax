@@ -210,18 +210,27 @@ wax_library_compiled() {
 }
 # wax_library_modules: the library's modules below the current folder, examples and the files stating laws aside
 wax_library_modules() { find "$WAX_LIBRARY" -name '*.wax' -not -path '*/examples/*' | LC_ALL=C sort | LC_ALL=C comm -23 - <(wax_library_laws .); }
-# wax_library_shaped <native wax> <scratch folder>: each library module used once by a program of its own, so the wax
-# keeps it shaped beside its compiler (wax/extensions/shaped.wax) and no program's first `use` pays for it; how many are kept
-wax_library_shaped() {
-	local seed program=$2/uses.wax module
-	seed=$(cd "$(dirname "$1")/wax-seed" && pwd -P)
-	# what earlier runs of that wax kept, trial programs' modules among them, is not the library's
-	find "$seed" -maxdepth 1 -name '*.shaped' -delete
-	for module in $(cd "$seed" && wax_library_modules); do
-		printf 'use "%s"\n' "$seed/$module" >"$program"
-		"$1" "$program" </dev/null >/dev/null 2>&1 || echo "wax-beside: $module is not kept shaped, it compiles in no program" >&2
+# wax_library_ready <compiler>: each library module beside the compiler made ready beside its source, those it uses first
+# (wax/extensions/wasm/modules.wax sources_ready), so a program using it compiles none of it again; one that is not is said
+wax_library_ready() {
+	local folder module WAX_MADE_READY=" "
+	folder=$(cd "$(dirname "$1")" && pwd -P)
+	for module in $(cd "$folder" && wax_library_modules); do module_made_ready "$folder/${1##*/}" "$folder/$module" " "; done
+	echo "wax-beside: $(wc -w <<<"$WAX_MADE_READY" | tr -d ' ') library modules made ready"
+}
+# module_made_ready <compiler> <module> <the modules waiting for it>: one module made ready once, after each the compiler says it uses
+module_made_ready() {
+	local said used ready=${2%.wax}.wasm
+	[[ $WAX_MADE_READY != *" $2 "* ]] || return 0
+	rm -f "$ready"
+	until said=$(wax "$1" --ready "$2" "$ready" 2>&1); do
+		used=$(sed -n 's/.* is not made ready before \(.*\), which it uses.*/\1/p' <<<"$said" | head -1)
+		if [ -z "$used" ] || [[ $3$2\  == *" $used "* ]] || ! module_made_ready "$1" "$used" "$3$2 "; then
+			echo "wax-beside: $2 is not made ready: $(head -1 <<<"$said")" >&2
+			return 1
+		fi
 	done
-	echo "wax-beside: $(cd "$seed" && ls | grep -c "$WAX_SHAPED_CODE") library modules kept shaped"
+	WAX_MADE_READY="$WAX_MADE_READY$2 "
 }
 # library_module_compiled <compiler> <module>: one module compiled alone by the compiler of the folder it runs in, its
 # check line

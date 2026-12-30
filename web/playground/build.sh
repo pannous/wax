@@ -104,6 +104,8 @@ build_compiler() {
 		echo "lib/$name.warp or a module it uses changed: compiled from its source"
 	done
 	write_sources "$page/wax-lib"
+	# the library's modules compiled once, so an edited program that uses them compiles its own code alone
+	(set +u --; source "$repository/scripts/lib/wax-beside.sh" && wax_library_ready "$page/wax-lib/wax.wasm")
 	slim_compiler "$page/wax-lib/wax.wasm"
 	uniscript_fetched
 	echo "built $page/wax-lib from $COMPILER and lib/ ($(du -sh "$page/wax-lib" | cut -f1))"
