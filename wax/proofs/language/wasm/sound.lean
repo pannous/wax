@@ -1765,6 +1765,16 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     rw [carries.serves.closures] at known
     have h := null_ends h
     exact .inl ⟨state, s, locals, _, [.ref .REF_NULL_ADDR], .cons (.function (values := []) rfl) .nil, (Stands.free known none).all, .same ready, good, by rw [List.singleton_append, pushed_cons]; exact h⟩
+  | hollow known none empty =>
+    intro pins d state s locals stack rest final outcome _ ready good h
+    simp only [Module.hollow, List.any_eq_true, Bool.and_eq_true] at empty
+    obtain ⟨_, _, _, empty⟩ := empty
+    split at empty <;> try cases empty
+    next like =>
+    obtain ⟨kept, nothing⟩ := of_decide_eq_true empty
+    rw [carries.serves.closures] at known like
+    obtain ⟨s1, address, type, typed, quiet, there, h⟩ := closed_ends (vs := []) (stack := stack) (carries.serves.keeps _ _ _ like kept) (Heap.kept_frozen like kept) ready (by simp [nothing]) h
+    exact .inl ⟨state, s1, locals, _, [_], .cons (.function (values := []) rfl) .nil, (Stands.free known none).all, quiet.later, good.quiet quiet, h⟩
   | @inner key made inner _ _ _ _ known kept gathers =>
     intro pins d state s locals stack rest final outcome _ ready good h
     rw [carries.serves.closures] at known

@@ -720,6 +720,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
     | [.function key names], code => match m.closures.lookup key with
       | some made => match code, made.kept with
         | .REF_NULL _ :: rest, none => if names = [] then some ([.inner key], slots, rest) else none
+        | .STRUCT_NEW place :: rest, none => if names = [] ∧ m.hollow place = true then some ([.inner key], slots, rest) else none
         | code, some inner => match gathered slots made.captured with
           | some taken => if names = made.captured.map (·.1) then (after_code (taken ++ [.STRUCT_NEW inner]) code).map fun rest => ([.inner key], slots, rest) else none
           | none => none
@@ -1628,6 +1629,9 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       · next none_kept =>
         split at h <;> cases h
         next is => subst is; exact ⟨[_], rfl, .free known ‹_›⟩
+      · next none_kept =>
+        split at h <;> cases h
+        next is => obtain ⟨rfl, empty⟩ := is; exact ⟨[_], rfl, .hollow known ‹_› empty⟩
       · next kept =>
         split at h <;> try cases h
         next taken =>
