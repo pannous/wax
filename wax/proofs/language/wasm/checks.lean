@@ -37,8 +37,8 @@ theorem after_row_is (h : after_row row l r o slow code = some rest) : code = ro
 
 /-- What reading forms and code gives: the types the forms' values have, the names known after them, and the code left. -/
 abbrev Read := List Ty × Slots × List instr
-/-- The type of a choice between two arms: one that never ends takes the other's, and of two the wider. -/
-def Ty.joined (yes no : Ty) : Ty := if yes = .never ∨ yes.fits no then no else yes
+/-- The type of a choice between two arms: one that never ends takes the other's, of two the wider, and where neither is wider any. -/
+def Ty.joined (yes no : Ty) : Ty := if yes = .never ∨ yes.fits no then no else if no = .never ∨ no.fits yes then yes else .any
 /-- What an operation on a list takes with it: its item may be of a type that fits. -/
 def taking : List Ty → List Ty
   | .list item :: types => .list item :: types.map fun type => if type.fits item then item else type.plain
