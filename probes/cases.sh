@@ -10,9 +10,9 @@ for program in p_*.wax; do
 	name=${program#p_}; name=${name%.wax}
 	used=$(sed -nE 's/^use "(.*)\.wax"/\1/p' "$program"); first=$(echo "$used" | head -1)
 	unready; said "$name" source
-	for lib in $libs; do wax "$compiler" "$lib" "${lib%.wax}.wasm" 2>&1 | head -2; done
+	for lib in $libs; do wax "$compiler" --ready "$lib" "${lib%.wax}.wasm" 2>&1 | head -2; done
 	said "$name" ready
 	cp "$first.wax" "$first.kept"; echo >>"$first.wax"; said "$name" edited; mv "$first.kept" "$first.wax"
-	unready; wax "$compiler" "$first.wax" "$first.wasm"; said "$name" mixed
+	unready; wax "$compiler" --ready "$first.wax" "$first.wasm"; said "$name" mixed
 done
 unready

@@ -27,7 +27,7 @@ order=(); walked "$root"; printf '%s\n' "${order[@]}" >"$kept/order.txt"
 for file in "${order[@]}"; do rm -f "$folder/${file%.wax}.wasm"; done
 counted source "$@"
 for file in "${order[@]}"; do
-	if wax "$folder/wax1.wasm" "$folder/$file" "$folder/${file%.wax}.wasm" >"$kept/said.txt" 2>&1; then echo "ready $file $(stat -f %z "$folder/${file%.wax}.wasm")"
+	if wax "$folder/wax1.wasm" --ready "$folder/$file" "$folder/${file%.wax}.wasm" >"$kept/said.txt" 2>&1; then echo "ready $file $(stat -f %z "$folder/${file%.wax}.wasm")"
 	else echo "FAILS $file: $(head -c 400 "$kept/said.txt")"; rm -f "$folder/${file%.wax}.wasm"; fi
 done
 counted ready "$@"
