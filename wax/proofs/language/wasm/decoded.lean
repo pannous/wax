@@ -777,12 +777,13 @@ def classed_as (classes others : List Language.Forms.Class) : List Language.Form
 partial def placed_as (types : List String) (names : List (Nat × String)) : List (Nat × String) :=
   let word (text : String) : String := ((text.splitOn "(").getLast!.splitOn "<").getLast!
   let place (text : String) : String := (text.takeWhile fun c => c.isDigit ∨ c = ':').toString
+  let of_file (file at_ : String) : Bool := file.isNat && (place at_).contains ':'
   let rec placed (found : Std.HashMap String String) : List String → Std.HashMap String String
-    | name :: file :: at_ :: rest => placed (if file.isNat then found.insert s!"{word name} {place at_}" file else found) (file :: at_ :: rest)
+    | name :: file :: at_ :: rest => placed (if of_file file at_ then found.insert s!"{word name} {place at_}" file else found) (file :: at_ :: rest)
     | _ => found
   let numbers := types.foldl (init := (∅ : Std.HashMap String String)) fun found name => placed found (name.splitOn " ")
   let rec told : List String → List String
-    | name :: file :: at_ :: rest => name :: told ((if file.isNat then numbers[s!"{word name} {place at_}"]?.getD file else file) :: at_ :: rest)
+    | name :: file :: at_ :: rest => name :: told ((if of_file file at_ then numbers[s!"{word name} {place at_}"]?.getD file else file) :: at_ :: rest)
     | rest => rest
   names.map fun (at_, name) => (at_, " ".intercalate (told (name.splitOn " ")))
 
