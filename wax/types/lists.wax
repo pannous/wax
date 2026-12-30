@@ -212,6 +212,8 @@ compact(xs: list<T?>) as list<T> := {
 	for x in xs { value = combined(value, x) }
 	value
 }
+# the items combined into one from the first on, left to right: `[1, 2, 3].reduce((a, b) => a + b)` is 6
+reduce(xs: list<T>, combined: (T, T) -> T) as T := xs.drop(1).fold(xs#1, combined)
 # a range's numbers without walking them: `sum(1 to 10^12)`
 sum(r: Range) as int := (r.from + r.last) * #r ÷ 2
 /* These functions add or multiply the items: `[1, 2, 3].sum()` is 6, `[2, 3, 4].product()` 24.

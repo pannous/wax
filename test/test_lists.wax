@@ -20,6 +20,7 @@ check("each item's list of results, joined", [1, 2].flat_map(x => [x, x]), [1, 1
 check("an item in a list: 2 in [1, 2]", 2 in [1, 2], yes)
 check("an item in a list: 5 in [1, 2]", 5 in [1, 2], no)
 check("the items combined from a first value", "${[1, 2, 3].fold(0, (sum, x) => sum + x)} ${[1, 2].fold("", (t, x) => t + text(x))}", "6 12")
+check("the items combined from the first on", [1, 2, 3].reduce((a, b) => a + b), 6)
 rows = [1, 2
 3, 4]
 check("a row in brackets is a list: [1, 2 / 3, 4] holds two rows: #rows", #rows, 2)
