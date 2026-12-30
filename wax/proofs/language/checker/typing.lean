@@ -196,6 +196,7 @@ inductive Prim : String → List Ty → Kind → Prop
   | same_text : Prim "text.equal" [.text, .text] (.plain .truth)
   | join : Prim "text.join" [.text, .text] (.plain .text)
   | same_tag {one two : Ty} : Prim "tag_equal" [one, two] (.plain .truth)
+  | itself {one two : Ty} : Prim "same_object" [one, two] (.plain .truth)
   | taken {of : Ty} : Prim "optional_value" [.optional of] (.plain of)
   | box {of : Ty} : Prim "box" [of] (.plain of)
   | raise {of : Ty} : Prim "raise_text" [of] (.plain .never)

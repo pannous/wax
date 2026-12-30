@@ -119,6 +119,12 @@ theorem tags_tested (state : State) (a b : Value) : (∃ t, state.operate "tag_e
       | _ => exact .inr ⟨_, rfl⟩
     | cons => exact .inr ⟨_, rfl⟩
   | _ => exact .inr ⟨_, rfl⟩
+theorem objects_tested (state : State) (a b : Value) : (∃ t, state.operate "same_object" [a, b] = (state, .value (.truth t))) ∨ (∃ why, state.operate "same_object" [a, b] = (state, .stuck why)) := by
+  cases a with
+  | object => cases b with
+    | object => exact .inl ⟨_, rfl⟩
+    | _ => exact .inr ⟨_, rfl⟩
+  | _ => cases b <;> exact .inr ⟨_, rfl⟩
 theorem Prim.comes {name : String} {given : List Ty} {kind : Kind} {values : List Value} (h : Prim name given kind) (inside : Inside G variables world beside lists state) (each : Each (G.is world (G.shown world (opened lists ++ beside) state.objects)) given values) :
     Comes G variables gives world beside lists state kind (state.operate name values) := by
   have sees : Sees (G.shown world (opened lists ++ beside) state.objects) state.objects := State.hiding_sees (state := state)
@@ -139,6 +145,11 @@ theorem Prim.comes {name : String} {given : List Ty} {kind : Kind} {values : Lis
   | same_tag =>
     obtain _ | ⟨_, _ | ⟨_, _ | _⟩⟩ := each
     rcases tags_tested state _ _ with ⟨t, is⟩ | ⟨why, is⟩ <;> rw [is]
+    · exact inside.here (.truth _)
+    · trivial
+  | itself =>
+    obtain _ | ⟨_, _ | ⟨_, _ | _⟩⟩ := each
+    rcases objects_tested state _ _ with ⟨t, is⟩ | ⟨why, is⟩ <;> rw [is]
     · exact inside.here (.truth _)
     · trivial
   | taken =>

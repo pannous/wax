@@ -212,6 +212,7 @@ def primSaid (name : String) (types : List Ty) : MetaM Expr := do match name, ty
   | "text.equal", _ => return mkConst ``Prim.same_text
   | "text.join", _ => return mkConst ``Prim.join
   | "tag_equal", [a, b] => return mkApp2 (mkConst ``Prim.same_tag) (toExpr a) (toExpr b)
+  | "same_object", [a, b] => return mkApp2 (mkConst ``Prim.itself) (toExpr a) (toExpr b)
   | "optional_value", [.optional t] => return mkApp (mkConst ``Prim.taken) (toExpr t)
   | "box", [t] => return mkApp (mkConst ``Prim.box) (toExpr t)
   | "raise_text", [t] => return mkApp (mkConst ``Prim.raise) (toExpr t)
