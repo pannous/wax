@@ -162,14 +162,15 @@ library_exports(modules: list<Module>, open: list<text>) as list<Signature> := {
    compiles its own, for a module knows none of the program's types */
 open_functions(code: list<Node>) as list<text> := {
 	defines = code.filter(statement => statement is Define)
+	keys = defines.map(function_key)
 	calls = defines.map(define => called_keys([define]))
 	open: map<text, bool> = {}
-	reached = defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES))
+	reached = defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES)).map(function_key)
 	while reached {
-		for define in reached { open[function_key(define)] = yes }
-		reached = (1 to #defines).filter(at => not open.has(function_key(defines#at)) and calls#at.any(key => open.has(key))).map(at => defines#at)
+		for key in reached { open[key] = yes }
+		reached = (1 to #keys).filter(at => not open.has(keys#at) and calls#at.any(key => open.has(key))).map(at => keys#at)
 	}
-	defines.filter(define => open.has(function_key(define))).map(define => definition_key(defined_name(define)))
+	(1 to #keys).filter(at => open.has(keys#at)).map(at => definition_key(defined_name(defines#at)))
 }
 compiled_body(statement: Node) as bool := match statement {
 	Call(called, arguments) => not arguments#2 is Prim
