@@ -23,3 +23,12 @@ What the instances have to show:
 
 `Unwound` only says that an added type is a container at arguments over the block's parameters, copied. One is asked for where a case of the block's own types, or of an added type that is asked for, holds it. The recursor of a block with others has a motive and premises that no value uses, and is still sound where the container is one the world has; `Making.shared` tells the two apart, as the recursor's type is stated.
 Leaving out exactly the others is a condition on `found`: each added type is reached from the block's own by fields that hold one.
+
+## In what order the instance of a nested block is to be shown
+
+By reading own_types.lean and realised.lean; none of this is proven.
+
+1. **`Realised.Made` first, for the added types from their containers.** The word of an added type and of its cases is the container's at its arguments, so each part of `Realised.Made` is the container's own, once what a case is given fits there exactly where it fits here. That is one lemma, and where the work is: a field of the container that is of an opened parameter is one of the values of the block's own types here (`holds`), and a field of another type there (`fields`). `Text.lying` gives the type of a place whichever of the two it is, so the lemma is to be stated of it, place by place, and not of `Fits`.
+2. **`Realised.Made` for the block's own types.** `itself` takes the types of the text to be those of MetaLean's block, one for one. A nested block has fewer there than its text, and a place of a case that holds an added type is a `PosField.nested`. So `Opening.Positive` needs a third kind of place beside a given one and one of the types itself, and `own_kind` and `own_made` are read for the own types alone.
+3. **`taken` for both at once.** That of an added type cannot be had from the container's `taken`: `chosen` shows nothing of a field of an opened parameter, and here the tree's recursor is to be shown of it. It is `Eliminates.added`, with one choice for each added type, by the order in which the containers are declared. `turned` has to give the premises of the added types their fields in wax's order too.
+4. **`parts` last.** They ask nothing new of an added type that is a container of one case without indices: what is taken of its value is taken by the container's own numbers.

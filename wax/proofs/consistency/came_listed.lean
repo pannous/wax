@@ -631,6 +631,7 @@ theorem World.Came.stated_linked (came : world.Came all waits) (stated : world.S
         exact .inr (.inl ⟨_, listed', by rw [Layer.ids, Pattern.ids, Pattern.leveled_added]; exact inside⟩)
       · exact absurd (same ▸ List.mem_cons_self) ((stated.beside _ among _ (Pattern.types_among type_in)).2 equating listed')
     · exact .inr (.inr ⟨equating, among, inside⟩)
+#print axioms World.Came.stated_linked
 /-- Where it supposes nothing besides, the proof of consistency covers it: by `World.Covered.consistent` (world_consistent.lean) it proves no falsehood. -/
 theorem World.Came.covered (came : world.Came all waits) (nothing : world.Supposes_nothing) (stated : world.Stated chains patterns equalities) (each : ∀ pattern ∈ patterns, pattern.Plain world) (timely : world.Timely all waits patterns) : world.Covered :=
   let ⟨_, _, linked, divided, ⟨_, grew⟩, supposed⟩ := came.stated_linked stated each timely
