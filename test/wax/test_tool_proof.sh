@@ -10,7 +10,7 @@ wasm_needed
 forms_module ../../prove/verify terms_forms
 shipped_read 384 || check "the shipped tool's module and forms" "missing" "read"
 large=(terms_forms library_loaded tool_whole tool_loaded tool_joined tool_home tool_store) alone=(terms_forms)  # the tool's forms take 6 GB; the parts are read beside each other
-cp "$language"/wasm/{tool_read,tool_store}.lean "$modules/"
+cp "$language"/tool/{tool_read,tool_store}.lean "$modules/"
 (cd "$modules" && cp types-*.wasm library.wasm)  # the name its theorems read it by
 shared_modules
 modules_built
