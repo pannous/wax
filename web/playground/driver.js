@@ -378,9 +378,10 @@ function keepCompile(code, file, made) {
 const FIRST_COMPILE_URL = "first-compile";
 const COMPILED_EXAMPLES = "compiled";
 const LINE_END = 10;
+const buildCache = async () => PAGE_BUILD && self.caches ? caches.open(`build ${PAGE_BUILD}`) : undefined; // coi-serviceworker.js BUILD_CACHE_PREFIX
 async function takeCompile(url, code, file) {
 	if (isUnserved(new URL(url, self.location.href).href) || otherFiles(code, file).length) return false;
-	const response = await fetch(ofThisBuild(url));
+	const response = await (await buildCache())?.match(ofThisBuild(url)) ?? await fetch(ofThisBuild(url));
 	if (!response.ok) return false;
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	const head = bytes.indexOf(LINE_END);
@@ -394,9 +395,8 @@ const takeExampleCompile = async (code, file) => compilesKept.has(compileKey(cod
 	takeCompile(`${COMPILED_EXAMPLES}/${sha256Hex(utf8.encode(compileKey(code, file)))}`, code, file);
 async function giveFirstCompile(code, file) {
 	const { files, said, compiled } = compilesKept.get(compileKey(code, file)) ?? {};
-	if (!PAGE_BUILD || !self.caches || !compiled?.module || files.length) return;
-	const cache = await caches.open(`build ${PAGE_BUILD}`); // coi-serviceworker.js BUILD_CACHE_PREFIX
-	await cache.put(ofThisBuild(FIRST_COMPILE_URL), new Response(new Blob([`${JSON.stringify({ code, file, said })}\n`, compiled.module])));
+	if (!compiled?.module || files.length) return;
+	await (await buildCache())?.put(ofThisBuild(FIRST_COMPILE_URL), new Response(new Blob([`${JSON.stringify({ code, file, said })}\n`, compiled.module])));
 }
 
 // the file compiled, with what the compiler said meanwhile: { said, compiled }
