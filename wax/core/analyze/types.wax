@@ -790,11 +790,15 @@ callable_held(field: Node) as Node := match field {
 }
 # The definitions among the statements.
 defines_in(statements: list) as list<Define> := statements.flat_map(statement => if statement is Define then [statement] else [])
+# whether code is the types module's, by the files it was read from, whatever a program's own are named; compiled as the program, it has no scopes around it (pipeline.wax typed_modules)
+of_types_module(code: Node, s: TypingState) as bool := s.library_scopes is empty or s.library_scopes.has(file_of(code) ?? "")
 /* Defines typing now holds, each by its record's key unless it holds one already: the record declare wrote, else one
    made of it; a block typed again, a typed rule's code around it, adds only what typing does not hold yet */
 definitions_held(defines: list<Define>, s: TypingState) := for define in defines {
 	key = function_key(define)
 	if not s.defines.has(key) { s.defines[key] = define }
+	claim = [Kernel, OnItems].find(word => annotation(define, word) != ø)
+	if claim != ø and not of_types_module(define, s) { refused(define, "only the types module may write @${text(claim!)}: the provers take what it says of a function without a proof") }
 	for word in annotated_all(define, Kernel) { s.kernel_words[dotted_text(word)] = key }
 	# a record not reached yet, so the library's definitions are bound only once typing reaches them
 	if definitions_keyed(key, s) is empty { s.definitions += [function_of(define)] }
