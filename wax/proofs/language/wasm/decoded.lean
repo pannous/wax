@@ -236,12 +236,12 @@ def Row.word : Row → String
 /-- A program's functions by their keys, and with some entries what the reader looks up: as `looked`, through tables. -/
 def tables (program : Program) : List Entry → Looked :=
   let functions : Std.HashMap String Language.Forms.Function := program.functions.foldl (init := {}) fun there f => there.insertIfNew f.key f
-  let grouped {κ : Type} [BEq κ] [Hashable κ] (key_of : Entry → κ) (entries : List Entry) : κ → List Entry :=
-    let groups : Std.HashMap κ (List Entry) := entries.foldr (init := {}) fun one there => there.insert (key_of one) (one :: there.getD (key_of one) [])
-    (groups.getD · [])
+  let grouped {κ : Type} [BEq κ] [Hashable κ] (key_of : Entry → κ) (entries : List Entry) : Std.HashMap κ (List Entry) :=
+    entries.foldr (init := {}) fun one there => there.insert (key_of one) (one :: there.getD (key_of one) [])
   fun entries =>
     let named := grouped (·.1) entries
-    ⟨(functions[·]?), named, grouped Entry.place_number (named handing)⟩
+    let handed := grouped Entry.place_number (named.getD handing [])
+    ⟨(functions[·]?), (named.getD · []), (handed.getD · [])⟩
 /-- The functions the checker accepts, each calling only ones it accepts. -/
 partial def accepted (tables : List Entry → Looked) (places : Places) (entries : List Entry) : Places × List Entry :=
   let look := tables entries
