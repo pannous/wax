@@ -54,13 +54,13 @@ group_at(spans: list<Span>, word: text, place: text) as text := {
 rename_fix(span: Span, word: text, new: text) as Fix := Fix(span.line, span.column, span.line, span.column + #word, new)
 
 try {
-	taken_at = option_taken(args, [At])
-	taken_new = option_taken(taken_at.rest, [CommandOption.Rename])
-	folder = wax_folder_taken(taken_new.rest, USAGE)
-	if #folder.rest < 2 { raise "usage needs a word and a file: ${USAGE}" }
-	wax_folder = folder.value
-	word = folder.rest#1
-	files = folder.rest.drop(1)
+	words = copy(args)
+	place = option_taken(words, [At])
+	new = option_taken(words, [CommandOption.Rename])
+	wax_folder = wax_folder_taken(words, USAGE)
+	if #words < 2 { raise "usage needs a word and a file: ${USAGE}" }
+	word = words#1
+	files = words.drop(1)
 	found: list<Span> = []
 	unread: list<text> = []
 	for file in files {
@@ -71,15 +71,15 @@ try {
 		}
 	}
 	spans = spans_unique(found)
-	wanted = if taken_at.value == "" then spans else spans.filter(span => span.group == group_at(spans, word, taken_at.value))
+	wanted = if place == "" then spans else spans.filter(span => span.group == group_at(spans, word, place))
 	if wanted is empty { raise "${word} is not written in ${files.join(" ")}" }
-	if taken_new.value == "" {
+	if new == "" {
 		groups = wanted.map(span => span.group).unique
 		print groups.map(group => wanted.filter(span => span.group == group).map(span => "${placed(span)}: ${if span.definition then DEFINITION_WORD else USE_WORD}").join("\n")).join("\n\n")
 	} else {
 		if unread is not empty { raise "nothing renamed, as ${unread.join(" ")} could not be read" }
 		for file in wanted.map(span => span.file).unique {
-			write(file, fixed_text(read(file).split("\n"), wanted.filter(span => span.file == file).map(span => rename_fix(span, word, taken_new.value))))
+			write(file, fixed_text(read(file).split("\n"), wanted.filter(span => span.file == file).map(span => rename_fix(span, word, new))))
 		}
 	}
 	if unread is not empty { exit(FAILED_EXIT) }

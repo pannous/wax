@@ -196,9 +196,9 @@ proved_ran(words: list<text>) := {
    kernel's files, which check every proof. The run exits 1 where a law fails, and with --strict where anything is left unproved */
 verified(words: list<text>) := {
 	strict = words.contains(Strict)
-	answers = option_taken(words, [Answers])
-	forwarded = forwarded_options(answers.rest.filter(word => not VERIFY_FLAGS.any(flag => flag == word)), VERIFY_FORWARDED)
-	given = forwarded.rest
+	given = words.filter(word => not VERIFY_FLAGS.any(flag => flag == word))
+	answers = option_taken(given, [Answers])
+	forwarded = forwarded_options(given, VERIFY_FORWARDED)
 	stray = given.drop(1).find(word => word.starts_with(OPTION_START))
 	if stray != ø or #given < 2 or #given > 3 { usage_refused(Action.Verify, stray) }
 	/* a module path after the program, `wax verify app.wax out.wasm`: the program built there by the check, without the
@@ -206,7 +206,7 @@ verified(words: list<text>) := {
 	module = if #given > 2 and given.last.ends_with(MODULE_SUFFIX) then given.last else ""
 	# `--all`: then each module of source the program uses, in turn, its laws' verdicts named after it, `logic.swapped: Proved`
 	used = if words.contains(All) then temporary_made(VERDICTS_TEMPLATE) else ""
-	checked = if #given < 2 then LawsChecked([], [], no) else laws_checked(given#2, forwarded.value, module, certificates_given(words) + answers_given(answers.value) + (if used == "" then "" else " ${CommandOption.Used} ${quoted(used)}"))
+	checked = if #given < 2 then LawsChecked([], [], no) else laws_checked(given#2, forwarded, module, certificates_given(words) + answers_given(answers) + (if used == "" then "" else " ${CommandOption.Used} ${quoted(used)}"))
 	modules = if used == "" then [] else lines_of(file_text(used)).filter(file => file != "")
 	if used != "" { unlink(used) }
 	shown = checked.verdicts + modules.flat_map(file => laws_checked(file, certificates: certificates_given(words)).verdicts.map(verdict => "${file.split("/").last.split(WAX_SUFFIX)#1}.${verdict}"))
@@ -228,11 +228,11 @@ verified(words: list<text>) := {
 	unproved = left or verdicts.any(verdict => not (verdict.said.starts_with(PROVED) or verdict.said == AXIOM))
 	if failed or strict and unproved { exit(1) }
 }
-# The options among the words, each as the verify tool is handed it, and the words without them.
-forwarded_options(words: list<text>, options: list<CommandOption>) as Taken := options.fold(Taken("", words), (forwarded, option) => {
-	taken = option_taken(forwarded.rest, [option])
-	Taken(if taken.value == "" then forwarded.value else "${forwarded.value} ${option} ${quoted(taken.value)}", taken.rest)
-})
+# The options among the words, each as the verify tool is handed it; they leave the words.
+forwarded_options(words: list<text>, options: list<CommandOption>) as text := options.map(option => {
+	value = option_taken(words, [option])
+	if value == "" then "" else " ${option} ${quoted(value)}"
+}).join("")
 /* The certificate options for the verify tool: certificates used and written, with the flags among the words, and each
    set of certificate files in the seed folder whose signature is by wax's key; a set missing or whose signature fails
    is said in a line and left out, and the proofs it would have certified are searched. */

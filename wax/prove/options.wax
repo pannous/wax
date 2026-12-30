@@ -39,27 +39,30 @@ class DoorArguments {
 DOOR_FLAGS: list<CommandOption> = [Strict, Questions, Certificates, Again, Certified, StageCosts, Unsearched, WholeLibrary]
 door_arguments(given: list<text>) as DoorArguments := {
 	flagged = (flag: CommandOption) => given.contains(flag as text)
-	module = option_taken(given.filter(word => not DOOR_FLAGS.any(flag => flag == word)), [CommandOption.Module])
-	built = option_taken(module.rest, [Built])
-	lean = option_taken(built.rest, [Lean])
-	answers = option_taken(lean.rest, [Answers])
-	certify = option_taken(answers.rest, [Certify])
-	used = option_taken(certify.rest, [Used])
-	signed = options_taken(used.rest, Signed)
-	folder = wax_folder_taken(signed.rest, NO_TREE)
-	if flagged(Questions) and lean.value == "" { raise "${CommandOption.Questions} writes into the file ${CommandOption.Lean} names: give both" }
-	DoorArguments(folder.value, folder.rest, module.value, flagged(Strict), built.value, lean.value, flagged(Questions), answers.value, flagged(Certificates), certify.value, signed.values, flagged(Again), used.value, flagged(Certified), flagged(StageCosts), flagged(Unsearched), flagged(WholeLibrary))
+	words = given.filter(word => not DOOR_FLAGS.any(flag => flag == word))
+	module = option_taken(words, [CommandOption.Module])
+	built = option_taken(words, [Built])
+	lean = option_taken(words, [Lean])
+	answers = option_taken(words, [Answers])
+	certify = option_taken(words, [Certify])
+	used = option_taken(words, [Used])
+	signed = options_taken(words, Signed)
+	folder = wax_folder_taken(words, NO_TREE)
+	if flagged(Questions) and lean == "" {
+		raise "${CommandOption.Questions} writes into the file ${CommandOption.Lean} names: give both"
+	}
+	DoorArguments(folder, words, module, flagged(Strict), built, lean, flagged(Questions), answers, flagged(Certificates), certify, signed, flagged(Again), used, flagged(Certified), flagged(StageCosts), flagged(Unsearched), flagged(WholeLibrary))
 }
-/* The arguments name a wax folder, a tree's wax/ by `--tree <root>` or a seed by `--seed <folder>`. The remaining
-   arguments cannot be options; the tool reports its usage otherwise. */
-wax_folder_taken(given: list<text>, usage: text) as Taken := {
-	folder = option_taken(given, [Tree, Seed])
-	if folder.value == "" { raise NO_TREE }
-	stray = folder.rest.find(word => word.starts_with(OPTION_MARK))
+/* The arguments name a wax folder, a tree's wax/ by `--tree <root>` or a seed by `--seed <folder>`, which leaves the
+   words. The remaining arguments cannot be options; the tool reports its usage otherwise. */
+wax_folder_taken(words: list<text>, usage: text) as text := {
+	tree = words.contains(Tree as text)
+	folder = option_taken(words, [Tree, Seed])
+	if folder == "" { raise NO_TREE }
+	stray = words.find(word => word.starts_with(OPTION_MARK))
 	if stray is not ø { raise "${stray!} is no option: ${usage}" }
-	tree = given.contains(Tree as text)
-	DOOR_KEPT.folder = if tree then in_folder(folder.value, DATA_IN_TREE) else folder.value
-	Taken(if tree then in_folder(folder.value, WAX_IN_TREE) else folder.value, folder.rest)
+	DOOR_KEPT.folder = if tree then in_folder(folder, DATA_IN_TREE) else folder
+	if tree then in_folder(folder, WAX_IN_TREE) else folder
 }
 # A door that reads one program takes this program from the arguments.
 door_program(arguments: DoorArguments) as text := {

@@ -65,18 +65,15 @@ enum CommandOption {
 	# every command's own usage, and wax's version
 	Help = "--help", HelpShort = "-h", Version = "--version"
 }
-# An option's value and the arguments without the option and its value; "" if the option is not given.
-class Taken { value: text; rest: list<text> }
-option_taken(given: list<text>, options: list<CommandOption>) as Taken := {
-	at = (1 to #given).find(place => options.any(option => option == given#place)) ?? return Taken("", given)
-	if at == #given { raise "${given#at} takes a value" }
-	Taken(given#(at + 1), given.take(at - 1) + given.drop(at + 1))
+# An option's value, "" where it is not given; the option and its value leave the words.
+option_taken(words: list<text>, options: list<CommandOption>) as text := {
+	at = (0 .. #words).find(place => options.any(option => option == words[place])) ?? return ""
+	option = words.remove_at(at)
+	if at == #words { raise "${option} takes a value" }
+	words.remove_at(at)
 }
-# Every value of an option given once or more, and the arguments without them.
-class TakenAll { values: list<text>; rest: list<text> }
-options_taken(given: list<text>, option: CommandOption) as TakenAll := {
-	taken = option_taken(given, [option])
-	if taken.value == "" { return TakenAll([], given) }
-	more = options_taken(taken.rest, option)
-	TakenAll([taken.value] + more.values, more.rest)
+# Every value of an option given once or more; each leaves the words with its option.
+options_taken(words: list<text>, option: CommandOption) as list<text> := {
+	value = option_taken(words, [option])
+	if value == "" then [] else [value] + options_taken(words, option)
 }

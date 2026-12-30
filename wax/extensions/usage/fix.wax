@@ -217,15 +217,15 @@ canonical_named(rules: Node) as list<text> := top_level_statements(rules).flat_m
 })
 
 try {
-	taken_rules = option_taken(args.filter(word => not Check == word), [CommandOption.Rules])
-	folder = wax_folder_taken(taken_rules.rest, USAGE)
-	if folder.rest is empty { raise "fix needs a file: ${USAGE}" }
+	files = args.filter(word => not Check == word)
+	given_rules = option_taken(files, [CommandOption.Rules])
+	wax_folder = wax_folder_taken(files, USAGE)
+	if files is empty { raise "fix needs a file: ${USAGE}" }
 	checking = args.contains(Check as text)
 	language = base_language()
-	wax_folder = folder.value
 	# Load the kernel's forms first so a rule's template writes them as the compiler's rules do.
 	rules_loaded(language, program_operated(language, in_folder(wax_folder, FORMS_FILE)))
-	rule_file = if taken_rules.value != "" then taken_rules.value else in_folder(wax_folder, DEFAULT_RULES)
+	rule_file = if given_rules != "" then given_rules else in_folder(wax_folder, DEFAULT_RULES)
 	canonical = canonical_named(read_notation(language, rule_file))
 	rules_loaded(language, program_operated(language, rule_file))
 	rules = rules_of_stage(language, SHAPE_STAGE)
@@ -235,7 +235,7 @@ try {
 	changed = no
 	refused = no
 	# Report each file the compiler refuses and continue fixing the others.
-	for file in folder.rest {
+	for file in files {
 		try {
 			if file_fixed(language, rules, canonical, file, checking, typing) { changed = yes }
 		} catch (refusal: text) {
