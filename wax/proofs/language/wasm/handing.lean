@@ -59,9 +59,31 @@ theorem Relays.tells (relays : Relays functions m 1 x y) (tells : heap.Tells m y
   obtain ⟨_, _, _, _, _, _, inner, back⟩ := call (heap.functions_kept ready) h
   obtain ⟨s', u, quiet, spelled, ends⟩ := does is ready holds inner
   exact ⟨s', u, quiet, spelled, back ends⟩
+theorem Relays.computes (relays : Relays functions m 2 x y) (computes : heap.Computes m y asked right) : heap.Computes m x asked right := by
+  obtain ⟨address', at_y, does⟩ := computes
+  obtain ⟨address, _, _, _, _, _, at_address, _⟩ := id relays
+  refine ⟨address, at_address, fun {d s own under one two a b type rest after outcome} short asks ready holds holds' h => ?_⟩
+  obtain ⟨_, _, _, _, at_address', _, _, _, call⟩ := relays.call at_y (arguments := [int64 two, int64 one]) rfl rfl
+  cases at_address.symm.trans at_address'
+  obtain ⟨_, _, _, _, _, less, inner, back⟩ := call (heap.functions_kept ready) h
+  obtain ⟨s', v, quiet, is, ends⟩ := does (Nat.le_trans less short) asks ready holds holds' inner
+  exact ⟨s', v, quiet, is, back ends⟩
+theorem Relays.counts (relays : Relays functions m 1 x y) (counts : heap.Counts m y ints) : heap.Counts m x ints := by
+  obtain ⟨address', at_y, does⟩ := counts
+  obtain ⟨address, _, _, _, _, _, at_address, _⟩ := id relays
+  refine ⟨address, at_address, fun {d s own under v type rest after outcome n} short among spelled ready is h => ?_⟩
+  obtain ⟨_, _, _, _, at_address', _, _, _, call⟩ := relays.call at_y (arguments := [v]) rfl rfl
+  cases at_address.symm.trans at_address'
+  obtain ⟨_, _, _, _, _, less, inner, back⟩ := call (heap.functions_kept ready) h
+  obtain ⟨s', word, quiet, holds, ends⟩ := does (Nat.le_trans less short) among spelled ready is inner
+  exact ⟨s', word, quiet, holds, by simpa using back (by simpa using ends)⟩
+theorem Relayed.computes (relayed : Relayed functions m 2 x y) (computes : heap.Computes m y asked right) : heap.Computes m x asked right := relayed.elim (fun same => same ▸ computes) (·.computes computes)
+theorem Relayed.counts (relayed : Relayed functions m 1 x y) (counts : heap.Counts m y ints) : heap.Counts m x ints := relayed.elim (fun same => same ▸ counts) (·.counts counts)
 theorem Relayed.joins (relayed : Relayed functions m 2 x y) (joins : heap.Joins m y) : heap.Joins m x := relayed.elim (fun same => same ▸ joins) (·.joins joins)
 theorem Relayed.equates (relayed : Relayed functions m 2 x y) (equates : heap.Equates m y) : heap.Equates m x := relayed.elim (fun same => same ▸ equates) (·.equates equates)
 theorem Relayed.tells (relayed : Relayed functions m 1 x y) (tells : heap.Tells m y kind spelling) : heap.Tells m x kind spelling := relayed.elim (fun same => same ▸ tells) (·.tells tells)
+rests_on Relayed.computes
+rests_on Relayed.counts
 rests_on Relayed.joins
 rests_on Relayed.equates
 rests_on Relayed.tells

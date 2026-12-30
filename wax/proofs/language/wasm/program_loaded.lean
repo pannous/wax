@@ -138,8 +138,8 @@ theorem serving (served : Served one other) : Serving (left one other).1 (left o
   installed := runtime_installed one other
   compiled := runtime_compiles
   alone := ⟨rfl, rfl⟩
-  answered := Layout.answered_from (by decide +kernel)
-  digits := Layout.digits_read_from (by decide +kernel)
+  answered := Layout.answered_from (by computed)
+  digits := Layout.digits_read_from (by computed)
   spellable := by decide +kernel
   compares _ is := ⟨_, .inl rfl, (program_comparer _ is).comparing (installs one other)⟩
 /-- The heap the program of the loaded module has, on a machine that keeps these ints past a word. -/

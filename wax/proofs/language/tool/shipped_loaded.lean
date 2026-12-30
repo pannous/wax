@@ -17,8 +17,8 @@ theorem shipped_serving (served : ToolServed given) : Serving (tool_store given)
   installed := shipped_runtime_installed given
   compiled := shipped_runtime_compiles
   alone := ⟨rfl, rfl⟩
-  answered := Layout.answered_from (by decide +kernel)
-  digits := Layout.digits_read_from (by decide +kernel)
+  answered := Layout.answered_from (by computed)
+  digits := Layout.digits_read_from (by computed)
   spellable := by decide +kernel
   compares _ is := let ⟨_, relayed, comparer⟩ := (shipped_comparer given _ is).relayed (tool_installed given); ⟨_, relayed, comparer.comparing (tool_installed given)⟩
 rests_on shipped_serving

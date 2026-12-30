@@ -111,6 +111,36 @@ theorem Comparer.comparing {signatures : Module} {place : funcidx} (is : Install
 theorem Speller.telling {places : Places} {place : funcidx} (is : Installation s m module imported) (speller : Speller module imported places place) : Telling s.FUNCS m places place :=
   ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, speller.spelled, List.contains_iff_mem.mp speller.joined, Table.mem_under (List.contains_iff_mem.mp speller.negative), speller.numerals, ⟨_, _, _, _, speller.last.coded is, speller.remainder.coded is, speller.tenth.coded is, speller.quotient.coded is⟩,
     speller.opposes.coded is, speller.writes.coded is, speller.tells.coded is⟩
+
+/-! ### Which of them hand on -/
+
+/-- The module's own function at this place hands on so many values, as far as is seen of its code. -/
+def hands_written (module : module_) (imported count : Nat) (place : funcidx) : Bool :=
+  decide (imported ≤ place.toNat) && match module.funcs[place.toNat - imported]? with
+  | some ⟨type, [], [.LOCAL_GET a, .CALL _]⟩ => count == 1 && a == 0 && function_written (written_types module.types) type 1 1
+  | some ⟨type, [], [.LOCAL_GET a, .LOCAL_GET b, .CALL _]⟩ => count == 2 && a == 0 && b == 1 && function_written (written_types module.types) type 2 1
+  | _ => false
+theorem hands_from {count : Nat} {place : funcidx} (check : hands_written module imported count place = true) : Written module imported place count 1 0 (handing_code count (called_first (body_of module imported place))) := by
+  obtain ⟨own, check⟩ := Bool.and_eq_true_iff.mp check
+  split at check <;> try cases check
+  · next type a y there =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at check
+    obtain ⟨⟨rfl, rfl⟩, typed⟩ := check
+    have is : own_function module imported place = ⟨type, [], [.LOCAL_GET 0, .CALL y]⟩ := by rw [own_function, there]; rfl
+    exact ⟨own, by rw [body_of, is]; exact there, by rw [is]; exact typed, by rw [is]; rfl⟩
+  · next type a b y there =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at check
+    obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, typed⟩ := check
+    have is : own_function module imported place = ⟨type, [], [.LOCAL_GET 0, .LOCAL_GET 1, .CALL y]⟩ := by rw [own_function, there]; rfl
+    exact ⟨own, by rw [body_of, is]; exact there, by rw [is]; exact typed, by rw [is]; rfl⟩
+/-- What is told of a place by looking is told of it, or of the one it hands on to. -/
+def helping (module : module_) (imported count : Nat) (check : funcidx → Bool) (place : funcidx) : Bool :=
+  check place || (hands_written module imported count place && check (called_first (body_of module imported place)))
+theorem helping_from {count : Nat} {check : funcidx → Bool} {helper : funcidx → Prop} (right : ∀ {place}, check place = true → helper place) {place : funcidx} (is : helping module imported count check place = true) : Helping module imported count helper place := by
+  rcases Bool.or_eq_true_iff.mp is with here | there
+  · exact .itself (right here)
+  · have ⟨hands, there⟩ := Bool.and_eq_true_iff.mp there
+    exact .hands (hands_from hands) (right there)
 rests_on Raiser.raising
 rests_on Comparer.comparing
 rests_on Joiner.joining

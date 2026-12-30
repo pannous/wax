@@ -249,18 +249,18 @@ theorem Half.alike {one two : layout.Numbers mine other functions first} (same :
   joining := half.joining
   telling := half.telling
 
-/-- A slow word of the program is the runtime's function for its row. -/
-def Answered (program runtime : Places) (entries : List Entry) : Prop := ∀ row : Row, row.bitwise = false → ∀ place ∈ program.slow row, ∃ key signature, carried row = some key ∧
+/-- The function at this place is the runtime's for a row. -/
+def DoesRow (runtime : Places) (entries : List Entry) (row : Row) (place : funcidx) : Prop := ∃ key signature, carried row = some key ∧
   signature ∈ (moduleOf Language.Forms.exported runtime entries).functions key ∧ signature.place = place ∧ signature.takes = [.int, .int] ∧ signature.gives = if row.compares then .truth else .int
 /-- The function at this place is the runtime's reading of a number's digits. -/
 def DigitsRead (runtime : Places) (entries : List Entry) (place : funcidx) : Prop := ∃ signature ∈ (moduleOf Language.Forms.exported runtime entries).functions (key% "int_of_digits (text) -> int"),
   signature.place = place ∧ signature.takes = [.text] ∧ signature.gives = .int
 /-- The program's half has all that is asked of a heap: its slow words are the runtime's functions, which do the operations of ints. -/
 theorem program_serves {kept : List Int} {program run : Places} {entries : List Entry} (allowed : Allowed kept) (apart : ∀ address, mine.has address → ¬ other.has address)
-    (check : compiles Language.Forms.exported run entries = true) (installed : Installed functions m entries) (alone : run.equal = [] ∧ run.digits = []) (answered : Answered program run entries)
+    (check : compiles Language.Forms.exported run entries = true) (installed : Installed functions m entries) (alone : run.equal = [] ∧ run.digits = []) (answered : ∀ row : Row, row.bitwise = false → ∀ place ∈ program.slow row, ∃ x, Relayed functions m 2 place x ∧ DoesRow run entries row x)
     (half : layout.Half (runtime (mine := mine) (other := other) (functions := functions) (first := first)) m run)
     (own : layout.Half (machine (first := first) (functions := functions) kept apart) m program)
-    (digits : ∀ place ∈ program.digits, DigitsRead run entries place ∧ ∀ n ∈ program.large, n ∈ kept ∧ Spellable n.natAbs)
+    (digits : ∀ place ∈ program.digits, ∃ x, Relayed functions m 1 place x ∧ DigitsRead run entries x) (large : ∀ n ∈ program.large, n ∈ kept ∧ Spellable n.natAbs)
     (compares : ∀ place ∈ program.equal, ∃ x, Relayed functions m 2 place x ∧ Compares functions m (moduleOf Language.Forms.exported run entries) x) :
     (layout.heap (machine (first := first) (functions := functions) kept apart)).Serves m program (.machine kept) := by
   have carries := fun start => compiles_carries (room := .words) check installed ((half.alike (one := runtime) (two := runtime_from start) rfl).serves (fun _ is => by cases is) (fun _ is => by rw [alone.2] at is; cases is) fun _ is => by rw [alone.1] at is; cases is)
@@ -273,13 +273,14 @@ theorem program_serves {kept : List Int} {program run : Places} {entries : List 
     exact ⟨address, at_address⟩
   exact own.serves (fun ints is row plain x among => by
     cases is
-    obtain ⟨key, signature, is, known, place, takes, gives⟩ := answered row plain x among
+    obtain ⟨y, relayed, key, signature, is, known, place, takes, gives⟩ := answered row plain x among
+    refine Relayed.computes relayed ?_
     obtain ⟨address, at_address⟩ := stands known
     rw [← place]
     exact slow_is allowed carries is at_address known takes gives) (fun place is => by
-    obtain ⟨⟨signature, known, rfl, takes, gives⟩, all⟩ := digits place is
+    obtain ⟨_, relayed, signature, known, rfl, takes, gives⟩ := digits place is
     obtain ⟨address, at_address⟩ := stands known
-    exact ⟨kept, rfl, digits_are allowed carries at_address known takes gives, all⟩) fun place is => let ⟨_, relayed, compare⟩ := compares place is; relayed.equates (equates carries compare)
+    exact ⟨kept, rfl, relayed.counts (digits_are allowed carries at_address known takes gives), large⟩) fun place is => let ⟨_, relayed, compare⟩ := compares place is; relayed.equates (equates carries compare)
 rests_on program_serves
 end Layout
 end Language.Wasm
