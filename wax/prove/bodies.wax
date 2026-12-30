@@ -277,8 +277,8 @@ chain_term(called: Node, steps: list<Node>, x: Entering) as Term? := {
 /* a let of a name: its body read with the name a free variable of the type, closed over it again, under the key of
    the binding the name holds, so an assignment to a name bound before binds it again (statements.wax); a statement
    read inside unfolds the name to its value */
-let_read(x: Entering, name: Node, type: Term, given: Term, body: (Entering) -> Term?) as Term? := let_keyed(x, text(name), binding_key(name), type, given, body, name)
-let_keyed(x: Entering, binder: text, key: text, type: Term, given: Term, body: (Entering) -> Term?, made: Node? = ø) as Term? := {
+let_read(x: Entering, name: Node, type: Term, given: Term, body: TermUnder) as Term? := let_keyed(x, text(name), binding_key(name), type, given, body, name)
+let_keyed(x: Entering, binder: text, key: text, type: Term, given: Term, body: TermUnder, made: Node? = ø) as Term? := {
 	local = entered(x.c, binder, type)
 	inside = x.under([local], [key], standing: [made_standing(local, made)])
 	inside.lets_unfolded = t => x.lets_unfolded(replaced_by(t, variable_id(local.variable), given))

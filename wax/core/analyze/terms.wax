@@ -451,6 +451,8 @@ class Entering {
 	# the key, as it is when asked (it follows the result its body gives), of the function whose body typing read under it, the program's at the top level; ø for a reading that is not typing's Γ
 	whose: (() -> text)? = ø
 }
+# what gives a term under the bindings it is read in, ø where it has none
+type TermUnder = (Entering) -> Term?
 # the same reading under more binders, entered as locals under these keys, each standing for its `standing` local if given
 under(x: Entering, locals: list<Local>, keys: list<text>, standing: list<Term> = []) as Entering := {
 	if #keys != #locals { raise "a reading's binders and their variables go out of step: ${keys.join(", ")} for ${#locals} variables" }
@@ -549,7 +551,7 @@ lambda_typed_now(n: Node, own: Term?, s: TypingState) as TypedFunction? := match
 	_ => ø
 }
 # a function value's lambda over its parameters at their types, its body read under them, each standing for the local its own function entered it as
-lambda_over(read: LambdaRead, x: Entering, body: (Entering) -> Term?) as Term? := {
+lambda_over(read: LambdaRead, x: Entering, body: TermUnder) as Term? := {
 	own = parameters_locals(read.typed, x.s, x.by_key).drop(1)
 	locals = (1 to #read.names).map(at => entered(x.c, text(read.names#at), entered_type(read.typed.arguments#(at + 1), type => type_under(type, x), x.c, x.s)))
 	lambdas(locals, body(x.under(locals, read.names.map(place_key), standing: variables(own))) ?? return ø)
