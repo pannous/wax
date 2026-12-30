@@ -170,7 +170,7 @@ theorem unnamed_untyped (x : typeidx) : ¬ Ref_ok s a (.REF null (.typeuse (._ID
   cases h with
   | sub _ _ right => subst is; cases right with | mk right => cases right with | typeuse right => cases right with | typeidx none_ => change ([] : List deftype)[x.toNat]? = _ at none_; simp at none_
   | _ => cases is
-theorem numbered (m : moduleinst) (x : typeidx) : inst_reftype m (.REF null (.typeuse (._IDX x))) = .REF null (.typeuse (match m.TYPES[x.toNat]? with | some type => .deftype type | none => ._IDX x)) := by
+theorem type_numbered (m : moduleinst) (x : typeidx) : inst_reftype m (.REF null (.typeuse (._IDX x))) = .REF null (.typeuse (match m.TYPES[x.toNat]? with | some type => .deftype type | none => ._IDX x)) := by
   have long : (types_as_typeuses m).length = m.TYPES.size := by simp [types_as_typeuses]
   simp only [inst_reftype, subst_all_reftype, subst_reftype, subst_heaptype]
   rw [show subst_typeuse (._IDX x) (idxVars (types_as_typeuses m).length) (types_as_typeuses m) = subst_typevar (._IDX x) (idxVars (types_as_typeuses m).length) (types_as_typeuses m) from by simp [subst_typeuse, typeuse.toTypevar?]]
@@ -188,7 +188,7 @@ theorem cast_moved (leads : (ways z.2.MODULE).Leads z.2.MODULE) {type : synrefty
     simp only [inst_reftype, subst_all_reftype, subst_reftype, subst_heaptype]
   | .typeuse (._IDX x), _ =>
     change Ref_ok z.1 a (inst_reftype (ways z.2.MODULE).home (.REF null (.typeuse (._IDX ((ways z.2.MODULE).numbers.type x))))) ↔ Ref_ok z.1 a (inst_reftype z.2.MODULE (.REF null (.typeuse (._IDX x))))
-    rw [numbered, numbered, leads.types]
+    rw [type_numbered, type_numbered, leads.types]
     cases z.2.MODULE.TYPES[x.toNat]? with
     | some _ => exact .rfl
     | none => exact ⟨fun h => absurd h (unnamed_untyped _), fun h => absurd h (unnamed_untyped _)⟩
@@ -316,7 +316,7 @@ theorem data_written {x : dataidx} (h : with_data z x given = some z') : with_da
   obtain ⟨_, place, _, found, rfl⟩ := h
   exact ⟨⟨_, (leads.datas x).trans place, _, found, rfl⟩, rfl, rfl⟩
 omit leads
-theorem struct_written (h : with_struct z a i field = some z') : with_struct (movedState ways z) a i field = some (movedState ways z') ∧ Rests z z' := by
+theorem struct_changed (h : with_struct z a i field = some z') : with_struct (movedState ways z) a i field = some (movedState ways z') ∧ Rests z z' := by
   simp only [with_struct, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h ⊢
   obtain ⟨_, found, _, low, rfl⟩ := h
   exact ⟨⟨_, found, _, low, rfl⟩, rfl, rfl⟩
@@ -373,7 +373,7 @@ theorem step_moved (leads : ∀ m, (ways m).Leads m) {start next : config} (h : 
     | have both := mem_put (ways := ways) (leads _) wrote
     | have both := elem_written (ways := ways) (leads _) wrote
     | have both := data_written (ways := ways) (leads _) wrote
-    | have both := struct_written (ways := ways) wrote
+    | have both := struct_changed (ways := ways) wrote
     | have both := array_written (ways := ways) wrote
     | skip
   all_goals first
