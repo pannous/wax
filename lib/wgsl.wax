@@ -6,8 +6,8 @@ use shaders
 use gpu_passes
 use color
 use math
-use image
 use wgsl_translation
+use lib.host.native.paint
 use lib.host.native.window
 use lib.host.window_state
 
@@ -46,7 +46,7 @@ translated_shader(kernel: text, reads: map<K, V>, into_field: bool = no) as Shad
 	made = translations[key]
 	Shader(hash_known(made.wgsl), values_read(made, values))
 }
-paint(f: (float, float) -> T, shown: Shader, width: int, height: int) := if gpu_paints() then paint(shown, width, height) else paint(rendered(f, width, height), width, height)
+paint(f: (float, float) -> T, shown: Shader, width: int, height: int) := if gpu_paints() then paint(shown, width, height) else pixels_shown(rendered(f, width, height), width, height)
 # the pixels of f computed without a graphics card, 0xAARRGGBB row by row
 rendered(f: (float, float) -> T, width: int, height: int) as list<int> := [pixel(f(float(i % width), float(i ÷ width))) for i in 0 upto width * height]
 pixel(color: Color) as int := color.argb

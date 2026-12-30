@@ -1,10 +1,13 @@
-# paint of a shader, a part of lib/host/native.wax (wiki/graphics.md "Pixels and shaders"): a WGSL shader shown in
-# the window; where none can open, its pixels are painted as a picture is, into a PNG (lib/image.wax paint)
+/* paint of a shader, a part of lib/host/native.wax (wiki/graphics.md "Pixels and shaders"): a WGSL shader shown in
+   the window; where none can open, its pixels are painted as a picture is, into a PNG (lib/image.wax paint). The page's
+   own (web/playground/native/paint.wax) always has a canvas, so it writes no file */
 use image
 use lib.host.native.gpu
 use lib.host.native.window
 
 paint(shader: text, width: int, height: int, values: map<text, any> = {}) := {
 	if window_possible() and host_shader_shown(shader, width, height, values) == 1 { return }
-	paint(host_gpu_render(shader, width, height, values), width, height)
+	pixels_shown(host_gpu_render(shader, width, height, values), width, height)
 }
+# pixels, 0xAARRGGBB row by row, shown as a picture is
+pixels_shown(pixels: list<int>, width: int, height: int) := paint(pixels, width, height)

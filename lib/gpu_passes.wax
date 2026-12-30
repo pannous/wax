@@ -6,7 +6,6 @@
 # shares these, made at their size, which its functions read at a cell, `ink(x, y)`; a list whose last function draws
 # a field too shows nothing
 include "extra/fast_decimals.wax"
-use image
 use lib.host.native.gpu
 use lib.host.native.window
 use lib.host.native.paint
@@ -91,7 +90,7 @@ gpu_pass(shader: text, fields: int, into: text, values: map<text, any>): int := 
 paint(passes: list<Pass>, width: int, height: int) := {
 	shown = passes_drawn(passes, width, height) ?? return
 	if window_possible() { host_gpu_show_sized(shown.shader, shown.fields, width, height, shown.values) }
-	else { paint(picture_of(shown, width, height), width, height) }
+	else { pixels_shown(picture_of(shown, width, height), width, height) }
 }
 # the pixels the last pass gives, 0xAARRGGBB row by row, without showing them
 rendered(passes: list<Pass>, width: int, height: int) as list<int> := picture_of(passes_drawn(passes, width, height) ?? raise "the last pass draws a field, so nothing shows", width, height)
