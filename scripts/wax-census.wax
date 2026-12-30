@@ -54,6 +54,9 @@ TYPES.judged_all = yes
 terms_made()
 # read from sources as the compiler reads, its C functions' rules beside the language's (compiler.wax)
 types = warmed(language, WAX_FOLDER, "", BUILD_RULES, "", "").types
+# lib's words, which only lib's modules name without a `use`: wax's own files write their uses, or are refused
+LIBRARY_WORDS = language.build.standard
+is_waxs_own(file: text) as bool := file.starts_with(WAX_FOLDER + "/")
 library_code = library_code_of(language, types)
 library = statements_in(library_code.code)
 # the names every file given defines at its top, known before any is read, as the compiler knows its program's
@@ -85,9 +88,9 @@ modules_of(file: text) as list<Module> := {
 	standard_held((modules_used(code, used => operated_file(language, used)) + [code]).map(declared_once).map(module_declared))
 }
 /* the modules with those whose words lib's name without a `use`, as a C function's line names lib/foreign.wax's, the
-   way the compiler brings them in (core/pipeline.wax typed_modules); wax's own files write their uses, or are refused */
+   way the compiler brings them in (core/pipeline.wax typed_modules) */
 standard_held(modules: list<Module>) as list<Module> := {
-	named = modules.filter(module => not module.file.starts_with(WAX_FOLDER + "/")).flat_map(module => standard_named_once(module, modules))
+	named = modules.filter(module => not is_waxs_own(module.file)).flat_map(module => standard_named_once(module, modules))
 	brought = if named is empty then modules else standard_brought(language, modules, named)
 	if modules_said(brought) == modules_said(modules) then modules else standard_held(brought)
 }
@@ -109,6 +112,7 @@ program_modules(file: text) as list<Module> := modules_of(file).filter(module =>
 prepared_once(module: Module, modules: list<Module>) as list := {
 	global shared
 	key = module.file
+	language.build.standard = if is_waxs_own(key) then {} else LIBRARY_WORDS
 	if not shared.prepared.has(key) { shared.prepared[key] = statements_in(prepared(language, module, modules, types)) }
 	shared.prepared[key]
 }
@@ -270,11 +274,10 @@ probe(file: text) as Tally := {
 	used = used_around(file)
 	# each statement read in the file's own grammar, as the compiler reads it, so the rules it declares stay the file's
 	lowered_ok = read_in(language, file, () => each_lowered(statements))
-	program = identified_program(Block(lowered_ok), types.signatures, used, unruled(language.build.standard, grammar_of(language, file).typed_rules))
+	program = identified_program(Block(lowered_ok), types.signatures, used)
 	# a types file's statements bind in the scope its library's do, all its files' definitions side by side
 	program.scope = library_code.scopes.get(file) ?? program.scope
 	bound_ok = bound_each(program, yes)
-	for name in standard_named(Block(bound_ok)).filter(name => standard_sources(name) is not empty) { report("bind", "${place_of(name)} ${name} is defined in ${standard_sources(name).join(" and ")}, which this file does not use") }
 	# typing: each function alone in the run's state (functions_probe), then the whole file as the compiler types it
 	# and emits it when no module of its closure refuses a form (whole_once); a types file is no program of its own
 	# but every program's library, typed function by function
