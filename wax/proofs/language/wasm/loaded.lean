@@ -11,7 +11,7 @@ set_option linter.unusedSectionVars false
 
 /-- Code that makes this text and raises it. -/
 theorem refuses_text {heap : Heap functions} {m : moduleinst} (raises : heap.Raises m place) (shaped : heap.Shaped m places) (finds : heap.Finds m places) (known : heap.spelling = some made)
-    (literal : (t, x) ∈ places.literals) (size : n.toNat = t.toUTF8.size) : heap.Refuses m (text_code made x n ++ [.CALL place, .UNREACHABLE]) t := by
+    (literal : (t, x) ∈ places.literals.items) (size : n.toNat = t.toUTF8.size) : heap.Refuses m (text_code made x n ++ [.CALL place, .UNREACHABLE]) t := by
   intro d s locals after outcome ready h
   obtain ⟨items, struct, items_is, struct_is, arrays, structs, _⟩ := shaped.spelled made known
   obtain ⟨segment, at_data, there⟩ := finds.literals t x literal s ready
@@ -57,7 +57,7 @@ theorem nodup_in {f : α → List β} {list : List α} (nodup : (list.flatMap f)
     · exact ih nodup.2.1 member
 
 /-- The globals a half's places name: of each constant and each variable. -/
-def Places.globals (places : Places) : List globalidx := places.kept.flatMap (fun one => [one.held, one.filled]) ++ places.shared.flatMap fun (_, one) => one.held :: one.filled.toList
+def Places.globals (places : Places) : List globalidx := places.kept.flatMap (fun one => [one.held, one.filled]) ++ places.shared.items.flatMap fun (_, one) => one.held :: one.filled.toList
 
 namespace Layout
 /-- The address of a module's global. -/
@@ -87,13 +87,13 @@ def of (m : moduleinst) (places : Places) (base : u32) (start : Array datainst)
 /-- What is a half's own in a module whose globals are apart. -/
 def Side.of (layout : Layout) (m : moduleinst) (half : Places) (known : ∀ place ∈ frozenOf layout.cases layout.closing half.closures layout.boxes, place ∈ layout.frozen)
     (apart : (half.globals.map (address m)).Nodup) : layout.Side :=
-  have apart : ((half.kept.flatMap fun one => [address m one.held, address m one.filled]) ++ half.shared.flatMap fun one => address m one.2.held :: (one.2.filled.map (address m)).toList).Nodup := by
+  have apart : ((half.kept.flatMap fun one => [address m one.held, address m one.filled]) ++ half.shared.items.flatMap fun one => address m one.2.held :: (one.2.filled.map (address m)).toList).Nodup := by
     simpa [Places.globals, List.map_append, List.map_flatMap, Option.toList_map] using apart
   have parts := List.nodup_append.mp apart
   { closures := half.closures
     known := known
     constants := half.kept.map fun one => ⟨address m one.held, address m one.filled, one.value⟩
-    shared := half.shared.map fun entry => (entry.1, shared_at m entry.2)
+    shared := half.shared.items.map fun entry => (entry.1, shared_at m entry.2)
     constant_two := by
       intro c member
       obtain ⟨one, inside, rfl⟩ := List.mem_map.mp member
@@ -136,10 +136,10 @@ theorem named (layout : Layout) {m : moduleinst} {half : Places} {known apart} {
     (layout.heap numbers).Named m half := by
   have at_ {x : globalidx} (member : x ∈ half.globals) : m.GLOBALS[x.toNat]? = some (address m x) := by simp [address, there x member]
   have shared {key sharing} (is : half.shared.lookup key = some sharing) : (Side.of layout m half known apart).shared.lookup key = some (shared_at m sharing) := by
-    show (half.shared.map _).lookup key = _
-    rw [lookup_mapped, is]; rfl
+    show (half.shared.items.map _).lookup key = _
+    rw [lookup_mapped, ← half.shared.lookup_is, is]; rfl
   have inside {key sharing} (is : half.shared.lookup key = some sharing) : ∀ x ∈ sharing.held :: sharing.filled.toList, x ∈ half.globals := fun x here =>
-    List.mem_append_right _ (List.mem_flatMap.mpr ⟨(key, sharing), lookup_mem is, here⟩)
+    List.mem_append_right _ (List.mem_flatMap.mpr ⟨(key, sharing), Table.mem is, here⟩)
   exact {
     kept := fun keep member => ⟨_, List.mem_map.mpr ⟨keep, member, rfl⟩, rfl, at_ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨keep, member, by simp⟩)), at_ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨keep, member, by simp⟩))⟩
     shared := fun key sharing is => ⟨_, shared is, rfl, at_ (inside is _ (by simp)), fun x filled => ⟨address m x, by simp [shared_at, filled], at_ (inside is x (by simp [filled]))⟩⟩
@@ -171,11 +171,11 @@ def Catching (m : moduleinst) (places : Places) : Prop := ∀ x place, places.ca
   m.TAGS[x.toNat]? = some (first_tag m) ∧ ∃ type a b, m.TYPES[place.toNat]? = some type ∧ expanddt type = some (.FUNC [] [a, b])
 /-- Where a list has not the item asked for, the module makes the text that says so and raises it. -/
 def Refusing (places : Places) : Prop := ∀ t code, (t, code) ∈ places.refusals → ∃ made x n place,
-  places.spelling = some made ∧ (t, x) ∈ places.literals ∧ n.toNat = t.toUTF8.size ∧ place ∈ places.raise ∧ code = text_code made x n ++ [.CALL place, .UNREACHABLE]
+  places.spelling = some made ∧ (t, x) ∈ places.literals.items ∧ n.toNat = t.toUTF8.size ∧ place ∈ places.raise ∧ code = text_code made x n ++ [.CALL place, .UNREACHABLE]
 
 /-- Whether each of its texts is made and raised so. -/
 def refusing (places : Places) : Bool := places.refusals.all fun (t, code) => match places.spelling with
-  | some made => decide (t.toUTF8.size < 2 ^ 32) && places.literals.any fun (said, x) => said == t && places.raise.any fun place =>
+  | some made => decide (t.toUTF8.size < 2 ^ 32) && (places.literals.under t).any fun x => places.raise.any fun place =>
       (after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code).any (·.isEmpty)
   | none => false
 theorem refusing_from (check : refusing places = true) : Refusing places := by
@@ -185,16 +185,14 @@ theorem refusing_from (check : refusing places = true) : Refusing places := by
   split at is <;> try cases is
   next made spelled =>
   obtain ⟨few, is⟩ := Bool.and_eq_true_iff.mp is
-  obtain ⟨⟨said, x⟩, literal, is⟩ := List.any_eq_true.mp is
-  obtain ⟨same, is⟩ := Bool.and_eq_true_iff.mp is
-  obtain rfl : t = said := (beq_iff_eq.mp same).symm
+  obtain ⟨x, literal, is⟩ := List.any_eq_true.mp is
   obtain ⟨place, raises, is⟩ := List.any_eq_true.mp is
   obtain ⟨rest, is, none_⟩ : ∃ rest, after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code = some rest ∧ rest.isEmpty = true := by
     cases read : after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code with
     | some rest => rw [read] at is; exact ⟨rest, rfl, is⟩
     | none => rw [read] at is; cases is
   cases List.isEmpty_iff.mp none_
-  exact ⟨made, x, UInt32.ofNat t.toUTF8.size, place, spelled, literal, by have := of_decide_eq_true few; rw [UInt32.toNat_ofNat']; omega, raises, by simpa using after_code_is is⟩
+  exact ⟨made, x, UInt32.ofNat t.toUTF8.size, place, spelled, Table.mem_under literal, by have := of_decide_eq_true few; rw [UInt32.toNat_ofNat']; omega, raises, by simpa using after_code_is is⟩
 
 variable {layout : Layout} {mine other : layout.Side} {functions : Array funcinst} {first : Memory} {m : moduleinst} {places : Places}
 theorem Raising.raises (raising : Raising functions m first x) (is_tag : layout.tag = first_tag m) (numbers : layout.Numbers mine other functions first) : (layout.heap numbers).Raises m x := by

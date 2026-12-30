@@ -2,10 +2,9 @@
    checker reads as its forms' is quoted as a term the kernel checks. -/
 import WasmPi.Binary.Modules
 import WasmPi.Execution.Configurations
-import checks
+import computed
 import keys
 import modules_joined
-import Lean
 open Lean Wasm
 syntax "quotes " ident* : command
 macro_rules | `(quotes $names*) => do
@@ -237,15 +236,18 @@ def Row.word : Row → String
 /-- A program's functions by their keys, and with some entries what the reader looks up: as `looked`, through tables. -/
 def tables (program : Program) : List Entry → Looked :=
   let functions : Std.HashMap String Language.Forms.Function := program.functions.foldl (init := {}) fun there f => there.insertIfNew f.key f
+  let grouped {κ : Type} [BEq κ] [Hashable κ] (key_of : Entry → κ) (entries : List Entry) : κ → List Entry :=
+    let groups : Std.HashMap κ (List Entry) := entries.foldr (init := {}) fun one there => there.insert (key_of one) (one :: there.getD (key_of one) [])
+    (groups.getD · [])
   fun entries =>
-    let named : Std.HashMap String (List Entry) := entries.foldr (init := {}) fun one there => there.insert one.1 (one :: there.getD one.1 [])
-    ⟨(functions[·]?), (named.getD · [])⟩
+    let named := grouped (·.1) entries
+    ⟨(functions[·]?), named, grouped Entry.place_number (named handing)⟩
 /-- The functions the checker accepts, each calling only ones it accepts. -/
 partial def accepted (tables : List Entry → Looked) (places : Places) (entries : List Entry) : Places × List Entry :=
   let look := tables entries
   let kept := entries.filter (look.entry_right places)
   let closures := places.closures.filter fun (key, made) => look.closure_right places key made
-  if kept.length = entries.length ∧ closures.length = places.closures.length then
+  if kept.length = entries.length ∧ closures.items.length = places.closures.items.length then
     ({ places with built := places.built.filter fun | (.function key, _) => (closures.lookup key).isSome | _ => true }, entries)
   else accepted tables { places with closures } kept
 
@@ -272,8 +274,8 @@ partial def reached (body : funcidx → Option func) (slot : List instr → Opti
   | x :: rest => if there.contains x then reached body slot tabled there rest else
     let code := ((body x).map (·.body)).getD []
     reached body slot tabled (x :: there) (everywhere (fun | .CALL x :: _ | .RETURN_CALL x :: _ => some x | code => (slot code).bind (tabled[·]?)) code ++ rest)
-/-- The entries among all that are marked so. -/
-def standing (among : List Bool) (entries : List Entry) : List Entry := (among.zip entries).filterMap fun (stands, entry) => if stands then some entry else none
+/-- The ones among all that are marked so. -/
+def standing (among : List Bool) (entries : List α) : List α := (among.zip entries).filterMap fun (stands, entry) => if stands then some entry else none
 
 /-- The first of this in some code or in the code inside it. -/
 partial def seek (found : List instr → Option α) : List instr → Option α
@@ -850,7 +852,8 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let slow (row : Row) : List funcidx := all_of row.word
   /- of the module's texts those the program writes -/
   let written := Std.HashSet.ofList (program.functions.flatMap fun f => (formsIn f.body).flatMap textsIn)
-  let texts := (textsOf m).reverse.filter fun (t, _) => other.isNone || written.contains t
+  let own {α : Type} (among : List (String × α)) := among.filter fun (t, _) => other.isNone || written.contains t
+  let texts := own (textsOf m).reverse
   let coded := names.filterMap fun (name, place) => if place < taken then none else (funcs[place - taken]?).map (name, place, ·)
   let parts_named := classes.flatMap (·.parts)
   let enums := (cases.map (·.enum)).eraseDups
@@ -884,10 +887,10 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   /- the cases of all enums stand in lists of one struct, one no name says as well -/
   let lists := lists ++ (lists.find? (·.1 matches .enum _)).toList.flatMap fun (_, made) => (enums.filter fun enum => lists.all (·.1 ≠ .enum enum)).map (.enum ·, made)
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].flatMap fun (wanted, said) => ((helpers.reverse.filterMap fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).eraseDupsBy all_alike).map (said, ·)
-  let literals := (literalsOf m).reverse
+  let literals := own (literalsOf m).reverse
   let large := once_each (program.functions.flatMap fun f => (formsIn f.body).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none)
   let catching := m.funcs.findSome? fun f => seek (fun | .BLOCK (._IDX caught) (.TRY_TABLE _ (.CATCH x _ :: _) _ :: _) :: _ => some (x, caught) | _ => none) f.body
-  let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), all_of "raise_text", catching, all_of "int_of_digits(text) → int", large, all_of "equal(text, text) → bool", all_of "joined(text, text) → text", all_of "text(int) → text", shapes, classes, lists, refusals, boundsOf program, [], [], [], [], closingOf m, bases, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
+  let places : Places := ⟨slow, .of texts, builtOf m texts shapes, (literals.head?).map (·.2.1), .of (literals.map fun (t, _, data) => (t, data)), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), all_of "raise_text", catching, all_of "int_of_digits(text) → int", large, all_of "equal(text, text) → bool", all_of "joined(text, text) → text", all_of "text(int) → text", .of shapes, .of classes, lists, refusals, .of (boundsOf program), default, [], default, default, closingOf m, bases, .of (tabledOf m), default, boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
   /- the constants computed once: a function of no parameters that asks a global whether another holds its number -/
   let tables := tables program
   let known := (tables []).module places
@@ -896,7 +899,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     | some value => (named_so (inForms f.key)).filterMap fun place => do
       match (← funcs[place - taken]?).body with
       | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] (.CONST (.I64 word) :: .GLOBAL_SET _ :: _)] => if value matches .int _ && value.inside == some word.toBitVec.toInt then some ⟨held, filled, value⟩ else none
-      | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] (.CONST _ :: .CONST _ :: .ARRAY_NEW_DATA _ x :: _)] => if match value with | .text t => places.literals.contains (t, x) | _ => true then some ⟨held, filled, value⟩ else none
+      | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] (.CONST _ :: .CONST _ :: .ARRAY_NEW_DATA _ x :: _)] => if match value with | .text t => (places.literals.under t).contains x | _ => true then some ⟨held, filled, value⟩ else none
       | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] _] => some ⟨held, filled, value⟩
       | _ => none
     | none => [] }
@@ -910,7 +913,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     if a_text = some place then some .text else ((classes.find? (·.2.place = place)).map fun (word, _) => Ty.record word) <|> (lists.find? (·.2.place = place)).map fun (item, _) => Ty.list item
   let made := madeBy named fun word => (shapes.lookup word).map fun made => Ty.enum made.enum
   let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) codes (all_of ∘ inForms) made struct_of
-  let otherwise := Std.HashSet.ofList (places.texts.map (·.2) ++ places.built.map (·.2) ++ exported.map (·.2.1) ++ bases.map (·.1))
+  let otherwise := Std.HashSet.ofList (places.texts.items.map (·.2) ++ places.built.map (·.2) ++ exported.map (·.2.1) ++ bases.map (·.1))
   /- two types may have one struct: what fills a variable and what it is given to say which it is; one given where nothing may be missing is always there -/
   let filled : Std.HashMap String Ty := .ofList <| (program.statements ++ program.functions.map (·.body)).flatMap fun form => (filledIn form).filterMap fun (key, value) => (made value).map (key, ·)
   let given : Std.HashMap String Ty := (program.functions.flatMap fun f => formsIn f.body).foldl (init := filled) fun there form => match form with
@@ -928,7 +931,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       match (← funcs[place - taken]?).body with
       | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] _] => return (key, ⟨held, some filled, ← named gives⟩)
       | _ => none
-  let places : Places := { places with shared := (once_each (program.functions.flatMap fun f => sharedIn f.body)).filterMap shared }
+  let places : Places := { places with shared := .of ((once_each (program.functions.flatMap fun f => sharedIn f.body)).filterMap shared) }
   /- a function may stand there several times, each copy an entry of its own -/
   let all := (program.functions.map fun f =>
     let shared := inForms f.key
@@ -943,7 +946,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     | [key], .fits (.name subject) (.case word _ :: _) (.text _ :: _) => if subject = key ∧ !there.contains f.key then (shapes.lookup word).toList.flatMap fun made =>
         telling.map fun (code, at_) => (f.key, ⟨UInt32.ofNat (at_ + taken), [.enum made.enum], .text⟩, code) else []
     | _, _ => []
-  let places : Places := { places with wants := program.functions.filterMap fun f => match wantedIn program places named f with | [] => none | types => some (f.key, types) }
+  let places : Places := { places with wants := .of <| program.functions.filterMap fun f => match wantedIn program places named f with | [] => none | types => some (f.key, types) }
   /- a function made for several types is there under one word; as a value it goes by the first type alone, whose copies the calls in it stand for as well -/
   let made_word (key : String) : String := (key.splitOn " (").headD key
   let family : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => let word := made_word f.key; there.insert word (f.key :: there.getD word [])
@@ -1027,16 +1030,16 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let chosen_among (all : List Entry) : List Found × Places × List Entry :=
     let closed (chosen : List Found) : Places × List Entry :=
       let standing : Std.HashMap Nat (List String) := chosen.foldr (init := {}) fun one there => if one.1.2.captured.isEmpty then one.1.2.slots.foldl (init := there) fun there (slot, _) => there.insert slot (one.1.1 :: there.getD slot []) else there
-      ({ places with closures := chosen.map (·.1), built := places.built ++ built_there.flatMap fun (slot, x) => (standing.getD slot []).map (.function ·, x), kinds := once_each (chosen.flatMap (·.2.1) ++ kinds_named) }, all ++ helpers ++ chosen.flatMap (·.2.2))
+      ({ places with closures := .of (chosen.map (·.1)), built := places.built ++ built_there.flatMap fun (slot, x) => (standing.getD slot []).map (.function ·, x), kinds := .of (once_each (chosen.flatMap (·.2.1) ++ kinds_named)) }, all ++ helpers ++ chosen.flatMap (·.2.2))
     let seen (chosen : List Found) : Places × Looked := let (places, entries) := closed chosen; (places, tables entries)
     let right (there : Places × Looked) (one : Found) : Bool := there.2.closure_right there.1 one.1.1 one.1.2
     /- the same with one of them in the place of what stands under its key -/
     let with_one (chosen : List Found) (there : Places × Looked) (one : Found) : Places × Looked :=
       let gone := (chosen.filter (·.1.1 = one.1.1)).flatMap (·.2.2)
       ({ there.1 with
-          closures := one.1 :: there.1.closures.filter (·.1 ≠ one.1.1)
+          closures := .of (one.1 :: there.1.closures.items.filter (·.1 ≠ one.1.1))
           built := (if one.1.2.captured.isEmpty then (built_there.filter fun (slot, _) => one.1.2.slots.any (·.1 = slot)).map fun (_, x) => (.function one.1.1, x) else []) ++ there.1.built.filter fun (made, _) => match made with | .function key => key ≠ one.1.1 | _ => true
-          kinds := one.2.1 ++ there.1.kinds },
+          kinds := .of (one.2.1 ++ there.1.kinds.items) },
         { there.2 with named := fun key => (there.2.named key).filter (fun entry => !gone.any fun old => old.1 = entry.1 && old.2.1.place = entry.2.1.place) ++ one.2.2.filter (·.1 = key) })
     /- one that keeps another is right only beside the right one of that: as many rounds as change something -/
     let rec settled (fuel : Nat) (chosen : List Found) : List Found := match fuel with
@@ -1074,25 +1077,47 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let look := tables entries
   let (right, other) := entries.partition (look.entry_right places)
   let right := Std.HashSet.ofList (right.map (·.1))
-  let own := Std.HashSet.ofList ((other.map (·.1)).filter (!right.contains ·) ++ (places.closures.filter fun (key, made) => !look.closure_right places key made).map (·.1))
+  let own := Std.HashSet.ofList ((other.map (·.1)).filter (!right.contains ·) ++ (places.closures.items.filter fun (key, made) => !look.closure_right places key made).map (·.1))
   let (places, entries) := accepted tables (loosened tables places entries) entries
   let all := all ++ (chosen.flatMap (·.2.2)).filter fun (key, _) => key ≠ handing ∧ (all.lookup key).isNone
   logInfo m!"compiled right: {(program.functions.filter fun f => (entries.lookup f.key).isSome).length} of the program's {program.functions.length} functions, {(program.functions.filter fun f => (all.lookup f.key).isSome).length} of them over types known here{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}{if own.contains key then ": its own code" else ""}")}"
   let short_of (key : String) := short.getD key key
-  let defined (name : Name) (type value : Expr) := addDecl <| .defnDecl { name, levelParams := [], type, value := retold short_of value, hints := .abbrev, safety := .safe }
+  let written (name : Name) (type value : Expr) := defined name type (retold short_of value)
   Elab.Command.liftTermElabM do
-    let numbers (part : Name) (keys : List String) := defined (part ++ `numbers) (toTypeExpr (List Nat)) (toExpr (keys.map (key_number ∘ short_of)))
-    numbers name.getId (program.functions.map (·.key))
-    defined (name.getId ++ `entries) (toTypeExpr (List Entry)) (toExpr entries)
+    /- each function has a name of its own, for whatever finds it -/
+    let all ← entries.zipIdx.mapM fun (entry, at_) => do
+      let own := name.getId ++ .mkSimple s!"entry_{at_}"
+      written own (toTypeExpr Entry) (toExpr entry)
+      return mkConst own
+    let listed (among : List Expr) := among.foldr (mkApp3 (mkConst ``List.cons [0]) (toTypeExpr Entry)) (mkApp (mkConst ``List.nil [0]) (toTypeExpr Entry))
+    written (name.getId ++ `entries) (toTypeExpr (List Entry)) (listed all)
+    let by_row := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow
+    let slows := by_row.flatten ++ places.digits
+    let halved := by_row.all (!·.isEmpty) && slows.all fun x => entries.any fun (_, signature, _) => signature.place = x
+    /- a table is written with the tree that finds what stands under a key; the whole module's, of whose halves each has its own, is only a list -/
+    let table {α : Type} [ToExpr α] (part : Name) (table : Table α) : MetaM Expr := do
+      if part.getPrefix = name.getId ∧ halved then return mkApp2 (mkConst ``Table.of) (toTypeExpr α) (toExpr table.items)
+      let entry := toTypeExpr (String × α)
+      let (list, tree) := (part.appendAfter "_items", part.appendAfter "_index")
+      written list (toTypeExpr (List (String × α))) (toExpr table.items)
+      let (type, items) := (toTypeExpr α, mkConst list)
+      indexed_by_key tree entry (.lam `one entry (mkApp3 (mkConst ``Prod.fst [0, 0]) (mkConst ``String) type (.bvar 0)) .default) items
+      return mkApp4 (mkConst ``Table.mk) type items (mkApp2 (mkConst ``Table.indexed) type (mkConst tree)) (mkApp5 (mkConst ``Table.indexed_is) type items (mkConst tree) (mkRawNatLit (bits_for table.items.length)) (mkConst (tree.appendAfter "_is")))
+    let shelf (part : Name) (shelf : Shelf funcidx) : MetaM Expr := do
+      let type := toTypeExpr funcidx
+      if part.getPrefix = name.getId ∧ halved then return mkApp2 (mkConst ``Shelf.of) type (toExpr shelf.items)
+      let (list, tree) := (part.appendAfter "_items", part.appendAfter "_index")
+      written list (toTypeExpr (List funcidx)) (toExpr shelf.items)
+      let (items, index) := (mkConst list, mkConst tree)
+      indexed_by_place tree type items
+      return mkApp4 (mkConst ``Shelf.mk) type items (mkApp2 (mkConst ``Index.at_) type index) (mkApp5 (mkConst ``Shelf.indexed_is) type items index (mkRawNatLit (bits_for shelf.items.length)) (mkConst (tree.appendAfter "_is")))
     let row := mkConst ``Row
     let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].map fun r => toExpr (slow r)
     let slow := Expr.lam `row row (mkAppN (mkConst ``Row.rec [1]) (#[.lam `row row (toTypeExpr (List funcidx)) .default] ++ cases.toArray ++ #[.bvar 0])) .default
-    let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.outward, toExpr places.raise, toExpr places.catching, toExpr places.digits, toExpr places.large, toExpr places.equal, toExpr places.join, toExpr places.tells, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusals, toExpr places.bounds, toExpr places.wants, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.bases, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
+    let write (part : Name) (places : Places) := do written (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, ← table (part ++ `texts) places.texts, toExpr places.built, toExpr places.spelling, ← table (part ++ `literals) places.literals, toExpr places.outward, toExpr places.raise, toExpr places.catching, toExpr places.digits, toExpr places.large, toExpr places.equal, toExpr places.join, toExpr places.tells, ← table (part ++ `cases) places.cases, ← table (part ++ `classes) places.classes, toExpr places.lists, toExpr places.refusals, ← table (part ++ `bounds) places.bounds, ← table (part ++ `wants) places.wants, toExpr places.kept, ← table (part ++ `shared) places.shared, ← table (part ++ `closures) places.closures, toExpr places.closing, toExpr places.bases, ← shelf (part ++ `table) places.table, ← table (part ++ `kinds) places.kinds, toExpr places.boxes, toExpr places.root])
     write name.getId places
     /- the two halves of a module that keeps big ints: the runtime, which is what its slow words and the reading of a number's digits call, with the variables and constants that code reads, and the program -/
-    let by_row := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow
-    let slows := by_row.flatten ++ places.digits
-    if by_row.all (!·.isEmpty) && slows.all fun x => entries.any fun (_, signature, _) => signature.place = x then
+    if halved then
       let runs := reached (fun x => funcs[x.toNat - taken]?) (slotMade bases functions_built) tabled [] slows
       let reads := (runs.filterMap fun x => funcs[x.toNat - taken]?).flatMap fun f => everywhere (fun | .GLOBAL_GET x :: _ => some x | _ => none) f.body
       let all_entries := entries
@@ -1107,10 +1132,9 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
         write (name.getId ++ part) places
         let there := entries.map fun (_, signature, _) => signature.place
         let among := all_entries.map fun (_, signature, _) => there.contains signature.place
-        defined (name.getId ++ part ++ `entries) (toTypeExpr (List Entry)) (mkApp2 (mkConst ``standing) (toExpr among) (mkConst (name.getId ++ `entries)))
-        numbers (name.getId ++ part) ((standing among all_entries).map (·.1))
+        written (name.getId ++ part ++ `entries) (toTypeExpr (List Entry)) (listed (standing among all))
       half `runtime true
       half `program false
     let raising := places.raise.head?.bind fun place => funcs[place.toNat - taken]?
-    defined (name.getId ++ `raising) (toTypeExpr (Option func)) (toExpr raising)
+    written (name.getId ++ `raising) (toTypeExpr (Option func)) (toExpr raising)
 end Language.Wasm

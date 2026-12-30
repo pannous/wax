@@ -73,11 +73,11 @@ theorem marks_written {sources : List subtype} {all : List deftype} {spots : Lis
 /-- A mark in a few bits: types that differ in it differ. -/
 def outline (mark : List Nat) : Nat := mark.foldl (fun all one => (all * 31 + one) % 65536) 0
 /-- The types of a half's objects and texts are written otherwise than the types whose structs nobody writes. -/
-def separated_written (types : List type_) (places : Places) : Bool :=
+noncomputable def separated_written (types : List type_) (places : Places) : Bool :=
   let mark := fun place : typeidx => written_mark (placed (written_types types)) (placed (written_spots types)) 2 place.toNat
   let frozen := frozenOf places.cases places.closing places.closures places.boxes
   let outlines := marked (frozen.map fun other => outline (mark other))
-  (places.classes.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place)).all fun place =>
+  (places.classes.items.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place)).all fun place =>
     !outlines.testBit (outline (mark place)) || frozen.all fun other => mark place != mark other
 theorem separated_left {places : Places} (types : types_right module.types = true) (check : separated_written module.types places = true) : separated ((unseen_of s module eas).module s module eas).TYPES places = true := by
   rw [types_left types]

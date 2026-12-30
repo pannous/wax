@@ -7,7 +7,7 @@ namespace Language.Wasm
 open _root_.Wasm Language.Forms
 variable [Hosted]
 set_option linter.unusedSectionVars false
-compiled_by_parts program_compiles : module.program
+compiled_by_parts program_compiles : module.program of 32
 rests_on program_compiles
 /-- The functions that keep and compute the ints past a word, which are wax too, compiled into the same module. -/
 theorem runtime_compiles : compiles exported module.runtime.places module.runtime.entries = true :=

@@ -29,22 +29,22 @@ def mark : Nat → deftype → List Nat
     | none => []
 /-- The types of a half's objects and texts are none of the types whose structs nobody writes. -/
 def separated (types : Array deftype) (places : Places) : Bool :=
-  (places.classes.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place)).all fun place => (frozenOf places.cases places.closing places.closures places.boxes).all fun other =>
+  (places.classes.items.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place)).all fun place => (frozenOf places.cases places.closing places.closures places.boxes).all fun other =>
     match types[place.toNat]?, types[other.toNat]? with
     | some one, some two => mark 2 one != mark 2 two
     | _, _ => true
-theorem holder_in {classes : List (String × Class)} {lists : List (Ty × Listing)} (is : holder classes lists object = some place) : place ∈ classes.map (·.2.place) ++ lists.map (·.2.place) := by
+theorem holder_in {classes : Table Class} {lists : List (Ty × Listing)} (is : holder classes lists object = some place) : place ∈ classes.items.map (·.2.place) ++ lists.map (·.2.place) := by
   unfold holder at is
   split at is <;> try cases is
   all_goals
     obtain ⟨one, known, rfl⟩ := Option.map_eq_some_iff.mp is
     simp only [List.mem_append, List.mem_map]
-  · exact .inl ⟨_, lookup_mem known, rfl⟩
+  · exact .inl ⟨_, Table.mem known, rfl⟩
   · exact .inr ⟨_, lookup_mem known, rfl⟩
 theorem separate_of {m : moduleinst} {places : Places} (check : separated m.TYPES places = true) {place other : typeidx} {type : deftype} (is : Changing places.classes places.lists places.spelling place)
     (typed : m.TYPES[place.toNat]? = some type) (member : other ∈ frozenOf places.cases places.closing places.closures places.boxes) : m.TYPES[other.toNat]? ≠ some type := by
   intro same
-  have inside : place ∈ places.classes.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place) := by
+  have inside : place ∈ places.classes.items.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place) := by
     rcases is with ⟨_, is⟩ | ⟨made, known, rfl⟩
     · exact List.mem_append_left _ (holder_in is)
     · exact List.mem_append_right _ (by simp [known])

@@ -109,10 +109,10 @@ def enough_test (path : List instr) (made : Listing) (fixed : Nat) (open_ : Bool
   count_part path made ++ [.CONST (.I32 (UInt32.ofNat fixed)), .RELOP (.inn .I32) (.int (if open_ then .GE .U else .EQ))]
 
 /-- The code of a text the program writes: a constant's, or that which makes it of its bytes. -/
-def letters (m : Sieving) (t : String) : Option (List instr) := match m.texts.find? fun one => one.1 = t ∧ one.2 ∈ m.called.globals with
-  | some (_, x) => some [.GLOBAL_GET x]
-  | none => match m.spelling, m.literals.find? fun one => one.1 = t ∧ one.2 ∈ m.called.data with
-    | some made, some (_, x) => if (UInt32.ofNat t.toUTF8.size).toNat = t.toUTF8.size then some (text_code made x (UInt32.ofNat t.toUTF8.size)) else none
+def letters (m : Sieving) (t : String) : Option (List instr) := match (m.texts.under t).find? (· ∈ m.called.globals) with
+  | some x => some [.GLOBAL_GET x]
+  | none => match m.spelling, (m.literals.under t).find? (· ∈ m.called.data) with
+    | some made, some x => if (UInt32.ofNat t.toUTF8.size).toNat = t.toUTF8.size then some (text_code made x (UInt32.ofNat t.toUTF8.size)) else none
     | _, _ => none
 
 mutual
@@ -573,9 +573,7 @@ theorem letters_end {m : Sieving} {instance_ : moduleinst} {s : Memory} (serves 
   split at is
   · next known =>
     cases is
-    have one := List.find?_some known
-    simp only [decide_eq_true_eq] at one
-    obtain ⟨v, there, h⟩ := text_ends serves (one.1 ▸ List.mem_of_find?_eq_some known) ready h
+    obtain ⟨v, there, h⟩ := text_ends serves (Table.mem_under (List.mem_of_find?_eq_some known)) ready h
     exact ⟨s, v, .same ready, there, h⟩
   · split at is <;> try cases is
     next spelled known =>
@@ -583,9 +581,7 @@ theorem letters_end {m : Sieving} {instance_ : moduleinst} {s : Memory} (serves 
     next size_is =>
     rw [serves.spelling] at spelled
     obtain ⟨items, place, items_is, place_is, arrays, structs, _⟩ := serves.spelled _ spelled
-    have one := List.find?_some known
-    simp only [decide_eq_true_eq] at one
-    obtain ⟨segment, at_data, there⟩ := serves.literals _ _ (one.1 ▸ List.mem_of_find?_eq_some known) s ready
+    obtain ⟨segment, at_data, there⟩ := serves.literals _ _ (Table.mem_under (List.mem_of_find?_eq_some known)) s ready
     obtain ⟨quiet, is⟩ := written_quiet (t := t) ready spelled items_is place_is size_is
     exact ⟨_, _, quiet, is, written_ends arrays structs at_data there rfl (by rw [size_is, _root_.Wasm.ByteArray.toList_eq_data_toList]; rfl) h⟩
 
@@ -1032,15 +1028,15 @@ def takes_count (count : Nat) : Sieve → Bool
   | .list first none last => first.length + last.length == count && first.all (·.fits_any) && last.all (·.fits_any)
   | _ => false
 /-- The cases around a value are of its own enum. -/
-def wraps (cases : List (String × Shape)) (enum : String) : Option String → Bool
+def wraps (cases : Table Shape) (enum : String) : Option String → Bool
   | none => true
   | some around => match cases.lookup around with
     | some made => made.parts.head? = some (.enum enum) && made.enum == enum
     | none => false
 /-- Every value of the type fits one of these. -/
-def complete (cases : List (String × Shape)) (sieves : List Sieve) (type : Ty) : Bool := sieves.any (·.fits_any) || match type with
+def complete (cases : Table Shape) (sieves : List Sieve) (type : Ty) : Bool := sieves.any (·.fits_any) || match type with
   | .enum name => sieves.any fun
-    | .case _ inside _ => wraps cases name inside && cases.all fun entry => entry.2.enum != name || sieves.any (takes_case entry.1 entry.2 inside)
+    | .case _ inside _ => wraps cases name inside && cases.items.all fun entry => entry.2.enum != name || sieves.any (takes_case entry.1 entry.2 inside)
     | _ => false
   | .list _ => sieves.any fun
     | .list first (some _) last => first.all (·.fits_any) && last.all (·.fits_any) && (List.range (first.length + last.length)).all fun count => sieves.any (takes_count count)
@@ -1099,7 +1095,7 @@ theorem complete_fits {sieves : List Sieve} {type : Ty} {pins : Pins} (is : comp
         exact Stands.unwrapped known inner stands
     obtain ⟨w, inner⟩ := within
     obtain ⟨word, made, _, _, parts, _, value_is, _, known, rfl, _, _, count, _⟩ := inner.of_case
-    have taken := List.all_eq_true.mp is.2 _ (lookup_mem known)
+    have taken := List.all_eq_true.mp is.2 _ (Table.mem known)
     simp only [bne_self_eq_false, Bool.false_or] at taken
     obtain ⟨sieve, among, takes⟩ := List.any_eq_true.mp taken
     refine ⟨sieve, among, ?_⟩

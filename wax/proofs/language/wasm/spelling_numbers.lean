@@ -123,11 +123,11 @@ theorem told_tells {made : Listing} {items place : deftype} {slow : Row → func
 
 /-- The function at this place spells an int, with the functions, the texts and the texts' type it does so by. -/
 def Telling (functions : Array funcinst) (m : moduleinst) (places : Places) (x : funcidx) : Prop := ∃ made slow slow' rem tens owned not_place big negated joined minus numerals result result',
-  places.spelling = some made ∧ joined ∈ places.join ∧ ("-", minus) ∈ places.literals ∧ places.texts.lookup "0123456789" = some numerals ∧ Tens functions m slow' rem tens ∧
+  places.spelling = some made ∧ joined ∈ places.join ∧ ("-", minus) ∈ places.literals.items ∧ places.texts.lookup "0123456789" = some numerals ∧ Tens functions m slow' rem tens ∧
   Coded functions m not_place 1 1 0 (not_code result') ∧ Coded functions m negated 1 1 16 (negated_code made slow' rem tens owned numerals) ∧ Coded functions m x 1 1 4 (told_code made slow not_place big negated joined minus result)
 theorem Telling.tells {places : Places} (telling : Telling functions m places x) (spelled : heap.spelling = places.spelling) (shaped : heap.Shaped m places) (finds : heap.Finds m places) (join : ∀ place ∈ places.join, heap.Joins m place) : heap.Tells m x Small toString := by
   obtain ⟨made, slow, slow', rem, tens, owned, not_place, big, negated, joined, minus, numerals, result, result', spelling, joins, at_minus, at_numerals, tens_, not_, negated_, told⟩ := telling
   obtain ⟨items, place, items_is, place_is, bytes, structs, _⟩ := shaped.spelled _ (spelled.trans spelling)
-  exact told_tells (spelled.trans spelling) items_is place_is bytes structs (finds.literals _ _ at_minus) not_ (negated_tells (spelled.trans spelling) items_is place_is bytes structs tens_ (finds.texts _ _ (lookup_mem at_numerals)) negated_) (join _ joins) told
+  exact told_tells (spelled.trans spelling) items_is place_is bytes structs (finds.literals _ _ at_minus) not_ (negated_tells (spelled.trans spelling) items_is place_is bytes structs tens_ (finds.texts _ _ (Table.mem at_numerals)) negated_) (join _ joins) told
 rests_on Telling.tells
 end Language.Wasm

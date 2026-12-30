@@ -3,60 +3,110 @@
    a long list is found by the same tree, and whether numbers stand in a list by the bits of one number. -/
 namespace Language.Wasm
 
-/-- A text as a number below `KEY_NUMBERS`: a prime, so that keys that begin or end alike stand far apart. -/
-def KEY_NUMBERS : Nat := 2039
-/-- So many bits hold every number below it. -/
-def KEY_BITS : Nat := 11
+/-- A text as a number below `KEY_NUMBERS`: a prime so large that two keys of a program hardly ever have one number, so nearly every text that is compared is the one looked for. -/
+def KEY_NUMBERS : Nat := 2 ^ 61 - 1
 def key_number (key : String) : Nat := number key.toByteArray.data.toList % KEY_NUMBERS
 where number : List UInt8 → Nat | [] => 0 | byte :: rest => 256 * number rest + byte.toNat
 
 inductive Index (α : Type) where | leaf (items : List (Nat × α)) | fork (bit : Nat) (unset set : Index α)
 namespace Index
+/- These are said by the recursors and by operations on numbers alone: what the kernel makes of a recursive definition's equations takes it many times as long. -/
+/-- What a number's bit says. -/
+def bit_of (number bit : Nat) : Bool := Nat.beq (Nat.land (Nat.shiftRight number bit) 1) 1
+/-- The items whose numbers have this bit so. -/
+noncomputable def half (bit : Nat) (set : Bool) (items : List (Nat × α)) : List (Nat × α) :=
+  items.rec [] fun one _ rest => cond (bit_of one.1 bit) (cond set (one :: rest) rest) (cond set rest (one :: rest))
 /-- The tree of numbered items, forked by so many of their bits. -/
-def among (items : List (Nat × α)) : Nat → Index α
-  | 0 => .leaf items
-  | bit + 1 => .fork bit (among (items.filter fun one => !one.1.testBit bit) bit) (among (items.filter fun one => one.1.testBit bit) bit)
+noncomputable def among (items : List (Nat × α)) (bits : Nat) : Index α :=
+  Nat.rec (motive := fun _ => List (Nat × α) → Index α) .leaf (fun bit inside items => .fork bit (inside (half bit false items)) (inside (half bit true items))) bits items
 /-- The few items that may have this number. -/
-def near : Index α → Nat → List (Nat × α)
-  | leaf items, _ => items
-  | fork bit unset set, number => if number.testBit bit then set.near number else unset.near number
+noncomputable def near (index : Index α) (number : Nat) : List (Nat × α) := index.rec (fun items => items) fun bit _ _ unset set => cond (bit_of number bit) set unset
 
+theorem half_is (bit : Nat) (set : Bool) : ∀ items : List (Nat × α), half bit set items = items.filter fun one => bit_of one.1 bit == set
+  | [] => rfl
+  | one :: rest => by
+    show cond _ (cond set (one :: half bit set rest) (half bit set rest)) (cond set (half bit set rest) (one :: half bit set rest)) = _
+    rw [half_is bit set rest, List.filter_cons]
+    cases bit_of one.1 bit <;> cases set <;> rfl
 theorem near_among (fits : Nat × α → Bool) : ∀ {items : List (Nat × α)} {bits}, (∀ one ∈ items, fits one = true → one.1 = number) → ((among items bits).near number).filter fits = items.filter fits
   | _, 0, _ => rfl
   | items, bit + 1, only => by
-    have kept : ∀ passes : Nat × α → Bool, (∀ one ∈ items, fits one = true → passes one = true) → (items.filter passes).filter fits = items.filter fits := fun passes all => by
-      rw [List.filter_filter]
-      exact List.filter_congr fun one member => by cases is : fits one <;> simp [all one member, is]
-    simp only [among, near]
-    split
-    · next set => rw [near_among fits fun one member => only one (List.mem_filter.mp member).1]; exact kept _ fun one member is => by rw [only one member is]; exact set
-    · next unset => rw [near_among fits fun one member => only one (List.mem_filter.mp member).1]; exact kept _ fun one member is => by rw [only one member is]; simpa using unset
+    show (cond (bit_of number bit) ((among (half bit true items) bit).near number) ((among (half bit false items) bit).near number)).filter fits = _
+    have here (set : Bool) (is : bit_of number bit = set) : ((among (half bit set items) bit).near number).filter fits = items.filter fits := by
+      rw [half_is, near_among fits fun one member => only one (List.mem_filter.mp member).1, List.filter_filter]
+      exact List.filter_congr fun one member => by cases fit : fits one <;> simp [fit, only one member, is]
+    cases is : bit_of number bit
+    · exact here false is
+    · exact here true is
 end Index
 
+/-- Items with their numbers. -/
+def by_numbers {α : Type} (number_of : α → Nat) (items : List α) : List (Nat × α) := items.map fun one => (number_of one, one)
+theorem by_numbers_cons {α : Type} {number_of : α → Nat} {one : α} {items : List α} {numbered : List (Nat × α)} {number : Nat} (first : number_of one = number) (rest : by_numbers number_of items = numbered) :
+    by_numbers number_of (one :: items) = (number, one) :: numbered := by rw [by_numbers, List.map_cons, first]; exact congrArg _ rest
+/-- Items with the numbers of their keys. -/
+abbrev by_keys {α : Type} (key_of : α → String) : List α → List (Nat × α) := by_numbers fun one => key_number (key_of one)
+/-- The items of this number; `index` is of the items with their numbers. -/
+noncomputable def Index.numbered (index : Index α) (number : Nat) : List α := ((index.near number).filter (·.1 == number)).map (·.2)
+theorem Index.numbered_is {items : List α} {number_of : α → Nat} {index : Index α} (bits : Nat) (right : Index.among (by_numbers number_of items) bits = index) :
+    index.numbered = fun number => items.filter (number_of · == number) := by
+  funext number
+  subst right
+  rw [Index.numbered, Index.near_among _ fun one _ is => beq_iff_eq.mp is, by_numbers, List.filter_map, List.map_map]
+  exact List.map_id' _
+theorem Index.among_numbered {α : Type} {bits : Nat} {items numbered : List (Nat × α)} {index : Index α} (are : items = numbered) (is : among numbered bits = index) : among items bits = index := are ▸ is
 /-- The items under this key; `index` is of the items with the numbers of their keys. -/
-def Index.under (index : Index α) (key_of : α → String) (key : String) : List α := ((index.near (key_number key)).filter fun one => key_of one.2 == key).map (·.2)
-theorem Index.under_is {items : List α} {key_of : α → String} {numbers : List Nat} (right : items.map (fun one => key_number (key_of one)) = numbers) (bits : Nat) :
-    (Index.among (numbers.zip items) bits).under key_of = fun key => items.filter (key_of · == key) := by
+noncomputable def Index.under (index : Index α) (key_of : α → String) (key : String) : List α :=
+  ((index.near (key_number key)).filter fun one => one.1 == key_number key && key_of one.2 == key).map (·.2)
+theorem Index.under_is {items : List α} {key_of : α → String} {index : Index α} (bits : Nat) (right : Index.among (by_keys key_of items) bits = index) :
+    index.under key_of = fun key => items.filter (key_of · == key) := by
   funext key
   subst right
-  have paired : ∀ items : List α, (items.map fun one => key_number (key_of one)).zip items = items.map fun one => (key_number (key_of one), one) := fun items => by
-    induction items with
-    | nil => rfl
-    | cons one items ih => simp only [List.map_cons, List.zip_cons_cons, ih]
-  rw [Index.under, Index.near_among _ fun one member is => ?_, paired, List.filter_map, List.map_map]
-  · exact List.map_id' _
-  · rw [paired] at member
-    obtain ⟨item, _, rfl⟩ := List.mem_map.mp member
-    rw [← beq_iff_eq.mp is]
+  rw [Index.under, Index.near_among _ fun one _ is => beq_iff_eq.mp (Bool.and_eq_true_iff.mp is).1, by_keys, by_numbers, List.filter_map, List.map_map]
+  refine (List.map_id' _).trans (List.filter_congr fun one _ => ?_)
+  cases is : key_of one == key
+  · simp [is]
+  · simp [beq_iff_eq.mp is]
+
+/-- What stands under each key of a list, however it is found: `under` gives what a search through the whole list does. -/
+structure Table (α : Type) where
+  items : List (String × α)
+  under : String → List α
+  right : under = fun key => (items.filter (·.1 == key)).map (·.2)
+namespace Table
+def of (items : List (String × α)) : Table α := ⟨items, _, rfl⟩
+def filter (table : Table α) (keeps : String × α → Bool) : Table α := of (table.items.filter keeps)
+instance : Inhabited (Table α) := ⟨of []⟩
+noncomputable def indexed (index : Index (String × α)) (key : String) : List α := (index.under (·.1) key).map (·.2)
+theorem indexed_is {items : List (String × α)} {index : Index (String × α)} (bits : Nat) (right : Index.among (by_keys (·.1) items) bits = index) : indexed index = fun key => (items.filter (·.1 == key)).map (·.2) := by
+  funext key; rw [indexed, Index.under_is bits right]
+/-- The first thing under a key. -/
+def lookup (table : Table α) (key : String) : Option α := (table.under key).head?
+theorem lookup_is (table : Table α) : table.lookup key = table.items.lookup key := by
+  rw [lookup, table.right]
+  show ((table.items.filter (·.1 == key)).map (·.2)).head? = _
+  induction table.items with
+  | nil => rfl
+  | cons one rest ih =>
+    rw [List.lookup_cons, List.filter_cons, show (key == one.1) = (one.1 == key) from Bool.beq_comm]
+    cases one.1 == key
+    · exact ih
+    · rfl
+theorem mem_under {table : Table α} (h : one ∈ table.under key) : (key, one) ∈ table.items := by
+  simp only [table.right, List.mem_map, List.mem_filter, beq_iff_eq] at h
+  obtain ⟨_, ⟨member, rfl⟩, rfl⟩ := h
+  exact member
+theorem mem {table : Table α} (h : table.lookup key = some one) : (key, one) ∈ table.items := mem_under (List.mem_of_head? h)
+end Table
 
 /-! ### Items by their places, and which numbers a list has -/
 
 /-- Items with their places, by_places from one on. -/
-def by_places : Nat → List α → List (Nat × α)
+def by_places {α : Type} : Nat → List α → List (Nat × α)
   | _, [] => []
   | place, one :: rest => (place, one) :: by_places (place + 1) rest
 /-- The item at a place, found in the tree of the by_places items. -/
-def Index.at_ (index : Index α) (place : Nat) : Option α := ((index.near place).filter (·.1 == place)).head?.map (·.2)
+noncomputable def Index.at_ (index : Index α) (place : Nat) : Option α := ((index.near place).filter (·.1 == place)).head?.map (·.2)
 theorem by_places_at (place : Nat) : ∀ (items : List α) (first : Nat), ((by_places first items).filter (·.1 == first + place)).head?.map (·.2) = items[place]? := by
   induction place with
   | zero => intro items first; cases items <;> simp [by_places]
@@ -69,6 +119,17 @@ theorem Index.at_is (items : List α) (bits : Nat) : (Index.among (by_places 0 i
   funext place
   rw [Index.at_, Index.near_among _ fun one _ is => beq_iff_eq.mp is]
   simpa using by_places_at place items 0
+/-- What stands at each place of a list, however it is found. -/
+structure Shelf (α : Type) where
+  items : List α
+  at_ : Nat → Option α
+  right : at_ = (items[·]?)
+namespace Shelf
+def of (items : List α) : Shelf α := ⟨items, _, rfl⟩
+instance : Inhabited (Shelf α) := ⟨of []⟩
+theorem indexed_is {α : Type} {items : List α} {index : Index α} (bits : Nat) (right : Index.among (by_places 0 items) bits = index) : index.at_ = (items[·]?) := right ▸ Index.at_is items bits
+theorem is {shelf : Shelf α} (h : shelf.at_ place = some one) : shelf.items[place]? = some one := by rwa [shelf.right] at h
+end Shelf
 
 /-- The numbers of a list as the bits of one. -/
 def marked : List Nat → Nat

@@ -43,16 +43,16 @@ module_emitted() {
 	sed "s|\"\.\./\.\./|\"$(dirname "$wax")/wax-seed/|" "$language/$1.wax" >"$modules/$1.wax"
 	(cd "$modules" && "$wax" build --wasm --whole-library "$1.wax") >"$modules/$1.said" 2>&1
 }
-# a module's functions read by modules <name>_part_<n>, one after the other, and <name>_parts importing them all: what <name>_code
-# has looked up of the theorem named, for this side of the module
-READ_STRETCHES=8  # READ_IN_PARTS over PARTS_AT_ONCE (wasm/checks.lean); one too few and the last theorem finds a part missing
+# a module's functions read in so many parts by modules <name>_part_<n>, one after the other, and <name>_parts importing them all: what
+# <name>_code has looked up of the theorem named, for this side of the module
+READ_AT_ONCE=4  # the modules that share the parts; each reads its own one after the other, in the room of one
 parts_read() {
-	local name=$1 theorem=$2 side=$3 at part
+	local name=$1 theorem=$2 side=$3 parts=$4 at part
 	large+=("${name}_code")
-	for ((at = 0; at < READ_STRETCHES; at++)); do
+	for ((at = 0; at < READ_AT_ONCE; at++)); do
 		part=${name}_part_$at
 		large+=("$part")
-		printf '%s\n' "import ${name}_code" 'namespace Language.Wasm' 'variable [Hosted]' "compiled_parts $theorem : $side at $at" 'end Language.Wasm' >"$modules/$part.lean"
+		printf '%s\n' "import ${name}_code" 'namespace Language.Wasm' 'variable [Hosted]' "compiled_parts $theorem : $side at $at by $READ_AT_ONCE of $parts" 'end Language.Wasm' >"$modules/$part.lean"
 	done
 	printf 'import %s\n' "${large[@]}" | /usr/bin/grep "${name}_part_" >"$modules/${name}_parts.lean"
 }
@@ -62,7 +62,7 @@ program_read() {
 	[ "$wasm_checked" ] || return 0
 	module_emitted "$1" && mv "$modules/$1.mod.wasm" "$modules/program.mod.wasm" || return 1
 	cp "$language/wasm/program_code.lean" "$modules/"
-	parts_read program program_compiles module.program
+	parts_read program program_compiles module.program 32  # as program_read.lean says
 }
 # the tool `wax verify` as it is shipped beside the compiler, joined with the types module it imports and read against terms_forms,
 # with the tags its own program gives the cases and classes
@@ -74,7 +74,7 @@ shipped_read() {
 	{ printf '%s\n' 'import forms' 'set_option maxRecDepth 100000' 'namespace Shipped' 'open Language.Forms'; /usr/bin/grep -E '^def exported_(cases|classes) ' "$folder/verify.forms.lean"; echo 'end Shipped'; } >"$modules/shipped_tags.lean"
 	printf '%s\n' 'import decoded' 'import terms_forms' 'import shipped_tags' 'namespace Language.Wasm' 'open Language.Forms' 'variable [Hosted]' \
 		"compiled_functions shipped \"verify.wasm\" with \"$library\" of Shipped" 'compiled_looked shipped_compiles : shipped.program' 'end Language.Wasm' >"$modules/shipped_code.lean"
-	parts_read shipped shipped_compiles shipped.program
+	parts_read shipped shipped_compiles shipped.program 384
 }
 # the shared modules those of the folder stand on, read against this program's own forms
 shared_modules() {

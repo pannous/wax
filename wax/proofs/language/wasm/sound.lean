@@ -47,7 +47,7 @@ structure Carries (program : Program) (functions : Array funcinst) (m : modulein
     ∃ type after, own.gives.or_never type ∧
       Compiled signatures (takes.length + declared.length) own.gives true [] (kept_slots made.captured places ++ entered 1 body.parameters taken) [body.body] [type] code after
   /-- the function that stands in the table for one used as a value hands its parameters on to that function itself, with the struct of what it keeps where it keeps some -/
-  applied : ∀ key made slot word, signatures.closures.lookup key = some made → (slot, word) ∈ made.slots → ∃ kind x address callee place takes gives, signatures.kinds.lookup word = some kind ∧ signatures.table[slot]? = some x ∧
+  applied : ∀ key made slot word, signatures.closures.lookup key = some made → (slot, word) ∈ made.slots → ∃ kind x address callee place takes gives, signatures.kinds.lookup word = some kind ∧ signatures.table.items[slot]? = some x ∧
     m.FUNCS[x.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.MODULE = m ∧ m.TYPES[kind.place.toNat]? = some callee.TYPE ∧ Deftype_ok {} callee.TYPE ∧
     expanddt callee.TYPE = some (.FUNC takes gives) ∧ takes.length = kind.takes.length + 1 ∧ gives.length = kind.gives.size ∧ (∀ type ∈ kind.takes, type ≠ .nothing) ∧ kind.takes.length + 1 < 2 ^ 32 ∧
     match made.kept with
@@ -731,7 +731,7 @@ def CallsMeet (program : Program) (heap : Heap functions) (m : moduleinst) (sign
     ∃ body locals, program.function called.key = some body ∧ called.starts body.parameters values locals ∧ Returned program heap signature.gives { state with locals := locals } body.body s own under rest d final outcome
 /-- And so does one with a call of what the table holds for a function's value, which is given what the value keeps before the arguments. -/
 def AppliesMeet (program : Program) (heap : Heap functions) (m : moduleinst) (signatures : Module) (d : Nat) : Prop :=
-  ∀ {key made slot word kind x address s own under held beside values vs type rest final outcome} {state : State}, signatures.closures.lookup key = some made → (slot, word) ∈ made.slots → signatures.kinds.lookup word = some kind → signatures.table[slot]? = some x →
+  ∀ {key made slot word kind x address s own under held beside values vs type rest final outcome} {state : State}, signatures.closures.lookup key = some made → (slot, word) ∈ made.slots → signatures.kinds.lookup word = some kind → signatures.table.items[slot]? = some x →
     m.FUNCS[x.toNat]? = some address → heap.ready s → Held heap state.objects state.globals state.world s → Stands heap s (.inner key) (.function key held) [beside] → StandAll heap s kind.takes values vs →
     Within d (s, own) (under ++ pushed (vs ++ [beside]) ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome →
     ∃ body, program.function key = some body ∧ body.parameters.length = values.length ∧ Returned program heap kind.gives { state with locals := held ++ body.parameters.zip values } body.body s own under rest d final outcome
