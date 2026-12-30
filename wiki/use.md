@@ -140,9 +140,9 @@ Fetching only downloads and runs nothing; each fetch prints the commit it took a
 
 ```text
 # one of these
-use uniscript version 1.0.0   // exactly this version
-use uniscript from 1.0        // this one or later
-use uniscript >= 1.0          // the same
+use colors version 1.0.0   // exactly this version
+use colors from 1.0        // this one or later
+use colors >= 1.0          // the same
 ```
 
 A module declares its own version with a top level `version 1.0.0`. A version its default branch does not satisfy  

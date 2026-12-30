@@ -85,8 +85,50 @@ echo 'colors: 1.2.0' >packages.wax
 check "a pin of another version than the one there is refused" "$(said 'pins colors 1.2.0, .* holds colors@1.10.0' wax program.wax | sed 's/, .* holds/ holds/')" "pins colors 1.2.0 holds colors@1.10.0"
 mv packages/colors "$stage/colors_before"
 check "a pinned version is fetched" "$(said '^1.*' wax program.wax)" "1.2.0 shade"
-echo 'use colors version 1.2.0' >version.wax
-check "a version in the use line is refused" "$(said 'pin it in packages.wax' wax version.wax)" "pin it in packages.wax"
+# asking <what follows `use colors`>…: a program of those lines, run in a project of its own; what is said of versions; pin is its packages.wax
+asking() {
+	rm -rf "$stage/asking" && mkdir -p "$stage/asking" && cd "$stage/asking" || return
+	[ -z "${pin:-}" ] || echo "$pin" >packages.wax
+	printf 'use colors %s\n' "$@" >program.wax && echo 'print color' >>program.wax
+	said '^1[.0-9]* shade|no version of colors|write version, from, >=|names no version|`use colors[^`]*`|pins colors [0-9.]+' wax program.wax
+	cd "$fetching" || return
+}
+check "version in the use line takes exactly that one, from and >= that one or later" "$(asking 'version 1.2.0'; asking 'version 1.9'; asking 'from 1.2'; asking '>= 1.10'; asking 'version v1.9.0 // old')" "1.2.0 shade
+1.9.0 shade
+1.10.0 shade
+1.10.0 shade
+1.9.0 shade"
+check "use lines and the pin hold together" "$(asking 'from 1.2' 'version 1.9.0'; pin='colors: 1.2.0' asking 'from 1.1')" "1.9.0 shade
+1.2.0 shade"
+check "versions that do not fit are refused, naming each" "$(asking 'version 1.2.0' 'version 1.9.0'; pin='colors: 1.2.0' asking 'from 1.9'; asking 'version 3.0.0')" 'no version of colors
+`use colors version 1.2.0`
+`use colors version 1.9.0`
+no version of colors
+pins colors 1.2.0
+`use colors from 1.9`
+no version of colors
+`use colors version 3.0.0`'
+check "other comparisons and what is no version are refused" "$(asking '< 2.0'; asking 'version new'; printf 'use math >= 9\nprint 1\n' >"$stage/math.wax"; said 'only a package has versions' wax "$stage/math.wax")" '`use colors < 2.0`
+write version, from, >=
+`use colors version new`
+names no version
+only a package has versions'
+# a package that asks for a version of another, released to the registry served
+mkdir -p "$registry/older" && echo 'use colors version 1.2.0' >"$registry/older/older.wax" && released older 1.0.0 && git -C "$registry" push -q "$served/wax-packages" older@1.0.0 2>/dev/null
+check "a package's own use line asks too, and a program's pin settles it" "$(asking 'from 1.0
+use older'; pin='colors: 1.2.0' asking 'from 1.0
+use older')" '`use colors from 1.0`
+`use colors version 1.2.0`
+1.2.0 shade'
+echo 'use colors of mine' >"$stage/asking/words.wax"
+check "a use line going on with other words fetches nothing" "$(cd "$stage/asking" && rm -rf packages && wax words.wax 2>&1 | grep -c '^fetched'; ls "$stage/asking")" "0
+packages.wax
+program.wax
+words.wax"
+echo 'use colors version 1.9.0' >version.wax
+check "a package there of another version than the use line's is refused, not replaced" "$(said '`use colors [^`]*`|holds colors@1.2.0' wax version.wax; cat packages/colors/version.txt)" '`use colors version 1.9.0`
+holds colors@1.2.0
+1.2.0'
 echo 'use nosuchpackage' >unknown.wax
 check "a name the registry has not is refused at its line" "$(said 'no package nosuchpackage|line 1:1: no module nosuchpackage' wax unknown.wax)" "no package nosuchpackage
 line 1:1: no module nosuchpackage"
