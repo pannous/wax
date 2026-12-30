@@ -3,7 +3,7 @@
 import tool_loaded
 import linked
 open Lean Wasm
-/-- `types_joined name library "library.wasm" with program "program.wasm"`: of the types of both together `name.types`, the library's and then those of the program the library has not; `name.numbers`, the place of each of the program's among them; how many the two have, `name.library_count` and `name.count`;
+/-- `types_joined name library "library.wasm" with program "program.wasm"`: of the types of both together `name.types`, the library's and then those of the program the library has not; `name.numbers`, the place of each of the program's among them; how many the two have, `name.library_count` and `name.count`, and both `name.joined_count`;
     and as trees by their places what is looked up at each of them: the types as they are written and their spots, of the library, the program and both, and the numbers. -/
 elab "types_joined " name:ident own:ident library:str " with " own':ident program:str : command => do
   let library ← module_in library
@@ -25,6 +25,7 @@ elab "types_joined " name:ident own:ident library:str " with " own':ident progra
     let (library_types, program_types) := (← own_types own, ← own_types own')
     counted "library_count" library
     counted "count" program
+    discard <| defined (part "joined_count") (Lean.mkConst ``Nat) (toExpr (Language.Wasm.written_types types).length)
     let added ← listed "added" (types.drop library.types.length)
     discard <| defined (part "types") type_list (← Meta.mkAppM ``HAppend.hAppend #[library_types, added])
     trees "library_" library_types library.types
@@ -54,10 +55,14 @@ noncomputable def number (x : typeidx) : typeidx := (places.at_ x.toNat).getD NO
 /- Both ranges are of a number the kernel has at hand: of a length it would count the list again at each item. -/
 theorem library_counted : (written_types library.whole.types).length = library_count := by computed
 theorem counted : (written_types tool.whole.types).length = count := by computed
+theorem joined_counted : (written_types types).length = joined_count := by computed
 theorem numbers_counted : numbers.length = count := by computed
 theorem library_groups : (List.range library_count).all (grouped_alike id library_written.at_ library_spots.at_ joined_spots.at_) = true := by computed
 theorem library_same : written_there id joined_written.at_ library_count = written_anew id library_written.at_ library_count := by computed
 theorem groups : (List.range count).all (grouped_alike number written.at_ spots.at_ joined_spots.at_) = true := by computed
 theorem same : written_there number joined_written.at_ count = written_anew number written.at_ count := by computed
 end joining_types
+/-- The module both make, of whose functions only the numbers are told here. -/
+noncomputable def joined_module : module_ := { (⟨[], [], [], [], [], [], [], [], [], none, []⟩ : module_) with types := joining_types.types }
+theorem joined_types_are : (List.range joining_types.joined_count).map (type_left joined_module) = alloctypes joining_types.types := joining_types.joined_counted ▸ types_all (module := joined_module) joining_types.right
 end Language.Wasm
