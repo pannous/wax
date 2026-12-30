@@ -625,7 +625,7 @@ instances_asked(definition: Signature, at: Node, s: TypingState) as list<TypedFu
 		asked = if given is not empty then "${parameter_names_of(definition, s)#open} may be ${given.map(types => type_text(types#open)).unique().join(" or ")}" else if open == 0 or typed_anew(definition, s) then "its parameters are typed anew at each call" else "no type does what its body asks of ${parameter_names_of(definition, s)#open}"
 		refused(at, "effects of ${definition.name}: nothing calls it and ${asked}: write their types, `${definition.name}(x: int)`")
 	}
-	given.map(types => function_typed(definition, types, s, at))
+	given.map(types => own_typed(definition, s, at) ?? function_typed(definition, types, s, at))
 }
 # whether a definition's body claims its effects, `double(x) := x * 2 ! Pure`
 claims_in(definition: Node) as bool := match definition {
