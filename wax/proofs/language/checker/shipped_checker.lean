@@ -7,7 +7,7 @@ open _root_.Wasm Language.Forms Language.Kernel
 variable [Hosted]
 
 /-- Each function of the kernel in the shipped tool is what its forms compile to. -/
-compiled_by_parts shipped_compiles : shipped.program
+compiled_by_parts shipped_compiles : shipped.program of 32
 rests_on shipped_compiles
 
 variable {functions : Array funcinst} {heap : Heap functions} {m : moduleinst} {kept : List Int} {now : store} {start_ : Memory} {tokens tokens' : List Token} {held : List (Typing.Ty × Value)}
