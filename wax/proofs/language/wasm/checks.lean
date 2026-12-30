@@ -760,10 +760,10 @@ theorem numbers_is (h : numbers one other = true) : one = some other := by
 /-- The constant this code computes once and keeps, its number that of these forms. -/
 def keeping (m : Module) (fuel : Nat) (forms : List Form) (code : List instr) : Option (Keep × Form × Option valtype × List instr × List instr) := match forms, code with
   | [form], .GLOBAL_GET filled :: .IF (._RESULT result) [.GLOBAL_GET held] inside :: rest => match m.kept.find? (·.filled = filled) with
-    | some keep => if keep.held = held ∧ keep.filled = filled ∧ result.toList.length = 1 ∧ numbers (numbered m fuel [] form) keep.value then some (keep, form, result, inside, rest) else none
+    | some keep => if keep.held = held ∧ keep.filled = filled ∧ result.toList.length = 1 ∧ numbers (numbered m false fuel [] form) keep.value then some (keep, form, result, inside, rest) else none
     | none => none
   | _, _ => none
-theorem keeping_is {result : Option valtype} (h : keeping m fuel forms code = some (keep, form, result, inside, rest)) : forms = [form] ∧ keep ∈ m.kept ∧ result.toList.length = 1 ∧ numbered m fuel [] form = some keep.value ∧
+theorem keeping_is {result : Option valtype} (h : keeping m fuel forms code = some (keep, form, result, inside, rest)) : forms = [form] ∧ keep ∈ m.kept ∧ result.toList.length = 1 ∧ numbered m false fuel [] form = some keep.value ∧
     code = [.GLOBAL_GET keep.filled, .IF (._RESULT result) [.GLOBAL_GET keep.held] inside] ++ rest := by
   unfold keeping at h
   split at h <;> try cases h
@@ -793,6 +793,12 @@ def falls (m : Module) (slots : Slots) : Nat → Form → Bool
 where gives_none : Form → Bool
   | .call key _ => ((m.functions key).head?.map (·.gives.empty)).getD false
   | _ => false
+/-- The tag or count a form pushes before what it asks for, with the code after it. -/
+def fronted : Form → List instr → Option u32 × List instr
+  | .case .., .CONST (.I32 n) :: code | .record .., .CONST (.I32 n) :: code | .listed _, .CONST (.I32 n) :: code => (some n, code)
+  | _, code => (none, code)
+theorem fronted_is (form : Form) (code : List instr) : code = (fronted form code).1.toList.map (.CONST ∘ .I32) ++ (fronted form code).2 := by
+  unfold fronted; split <;> rfl
 /-- Whether one of these forms, each read with its code, never gives a value. -/
 def reads_fallen (own : Slots → List Form → List instr → Option Read) : Slots → List Form → List instr → Bool
   | slots, form :: forms, code => match own slots [form] code with
@@ -800,7 +806,7 @@ def reads_fallen (own : Slots → List Form → List instr → Option Read) : Sl
     | _ => false
   | _, [], _ => false
 def reads_fell (m : Module) (own : Bool → List Label → Slots → List Form → List instr → Option Read) (labels : List Label) (slots : Slots) : List Form → List instr → Option Read
-  | [form], code => if form.operands.any (falls m slots silentDepth) && reads_fallen (own false labels) slots form.operands code then some ([.never], slots, []) else none
+  | [form], code => if form.operands.any (falls m slots silentDepth) && reads_fallen (own false labels) slots form.operands (fronted form code).2 then some ([.never], slots, []) else none
   | _, _ => none
 def reads_for (m : Module) (size : Nat) (gives : Ty) : Nat → List Ty → Bool → List Label → Slots → List Form → List instr → Option Read
   | 0, _, _, _, _, _, _ => none
@@ -843,8 +849,9 @@ theorem reads_fell_is {own : Bool → List Label → Slots → List Form → Lis
   split at h <;> cases h
   next is =>
   simp only [Bool.and_eq_true] at is
-  obtain ⟨_, _, _, _, _, _, _, asks, rfl, never, compiled⟩ := reads_fallen_is ih is.2
-  exact ⟨rfl, .fell compiled never asks⟩
+  obtain ⟨_, _, _, _, _, _, _, asks, same, never, compiled⟩ := reads_fallen_is ih is.2
+  rw [fronted_is _ code, same]
+  exact ⟨rfl, .fell _ compiled never asks⟩
 
 theorem Reads.plain (h : Reads m size gives own) : Reads m size gives fun last labels slots forms code => (own last labels slots forms code).map Wasm.plain := by
   intro _ _ _ _ _ _ _ _ read
