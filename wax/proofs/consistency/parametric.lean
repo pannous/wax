@@ -22,6 +22,10 @@ def Term.renumbered (new : Nat → Nat) : Nat → Term → Term
 abbrev Term.raised (by_ depth : Nat) (term : Term) : Term := term.renumbered (· + by_) depth
 /-- A function of so many values of these types, each over those before, or the type of one. -/
 def Term.gathered (function : Bool) (count : Nat) (types : Nat → Term) (body : Term) : Term := (List.range count).foldr (fun place body => (if function then Term.lambda else Term.pi) (types place) body) body
+/-- By the rules of this world the term is a type of this level over what stands around it, once what it lies in is computed: a function of all that gives it, and the type of one that gives the level. -/
+def Term.Ranked (before : World) (over : Bool → Term → Term) (term : Term) (rank : Level) : Prop := ∃ sort, Typed before .none (over true term) (over false sort) ∧ Equal before .none (over false sort) (over false (.sort rank))
+/-- So it is where the level is what it lies in as that is written. -/
+theorem Typed.ranked {before : World} {over : Bool → Term → Term} {term : Term} {rank : Level} (typed : Typed before .none (over true term) (over false (.sort rank))) : term.Ranked before over rank := ⟨_, typed, .here _⟩
 /-- So many binders one after the other, the first first, seen from so far within them. -/
 def binders (count depth : Nat) : List Term := (List.range count).map fun place => .bound (depth + (count - 1 - place))
 
@@ -163,8 +167,6 @@ structure Says : Prop where
   arms : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ place, place < shape.arms own → pattern.Within (shape.before false (shape.own_at own) + pattern.params + place) (shape.arm own place)
   aims : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ i, i < (pattern.kin (shape.kin own)).indices → pattern.Within (shape.before false (shape.own_at own) + pattern.params + shape.arms own) (shape.aim own i)
   targets : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ i, i < kin.indices → pattern.Within (shape.fields + pattern.params) (shape.target i)
-  ranks : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ place, place < shape.fields → ∀ name ∈ (shape.rank place).parameters, name ∈ pattern.names
-  arm_ranks : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ place, place < shape.arms own → ∀ name ∈ (shape.arm_rank own place).parameters, name ∈ pattern.names
   level : ∀ name ∈ pattern.level.parameters, name ∈ pattern.names
 /-- What it says names these constants alone, or takes fields of these types alone. -/
 structure Names (among : Int → Prop) : Prop where
@@ -200,9 +202,9 @@ def Aimed (before : World) (kin : Kin) (shape : Shape) (count arms : Nat) (arm i
 structure Fits (before : World) : Prop where
   params : Typed before .none (.gathered true pattern.params pattern.param (.sort .zero)) (.gathered false pattern.params pattern.param (.sort (.successor .zero)))
   indices : ∀ kin ∈ pattern.kinds, 0 < kin.indices → Typed before .none (.gathered true pattern.params pattern.param (.gathered true kin.indices kin.index (.sort .zero))) (.gathered false pattern.params pattern.param (.gathered false kin.indices kin.index (.sort (.successor .zero))))
-  fields : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ place, place < shape.fields → Typed before .none (pattern.among true shape place (shape.field place)) (pattern.among false shape place (.sort (shape.rank place)))
+  fields : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ place, place < shape.fields → (shape.field place).Ranked before (pattern.among · shape place) (shape.rank place)
   arms : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ place, place < shape.arms own →
-    Typed before .none (pattern.among true shape (shape.before false (shape.own_at own)) (.gathered true place (shape.arm own) (shape.arm own place))) (pattern.among false shape (shape.before false (shape.own_at own)) (.gathered false place (shape.arm own) (.sort (shape.arm_rank own place))))
+    (shape.arm own place).Ranked before (fun function body => pattern.among function shape (shape.before false (shape.own_at own)) (.gathered function place (shape.arm own) body)) (shape.arm_rank own place)
   aims : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → 0 < (pattern.kin (shape.kin own)).indices → pattern.Aimed before (pattern.kin (shape.kin own)) shape (shape.before false (shape.own_at own)) (shape.arms own) (shape.arm own) (shape.aim own)
   targets : ∀ kin ∈ pattern.kinds, 0 < kin.indices → ∀ shape ∈ kin.cases, pattern.Aimed before kin shape shape.fields 0 (fun _ => .sort .zero) shape.target
   names : pattern.Names fun id => before.declared id ≠ none
