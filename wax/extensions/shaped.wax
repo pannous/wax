@@ -9,6 +9,7 @@ use extensions.packed
 use extensions.warm
 use core.analyze.declarations
 use core.language
+use core.paths
 use core.parse.cascade
 use core.parse.operator_table
 use core.parse.operators
@@ -23,7 +24,7 @@ PART_ENDING := ".part"
 PART_BYTES := 8
 # the CRC-32 of each source, by which a changed one is known, computed once a compile
 source_hashes: map<text, text> = {}
-source_hash(file: text) as text := source_hashes.get(file) ?? { source_hashes[file] = "${crc32(read(file))}"; source_hashes[file] }
+source_hash(file: text) as text := source_hashes.get(file) ?? { source_hashes[file] = if exists(file) then "${crc32(read(file))}" else ""; source_hashes[file] }
 
 # whether the stem's folder takes files, asked by the first one written
 folder_takes = yes
@@ -51,7 +52,7 @@ shaped_brought(language: Language, file: text, path: text) as Node? := {
 	if not exists(path) { return ø }
 	restored = unmarking(program.folder)
 	kept = items_of(unpack(read(path), restored))
-	if not kept.drop(1).all(source => is_current(source)) { return ø }
+	if not kept.drop(1).all(source => is_read_so(language, source)) { return ø }
 	source_of(language, file)
 	entry = items_of(unpack(text(kept#1), restored))
 	includes = read_brought(language, file, entry)
@@ -85,6 +86,12 @@ source_path(source: Node) as text := match source { Key(Text(file), op, hash) =>
 is_current(source: Node) as bool := match source {
 	Key(Text(file), op, Text(hash)) => exists(file) and source_hash(file) == hash
 	_ => no
+}
+/* whether this compile reads the source as the one that kept it did: no other file in its place (core/paths.wax
+   placed_files), and as it was, or carried by the held types module, `types.wasm/host.wax`, which changes with the compiler alone */
+is_read_so(language: Language, source: Node) as bool := {
+	file = source_path(source)
+	in_place(file) == file and (is_current(source) or language.operated.has(file) and not exists(file))
 }
 # keeps a file's shaped code, through a part of its own then renamed, so no compile reads a partial one; whether the folder takes files
 shaped_written(language: Language, file: text, shaped: Node, path: text) as bool := {

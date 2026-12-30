@@ -16,6 +16,12 @@ try { transaction { storage["n"] = 2; raise "stop" } } catch failure { }
 check("a failed transaction lands none of its writes", storage["n"] == 1, yes)
 transaction { storage["n"] = 3 }
 check("a transaction that finishes lands its writes", storage["n"] == 3, yes)
+# a list, a map and a truth value come back as what they were, a text that looks like one stays a text
+storage["tags"] = ["a", "b"]
+storage["sizes"] = {small: 1, large: [2, 3]}
+storage["dark"] = yes
+storage["note"] = "[1]"
+check("a kept list, map, truth value and text come back as they were", show([storage["tags"], storage["sizes"], storage["dark"], storage["note"]]), "[[\"a\", \"b\"], {small: 1, large: [2, 3]}, yes, \"[1]\"]")
 # a table of a class's instances, its rows kept in the program's database (wiki/keyword.md)
 class Person { name: text, age: int }
 stored people: [Person]
@@ -29,6 +35,23 @@ stored laps default 4
 laps++
 check("a stored variable shows as its value", text(laps), "5")
 check("the storage shows the values it keeps", text(storage).contains("laps: 5"), yes)
+# a stored variable is a condition as its value is, and what is put into a stored list or map is kept
+stored muted default no
+check("a stored variable of no is not true", [not muted, if muted then 1 else 0] == [yes, 0], yes)
+stored errands default ["milk"]
+errands.add("tea")
+errands[0] = "oat milk"
+stored prices default {tea: 3}
+prices["jam"] = 4
+check("what is put into a stored list or map is kept", show([storage["errands"], storage["prices"]]), "[[\"oat milk\", \"tea\"], {tea: 3, jam: 4}]")
+# what an earlier run kept is read back as the default's type
+storage["rate"] = 0.25
+storage["shelves"] = [["a"], ["b", "c"]]
+storage["stock"] = {tea: [1, 2]}
+stored rate default 0.5
+stored shelves default [["z"]]
+stored stock default {jam: [0]}
+check("a stored variable starts with what an earlier run kept", show([rate * 2, shelves[1].count, stock["tea"].sum]), "[0.5, 2, 3]")
 # a row's fields are its table's cells: a field written lands in the table, an undone transaction undoes it
 class Account { owner: text, balance: int }
 stored accounts: [Account]

@@ -8,6 +8,7 @@ use core.parse.operator_table
 use core.stage
 use core.errors
 use core.emit.memory
+use core.emit.wasm
 use core.analyze.declarations
 
 /* The words of rules' phrases: those they start with, `return` of `rule return $value... => …`, each with whether one of
@@ -106,11 +107,13 @@ class Language {
    patterns are taken in (core/rules/stages.wax rules_loaded), once it is declared, the file including it and those it includes */
 class Operated { code: Node, words: list<text>, rest: Node? = ø, declared: Node? = ø, includer: text? = ø, includes: list<text> = [] }
 
-# the code of every file but the program's own is let go, its facts kept, the words a module exports: once lowered, nothing reads it again
+# the code of every file but the program's own is let go, its facts kept, the words a module exports: once lowered, nothing
+# reads it again but a refusal (pipeline.wax typed_modules), from its file, so one carried inside a module, `m.wasm/host.wax`, stays
 modules_let_go(language: Language, program: text) := {
 	language.lowered = {}
-	for file in language.operated.keys.filter(file => file != program) { language.operated.remove(file) }
-	for module in language.modules.values.filter(module => module.file != program) { module.code = with_facts_of(data_list([]), module.code) }
+	let_go = (file: text) => file != program and not file.contains(MODULE_ENDING + "/")
+	for file in language.operated.keys.filter(let_go) { language.operated.remove(file) }
+	for module in language.modules.values.filter(module => let_go(module.file)) { module.code = with_facts_of(data_list([]), module.code) }
 }
 
 # A stage's rules cover shapes in 1, declarations in 2, and types in 3.
