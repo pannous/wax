@@ -1,0 +1,287 @@
+✓ a function of one number broadcasts over a list
+✓ abs broadcasts over a list
+✓ round broadcasts over a list
+✓ cos broadcasts over a list
+✓ a dotted operator broadcasts
+— took 1 s
+— ran to its end
+✓ lists multiplied item by item
+✓ each item plus a number
+✓ float lists
+✓ lists subtracted
+✓ neighbours: decimals, methods, ranges
+✓ a field read before * stays a field read
+✓ whole numbers divided item by item give floats
+✓ each item raised to a power
+✓ lists raised item by item
+✓ .^ binds before .*
+✓ lists of two number types combine item by item
+✓ whole numbers in a list meet a float on either side
+✓ a list of floats meets whole numbers
+✓ whole quotients item by item
+— took 1 s
+— ran to its end
+✓ .* multiplies item by item
+✓ .+ adds item by item
+— took 1 s
+— ran to its end
+hint: /home/user/wax/test/test_math.wax line 18:44: the nearer sign does not take (int) as it is, so this calls the other; math.sign(…) calls the nearer:
+  sign(x: float) as int, line 164 of math.wax
+  sign(x: int) as int, line 340 of types.wasm: check("clamp and sign", [clamp(15, 0, 10), sign(-3)], [10, -1])
+✓ gcd and lcm
+✓ factorial and choose
+✓ digits of a whole number
+✓ a power modulo
+✓ the whole square root
+✓ divisors
+✓ a number in a base and back
+✓ bits
+✓ rounding to decimals
+✓ a percentage
+✓ the whole part toward zero
+✓ a remainder with the sign of a
+✓ a logarithm to any base
+✓ clamp and sign
+✓ the long names of the C words
+✓ mix a fraction of the way, of numbers and of vectors
+✓ smoothstep below, between and above its edges
+✓ a vector made length 1
+✓ cbrt(27.0)
+✓ a number on either side of an element-wise operator
+✓ the words of a number take each number of a vector
+✓ the vector at right angles to two others
+✓ a vector mirrored at a plane
+✓ whole numbers beside floats in a dot product
+✓ banker's rounding takes a half to the even number (wiki/Footguns.md)
+— took 9 s
+— ran to its end
+✓ a program's own infix word repeats a list
+✓ a circumfix operator: ‖-5‖+1
+✓ a circumfix operator: ⌊3.7⌋
+✓ a circumfix operator: ⌈3.2⌉
+✓ a circumfix operator: ⟦2.6⟧
+✓ circumfix operators nest: ‖2 - ⌈7.5⌉‖
+✓ a program's own circumfix operator: ⟨3⟩ + 1
+✓ a sign glued after a suffix operator adds: 2³+1
+✓ superscript digits are a power
+✓ a negative superscript power of a float
+✓ a word that names another operator is the program's own once it declares it
+✓ a variable named like a word operator stands before an operator: if by > 0
+✓ a line ending in and continues on the lines indented below it
+✓ a condition ending its line in or goes on below
+✓ a parameter's condition over two lines
+✓ a line ending in mod continues
+✓ a variable named as such an operator may end a line
+✓ after an operator such a name ends the head of a block
+— took 1 s
+— ran to its end
+✓ a path written without quotes is a path
+✓ a path is a text too
+✓ a path in quotes is a plain text
+✓ as path marks a text as a path
+✓ a path joins a text as a text does
+✓ a path parameter takes the paths beside a text one
+✓ pwd is the working directory
+✓ a lone ~/ and ../ are the folders
+✓ a lone ./ between two values divides each
+— took 2 s
+— ran to its end
+✓ wax verify proves a law
+✓ wax verify writes the certificates of the proofs it found beside the program
+✓ a law proved with the certificates of an earlier run is proved
+✓ wax verify --again trusts no certificate and writes them afresh
+✓ a second wax verify of a law found by searching turns no certificate down
+✓ a law by a law of an earlier run turns no certificate down in the next
+✓ a proof by a module's axioms turns no certificate down in the next run
+✓ a changed definition gets the changed program's verdicts
+✓ a missing certificate file is said in a line, the law proved by searching
+✓ a certificate file wax's key did not sign is refused by name
+✓ the types module's certificates leave every verdict as it is without them
+✓ wax verify of a library file leaves wax's own certificates as they are
+✓ certified runs say what runs without certificates say, the axioms too
+✓ the certificates of a program named with letters beyond ASCII bear its name
+✓ a law proved by an assumed value rests on it, with its certificate too
+✓ wax verify --all checks the laws of the modules the program uses
+✓ only wax build --certificates writes certificates
+✓ every law program has the verdicts of a search whether it reads the certificates its own first run wrote
+✓ the certificate check gives no verdict on a program whose runs end at a limit
+✓ the certificate check names the certificates left beside a program and reads none
+✓ kept declarations the key did not sign turn their certificates off in a line, the law proved by searching
+✓ a run with verify's warm state says what the run without it said
+✓ a program with laws is not certified until wax verify certifies it
+✓ wax verify --stage-costs says each stage's cost
+✓ wax verify without a program says how it is called
+✓ wax verify refuses an option it has not
+✓ a certificate one build signed is taken by another build of the same kernel
+✓ a class's own text keeps the certificates of what calls it
+✓ the first wax verify in a fresh build folder proves a law
+— took 2927 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ 1+2 * 3 → 1 + 2 * 3
+✓ (1 + 2) * 3 → (1 + 2) * 3
+✓ 2^3^2 → 2 ^ 3 ^ 2
+✓ 8 - 4 - 2 → 8 - 4 - 2
+✓ x ≤ y → x <= y
+✓ a plus b → a + b
+✓ yes and true → yes and yes
+✓ x += 1 → x += 1
+✓ f = x => x → f = x => x
+✓ f: (int)->int → f: (int) -> int
+✓ x  +=1 → x += 1
+✓ x = c?1 : 2 → x = c ? 1 : 2
+✓ print if c then 1 else 2 → print (if c then 1 else 2)
+✓ not a and b → not a and b
+✓ [a -1] → [a, -1]
+✓ area(r: int) as int := r * r
+a = 5
+print area a * 2 → area(r: int) as int := r * r
+a = 5
+print(area(a * 2))
+✓ [1 2] → [1 2]
+✓ [1 -2] → [1, -2]
+✓ a number glued to a word multiplies it, spaced they are a list
+✓ [a - 1] → [a - 1]
+✓ a-b → a - b
+✓ print -x → print (-x)
+✓ print 1 + 2 → print 1 + 2
+✓ (square 3) * 3 → (square 3) * 3
+✓ square(3) * 3 → square(3) * 3
+✓ 1 + (2 * 3) → 1 + 2 * 3
+✓ infix operator ⊕(a, b) := a * b
+1 ⊕ (2 * 3)
+(1 ⊕ 2) * 3 → infix operator ⊕(a, b) := a * b
+1 ⊕ 2 * 3
+(1 ⊕ 2) * 3
+✓ infix operator ⊗ := left * right
+operator ⊗ has precedence above *
+2 * (3 ⊗ 4) → infix operator ⊗ := left * right
+operator ⊗ has precedence above *
+2 * 3 ⊗ 4
+✓ infix operator divides(d, n) := n % d == 0
+3 divides (2 * 6) → infix operator divides(d, n) := n % d == 0
+3 divides 2 * 6
+✓ suffix operator ³ := it * it * it → suffix operator ³ := it * it * it
+✓ a placed operator binds by its place
+✓ a suffix operator doubles
+✓ a suffix operator cubes
+✓ total := fold + → total := fold +
+✓ twice(x): int := x * 2 → twice(x) as int := x * 2
+✓ twice(x) -> int := x * 2 → twice(x) as int := x * 2
+✓ twice(x) as int := x * 2 → twice(x) as int := x * 2
+✓ x: int := 3 → x: int := 3
+✓ x: int = 3 → x: int = 3
+✓ Coin::Dime → Coin.Dime
+✓ x = p . x+1 → x = p.x + 1
+✓ rule show { ($k: $v)... } => 1 → rule show { ($k: $v)... } => 1
+✓ y = x! → y = x!
+✓ z = !x → z = not x
+✓ x = f(a) ?? return ø → x = f(a) ?? return ø
+✓ x = f(a) ?? return text 0 → x = f(a) ?? return text 0
+✓ n = if s < 0 then 0 - s else s → n = if s < 0 then 0 - s else s
+✓ z = a ?? if c {1} else {2} → z = a ?? if c { 1 } else { 2 }
+✓ y = 1 + f 2 → y = 1 + f 2
+✓ (1 + f 2) * 3 → (1 + f 2) * 3
+✓ fitted(given: int, wanted: int) := if wanted == 0 then given else try converted_value(given, wanted) catch (e: text) { try converted_again(given, wanted) catch (f: text) { given } } → fitted(given: int, wanted: int) := if wanted == 0 then given else try converted_value(given, wanted) catch (e: text) {
+	try converted_again(given, wanted) catch (f: text) { given }
+}
+✓ short(x: int) := try g(x) catch (e: text) { x } → short(x: int) := try g(x) catch (e: text) { x }
+✓ a match after an assignment keeps its arms
+✓ an if after ?? takes its blocks
+✓ x = if c then 1
+	else 2 → x = if c then 1 else 2
+✓ a line ending in then or else takes the next line, and only that one
+✓ a word inside a rule's phrase is the program's own outside that phrase
+✓ if c
+	print "a" → if c {
+	print "a"
+}
+✓ r = 2.. → r = 2 ..
+✓ q = ..3 → q = .. 3
+✓ x = ø → x = ø
+✓ an operator glued to brackets is a call, as f(x) is
+✓ 2 * no + 1 → 2 * no + 1
+✓ an operator overloaded for two texts, the built-in kept for two ints
+✓ an operator overloaded for a class
+✓ a declared operator with its result type
+✓ a free glyph names a function
+✓ a symbol glued to a word is declared as one operator
+✓ a chain of truth values is refused naming both readings
+✓ x is not ø → x is not ø
+✓ (a * not b) + c → (a * not b) + c
+✓ of in no order with + is refused where both readings fit
+✓ print of a number compared with a text is refused with the message for ==
+✓ f() as int := { if yes { return -1 }; 0 } → f() as int := { if yes { return -1 }; 0 }
+✓ for i in -2 to 2 { print(i) } → for i in -2 to 2 { print(i) }
+✓ f(a: bool, b: bool) := for k in [1] {
+	if a {
+		print(1)
+	} else if b {
+		print(2)
+	}
+} → f(a: bool, b: bool) := for k in [1] {
+	if a {
+		print(1)
+	} else if b {
+		print(2)
+	}
+}
+✓ g() := {
+	for x in [1] {
+		print(x)
+	} # done
+	x = 1
+} → g() := {
+	for x in [1] {
+		print(x)
+	} # done
+	x = 1
+}
+✓ # a value as itself
+@read wrapped(a: int) as int := a
+# the other
+@inline
+other(a: int) as int := a → # a value as itself
+@read wrapped(a: int) as int := a
+# the other
+@inline other(a: int) as int := a
+✓ a braceless call takes the reading that fits before any chain of operators
+✓ brackets written in the argument are never split
+✓ of in no order with a chain of one operator is refused where both readings fit
+✓ the hint of a nested braceless call shows its operators as written
+✓ and the shorter reading where the types took that one
+— took 140 s
+— ran to its end
+✗ format brackets the reading taken inside a call's brackets once: got "square(x: int) as int := x * x\nprint(((square of 3) + \"a\"))", expected "square(x: int): int := x * x\nprint((square of 3) + \"a\")"
+✗ a parameter of kind type takes a type, as one of Type does: got "/home/user/wax/data/wax-tests/18854/lower_type.wax line 2:7: no f takes (Type); the nearest:\n  f(a: type) as (a) -> a, line 1 of lower_type.wax\ndefine f(a: Type) to take them: print f(int)(3)", expected "3"
+✗ a type named after a universe is that universe: got "/home/user/wax/data/wax-tests/18854/universe_alias.wax line 1:13: this gives Type(1), the type name says it gives Type: type kind = Type", expected "3"
+— took 4 s
+— ran to its end
+✓ the compiler wax makes of itself compiles a program that runs
+✓ wax built by itself is a fixed point: wax2 is wax1's bytes
+— wax1 retired no instructions compiling the seed's source
+— stage costs: unavailable, this host has no instructions clock
+— walked: 0
+— rejected: 0
+— empty roots: 0
+— by effect: 0
+— formed by typing: 2791
+— unopened functions: 0
+— waits for unknowns nothing settles: 0
+⊘ no operators counted on this machine: wax1 compiles the seed's source within 278 G operators and 1%
+— took 385 s
+— ran to its end
