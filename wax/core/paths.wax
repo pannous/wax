@@ -25,9 +25,9 @@ may_read(file: text, path: text) as bool := package_of(file) == ø or (normalize
 used_path(file: text, used: text) as text := {
 	here = beside(file, used)
 	there = compilers(used)
-	if exists(here) or not exists(there) then here else there
+	if exists(here) or not exists(there) then here else in_place(there)
 }
-compilers(used: text) as text := in_place(normalized_path(program.folder + "/" + used))
+compilers(used: text) as text := normalized_path(program.folder + "/" + used)
 /* The build's files read in library files' places, keyed by the end of each path they replace (core/emit/memory.wax
    files): "types/text_bytes.wax" read as "types/memory_texts.wax".
    The build that has them (compiler.wax native) sets this global because `beside`'s callers hold no language. */
