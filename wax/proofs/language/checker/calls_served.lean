@@ -1,6 +1,8 @@
 /- Calls of a module's functions one after the other, by a host that holds the words it was given and hands them on: the module may be any whose functions are read against the checker's forms. -/
 import finished
 import sessions
+import program_start
+import laws_started
 namespace Language.Wasm
 open _root_.Wasm Language.Forms Language.Kernel
 variable [Hosted]
@@ -74,4 +76,28 @@ theorem session_served (check : compiles exported own entries = true) (installed
     · obtain ⟨value, is, stands⟩ := known _ _ _ among
       exact ⟨value, .tail _ is, stands.later later⟩
 rests_on session_served
+/-- On the way from this state the machine had no room: at the call that makes the environment, or at one after it. -/
+def Unmade (kept : List Int) (state : State) : Prop := Cramped exported kept state environmentKey [] ∨
+  ∃ made e between held' key values, Runs exported state environmentKey [] made (.value e) ∧ Session made [(.atom "Environment", e)] between held' ∧ Cramped exported kept between key values
+/-- A host that asks the program, once its statements have run, for an environment and then calls its functions as it likes, in whatever order, handing on what they gave: the environment that stands in the store then came from the empty world by licensed steps. -/
+theorem environment_served (check : compiles exported own entries = true) (installed : Installed functions m entries) (served : heap.Serves m own (.machine kept)) (emitted : EmittedAmong exported own entries environmentKey [] anEnvironment)
+    (opened : Opened state) (bare : state.locals = []) (ready : heap.ready start_) (stands : Held heap state.objects state.globals state.world start_) {make : funcaddr} {environment : List val} {made : store}
+    (at_make : m.FUNCS[(placeAmong entries environmentKey).place.toNat]? = some make) (makes : Finishes start_.tostore make [] environment made)
+    (calls : CallsServed id own entries heap m made [(.atom "Environment", anEnvironment, environment)] now tokens') :
+    Unmade kept state ∨ ∃ (after : State) (held' : List (Typing.Ty × Value)) (next : Setting) (places : List Nat) (end_ : Memory), end_.tostore = now ∧ next.world.Came next.all (fun _ => False) ∧ Serves next places after held' ∧
+      heap.ready end_ ∧ Held heap after.objects after.globals after.world end_ ∧ Tokens heap end_ tokens' held' := by
+  obtain ⟨start, stop, steps, invoked, run, short, final, is⟩ := makes
+  obtain ⟨function, takes_is, gives_is⟩ := emitted
+  rcases compiled_whole rfl (compiles_carries check installed served) function at_make (before := state) ready stands (values := []) (vs := []) (takes_is ▸ .nil) invoked run short final with cramped | ⟨made_, ending, runs, s', is', later, stands', answers⟩
+  · exact .inl (.inl cramped)
+  cases answers with | value answer_stands =>
+  rw [gives_is] at answer_stands
+  obtain ⟨ends, same⟩ := environment_called bare runs
+  obtain ⟨r, places, env, started⟩ := environment_started opened.primed ends
+  have serves := (laws_ready_first (s := ⟨World.empty, r, fun _ => none⟩) started (same ▸ opened.unkept)).serves env
+  obtain rfl : s'.tostore = made := is'.symm.trans is
+  rcases session_served check installed served serves later.1 stands' (fun of type words among => by cases List.mem_singleton.mp among; exact ⟨_, .head _, answer_stands⟩) calls with ⟨between, held', key, values, session, cramped⟩ | ⟨last, held', next, more, end_, there, _, grows, serves', rest⟩
+  · exact .inl (.inr ⟨made_, _, between, held', key, values, runs, session, cramped⟩)
+  · exact .inr ⟨last, held', next, _, end_, there, grows.became, serves', rest⟩
+rests_on environment_served
 end Language.Wasm

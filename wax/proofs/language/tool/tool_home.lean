@@ -96,9 +96,10 @@ theorem instances_apart : (tool_left given).2 ≠ (library_left given).2 := apar
 theorem tool_ways_lead (m : moduleinst) : (tool_ways given m).Leads m := two_ways_lead (library_leads given) (tool_leads given) m
 theorem tool_ways_else : (tool_ways given ⟨#[], #[], #[], #[], #[], #[], #[], #[], #[]⟩).home = ⟨#[], #[], #[], #[], #[], #[], #[], #[], #[]⟩ :=
   congrArg Way.home (two_ways_else (apart_by (of_decide_eq_true (by computed))) (apart_by (of_decide_eq_true (by computed))))
-/-- The module they make: its types, and its functions with their new numbers. -/
+/-- The module they make: its types, and its functions and tags with their new numbers. -/
 noncomputable def tool_module : module_ :=
-  { joined_module with funcs := library.whole.funcs.map (renumbered (tool_ways given) library_numbers) ++ tool.whole.funcs.map (renumbered (tool_ways given) tool_numbers) }
+  { joined_module with funcs := library.whole.funcs.map (renumbered (tool_ways given) library_numbers) ++ tool.whole.funcs.map (renumbered (tool_ways given) tool_numbers)
+                       tags := library.whole.tags.map (fun one => ⟨library_numbers.use one.tagtype_⟩) ++ tool.whole.tags.map fun one => ⟨tool_numbers.use one.tagtype_⟩ }
 theorem tool_joins : Installation (movedStore (tool_ways given) (tool_left given).1) (tool_home given) (tool_module given) HOSTED :=
   linked_installs ((library_installs given).later fun is => (Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp is).1).trans is) (tool_installs given) two_ways_first (two_ways_second (instances_apart given)) (tool_ways_lead given _) (tool_ways_lead given _)
     (home_typed given) rfl (row_stands (by computed) (by computed)) fun i few => (congrArg (·[_]?) (behind _)).trans (row_stands (by computed) (by computed) i few)

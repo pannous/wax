@@ -1,7 +1,7 @@
 /- `wax verify` and its library, two instances in one store, as the one instance they are joined to: where each number of either stands there, and that its
    functions are those of one module, each with its new numbers. -/
 import tool_loaded
-import linked
+import linked_instances
 open Lean Wasm
 /-- `types_joined name library "library.wasm" with program "program.wasm"`: of the types of both together `name.types`, the library's and then those of the program the library has not; `name.numbers`, the place of each of the program's among them; how many the two have, `name.library_count` and `name.count`, and both `name.joined_count`;
     and as trees by their places what is looked up at each of them: the types as they are written and their spots, of the library, the program and both, and the numbers. -/

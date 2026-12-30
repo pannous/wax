@@ -7,15 +7,19 @@ proof=checker_proof
 source "$(dirname "$0")/lean_modules.sh"
 LEAN_JOBS=2  # a large module takes up to 6.7 GB, any other up to 2.3 GB
 alone=(checker_constants program_part_{0..7} program_read)  # these take 7 GB and more
-large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing program_read program_loaded)
+large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing program_read program_loaded
+	library_loaded tool_whole tool_loaded tool_joined tool_home tool_store tool_begun tool_trees tool_sight shipped_began shipped_helpers shipped_installed shipped_loaded shipped_tool)
 
 cp "$language"/checker/*.lean "$modules/"
-[ "$wasm_checked" ] || rm "$modules"/{checker_in_wasm,calls_served,shipped_checker}.lean
+[ "$wasm_checked" ] || rm "$modules"/{checker_in_wasm,calls_served,shipped_checker,shipped_tool}.lean
 # what the model of the rules (wax/proofs/consistency) says of the rules themselves
 consistency="$tree/wax/proofs/consistency"
-for module in whole links parametric equated linked came_promises came_linked levels_still licensed_links licensed_patterns renamed closed_rows licensed_fields licensed_held licensed_fits licensed_recursors; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
+model=(whole links parametric equated linked came_promises came_linked levels_still licensed_links licensed_patterns renamed closed_rows licensed_fields licensed_held licensed_fits licensed_recursors)
+check "no module of the model has the name of one about the language, which would take its place" "$(cd "$language" && ls $(printf '*/%s.lean ' "${model[@]}") 2>/dev/null)" ""
+for module in "${model[@]}"; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
 program_read checker
 [ -z "$wasm_checked" ] || shipped_read 32 || check "the shipped tool's module and forms" "missing" "read"
+[ -z "$wasm_checked" ] || (cd "$modules" && cp types-*.wasm library.wasm)  # the name the theorems about the loaded tool read it by
 shared_modules
 modules_built
 check "Lean takes every module about the checker, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
@@ -110,4 +114,12 @@ check "the kernel inside the shipped wax verify is the kernel of these theorems:
 "shipped_compiles rests on Classical.choice, Quot.sound, propext
 shipped_session rests on Classical.choice, Quot.sound, propext
 shipped_doors rests on propext"
+check "the library and then the tool are loaded, each start run to its end, and both are one module in one store" "$(theorems_said library_loaded tool_loaded tool_home tool_store | /usr/bin/grep "_left_is \|^tool_")" \
+"library_left_is rests on Classical.choice, Quot.sound, propext
+tool_left_is rests on Classical.choice, Quot.sound, propext
+tool_joins rests on Classical.choice, Quot.sound, propext
+tool_stored rests on Classical.choice, Quot.sound, propext"
+check "that store serves the kernel in the tool, and whoever asks the loaded tool for an environment, once its statements have run, and then calls the kernel's functions in any order holds only what the rules license" "$(theorems_said shipped_loaded shipped_tool)" \
+"shipped_serving rests on Classical.choice, Quot.sound, propext
+tool_session rests on Classical.choice, Quot.sound, propext"
 exit "$failures"

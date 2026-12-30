@@ -24,8 +24,8 @@ theorem CallsServed.joined {ways : moduleinst → Way} {own : Places} {entries :
 
 /-- The shipped tool runs as two linked instances, its own and the library's. Where each number of either stands for what its number in the joined module does in one instance, and the functions of the store, read there, are the joined module's, and
     the heap serves them: whatever is called of the kernel's functions, in whatever order, and handed what they gave, the environment in the store came of the first by licensed steps. Or at one of these calls the machine had no room. -/
-theorem shipped_session {ways : moduleinst → Way} {first : store} {heap : Heap (movedStore ways first).FUNCS} (leads : ∀ m, (ways m).Leads m) (empty : (ways ⟨#[], #[], #[], #[], #[], #[], #[], #[], #[]⟩).home = ⟨#[], #[], #[], #[], #[], #[], #[], #[], #[]⟩)
-    (all : Direct first) (begins_ : start_.tostore = movedStore ways first) (installed : Installed (movedStore ways first).FUNCS m shipped.program.entries) (served : heap.Serves m shipped.program.places (.machine kept)) (h : Serves s places state held)
+theorem shipped_session {ways : moduleinst → Way} {first : store} (leads : ∀ m, (ways m).Leads m) (empty : (ways ⟨#[], #[], #[], #[], #[], #[], #[], #[], #[]⟩).home = ⟨#[], #[], #[], #[], #[], #[], #[], #[], #[]⟩)
+    (all : Direct first) (begins_ : start_.tostore = movedStore ways first) (installed : Installed functions m shipped.program.entries) (served : heap.Serves m shipped.program.places (.machine kept)) (h : Serves s places state held)
     (ready : heap.ready start_) (stands : Held heap state.objects state.globals state.world start_) (known : Tokens heap start_ tokens held)
     (calls : CallsServed (movedStore ways) shipped.program.places shipped.program.entries heap m first tokens now tokens') :
     (∃ between held' key values, Session state held between held' ∧ Cramped exported kept between key values) ∨

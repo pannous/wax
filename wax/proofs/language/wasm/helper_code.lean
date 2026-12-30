@@ -53,10 +53,12 @@ def remaindering : funcidx := called_last (body_of module imported (last_digit m
 def quotienting : funcidx := called_last (body_of module imported (without_last module imported place))
 def opposite : funcidx := called_first (body_of module imported place)
 def joiner : funcidx := match (last_choice (spelling_choice module imported place).2).1.getLast? with | some (.CALL x) => x | _ => 0
+/-- The data with the minus: the text it makes where the int is below nothing. -/
+def minus : dataidx := ((last_choice (spelling_choice module imported place).2).1.findSome? fun | .ARRAY_NEW_DATA _ data => some data | _ => none).getD 0
 structure Speller : Prop where
   spelled : places.spelling = some places.texting
   joined : places.join.contains (joiner module imported place) = true
-  minus : ("-", (places.literals.lookup "-").getD 0) ∈ places.literals.items
+  negative : (places.literals.under "-").contains (minus module imported place) = true
   numerals : places.texts.lookup "0123456789" = some ((places.texts.lookup "0123456789").getD 0)
   last : Written module imported (last_digit module imported place) 2 1 0 [.LOCAL_GET 0, .LOCAL_GET 1, .RETURN_CALL (remaindering module imported place)]
   remainder : Written module imported (remaindering module imported place) 2 1 3 (remainder_code (last_choice (body_of module imported (remaindering module imported place))).1 (places.carrier .remainder))
@@ -64,7 +66,7 @@ structure Speller : Prop where
   quotient : Written module imported (quotienting module imported place) 2 1 6 (quotient_code (last_choice (body_of module imported (quotienting module imported place))).1 places.carrier)
   opposes : Written module imported (opposite module imported place) 1 1 0 (not_code (choice_type (body_of module imported (opposite module imported place))))
   writes : Written module imported (writer module imported place) 1 1 16 (negated_code places.texting places.carrier (last_digit module imported place) (without_last module imported place) (called_owner ((writing module imported place).getLastD [])) ((places.texts.lookup "0123456789").getD 0))
-  tells : Written module imported place 1 1 4 (told_code places.texting places.carrier (opposite module imported place) (called_last (spelling_choice module imported place).1) (writer module imported place) (joiner module imported place) ((places.literals.lookup "-").getD 0)
+  tells : Written module imported place 1 1 4 (told_code places.texting places.carrier (opposite module imported place) (called_last (spelling_choice module imported place).1) (writer module imported place) (joiner module imported place) (minus module imported place)
     (choice_type (body_of module imported place)))
 /-- The function that raises throws what it was given with the module's first tag. -/
 abbrev raising_code : List instr := [.LOCAL_GET 0, .LOCAL_GET 0, .THROW 0]
@@ -88,7 +90,17 @@ theorem each_of_two {α : Type} {holds : α → Prop} {places : List α} {none_ 
   · exact one
   · exact List.mem_singleton.mp member ▸ two
 
+/-- The function at this place is such a one, or hands on so many values to the function its code calls, which is. -/
+inductive Helping (module : module_) (imported count : Nat) (helper : funcidx → Prop) (place : funcidx) : Prop where
+  | itself : helper place → Helping module imported count helper place
+  | hands : Written module imported place count 1 0 (handing_code count (called_first (body_of module imported place))) → helper (called_first (body_of module imported place)) → Helping module imported count helper place
+
 /-! ### So they do what they are for -/
+
+theorem Helping.relayed {count : Nat} {helper : funcidx → Prop} {place : funcidx} (helping : Helping module imported count helper place) (is : Installation s m module imported) : ∃ x, Relayed s.FUNCS m count place x ∧ helper x := by
+  cases helping with
+  | itself here => exact ⟨_, .inl rfl, here⟩
+  | hands written there => exact ⟨_, .inr (written.coded is), there⟩
 
 theorem Joiner.joining {places : Places} {place : funcidx} (is : Installation s m module imported) (joiner : Joiner module imported places place) : Joining s.FUNCS m places.texting place := ⟨_, _, _, _, joiner.joins.coded is, joiner.copies.coded is⟩
 theorem Raiser.raising {place : funcidx} (is : Installation s m module imported) (raiser : Raiser module imported place)
@@ -97,7 +109,7 @@ theorem Raiser.raising {place : funcidx} (is : Installation s m module imported)
 theorem Comparer.comparing {signatures : Module} {place : funcidx} (is : Installation s m module imported) (comparer : Comparer module imported place signatures) : Layout.Compares s.FUNCS m signatures place :=
   compares_from is (of_decide_eq_true comparer.own) comparer.there comparer.typed comparer.compares
 theorem Speller.telling {places : Places} {place : funcidx} (is : Installation s m module imported) (speller : Speller module imported places place) : Telling s.FUNCS m places place :=
-  ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, speller.spelled, List.contains_iff_mem.mp speller.joined, speller.minus, speller.numerals, ⟨_, _, _, _, speller.last.coded is, speller.remainder.coded is, speller.tenth.coded is, speller.quotient.coded is⟩,
+  ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, speller.spelled, List.contains_iff_mem.mp speller.joined, Table.mem_under (List.contains_iff_mem.mp speller.negative), speller.numerals, ⟨_, _, _, _, speller.last.coded is, speller.remainder.coded is, speller.tenth.coded is, speller.quotient.coded is⟩,
     speller.opposes.coded is, speller.writes.coded is, speller.tells.coded is⟩
 rests_on Raiser.raising
 rests_on Comparer.comparing

@@ -1,7 +1,7 @@
 /- What a module's start leaves, written down in the module's own words: the values its globals hold, the structs and arrays it made and its tables, each
    type by its place among the written ones. Compiled code finds it, and Lean's kernel checks it once, whatever the types and the functions are. -/
 import starting
-import whole
+import whole_module
 namespace Language.Wasm
 open _root_.Wasm Language.Words
 variable [Hosted]
