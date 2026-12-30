@@ -95,35 +95,36 @@ structure Making.For (m : Making) (pattern : Pattern) (block : WrittenBlock) (fr
 /-- The hypothesis for each value of the block's own types is stated of that value's type as it is written, and not only once it is computed, with variables that are used for nothing else. -/
 def Making.Written (m : Making) (h : Hypotheses) : Prop := ∀ row ∈ m.minors, ∀ minor ∈ row, ∀ one ∈ minor.inductions, ∀ type, (one.field, type) ∈ minor.fields →
   (∃ given, Opens h type one.binders ((m.types.getD one.of (.bound 0)).applied given) ∧ one.of < m.types.length ∧ one.indices = given.drop m.parameters.length) ∧ ((m.shared ++ minor.fields ++ minor.inductions.map (·.hypothesis)).map (·.1) ++ one.binders.map (·.1)).Nodup
+/-- A variable read for the nearest binder is taken out again, where the term does not name it. -/
+theorem read_enclosed {key : Int} : ∀ {t : Term} {depth : Nat}, key ∉ t.frees → t.loose ≤ depth + 1 → (t.placed [.free key] depth).enclosed key false depth = t := by
+  intro t
+  induction t with
+  | bound index =>
+    intro depth _ low
+    simp only [Term.loose] at low
+    simp only [Term.placed, List.length_singleton]
+    split
+    · rfl
+    · obtain rfl : index = depth := by omega
+      simp [Term.enclosed]
+  | free id => intro depth apart _; have : id ≠ key := fun same => apart (List.mem_singleton.mpr same.symm); simp [Term.placed, Term.enclosed, this]
+  | lambda _ _ ih jh | pi _ _ ih jh => intro depth apart low; simp only [Term.loose] at low; simp only [Term.placed, Term.enclosed]; rw [ih (fun is => apart (List.mem_append_left _ is)) (by omega), jh (fun is => apart (List.mem_append_right _ is)) (by omega)]
+  | apply _ _ ih jh => intro depth apart low; simp only [Term.loose] at low; simp only [Term.placed, Term.enclosed]; rw [ih (fun is => apart (List.mem_append_left _ is)) (by omega), jh (fun is => apart (List.mem_append_right _ is)) (by omega)]
+  | letIn _ _ _ ih jh kh => intro depth apart low; simp only [Term.loose] at low; simp only [Term.placed, Term.enclosed]; rw [ih (fun is => apart (List.mem_append_left _ (List.mem_append_left _ is))) (by omega), jh (fun is => apart (List.mem_append_left _ (List.mem_append_right _ is))) (by omega), kh (fun is => apart (List.mem_append_right _ is)) (by omega)]
+  | projection _ _ _ ih => intro depth apart low; simp only [Term.placed, Term.enclosed]; rw [ih apart low]
+  | constant => intros; simp [Term.placed, Term.enclosed]
+  | _ => intros; rfl
+theorem read_closed {body : Term} {key : Int} (low : body.loose ≤ 1) : (body.read key).loose = 0 := Nat.le_zero.mp (Term.placed_loose (fun _ among => by cases List.mem_singleton.mp among; rfl) (by simpa using low))
 /-- With no containers a closed term is what it is turned back into. -/
 theorem Making.Turns.nothing {m : Making} (none_ : m.containers = []) {term made : Term} (turns : m.Turns world h term made) : term.loose = 0 → made = term := by
   have scope : m.scope = [] := by rw [Making.scope, none_]; rfl
-  have back {key : Int} : ∀ {t : Term} {depth : Nat}, key ∉ t.frees → t.loose ≤ depth + 1 → (t.placed [.free key] depth).enclosed key false depth = t := by
-    intro t
-    induction t with
-    | bound index =>
-      intro depth _ low
-      simp only [Term.loose] at low
-      simp only [Term.placed, List.length_singleton]
-      split
-      · rfl
-      · obtain rfl : index = depth := by omega
-        simp [Term.enclosed]
-    | free id => intro depth apart _; have : id ≠ key := fun same => apart (List.mem_singleton.mpr same.symm); simp [Term.placed, Term.enclosed, this]
-    | lambda _ _ ih jh | pi _ _ ih jh => intro depth apart low; simp only [Term.loose] at low; simp only [Term.placed, Term.enclosed]; rw [ih (fun is => apart (List.mem_append_left _ is)) (by omega), jh (fun is => apart (List.mem_append_right _ is)) (by omega)]
-    | apply _ _ ih jh => intro depth apart low; simp only [Term.loose] at low; simp only [Term.placed, Term.enclosed]; rw [ih (fun is => apart (List.mem_append_left _ is)) (by omega), jh (fun is => apart (List.mem_append_right _ is)) (by omega)]
-    | letIn _ _ _ ih jh kh => intro depth apart low; simp only [Term.loose] at low; simp only [Term.placed, Term.enclosed]; rw [ih (fun is => apart (List.mem_append_left _ (List.mem_append_left _ is))) (by omega), jh (fun is => apart (List.mem_append_left _ (List.mem_append_right _ is))) (by omega), kh (fun is => apart (List.mem_append_right _ is)) (by omega)]
-    | projection _ _ _ ih => intro depth apart low; simp only [Term.placed, Term.enclosed]; rw [ih apart low]
-    | constant => intros; simp [Term.placed, Term.enclosed]
-    | _ => intros; rfl
-  have closed {body : Term} {key : Int} (low : body.loose ≤ 1) : (body.read key).loose = 0 := Nat.le_zero.mp (Term.placed_loose (fun _ among => by cases List.mem_singleton.mp among; rfl) (by simpa using low))
   induction turns with
   | same => exact fun _ => rfl
   | container among => rw [none_] at among; cases among
   | apply _ _ _ ih jh => intro whole; simp only [Term.loose, Nat.max_eq_zero_iff] at whole; rw [ih whole.1, jh whole.2]
   | projection _ _ _ ih => exact fun whole => by rw [ih whole]
-  | lambda key _ _ _ apart _ ih jh | pi key _ _ _ apart _ ih jh => intro whole; simp only [Term.loose, Nat.max_eq_zero_iff] at whole; rw [ih whole.1, jh (closed (by omega)), back apart (by omega)]
-  | letIn key _ _ _ _ apart _ ih jh kh => intro whole; simp only [Term.loose, Nat.max_eq_zero_iff] at whole; rw [ih whole.1.1, jh whole.1.2, kh (closed (by omega)), back apart (by omega)]
+  | lambda key _ _ _ apart _ ih jh | pi key _ _ _ apart _ ih jh => intro whole; simp only [Term.loose, Nat.max_eq_zero_iff] at whole; rw [ih whole.1, jh (read_closed (by omega)), read_enclosed apart (by omega)]
+  | letIn key _ _ _ _ apart _ ih jh kh => intro whole; simp only [Term.loose, Nat.max_eq_zero_iff] at whole; rw [ih whole.1.1, jh whole.1.2, kh (read_closed (by omega)), read_enclosed apart (by omega)]
 namespace Pattern
 variable {pattern : Pattern} {m : Making} {block : WrittenBlock} {frame : Frame} {found : List (List CaseFound)}
 /-- The variables of the parameters, of what is to be shown and of what shows it at the cases. -/

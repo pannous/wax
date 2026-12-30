@@ -13,7 +13,7 @@ cp "$language"/checker/*.lean "$modules/"
 [ "$wasm_checked" ] || rm "$modules/checker_in_wasm.lean"
 # what the model of the rules (wax/proofs/consistency) says of the rules themselves
 consistency="$tree/wax/proofs/consistency"
-for module in whole links parametric equated linked came_promises came_linked levels_still licensed_links licensed_patterns renamed closed_rows licensed_fields licensed_held licensed_fits licensed_recursors; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
+for module in whole links parametric equated linked came_promises came_settled came_linked came_listed levels_still licensed_links licensed_patterns renamed closed_rows licensed_fields licensed_held licensed_fits licensed_recursors licensed_makings licensed_declared; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
 program_read checker
 # the shared modules these stand on, read against this program's own forms
 imported() { sed -nE 's/^import //p' "$modules"/*.lean | sort -u; }
@@ -59,9 +59,13 @@ check "no declaration keeps a promise that its type or its value rests on" "$(th
 check "what a declaration is said to rest on is each axiom reached from its type and its value, and no other" "$(theorems_said depending | /usr/bin/grep "^\(rests_on_is\) ")" \
 "rests_on_is rests on Classical.choice, Quot.sound, propext"
 check "the rules that the model in Lean's own logic speaks of are the checker's" "$(python3 "$consistency/take_rules.py" --check 2>&1)" ""
-check "a settled world that came by the rules is as the proof of its consistency asks" "$(cat "$modules"/came_{promises,linked}.said | /usr/bin/grep "depends on")" \
+check "a world that came by the rules is as the proof of its consistency asks" "$(cat "$modules"/came_{promises,linked}.said | /usr/bin/grep "depends on")" \
 "'Language.Kernel.World.Came.quotient_kept' depends on axioms: [propext]
 'Language.Kernel.World.Came.linked' depends on axioms: [propext, Classical.choice, Quot.sound]"
+check "a world that came by the rules is settled, and its types with cases are listed in the order they came, each judged by the world it came into" "$(cat "$modules"/came_{settled,listed}.said | /usr/bin/grep "depends on")" \
+"'Language.Kernel.World.Came.settled_counted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.World.Came.listed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.World.Came.stated_linked' depends on axioms: [propext, Classical.choice, Quot.sound]"
 check "a block the rules let in, of types without parameters whose cases hold nothing or one value of it, is taken apart no further than the proof of its consistency asks" "$(/usr/bin/grep "depends on" "$modules/licensed_links.said")" \
 "'Language.Kernel.LicensedBlock.links_right' depends on axioms: [propext, Quot.sound]"
 check "a block the rules let in, of types with parameters and indices, one or several, is taken apart no further than its cases allow" "$(/usr/bin/grep "depends on" "$modules/licensed_patterns.said")" \
@@ -72,12 +76,16 @@ check "a block the rules let in is typed with nothing supposed, all that it hold
 'Language.Kernel.LicensedBlock.fields_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Language.Kernel.LicensedBlock.held_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Language.Kernel.LicensedBlock.names_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Language.Kernel.LicensedBlock.fits' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Language.Kernel.LicensedBlock.layer' depends on axioms: [propext, Classical.choice, Quot.sound]"
+'Language.Kernel.LicensedBlock.fits' depends on axioms: [propext, Classical.choice, Quot.sound]"
 check "a recursor the rules license for such types is the one they are stated with, its type and what it computes to at each case" "$(/usr/bin/grep "depends on" "$modules/licensed_recursors.said")" \
 "'Language.Kernel.Making.Right.rule' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Language.Kernel.Making.Licenses.facts_are' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Language.Kernel.Making.Licenses.type_is' depends on axioms: [propext, Classical.choice, Quot.sound]"
+check "the recursors made for a block the rules let in are those its types are stated with, and the world declares them so" "$(cat "$modules"/licensed_{makings,declared}.said | /usr/bin/grep "depends on")" \
+"'Language.Kernel.Recursed.facts_are' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.any_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Making.Inducts.computed' depends on axioms: [propext]
+'Language.Kernel.World.Opens.pattern_declared' depends on axioms: [propext, Classical.choice, Quot.sound]"
 check "the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license" "$(theorems_said numbers_made | /usr/bin/grep "^\(count_declared_made\|int_declared_made\) ")" \
 "count_declared_made rests on Classical.choice, Quot.sound, propext
 int_declared_made rests on Classical.choice, Quot.sound, propext"
