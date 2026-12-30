@@ -37,12 +37,12 @@ forms_module() {
 	local module=${2:-$1_forms} said
 	said="$folder/$module.said"
 	forms_exported "$1" >"$said" || exit 1
-	forms_divided "$said" "$modules/$module"
+	forms_divided "$said" "$modules/$module" || exit 1
 }
 forms_divided() {
 	awk -v name="$2" -v most=$FORMS_AT_ONCE -v all="$(/usr/bin/grep -ac '^def exported_f[0-9]' "$1")" '
 		BEGIN { short = name; sub(/.*\//, "", short); for (part = 0; all > most && part * most < all; part++) { print "import " short "_" part >(name ".lean") } print "import forms" >(name ".lean") }
-		/^def exported_f[0-9]/ { file = all > most ? name "_" int(count++ / most) ".lean" : name ".lean"; if (all > most && !(file in begun)) { begun[file]; print "import forms\n" head >file } print >file; next }
+		/^def exported_f[0-9]/ { file = all > most ? name "_" int((count++) / most) ".lean" : name ".lean"; if (all > most && !(file in begun)) { begun[file]; print "import forms\n" head >file } print >file; next }
 		{ if (!count) head = head $0 "\n"; print >(name ".lean") }
 		END { for (file in begun) print "end Language.Forms" >file }' "$1"
 }
