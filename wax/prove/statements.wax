@@ -110,12 +110,13 @@ runs_operation(called: Node, wanted: text, x: Entering) as bool := match single_
 	Prim(operation, arguments) => text(operation) == wanted
 	_ => no
 }
-# a body with each item added to its own lists written as the name given its list with the item
+# a body with each item added to its own lists written as the name given its list with the item, all else as typing wrote it
 additions_given(n: Node, own: list<text>, x: Entering) as Node := {
-	item = item_added(n, x)
-	if item == ø or text(added_list(n)) not in own { return rebuilt(n, part => additions_given(part, own, x)) }
+	adding = (part: Node) => item_added(part, x) != ø and text(added_list(part)) in own
+	if not anywhere(n, adding) { return n }
+	if not adding(n) { return rebuilt(n, part => additions_given(part, own, x)) }
 	list = added_list(n)
-	without_attribute(refitted(Set(list, with_type_of(Call(ADDED_ITEM, [list, item!]), value_type(list))), n), TERM)
+	without_attribute(refitted(Set(list, with_type_of(Call(ADDED_ITEM, [list, item_added(n, x)!]), value_type(list))), n), TERM)
 }
 # an own list with an item added, its recursor putting the item where the list ends
 added_term(value: Node, x: Entering) as Term? := match value {
