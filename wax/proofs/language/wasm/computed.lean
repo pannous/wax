@@ -71,12 +71,14 @@ def indexed_by_key (name : Name) (type key_of list : Expr) : MetaM Unit :=
 def indexed_by_number (name : Name) (type number_of list : Expr) : MetaM Unit := indexed name type number_of list fun item => do
   let .lit (.natVal number) ← computed_to (.app number_of item) | throwError "no number: {item}"
   return (number, same (mkConst ``Nat) (mkRawNatLit number))
-/-- By their places in the list. -/
-def indexed_by_place (name : Name) (type list : Expr) : MetaM Unit := do
-  let items := (← items_in list).zipIdx.map fun (item, place) => (place, item)
+/-- These, which a list comes to, by their places in it. -/
+def placed_tree (name : Name) (type list : Expr) (items : Array Expr) : MetaM Unit := do
+  let items := items.zipIdx.map fun (item, place) => (place, item)
   let index := .app (mkConst ``Index) type
   defined name index (index_of type items (bits_for items.size))
   proven (name.appendAfter "_is") (equal index (among type (mkApp3 (mkConst ``by_places) type (mkRawNatLit 0) list) (bits_for items.size)) (mkConst name)) (same index (mkConst name))
+/-- By their places in the list. -/
+def indexed_by_place (name : Name) (type list : Expr) : MetaM Unit := do placed_tree name type list (← items_in list)
 
 /-- The names a side's checks go by: what is looked up in it, that this is so, and each part. -/
 def of_side (side : Ident) (part : Name) : Ident := mkIdentFrom side (side.getId ++ part)
