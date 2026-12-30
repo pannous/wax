@@ -37,7 +37,7 @@ FAIL_KNOWN := "·Fail"
 # The binder names an arm's premise that the bool is the arm's case in a proof by cases.
 CASE_PREMISE := "·case"
 # the name a top-level value is the kernel's constant by, before its place
-GLOBAL_NAME := "·global "
+GLOBAL_NAME := "·global·"
 # the name of an enum's derived test after its own
 DERIVED_EQUALITY := "·equals"
 /* the host operations a term reads its own way, the others by their rows: a value found of its subtype, an enum's
