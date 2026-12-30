@@ -68,3 +68,11 @@ check("a number outside its condition is refused while compiling", ran("port_lit
 check("a value outside its condition is refused when it runs", ran("port_value", PORT + "n = 70000\nx: Port = n\nprint x").contains("refused by condition: 0 <= it and it < 65536"), yes)
 check("a new type of nat takes an int that is one", ran("count_nat", "type Count < nat\nc: Count = 3\nprint c"), "3")
 check("a new type takes no value of another new type", ran("color_hue", "type Color < int\ntype Hue < int\nc = 5 as Color\nh: Hue = c").contains("this gives Color, the name holds Hue"), yes)
+# a call takes a plain value for a parameter of a new type too, as a declared name does
+OPENED = PORT + "opened(p: Port) := \"port \" + (p as int)\n"
+check("a call takes an int for a new type's parameter", ran("port_call", OPENED + "n = 443\nprint opened(80)\nprint opened(n)"), "port 80\nport 443")
+check("a call's number outside the condition is refused", ran("port_call_literal", OPENED + "print opened(70000)").contains("refused by condition: 0 <= it and it < 65536"), yes)
+check("a definition taking the int as it is comes first", ran("port_call_int", OPENED + "opened(n: int) := \"int\"\nprint opened(80)\nprint opened(80 as Port)"), "int\nport 80")
+check("a definition taking any value comes first", ran("port_call_any", OPENED + "opened(x: any) := \"any\"\nprint opened(80)\nprint opened(80 as Port)"), "any\nport 80")
+check("a call that could make an int a new type or a float is refused, naming both", ["opened(p: Port)", "opened(x: float)"].all(each => ran("port_call_float", OPENED + "opened(x: float) := \"float\"\nprint opened(80)").contains(each)), yes)
+check("a call takes no value of another new type", ran("port_call_age", OPENED + "type Age < int\nprint opened(5 as Age)").contains("no opened takes (Age)"), yes)

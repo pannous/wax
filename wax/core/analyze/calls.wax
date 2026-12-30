@@ -812,6 +812,9 @@ chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Te
 	if dispatcher != ø { return dispatcher }
 	# a definition of the very types given is the most specific there is
 	fitting = (if refines_int(expected) or types.any(has_letters) then counted else preferred(counted, definition => definition.parameters.take(#types) == types)).filter(definition => takes_fitting(definition, given, s, written) and not reads_all_nodes(definition, given, s))
+	# a new type is made of an argument only where no definition takes it without
+	making = fitting.filter(definition => made_places(definition, types, s) is not empty)
+	fitting = preferred(fitting, definition => made_places(definition, types, s) is empty)
 	# a machine word expected picks the operation: `x: i64 = a + b` adds words (wiki/number.md)
 	if #fitting > 1 and refines_int(expected) { fitting = preferred(fitting, definition => definition.result == expected) }
 	if #fitting > 1 { fitting = innermost(most_specific(fitting, types, s, written), scopes) }
@@ -830,11 +833,16 @@ chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Te
 		if hollow != ø { refused(defined_at(hollow), "this gives no value, and ${called} wants one") }
 		refused_for(n, called, said, s)
 	}
+	# one that converts the argument too is no nearer: `f(p: Port)` and `f(x: float)` of an int
+	nearest_one = fitting#1
+	fitting = fitting + making.filter(other => made_places(other, types, s).any(at => conversion(types#at, parameter_type_at(nearest_one, at), s) == Conversion.Read and conversion(parameter_type_at(other, at), parameter_type_at(nearest_one, at), s) != Conversion.Same))
 	if #fitting > 1 {
 		refused(n, "this reads as a call of each of:${candidates_text(fitting, s)}\nwrite the arguments' types or the type wanted")
 	}
 	fitting#1
 }
+# the places where a definition takes a new type made of the argument, an int where a Port is
+made_places(definition: Signature, types: list, s: TypingState) as list<int> := (1 to #types).filter(at => subtype_base(base_or_self(parameter_type_at(definition, at)) ?? ANY_TERM, s.records) != ø and conversion(types#at, parameter_type_at(definition, at), s) == Subtyped)
 /* a whole numeral beside a machine word or a refinement of int, among only that type's values, is chosen for as that
    type's (wiki/number.md): `a + 1` of an i64 a is the i64 sum, which wraps; the numeral passed is checked as any
    argument is */
@@ -1219,11 +1227,11 @@ CANDIDATE_LINE := "\n  "
 /* whether an argument fits a parameter, exactly, by a static conversion or copied by its type's maker, a list<int> as
    the list<any> a parameter takes; never a value held boxed, which the call dispatches on when the program runs, nor
    into a type held as a trait (core/analyze/fits.wax conversion); a subtype whose condition reads the call's other
-   arguments, `position(xs)`, takes a value of its parent checked where the call stands */
+   arguments, `position(xs)`, takes a value of its parent checked where the call stands, and a new type one of its base */
 fits(argument: Node, wanted: Term?, s: TypingState) as bool := {
 	if wanted == ø { return yes }
 	way = conversion(value_type(argument), wanted, s)
-	way in STATIC_CONVERSIONS or built_as(argument, wanted) or way == Conversion.Held and not held_boxed(value_type(argument)) and held_trait(wanted!, s) == ø or counted(value_type(argument), wanted) or way == Narrowed and reads_others(wanted)
+	way in STATIC_CONVERSIONS or built_as(argument, wanted) or way == Conversion.Held and not held_boxed(value_type(argument)) and held_trait(wanted!, s) == ø or counted(value_type(argument), wanted) or way == Subtyped or way == Narrowed and reads_others(wanted)
 }
 # whether a list's items are read as the wanted list's, a list of decimals where a list<float> is
 items_read(given: Term?, wanted: Term?, s: TypingState) as bool := item_type(wanted) != ø and (conversion(item_type(given), item_type(wanted), s) == Conversion.Read or items_read(item_type(given), item_type(wanted), s))
