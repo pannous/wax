@@ -47,6 +47,7 @@ let compilerWarm = false; // it compiled once
 const WARM_UP_CODE = 'html{ p{ "" } }';
 self.keepStored = (name, value, file) => post({ type: "stored", name, value, file }); // host-files.js STD_ADAPTERS.store
 self.keepInDatabase = (store, key, value) => post({ type: "keep", change: { store, key, value } }); // kept-database.js
+self.keepOfBuild = (url, parts) => post({ type: "of build", url, parts }); // driver.js giveFirstCompile
 let kept; // called with what the page's database keeps
 const keptTaken = new Promise(given => kept = given).then(takeKept); // host-files.js
 self.writeClipboard = text => post({ type: "clipboard", text }); // host-files.js STD_ADAPTERS.clipboard

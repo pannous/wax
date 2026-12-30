@@ -356,6 +356,7 @@ function newWorker(restarts = 0) {
 			if (data.type === "memory") return memoryTold(starting, data.holder, data.bytes);
 			if (data.type === "stored") return keepValue(data.name, data.value, data.file);
 			if (data.type === "keep") return keepInDatabase(data.change);
+			if (data.type === "of build") return keepOfBuild(data.url, data.parts);
 			if (data.type === "clipboard") return copyText(data.text);
 			if (data.type === "clipboard read") return pasteInto(data.shared);
 			if (data.type === "sound decode") return decodeSoundInto(data.shared, data.url, data.bytes); // task-workers.js
@@ -396,6 +397,9 @@ function newWorker(restarts = 0) {
 	});
 	return starting;
 }
+
+// a file a worker made for its build, given to the next page that asks for it (driver.js takeCompile)
+const keepOfBuild = async (url, parts) => (await self.caches?.open(`build ${PLAYGROUND_VERSION.built}`))?.put(url, new Response(new Blob(parts)));
 
 // a program too large for its Worker's stack, compiled by the page (task-workers.js), the run's limit counted anew after
 async function compiledForWorker({ program, build }, asking) {

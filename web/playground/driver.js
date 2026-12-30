@@ -393,10 +393,10 @@ async function takeCompile(url, code, file) {
 const takeFirstCompile = (code, file) => takeCompile(FIRST_COMPILE_URL, code, file);
 const takeExampleCompile = async (code, file) => compilesKept.has(compileKey(code, file)) ||
 	takeCompile(`${COMPILED_EXAMPLES}/${sha256Hex(utf8.encode(compileKey(code, file)))}`, code, file);
-async function giveFirstCompile(code, file) {
+// (the page writes it: a worker whose animation never yields finishes no write of its own, as in Firefox)
+function giveFirstCompile(code, file) {
 	const { files, said, compiled } = compilesKept.get(compileKey(code, file)) ?? {};
-	if (!compiled?.module || files.length) return;
-	await (await buildCache())?.put(ofThisBuild(FIRST_COMPILE_URL), new Response(new Blob([`${JSON.stringify({ code, file, said })}\n`, compiled.module])));
+	if (PAGE_BUILD && compiled?.module && !files.length) self.keepOfBuild?.(ofThisBuild(FIRST_COMPILE_URL), [`${JSON.stringify({ code, file, said })}\n`, compiled.module]);
 }
 
 // the file compiled, with what the compiler said meanwhile: { said, compiled }
