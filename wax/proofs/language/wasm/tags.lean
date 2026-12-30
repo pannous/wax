@@ -1,18 +1,15 @@
 /- The function that tells whether two cases of an enum are one, where no case of theirs has parts: it does what the forms' operation says. -/
-import helpers
+import by_tag
 namespace Language.Wasm
 open _root_.Wasm Language.Words Language.Host
 open Language.Forms (Value State)
 variable [Hosted] {functions : Array funcinst} {heap : Heap functions}
 set_option linter.unusedSectionVars false
 
-/-- What compares the parts of one case, whose tag this is. -/
-def parts_block (root : typeidx) (block : u32 × List instr) : List instr :=
-  [.LOCAL_GET 0, .STRUCT_GET none root 0, .CONST (.I32 block.1), .RELOP (.inn .I32) (.int .EQ), .IF (._RESULT none) block.2 []]
 /-- The function's code: it says no where the tags differ, and else compares the parts by the case. -/
 def tags_code (root : typeidx) (blocks : List (u32 × List instr)) : List instr :=
   [.LOCAL_GET 0, .STRUCT_GET none root 0, .LOCAL_GET 1, .STRUCT_GET none root 0, .RELOP (.inn .I32) (.int .EQ), .TESTOP (.inn .I32) .EQZ, .IF (._RESULT none) [.CONST (.I32 0), .RETURN] []] ++
-    (blocks.flatMap (parts_block root) ++ [.CONST (.I32 1)])
+    (blocks.flatMap (tag_block 0 root) ++ [.CONST (.I32 1)])
 
 /-- The code read as such: each tag it asks for and what it does then. -/
 def blocks_read (root : typeidx) : List instr → Option (List (u32 × List instr))
@@ -21,7 +18,7 @@ def blocks_read (root : typeidx) : List instr → Option (List (u32 × List inst
     if subject = 0 ∧ base = root ∧ field = 0 then (blocks_read root rest).map ((tag, code) :: ·) else none
   | _ => none
 def tags_read (root : typeidx) (code : List instr) : Option (List (u32 × List instr)) := (after_code (tags_code root [] |>.take 7) code).bind (blocks_read root)
-theorem blocks_read_is {root : typeidx} {code : List instr} {blocks : List (u32 × List instr)} (h : blocks_read root code = some blocks) : code = blocks.flatMap (parts_block root) ++ [.CONST (.I32 1)] := by
+theorem blocks_read_is {root : typeidx} {code : List instr} {blocks : List (u32 × List instr)} (h : blocks_read root code = some blocks) : code = blocks.flatMap (tag_block 0 root) ++ [.CONST (.I32 1)] := by
   fun_induction blocks_read root code generalizing blocks <;> try cases h
   · subst_vars; rfl
   · next is ih =>
@@ -31,20 +28,6 @@ theorem blocks_read_is {root : typeidx} {code : List instr} {blocks : List (u32 
 theorem tags_read_is {root : typeidx} {code : List instr} {blocks : List (u32 × List instr)} (h : tags_read root code = some blocks) : code = tags_code root blocks := by
   obtain ⟨rest, after, read⟩ := Option.bind_eq_some_iff.mp h
   rw [after_code_is after, blocks_read_is read]; rfl
-
-/-- The comparisons of parts are passed over by a case whose tag is none of theirs. -/
-theorem blocks_passed {s : store} {m : moduleinst} {locals : Locals} (at_ : locals[0]? = some (some (.ref (.REF_STRUCT_ADDR address)))) (there : s.STRUCTS[address]? = some ⟨type, fields⟩) {own : u32} (first : fields[0]? = some (.val (number (.I32 own)))) :
-    ∀ {blocks : List (u32 × List instr)}, (∀ block ∈ blocks, block.1 ≠ own) → Within d (s, ⟨locals, m⟩) (pushed []) (blocks.flatMap (parts_block root) ++ rest) after outcome → Within d (s, ⟨locals, m⟩) (pushed []) rest after outcome
-  | [], _, h => h
-  | block :: blocks, other, h => by
-    rw [List.flatMap_cons, List.append_assoc] at h
-    have unlike : ¬ own = block.1 := (other block (List.mem_cons_self ..)).symm
-    have h := looks_ends (locals' := locals) (stack' := [number (.I32 0)]) (code := (parts_block root block).take 4) (rest := .IF (._RESULT none) block.2 [] :: _) (by
-      looking [parts_block, at_, there, first, unlike, boolToU32]) h
-    obtain ⟨between, inside, given, body, leaves, h⟩ := choice_ends h
-    obtain ⟨rfl, rfl⟩ := ends_done (by simpa using body)
-    cases leaves
-    exact blocks_passed at_ there first (fun block member => other block (List.mem_cons_of_mem _ member)) (by simpa using h)
 
 /-- The function whose code this is does the operation on the cases of two enums that have no parts. -/
 theorem tags_operates {m : moduleinst} {callee : funcinst} (tagged : heap.Tagged) (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee)
@@ -82,7 +65,7 @@ theorem tags_operates {m : moduleinst} {callee : funcinst} (tagged : heap.Tagged
   · simp only [equal, decide_true, Bool.not_true] at chosen
     obtain ⟨rfl, rfl⟩ := ends_done (by simpa [boolToU32] using chosen)
     cases leaves
-    have body := blocks_passed (locals := locals) rfl there (by simp) (fun block member => apart block member) (by simpa using body)
+    have body := blocks_passed (locals := locals) (place := 0) (stack := []) rfl there (by simp) (fun block member => apart block member) (by simpa using body)
     have body := straight_ends (stack' := [number (.I32 1)]) (locals' := locals) (code := [.CONST (.I32 1)]) (rest := []) rfl body
     obtain ⟨rfl, rfl⟩ := ends_done body
     have := (gone [number (.I32 1)] sizes.2.symm (.inl rfl)).higher (Nat.le_of_lt less)
