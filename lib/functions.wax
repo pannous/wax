@@ -10,14 +10,16 @@ waited(ms: int) := {
 }
 
 # f with its results kept: f runs once per argument, equal arguments (by their shown form) sharing a result
-memoize(f: (any) -> any) := {
-	results: map<text, any> = {}
+remembering(f: (A) -> B): (A) -> B := {
+	results: map<text, B> = {}
 	x => {
 		key = show(x)
 		if not results.has(key) { results[key] = f(x) }
 		results[key]
 	}
 }
+memoize(f: (any) -> any): (any) -> any := remembering(f)
+memoize(f: (A) -> B): (A) -> B := remembering(f)
 
 # f() up to attempts times, the first success its value; the waits are delay ms, 2·delay, 4·delay …
 retry(f: () -> any, attempts: int, delay: int): any := {
@@ -36,30 +38,36 @@ retry(f: () -> any, attempts: int, delay: int): any := {
 	f()
 }
 
-# when a limited function last ran or was last called, and what it answered
-class Gate { ran_at: int = -1, called_at: int = -1, last: any = ø }
+# when a limited function last ran or was last called, and what it last answered
+class Gate<B> { ran_at: int = -1, called_at: int = -1, answers: list<B> }
 # f run at most once in each ms
-throttle(f: (any) -> any, ms: int) := {
-	gate = Gate()
+throttling(f: (A) -> B, ms: int): (A) -> B := {
+	unanswered: list<B> = []
+	gate = Gate(answers: unanswered)
 	x => {
 		now = wall_clock_ms()
 		if gate.ran_at < 0 or now - gate.ran_at >= ms {
 			gate.ran_at = now
-			gate.last = f(x)
+			gate.answers = [f(x)]
 		}
-		gate.last
+		gate.answers[0]
 	}
 }
+throttle(f: (any) -> any, ms: int): (any) -> any := throttling(f, ms)
+throttle(f: (A) -> B, ms: int): (A) -> B := throttling(f, ms)
 # f run only after ms without calls: the first call of a burst runs, the rest of the burst is dropped
-debounce(f: (any) -> any, ms: int) := {
-	gate = Gate()
+debouncing(f: (A) -> B, ms: int): (A) -> B := {
+	unanswered: list<B> = []
+	gate = Gate(answers: unanswered)
 	x => {
 		now = wall_clock_ms()
-		if gate.called_at < 0 or now - gate.called_at >= ms { gate.last = f(x) }
+		if gate.called_at < 0 or now - gate.called_at >= ms { gate.answers = [f(x)] }
 		gate.called_at = now
-		gate.last
+		gate.answers[0]
 	}
 }
+debounce(f: (any) -> any, ms: int): (any) -> any := debouncing(f, ms)
+debounce(f: (A) -> B, ms: int): (A) -> B := debouncing(f, ms)
 
 # `twice { … }` runs the block two times, thrice three; over a text they repeat it: `twice "ab"` is "abab"
 twice(body: block) := { body(); body() }

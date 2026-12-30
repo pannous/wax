@@ -28,3 +28,13 @@ counted(x) := {
 }
 limited = throttle(counted, 100000)
 check("a throttled function runs once in its time", "${[limited(1), limited(2), runs]}", "[1, 1, 1]")
+# a function of declared types keeps them (wiki/library-functions.md)
+global doublings = 0
+double(n: int): int := {
+	global doublings
+	doublings += 1
+	n * 2
+}
+doubled = memoize(double)
+check("a memoized function of declared types runs once per argument", [doubled(2) + doubled(2), doublings], [8, 1])
+check("throttled and debounced it answers its last result", [throttle(double, 100000), debounce(double, 100000)].map(limited => limited(1) + limited(5)), [4, 4])
