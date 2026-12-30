@@ -16,7 +16,9 @@ prepareTaskPool(); // task Workers start while this worker is idle (host.js)
 // ?slow_start=<ms> (playground.js passes the page's one): ready that much later, as on a slow CI runner
 const SLOW_START_MS = Number(new URL(self.location.href).searchParams.get("slow_start") ?? 0);
 
-let compiler; // the self-hosted compiler loaded (driver.js), undefined until then
+let compiler; // the self-hosted compiler loaded or loading (driver.js), undefined until asked for and after its crash
+const compilerLoaded = () => compiler ??= loadCompiler();
+let answering = false; // the worker is ready: what it still loads shows no progress over a run
 // the messages use the compiler one after another: an evaluation whose program waits for a promise (host.js JSPI) holds
 // the compiler's memory until it ends
 let compilerTurn = Promise.resolve();
@@ -27,6 +29,7 @@ function inTurn(work) {
 }
 let live; // the run whose page events are handled (driver.js programRan), until the next run
 let panicMessage; // the compiler's last panic message
+let running; // the code of the evaluation
 
 let warming = false; // the warm-up's run says nothing to the page
 const post = (message, transfer) => warming || self.postMessage(message, transfer);
@@ -56,6 +59,7 @@ const hooks = {
 	print: (text, stream) => post({ type: "print", text, stream }),
 	module: bytes => {
 		if (!warming) stage("running the compiled program"); // test_in_browser.py COMPILE_SECONDS
+		if (!warming && !self.valueAsData) giveFirstCompile(running, self.programFile || TYPED_FILE); // driver.js: before it runs, as an animation never ends
 		post({ type: "module", bytes });
 	},
 	// host-media.js paintFrame: its words move to the page, not copied
@@ -86,7 +90,7 @@ async function downloaded(response) {
 		if (done) break;
 		chunks.push(value);
 		loaded += value.length;
-		post({ type: "loading", loaded, total });
+		if (!answering) post({ type: "loading", loaded, total });
 	}
 	const bytes = new Uint8Array(loaded);
 	chunks.reduce((offset, chunk) => (bytes.set(chunk, offset), offset + chunk.length), 0);
@@ -95,14 +99,16 @@ async function downloaded(response) {
 
 async function loadCompiler() {
 	stage(`downloading ${COMPILER_URL}`);
-	await loadDriverCompiler(response => (post({ type: "compiling" }), downloaded(response)));
-	compiler = true;
+	await loadDriverCompiler(response => (answering || post({ type: "compiling" }), downloaded(response)));
+	return true;
 }
 
 // the code compiled and run as the native warp runs it (driver.js); a crash of the compiler itself loads it anew
 async function evaluate(code) {
 	panicMessage = undefined;
+	running = code;
 	try {
+		if (!compilesKept.has(compileKey(code, self.programFile || TYPED_FILE))) await compilerLoaded(); // driver.js
 		const report = await evaluatedNatively(code, self.programFile, hooks);
 		if (!report.overflowed || warming) return report;
 		// this Worker's stack is too small for the compile (Safari's): the page compiles it once, pausing meanwhile
@@ -126,6 +132,7 @@ function compiledOnPage(program) {
 // not over a live run (its listeners and timers stay), nor without a compiler (after a crash: the next run loads it)
 async function warmUp() {
 	if (live || !compiler) return;
+	await compiler;
 	warming = true;
 	try {
 		await evaluate(WARM_UP_CODE);
@@ -134,10 +141,14 @@ async function warmUp() {
 	}
 }
 
+// a program that comes compiled runs while the compiler still loads; it warms up after, for the next one typed or edited
 async function compileFirstProgram() {
 	const { code, file = TYPED_FILE } = firstProgram;
-	if (!await takeFirstCompile(code, file) && !await takeExampleCompile(code, file)) compileAhead(firstProgram);
+	if (await takeFirstCompile(code, file) || await takeExampleCompile(code, file)) return void compilerLoading.then(() => inTurn(warmedUp), () => compiler = undefined);
+	await compilerLoading;
+	compileAhead(firstProgram);
 }
+const warmedUp = () => compilerWarm || live || compileAhead(WARM_UP_PROGRAM);
 
 function compileAhead({ code, file }) {
 	stage("warming up the compiler");
@@ -148,8 +159,10 @@ function compileAhead({ code, file }) {
 }
 
 // (the kept values and files too: a compile is kept with the files a program could have read)
-const ready = Promise.all([loadCompiler(), keptTaken]).then(compileFirstProgram).then(() => new Promise(done => setTimeout(done, SLOW_START_MS)))
-	.then(() => post({ type: "ready" }), failure => post({ type: "failed", message: failure.message }));
+const compilerLoading = compilerLoaded();
+compilerLoading.catch(() => {}); // (said by the program that needs it)
+const ready = keptTaken.then(compileFirstProgram).then(() => new Promise(done => setTimeout(done, SLOW_START_MS)))
+	.then(() => { answering = true; post({ type: "ready" }); }, failure => post({ type: "failed", message: failure.message }));
 
 // `use python` runs in Pyodide (host.js registers its call): loaded on first use, since a host call cannot wait for it
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/";
@@ -276,17 +289,16 @@ async function handleMessage(data) {
 	if (data.event) return handleEvent(data);
 	if (data.request) return handleRequest(data);
 	if (data.bundle !== undefined) { // the running program keeps running
-		if (!compiler) await loadCompiler();
+		await compilerLoaded();
 		return post({ type: "bundle", bundle: (data.hosted ? hostedModules : workerBundle)(data.bundle) });
 	}
 	if (data.members !== undefined) { // the running program keeps running
-		if (!compiler) await loadCompiler();
+		await compilerLoaded();
 		return post({ type: "members", id: data.id, names: memberNames(data.members) });
 	}
 	if (live) stopListening(live);
 	live = undefined;
 	giveBackRun(); // host.js
-	if (!compiler) await loadCompiler(); // (it names its download as a stage)
 	stage("preparing foreign runtimes");
 	await prepareForeignRuntimes(data.code); // host.js: a runtime that loads asynchronously loads before the run
 	stage("waiting for the task workers");
@@ -303,6 +315,4 @@ async function handleMessage(data) {
 	const report = await evaluate(data.code, data.acknowledged ?? {});
 	if (!live) giveBackRun();
 	post({ type: "report", id: data.id, report, milliseconds: performance.now() - started });
-	if (!data.asData) giveFirstCompile(data.code, self.programFile || TYPED_FILE); // driver.js
-	if (!compilerWarm && !live) compileAhead(WARM_UP_PROGRAM); // the answer came of a kept compile: the next one's need not wait
 }

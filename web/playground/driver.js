@@ -322,6 +322,7 @@ function compilerRan(words, print) {
 	const linked = new Map(); // the lib modules its module_word linked, by name
 	const wasi = wasiImports(() => exports.memory, [COMPILER_LIBRARY + "/wax.wasm", ...words], saying, programFiles, ENVIRONMENT);
 	const imports = withWasi(compilerHostWords(() => exports, () => imports, linked), wasi);
+	compilerModule ??= new WebAssembly.Module(getSync(COMPILER_URL, 0, true)); // a program compiled before asks for it while it still loads
 	exports = new WebAssembly.Instance(compilerModule, imports).exports;
 	return afterwards(ranSaying(exports, print), ran => {
 		if (ran.status === 0 && wrote) print(wrote, STDERR);
@@ -344,13 +345,17 @@ function compiledProgram(file, print) {
 // gave; a few, so the markup warm-up or a switch between two examples keeps the program's own
 const COMPILES_KEPT = 4;
 const compilesKept = new Map();
-const otherFiles = file => [...programFiles.written.entries()].filter(([path]) => path !== file && path !== COMPILED_PATH);
+// (none where the code names none of them: a file another program wrote once keeps no sample from coming ready-made)
+function otherFiles(code, file) {
+	const others = [...programFiles.written.entries()].filter(([path]) => path !== file && path !== COMPILED_PATH);
+	return others.some(([path]) => code.includes(path.split("/").pop().replace(/\.[^.]*$/, ""))) ? others : [];
+}
 const sameFiles = (kept, now) => kept.length === now.length && kept.every(([path, bytes], at) => now[at][0] === path && now[at][1] === bytes);
 function compiledOnce(code, file, print) {
 	const key = compileKey(code, file);
 	const kept = compilesKept.get(key);
 	compilesKept.delete(key); // kept again as the newest
-	if (kept && sameFiles(kept.files, otherFiles(file))) {
+	if (kept && sameFiles(kept.files, otherFiles(code, file))) {
 		compilesKept.set(key, kept);
 		kept.said.forEach(([text, stream]) => print(text, stream));
 		return kept.compiled;
@@ -361,17 +366,18 @@ function compiledOnce(code, file, print) {
 }
 const compileKey = (code, file) => `${file}\n${code}`;
 function keepCompile(code, file, made) {
-	compilesKept.set(compileKey(code, file), { files: otherFiles(file), ...made });
+	compilesKept.set(compileKey(code, file), { files: otherFiles(code, file), ...made });
 	if (compilesKept.size > COMPILES_KEPT) compilesKept.delete(compilesKept.keys().next().value);
 }
 // compiles made before, each a file of the page's build: its first line says of which program, as JSON, the module follows.
 // The one a page starts with is the default example's, as build.sh made it, later the last program's, so a page opened
-// again answers without compiling; the tour's examples have theirs in a folder, by the hash of their file and code
+// again answers without compiling; the tour's examples and the samples slow to compile have theirs in a folder, by the
+// hash of their file and code
 const FIRST_COMPILE_URL = "first-compile";
 const COMPILED_EXAMPLES = "compiled";
 const LINE_END = 10;
 async function takeCompile(url, code, file) {
-	if (isUnserved(new URL(url, self.location.href).href) || otherFiles(file).length) return false;
+	if (isUnserved(new URL(url, self.location.href).href) || otherFiles(code, file).length) return false;
 	const response = await fetch(ofThisBuild(url));
 	if (!response.ok) return false;
 	const bytes = new Uint8Array(await response.arrayBuffer());

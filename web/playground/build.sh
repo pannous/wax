@@ -43,7 +43,9 @@ SITE_FILES=(index.html playground.css playground.js deploy.js assistant.js compl
 	keywords.txt assistant.json version.js candle.svg apple-touch-icon.png)
 # the workers the deployed site serves as one file each, with the scripts they import (inline_worker_scripts)
 INLINED_WORKERS=(worker.js task-worker.js)
-COMPILES_AT_ONCE=2 # of the examples, each up to 4 GB
+COMPILES_AT_ONCE=3 # of the examples and samples, each up to 4 GB
+# the samples slow to compile, 4 to 9 s in a browser: those whose code uses one of these libraries come compiled too
+SLOW_LIBRARIES='window|keys|mouse|shown_frames|frames|shaders|wgsl|gpu|draw|pga_draw|meshlets|forest'
 DOMAIN=wax.pannous.com
 # the digits of a file's content hash its deployed URL carries (stamp_assets)
 STAMP_DIGITS=10
@@ -354,33 +356,41 @@ echo "built $page/keywords.js and keywords.txt"
 # the uniscript entities completion.js lists after \: and <:
 cp lib/entities.tsv "$page/entities.tsv"
 
-# compiled/: the tour's examples compiled, each named by the hash of its file and code, and first-compile, the default
-# one's, which a first visit answers with (driver.js takeCompile); one the compiler refuses is left to the page
-rm -rf "$page/compiled" && mkdir "$page/compiled"
-node - "$page" <<'JAVASCRIPT'
-const { mkdirSync, readFileSync, writeFileSync } = require("node:fs"), { createHash } = require("node:crypto"), page = process.argv[2];
+# compiled/: the tour's examples and the samples of SLOW_LIBRARIES compiled, each named by the hash of its file and code,
+# and first-compile, the default one's, which a first visit answers with (driver.js takeCompile); one the compiler
+# refuses is left to the page. A sample compiles as the menu shows it, among its neighbours: in a copy of samples/
+rm -rf "$page/compiled" && mkdir -p "$page/compiled/tree.copy"
+sample_files | grep -v "^$SAMPLE_ASSETS/" | shipped "$page/compiled/tree.copy"
+node - "$page" "$SLOW_LIBRARIES" <<'JAVASCRIPT'
+const { mkdirSync, readFileSync, writeFileSync } = require("node:fs"), { createHash } = require("node:crypto"), [, , page, slowLibraries] = process.argv;
 const text = file => readFileSync(`${page}/${file}`, "utf8"), value = (file, name) => text(file).match(new RegExp(`^const ${name} = "(.*?)"`, "m"))[1];
-const examples = eval(`${text("samples.js")}; ${text("examples.js")}; EXAMPLES`), file = value("driver.js", "TYPED_FILE");
-for (const [name, { code }] of Object.entries(examples)) {
+const [examples, samples, files] = eval(`${text("samples.js")}; ${text("examples.js")}; [EXAMPLES, SAMPLES, SAMPLE_FILES]`);
+const slow = new RegExp(`^use (${slowLibraries})\\b`, "m");
+function toCompile(code, file, root, first) {
 	const folder = `${page}/compiled/${createHash("sha256").update(`${file}\n${code}`).digest("hex")}.made`;
 	mkdirSync(folder, { recursive: true });
-	writeFileSync(`${folder}/${file}`, code);
-	if (name === value("playground.js", "DEFAULT_EXAMPLE")) writeFileSync(`${folder}/first`, "");
+	writeFileSync(`${root ?? folder}/${file}`, code);
+	writeFileSync(`${folder}/file`, file);
+	writeFileSync(`${folder}/root`, root ?? folder);
+	if (first) writeFileSync(`${folder}/first`, "");
 }
+for (const [name, { code }] of Object.entries(examples)) toCompile(code, value("driver.js", "TYPED_FILE"), undefined, name === value("playground.js", "DEFAULT_EXAMPLE"));
+for (const [name, code] of Object.entries(samples)) if (slow.test(code) && !(name in examples)) toCompile(code, files[name], `${page}/compiled/tree.copy`);
 JAVASCRIPT
 example_compiled() {
-	cd "$1" && local file=$(ls *.wax)
-	wax "$page/wax-lib/wax.wasm" "$file" program.wasm 2>said >&2 || { echo "left to the page: $(head -n 2 "$file" | tr '\n' ' '): $(head -n 1 said)" >&2; return 0; }
+	local file=$(cat "$1/file")
+	cd "$(cat "$1/root")"
+	wax "$page/wax-lib/wax.wasm" "$file" "$1/program.wasm" 2>"$1/said" >&2 || { echo "left to the page: $file: $(head -n 2 "$file" | tr '\n' ' '): $(head -n 1 "$1/said")" >&2; return 0; }
 	python3 -c 'import json, sys
-file, said = sys.argv[1], open("said", encoding="utf-8").read()
-print(json.dumps({"code": open(file, encoding="utf-8", newline="").read(), "file": file, "said": [[said, 2]] if said else []}, ensure_ascii=False))' "$file" >head
-	cat head program.wasm >"${1%.made}"
-	[ ! -f first ] || cp "${1%.made}" "$page/first-compile"
+file, said = sys.argv[1], open(sys.argv[2], encoding="utf-8").read()
+print(json.dumps({"code": open(file, encoding="utf-8", newline="").read(), "file": file, "said": [[said, 2]] if said else []}, ensure_ascii=False))' "$file" "$1/said" >"$1/head"
+	cat "$1/head" "$1/program.wasm" >"${1%.made}"
+	[ ! -f "$1/first" ] || cp "${1%.made}" "$page/first-compile"
 }
 export -f example_compiled && export page
 printf '%s\0' "$page"/compiled/*.made | xargs -0 -n 1 -P "$COMPILES_AT_ONCE" bash -c 'example_compiled "$0"'
-rm -r "$page"/compiled/*.made
-echo "built $page/compiled ($(ls "$page/compiled" | wc -l | tr -d ' ') examples, $(du -sh "$page/compiled" | cut -f1)) and first-compile"
+rm -r "$page"/compiled/*.made "$page/compiled/tree.copy"
+echo "built $page/compiled ($(ls "$page/compiled" | wc -l | tr -d ' ') programs, $(du -sh "$page/compiled" | cut -f1)) and first-compile"
 write_repository_served_files
 
 # the ⋯ menu names the commit the page was built from and when, so a deployed page tells which version it is
