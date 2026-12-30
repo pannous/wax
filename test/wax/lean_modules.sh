@@ -74,7 +74,7 @@ shipped_read() {
 	{ printf '%s\n' 'import forms' 'set_option maxRecDepth 100000' 'namespace Shipped' 'open Language.Forms'; /usr/bin/grep -E '^def exported_(cases|classes) ' "$folder/verify.forms.lean"; echo 'end Shipped'; } >"$modules/shipped_tags.lean"
 	printf '%s\n' 'import decoded' 'import terms_forms' 'import shipped_tags' 'namespace Language.Wasm' 'open Language.Forms' 'variable [Hosted]' \
 		"compiled_functions shipped \"verify.wasm\" with \"$library\" of Shipped" 'compiled_looked shipped_compiles : shipped.program' 'end Language.Wasm' >"$modules/shipped_code.lean"
-	parts_read shipped shipped_compiles shipped.program 384
+	parts_read shipped shipped_compiles shipped.program 32  # as shipped_checker.lean says
 }
 # the shared modules those of the folder stand on, read against this program's own forms
 shared_modules() {
