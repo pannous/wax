@@ -511,7 +511,7 @@ closed_within(closing: Closing, t: Term, binders: int) as Term := {
 		return bound(binders - place)
 	}
 	met = closing.closed.get(t.hash) ?? []
-	known = met.find(part => part.binders == binders and same_object(part.of, t))
+	known = met.find(part => part.binders == binders and same(part.of, t))
 	if known is not ø { return known!.result }
 	result = rebuilt(t, part => closed_within(closing, part, binders), (binder, domain, body) => closed_within(closing, body, binders + 1))
 	closing.closed[t.hash] = met + [Closed(t, binders, result)]

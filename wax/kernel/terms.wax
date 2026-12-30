@@ -392,7 +392,7 @@ pairwise(a: list<T>, b: list<T>, test: (T, T) -> bool) as bool := {
 }
 
 # Check whether two terms are the same tree, apart from binder names. equal.wax computes definitional equality.
-same(a: Term, b: Term) as bool := a.hash == b.hash and same_shape(a.shape, b.shape)
+same(a: Term, b: Term) as bool := a.hash == b.hash and (same_object(a, b) or same_shape(a.shape, b.shape))
 same_shape(a: Shape, b: Shape) as bool := match a {
 	Bound(index) => match b { Bound(other) => index == other; _ => no }
 	Free(id) => match b { Free(other) => id == other; _ => no }
