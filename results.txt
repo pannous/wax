@@ -1,0 +1,56 @@
+✓ a guarded command's output and status are its own
+✓ a command past the memory cap is killed and its input named
+✓ a command whose processes pass the memory cap only together is killed, the tree named as the holder
+✓ a command past the time cap is killed, its children too
+✓ a script of short runs may take longer than the time cap
+✓ a script of short runs past the cap given for it as a whole is killed
+/home/user/wax/test/wax/run.sh: line 307:  8787 Killed                  "$guarded" --whole-seconds "${own_seconds:-$TEST_SECONDS}" bash "${BASH_SOURCE[0]}" one_test "$@" > "$output" 2>&1
+✓ a test killed partway with its runner is red: it did not run to its end
+✓ a test the guard killed says after how long
+— took 15 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✓ a machine with less memory than the reserve has one job slot
+✓ a machine whose memory is not read has none
+✓ waiters run in the order they arrived
+/home/user/wax/test/wax/test_job_slot.sh: line 43: 10059 Killed                  WARP_COMPILER_STORE=$scratch "$job_slot" "$@" bash -c 'echo "start $0" >>"$1"; sleep '$WORK_SECONDS'; echo "end $0" >>"$1"' "$name" "$scratch/log"
+✓ a waiter killed mid-queue is skipped, the next runs
+✓ an --alone run waits its turn in the queue and runs by itself
+✓ a mark of a dead process is removed, one of a living process stays
+✓ --alone runs inside slots of their own each run by itself, one after the other
+✓ an --alone run inside a slot goes before the runs queued behind its slot
+✓ the tools are built while a run outside the slots and the slot's run both ask for them
+✓ an orphaned run inside a slot runs in that slot while it is held
+✓ a measuring run starts in its turn while other runs keep arriving
+✓ a landing tree's run goes before the runs queued ahead of it
+✓ two runs asking for the tools at once build two side by side
+✓ a tool that failed to compile is compiled once, the next run fails with its error
+✓ a run that waited for its slot captures no wait line
+✓ a run waits beside a running one while memory is low, a slot free
+✓ with no other run going, one starts though memory is low
+✓ when memory runs out the newest restartable run is stopped and run again, the older ones go on
+— took 54 s
+— ran to its end
+✓ an endless loop ends at the cap, what it printed out
+✓ --backtrace shows the function the cap ended
+✓ a law past the cap is Untested, the law after it keeps its verdict
+✓ a top level past the cap runs no law, and wax verify says so
+✓ --seconds after the command is told its place
+✓ the proof search past its cap says so and names no option
+✓ --heap-mb reaches the proof search of wax verify
+— took 220 s
+— ran to its end
