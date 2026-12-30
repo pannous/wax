@@ -1249,6 +1249,20 @@ theorem Ends.call {key : String} {forms : List Form} {values : List Value} {body
   rw [Nat.add_comm b a] at this
   simp only [run, give_from given b, known, fits, ite_true, this]
 
+/-- A call that ends has run its function's body to an end. -/
+theorem Ends.of_call {key : String} {forms : List Form} {values : List Value} {body : Function} (given : Give program state forms after values)
+    (known : program.function key = some body) (fits : body.parameters.length = values.length) (h : Ends program state (.call key forms) last' outcome) :
+    ∃ last'' ending, Ends program { after with locals := body.parameters.zip values } body.body last'' ending ∧ last' = { last'' with locals := after.locals } ∧ outcome = called ending := by
+  obtain ⟨a, given⟩ := given; obtain ⟨e, b, h⟩ := h
+  have := ends_from h e (a + 1)
+  rw [show b + (a + 1) = (a + b) + 1 by omega] at this
+  simp only [run, give_from given b, known, fits, ite_true] at this
+  cases is : run program (a + b) { after with locals := body.parameters.zip values } body.body with
+  | mk last'' ending =>
+  rw [is] at this
+  cases this
+  exact ⟨last'', ending, ⟨fun deeper => e (by rw [deeper]; rfl), _, is⟩, rfl, rfl⟩
+
 /-- A function as a value holds what the variables it keeps hold. -/
 theorem Ends.function {key : String} {captured : List String} {values : List Value} (there : captured.mapM state.read = some values) :
     Ends program state (.function key captured) state (.value (.function key (captured.zip values))) := ⟨by simp, 1, by simp only [run, there]⟩

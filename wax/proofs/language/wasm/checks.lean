@@ -1874,20 +1874,26 @@ def Looked.closure_right (look : Looked) (places : Places) (key : String) (made 
       | none => false
     | _, _ => false
 
-/-- A function hands its parameters on to another of the same forms. -/
-def Looked.hands_on (look : Looked) (places : Places) (key : String) (signature : Signature) (f : func) : Bool := match f.body.getLast? with
-  | some (.CALL x) => f.locals.isEmpty && ((look.module places).functions key).any fun other =>
-      other.place = x && other.takes = signature.takes && other.gives = signature.gives && all_alike (passed 0 signature.takes.length ++ [.CALL x]) f.body
+/-- A function's code read as this form, to its end. -/
+def Looked.reads_as (look : Looked) (places : Places) (key : String) (signature : Signature) (f : func) (parameters : List String) (form : Form) : Bool :=
+  match reads (look.module places) (places.wanted key) (signature.takes.length + f.locals.length) signature.gives 1000 true [] (entered 0 parameters signature.takes) [form] f.body with
+  | some ([type], _, []) => decide (signature.gives.or_never type.plain)
   | _ => false
+theorem reads_as_is {look : Looked} (h : look.reads_as places key signature f parameters form = true) :
+    ∃ type after, signature.gives.or_never type ∧ Compiled (look.module places) (signature.takes.length + f.locals.length) signature.gives true [] (entered 0 parameters signature.takes) [form] [type] f.body after := by
+  unfold Looked.reads_as at h
+  split at h <;> try cases h
+  next one after read =>
+  obtain ⟨used, same, compiled⟩ := reads_compiled _ read
+  rw [List.append_nil] at same; subst same
+  exact ⟨one.plain, after, of_decide_eq_true h, .widened _ Ty.fits_plain compiled⟩
 
-/-- One function's forms and its code read together to their ends. -/
+/-- One function's forms and its code read together to their ends, or its code as a call of another that has its forms: with its parameters handed on, or what it gives kept. -/
 def Looked.entry_right (look : Looked) (places : Places) : Entry → Bool
   | (key, signature, f) => if key = handing ∨ places.keeping key = true then true else match look.function key with
     | none => look.helps places key signature f
     | some body => body.parameters.length == signature.takes.length && signature.takes.length < 2 ^ 32 && signature.takes.all (· != .nothing) &&
-      (look.hands_on places key signature f || match reads (look.module places) (places.wanted key) (signature.takes.length + f.locals.length) signature.gives 1000 true [] (entered 0 body.parameters signature.takes) [body.body] f.body with
-      | some ([type], _, []) => decide (signature.gives.or_never type.plain)
-      | _ => false)
+      (look.reads_as places key signature f body.parameters body.body || decide body.parameters.Nodup && look.reads_as places key signature f body.parameters (.call key (body.parameters.map .name)))
 
 abbrev Entry.right (program : Program) (places : Places) (entries : List Entry) : Entry → Bool := (looked program entries).entry_right places
 abbrev Closure.right (program : Program) (places : Places) (entries : List Entry) (key : String) (made : Closure) : Bool := (looked program entries).closure_right places key made
@@ -2104,16 +2110,6 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
     obtain ⟨refusal, refuses, right⟩ := refused_is right
     exact set_operates (refusal := refusal) known serves.listed some_item at_address found type ⟨count, size⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ _ refuses) owns
 
-theorem hands_on_is {look : Looked} (h : look.hands_on places key signature f = true) : ∃ x, f.locals = [] ∧ ∃ other ∈ (look.module places).functions key,
-    other.place = x ∧ other.takes = signature.takes ∧ other.gives = signature.gives ∧ f.body = passed 0 signature.takes.length ++ [.CALL x] := by
-  unfold Looked.hands_on at h
-  split at h <;> try cases h
-  next x _ =>
-  obtain ⟨no_locals, h⟩ := Bool.and_eq_true_iff.mp h
-  obtain ⟨other, among, h⟩ := List.any_eq_true.mp h
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨place, takes⟩, gives⟩, is⟩ := h
-  exact ⟨x, List.isEmpty_iff.mp no_locals, other, among, place, takes, gives, (all_alike_is is).symm⟩
 theorem closure_right (check : compiles program places entries = true) (known : places.closures.lookup key = some made) : made.right program places entries key = true := by
   simp only [compiles, Bool.and_eq_true] at check
   exact List.all_eq_true.mp check.2 _ (lookup_mem known)
@@ -2160,7 +2156,7 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     split at known <;> try cases known
     next defined' =>
     simp only [List.mem_map, List.mem_filter, beq_iff_eq] at known
-    obtain ⟨⟨_, _, f⟩, ⟨member, rfl⟩, rfl⟩ := known
+    obtain ⟨⟨key, signature, f⟩, ⟨member, rfl⟩, rfl⟩ := known
     simp only [compiles, Bool.and_eq_true] at check
     have right := List.all_eq_true.mp check.1.2 _ member
     obtain ⟨address, callee, takes, given, at_address, found, code, home, type, size, count, _⟩ := installed _ _ _ member
@@ -2175,14 +2171,10 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     next body defined =>
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, bne_iff_ne] at right
     obtain ⟨⟨⟨parameters, few⟩, some_values⟩, right⟩ := right
-    rcases Bool.or_eq_true_iff.mp right with right | right
-    · obtain ⟨x, no_locals, other, among, place_is, takes_is, gives_is, is⟩ := hands_on_is right
-      exact .inr ⟨other, among, takes_is, gives_is, address, callee, f.typeidx_, takes, given, at_address, found, code.trans (by rw [place_is, ← no_locals]; exact is ▸ rfl), home, type, size, count, some_values, few⟩
-    split at right <;> try simp at right
-    next one after read =>
-    obtain ⟨used, same, compiled⟩ := reads_compiled _ read
-    rw [List.append_nil] at same; subst same
-    exact .inl ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, given, at_address, found, code, home, type, size, count, some_values, defined, parameters, few, one.plain, after, right, by rw [count]; exact .widened _ Ty.fits_plain compiled⟩
+    obtain ⟨form, is, right⟩ : ∃ form, (form = body.body ∨ body.parameters.Nodup ∧ form = .call key (body.parameters.map .name)) ∧ (looked program entries).reads_as places key signature f body.parameters form = true :=
+      (Bool.or_eq_true_iff.mp right).elim (fun right => ⟨_, .inl rfl, right⟩) fun right => ⟨_, .inr ⟨of_decide_eq_true (Bool.and_eq_true_iff.mp right).1, rfl⟩, (Bool.and_eq_true_iff.mp right).2⟩
+    obtain ⟨type', after, fits, compiled⟩ := reads_as_is right
+    exact ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, given, at_address, found, code, home, type, size, count, some_values, defined, parameters, few, form, type', after, is, fits, by rw [count]; exact compiled⟩
   keeping key made inner known kept mine is_mine := by
     rw [show (moduleOf program places entries).closures = places.closures from rfl] at known
     have right := closure_right check known
