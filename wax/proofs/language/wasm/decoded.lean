@@ -1040,7 +1040,8 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
           closures := .of (one.1 :: there.1.closures.items.filter (·.1 ≠ one.1.1))
           built := (if one.1.2.captured.isEmpty then (built_there.filter fun (slot, _) => one.1.2.slots.any (·.1 = slot)).map fun (_, x) => (.function one.1.1, x) else []) ++ there.1.built.filter fun (made, _) => match made with | .function key => key ≠ one.1.1 | _ => true
           kinds := .of (one.2.1 ++ there.1.kinds.items) },
-        { there.2 with named := fun key => (there.2.named key).filter (fun entry => !gone.any fun old => old.1 = entry.1 && old.2.1.place = entry.2.1.place) ++ one.2.2.filter (·.1 = key) })
+        let named := fun key => (there.2.named key).filter (fun entry => !gone.any fun old => old.1 = entry.1 && old.2.1.place = entry.2.1.place) ++ one.2.2.filter (·.1 = key)
+        { there.2 with named, handed := fun number => (named handing).filter (·.place_number == number) })
     /- one that keeps another is right only beside the right one of that: as many rounds as change something -/
     let rec settled (fuel : Nat) (chosen : List Found) : List Found := match fuel with
       | 0 => chosen
