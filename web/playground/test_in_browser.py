@@ -1267,7 +1267,8 @@ def stop_while_loading_wrong(page_url):
 
 def made_before_wrong(page_url):
 	"""the page opened with a gallery animation, then again with an animation typed and run before: each runs, and nothing
-	was compiled before it"""
+	was compiled before it. Under its service worker, as on GitHub Pages: that one gives the program kept (this server's
+	pages need none)"""
 	def stages_until_running():
 		script = f"""(async () => {{
 			const stages = () => playground.state().stages.map(({{ stage }}) => stage), ran = "running the compiled program";
@@ -1281,6 +1282,7 @@ def made_before_wrong(page_url):
 		open_page(address)
 		wait_for_isolation()
 		return stages_until_running()
+	browser("eval", "navigator.serviceWorker.register('coi-serviceworker.js').then(() => navigator.serviceWorker.ready).then(() => true)")
 	address = f"{page_url}#{MADE_BEFORE_SAMPLE}"  # (kept over the reload, as it names the program's file)
 	stages = {f"samples/{MADE_BEFORE_SAMPLE}": opened(address)}
 	stop_running()
@@ -1289,6 +1291,8 @@ def made_before_wrong(page_url):
 	browser("eval", f"sessionStorage.setItem('warp code over a reload', {typed})")
 	stages["one's own animation opened again"] = opened(address)
 	stop_running()
+	browser("eval", "navigator.serviceWorker.getRegistrations().then(all => Promise.all(all.map(one => one.unregister()))).then(() => true)")
+	open_page(page_url)
 	return [f"{name}: {before}" for name, before in stages.items() if "warming up the compiler" in before or "it never ran" in before]
 
 
