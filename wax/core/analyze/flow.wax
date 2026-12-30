@@ -199,10 +199,10 @@ looped(body: Node, known: list<Finding>, s: TypingState, f: TypeFrame) as Node :
 }
 /* What is known of a place a loop gives a value ends before its condition is read, as every later round starts after
    the value given; so does what is known of every global given values, where the loop names a function of the program
-   or calls a function value */
+   or of a module it uses, or calls a function value */
 loop_entered(loop: Node, s: TypingState, f: TypeFrame) := {
 	for part in nodes_in(loop) { match part { Set(place, value) => forgotten(path_key(place) ?? "", f); _ => ø } }
-	if anywhere(loop, part => match part { Call(called, arguments) => not called is symbol or LEXICAL_KINDS.any(kind => is_bound(called, kind)); _ => is_bound(part, DefinitionKind.Function) }) { for key in s.changed_globals { forgotten(key, f) } }
+	if anywhere(loop, part => match part { Call(called, arguments) => not called is symbol or LEXICAL_KINDS.any(kind => is_bound(called, kind)); _ => names_function(part) and candidate_scopes(part).any(scope => scope.any(each => not s.library_scopes.has(file_of(each) ?? ""))) }) { for key in s.changed_globals { forgotten(key, f) } }
 }
 # This path creates a binding that its starting bindings do not hold.
 rebound_since(bound: Bound, entry: list<Bound>) as bool := place_key(definer_in(bound.name, entry)) != place_key(bound.definer)
