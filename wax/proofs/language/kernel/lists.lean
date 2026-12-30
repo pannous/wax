@@ -57,11 +57,14 @@ theorem ints_item {objects : List Object} {items : List Value} {list : Value} (h
 def ints (first : Int) (count : Nat) : List Value := (List.range count).map fun (place : Nat) => .int (first + place)
 /-- What reads a range reads its two ends. -/
 def Ranges (objects : List Object) (address : Nat) (first last : Int) : Prop := objects[address]? = some (.record "Range" [("from", .int first), ("last", .int last)])
-theorem range_count {first last : Int} {address : Nat} (state : State) (there : Ranges state.objects address first last) (post : Post) :
+theorem range_count {first last : Int} {address : Nat} (few : first ≤ last + 1) (state : State) (there : Ranges state.objects address first last) (post : Post) :
     Calls exported (key% "# (Range) -> int") [.object address] state post ↔ post (.value (.int (last - first + 1))) state := by
   refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   unfold Ranges at there
-  body_does [↓(added _ _).calls, ↓(subtracted _ _).calls, State.part, Object.fields, there]
+  by_cases none_ : last < first
+  · have zero : last - first + 1 = 0 := by omega
+    body_does [↓(below _ _).calls, ↓(added _ _).calls, ↓(subtracted _ _).calls, State.part, Object.fields, there, none_, zero]
+  · body_does [↓(below _ _).calls, ↓(added _ _).calls, ↓(subtracted _ _).calls, State.part, Object.fields, there, none_]
 theorem range_item {first last : Int} {address : Nat} (at_ : Int) (state : State) (there : Ranges state.objects address first last) (post : Post) :
     Calls exported (key% "# (Range, int) -> int") [.object address, .int at_] state post ↔ post (.value (.int (first + at_ - 1))) state := by
   refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
@@ -89,7 +92,7 @@ theorem range_list (first last : Int) (count : Nat) (long : (count : Int) = last
     body_does
   refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓walked]
-  refine (range_count (first := first) (last := last) (State.mk _ _ _ _) ?_ _).mpr ?_
+  refine (range_count (first := first) (last := last) (by omega) (State.mk _ _ _ _) ?_ _).mpr ?_
   · exact kept _ there
   refine ⟨_, rfl, ⟨by simp only [leastLimit]; omega, nofun⟩, Meets.loop (fun rest now => ∃ done, rest + done = count ∧ now.read (variable% "at·" ∈ "list (Range) -> list<int>") = some (.int done) ∧ now.read (limitOf (variable% "at·" ∈ "list (Range) -> list<int>")) = some (.int (last - first + 1)) ∧ now.read (variable% "held·" ∈ "list (Range) -> list<int>") = some (.object address) ∧
     now.read (variable% "out" ∈ "list (Range) -> list<int>") = some (.object state.objects.length) ∧ now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ++ [.list (ints first done)]) ?_ count _ ?_⟩

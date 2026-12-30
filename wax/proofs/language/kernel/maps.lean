@@ -19,8 +19,7 @@ theorem range_listed {first last : Int} {count range : Nat} {state : State} (the
     limbs_do []
   have counted (now : State) (there : now.objects[range]? = some (.record "Range" [("from", .int first), ("last", .int last)])) (post : Post) : Calls inWords (key% "# (Range) -> int") [.object range] now post ↔ post (.value (.int count)) now := by
     refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
-    limbs_do [State.part, Object.fields, there]
-    omega
+    by_cases none_ : last < first <;> limbs_do [State.part, Object.fields, there, none_] <;> omega
   have item (now : State) (there : now.objects[range]? = some (.record "Range" [("from", .int first), ("last", .int last)])) (place : Nat) (within : place < count) (post : Post) : Calls inWords (key% "# (Range, int) -> int") [.object range, .int (place + 1)] now post ↔ post (.value (.int (first + place))) now := by
     refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     limbs_do [State.part, Object.fields, there]
