@@ -1,0 +1,188 @@
+✓ an object written
+✓ a list written
+✓ JSON read
+✓ JSON5 read
+✓ a slash read from \/ and written as itself
+✓ parse after use json
+✓ a text of one character written
+✓ ∞ has no JSON form
+✓ x.json writes x
+✓ a map written by .json
+✓ a map's .json is the function, not an entry
+✓ a parsed map's field read by key in a function
+✓ a parsed map's field read by key in a function value
+✓ json.parse reads with the json module's parse
+✓ json and signals are used side by side
+✓ json reads a text and writes any other value
+✓ an instance of a class is written by its fields
+✓ an instance's lists, instances and missing values are written too
+✓ quoted code is written as its operators' keys
+✓ a function has no JSON form
+✓ instances in a list and a map are written by their fields
+— took 268 s
+— ran to its end
+✓ JSON read into a class
+✓ a class in a class
+✓ a field left out takes its default
+✓ an optional field left out is ø
+✓ a list in a class
+✓ a list of classes
+✓ a missing field is named
+✓ an unknown field is named
+✓ a value of another type is named by its path
+✓ an item of another type is named by its place
+✓ a value is made into the field's type
+✓ a value that is no list is named
+✓ a value that is no map is named
+✓ a list where a class is wanted is refused
+✓ a null where a value is wanted is named
+✓ an optional number read from a whole one
+✓ lists of lists in a class
+✓ a class that holds a list of itself
+✓ a field of a subtype is read
+✓ a value its condition refuses is named
+✓ an item its condition refuses is named by its place
+✓ a list in JSON is converted to a list of ints
+✓ cast drops the unknown fields of a class and of the classes in it
+✓ cast drops the unknown fields of every item of a list
+✓ a list of maps given as a list of a class stops the call, naming the cast that makes them
+✓ a field cast does not find is still required
+✓ a value of another type is named under cast too
+✓ a class with a letter made from a map takes the letter of the type wanted
+✓ cast makes a class with a letter from a map
+— took 4 s
+— ran to its end
+✓ a pointer read
+✓ a patch
+✓ a merge patch
+✓ a schema's errors
+✓ pointer escapes and the fragment form
+✓ a missing member is refused
+✓ remove, move, copy, test
+✓ the patched input is unchanged
+✓ a failing test operation fails the patch
+✓ numbers, texts, arrays and combinators
+✓ $ref, oneOf, additionalProperties
+✓ a valid document has no errors
+— took 8 s
+— ran to its end
+✓ unless runs its body when the condition is no
+✓ unless skips its body when the condition is yes
+✓ a program's own rule
+✓ a result type written with as
+✓ a hole inside a template text
+✓ a rest hole in brackets takes an empty group
+✓ a block pattern fits statements parted by ;: swapped { "x"; "y" }
+✓ a block pattern fits statements parted by line ends: swapped { "p" "q" } on lines
+✓ two repeated groups in a row: klass P { x: int; y: int }
+✓ two repeated groups in a row: klass Q { x: int; f := 1 }
+✓ a template that is a repetition, with and without the rest it repeats
+✓ a block pattern of two parts fits a group of one item
+✓ a rule that writes nothing leaves its place in the list
+✓ a row a rule writes joins the list it lands in
+✓ in braces a line's comma row gives its items to a repetition
+✓ a rule's result in a group of one gives way to the key it became
+✓ a key in brackets in a pattern fits the key written bare
+✓ a rule of one word rewrites that word standing alone, a template writes a literal by its case: shout
+✓ a rule of one word rewrites that word standing alone, a template writes a literal by its case: (shout 1)
+✓ a rule of one word rewrites that word standing alone, a template writes a literal by its case: text(never)
+✓ a rule's function hole takes a name the program declares as a function
+✓ a program's own function beats a rule of its name
+✓ a program's own function beats a typed rule of its name
+✓ a rule guarded by a word it never writes defines a typed function
+✓ a parameter of a definition a rule writes hides a function of its name
+✓ a rule's typed hole whose type holds a hole takes both parts
+✓ a leading annotation belongs to the whole operation
+✓ a leading annotation belongs to the whole value of a key
+✓ a leading annotation belongs to the whole enum it leads
+✓ a rule without the annotation still reads its pattern
+✓ a rule asking for an annotation spends it on what it writes
+✓ a rule's own names leave the program's variables of those names alone
+✓ a rule's template calls the library's map, not a parameter named map
+✓ a rule's template calls the library's walked, not a variable named walked
+✓ a program's walked of its own type lets for walk it
+✓ a one-line block of a phrase fits a single hole
+✓ a rule's own name leaves the texts of its template as written
+✓ a rule's lambda reads its own parameter, never the program's function of that name
+✓ a rule's call of a class makes it, beside another library's type of its name
+✓ a rule for each word an enum names
+✓ a hole of an enum takes its cases' names
+✓ a case with fields or a spelling by its name too
+✓ a hole of an enum leaves any other word
+✓ a rule takes a definition behind any word of an enum
+— took 1 s
+— ran to its end
+✓ a value kept in the database is read back by its name
+✓ database and local are storage
+✓ a session value is kept while the run lasts
+✓ keys lists the names kept
+✓ a deleted value is gone
+✓ stored_value keeps its default the first time
+✓ a failed transaction lands none of its writes
+✓ a transaction that finishes lands its writes
+✓ a kept list, map, truth value and text come back as they were
+✓ a stored table keeps each instance added
+✓ a stored table reads as the list of its rows
+✓ a stored variable shows as its value
+✓ the storage shows the values it keeps
+✓ a stored variable of no is not true
+✓ what is put into a stored list or map is kept
+✓ a stored variable starts with what an earlier run kept
+✓ a field written to a stored row lands in its table
+✓ an undone transaction undoes a row's field
+✓ a removed instance's row is gone from its table
+✓ a stored field of no row reads as none
+✓ a stored field reads back the row it keeps
+✓ a field listing a stored class gives the rows pointing back
+✓ a row added to the rows pointing back points to that row
+✓ an add to an object's list works out both sides once
+✓ a stored class of one field keeps its rows
+✓ a stored class's field left out holds its default
+✓ a stored row knows its number in its table
+✓ a stored field of type bool keeps its truth value
+✓ a stored table without rows is empty
+✓ a stored table is shown as its rows
+— took 17 s
+— ran to its end
+✓ a stored variable keeps its value
+— took 7 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ a repeated part matched and written once per match
+✓ a repeated key
+✓ a rule writing two statements
+✓ a glued pattern rule writing a glued kernel form
+✓ a repetition that takes nothing writes nothing
+✓ a comprehension lists a value for each item its condition keeps
+✓ a comprehension over two lists
+✓ a comprehension over three lists
+✓ a typed rule writing a kernel form
+✓ a typed rule holding a value under a name
+✓ a list pattern, spaced or with commas
+✓ a refusal in a pattern's braces names its line
+✓ a module's rule makes its own class, beside another module's type of that name
+— took 9 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1328 s
+— ran to its end
