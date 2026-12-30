@@ -1,5 +1,6 @@
 // fuel.c: runs a wasm module's main under wasmtime and prints the wasm operators it executed, the same on any load
-// (scripts/fuel.sh builds and runs it): fuel <folder of the module> <module> <arguments…>
+// (scripts/fuel.sh builds and runs it): fuel <module> <guest name>=<folder>… -- <arguments…>. The module sees each folder
+// by its guest name only, the first its current one, as the length of a path is work too
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,8 +28,8 @@ int main(int count, char** given) {
 	warp_config_gc_heap_initial_size_set(config, HEAP_BYTES);
 	warp_config_wasm_stack_set(config, STACK_BYTES);
 	wasm_engine_t* engine = wasm_engine_new_with_config(config);
-	FILE* file = fopen(given[2], "rb");
-	if (!file) { perror(given[2]); return 1; }
+	FILE* file = fopen(given[1], "rb");
+	if (!file) { perror(given[1]); return 1; }
 	fseek(file, 0, SEEK_END); size_t size = ftell(file); rewind(file);
 	uint8_t* bytes = malloc(size); if (fread(bytes, 1, size, file) != size) return 1;
 	wasmtime_module_t* module; stopped("module", wasmtime_module_new(engine, bytes, size, &module), NULL);
@@ -36,9 +37,16 @@ int main(int count, char** given) {
 	wasmtime_context_t* context = wasmtime_store_context(store);
 	stopped("fuel", wasmtime_context_set_fuel(context, FUEL), NULL);
 	wasi_config_t* wasi = wasi_config_new();
-	wasi_config_set_argv(wasi, count - 2, (const char**)given + 2);
 	wasi_config_inherit_stdout(wasi); wasi_config_inherit_stderr(wasi);
-	if (!wasi_config_preopen_dir(wasi, given[1], ".", true) || !wasi_config_preopen_dir(wasi, "/", "/", true)) return 1;
+	int at = 2;
+	for (; at < count && strcmp(given[at], "--"); at++) {
+		char* folder = strchr(given[at], '=');
+		if (!folder) { fprintf(stderr, "no folder in %s\n", given[at]); return 1; }
+		*folder++ = 0;
+		if (!wasi_config_preopen_dir(wasi, folder, given[at], true)) { fprintf(stderr, "cannot open %s\n", folder); return 1; }
+	}
+	if (at == count) { fprintf(stderr, "no arguments after --\n"); return 1; }
+	wasi_config_set_argv(wasi, count - at - 1, (const char**)given + at + 1);
 	stopped("wasi", wasmtime_context_set_wasi(context, wasi), NULL);
 	wasmtime_linker_t* linker = wasmtime_linker_new(engine);
 	stopped("wasi", wasmtime_linker_define_wasi(linker), NULL);
