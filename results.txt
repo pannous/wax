@@ -1,0 +1,192 @@
+✓ an object written
+✓ a list written
+✓ JSON read
+✓ JSON5 read
+✓ a slash read from \/ and written as itself
+✓ parse after use json
+✓ a text of one character written
+✓ ∞ has no JSON form
+✓ x.json writes x
+✓ a map written by .json
+✓ a map's .json is the function, not an entry
+✓ a parsed map's field read by key in a function
+✓ a parsed map's field read by key in a function value
+✓ json.parse reads with the json module's parse
+✓ json and signals are used side by side
+✓ json reads a text and writes any other value
+✓ an instance of a class is written by its fields
+✓ an instance's lists, instances and missing values are written too
+✓ quoted code is written as its operators' keys
+✓ a function has no JSON form
+✓ instances in a list and a map are written by their fields
+— took 222 s
+— ran to its end
+✓ JSON read into a class
+✓ a class in a class
+✓ a field left out takes its default
+✓ an optional field left out is ø
+✓ a list in a class
+✓ a list of classes
+✓ a missing field is named
+✓ an unknown field is named
+✓ a value of another type is named by its path
+✓ an item of another type is named by its place
+✓ a value is made into the field's type
+✓ a value that is no list is named
+✓ a value that is no map is named
+✓ a list where a class is wanted is refused
+✓ a null where a value is wanted is named
+✓ an optional number read from a whole one
+✓ lists of lists in a class
+✓ a class that holds a list of itself
+✓ a field of a subtype is read
+✓ a value its condition refuses is named
+✓ an item its condition refuses is named by its place
+✓ a list in JSON is converted to a list of ints
+✓ cast drops the unknown fields of a class and of the classes in it
+✓ cast drops the unknown fields of every item of a list
+✓ a list of maps given as a list of a class stops the call, naming the cast that makes them
+✓ a field cast does not find is still required
+✓ a value of another type is named under cast too
+✓ a class with a letter made from a map takes the letter of the type wanted
+✓ cast makes a class with a letter from a map
+— took 3 s
+— ran to its end
+✓ a pointer read
+✓ a patch
+✓ a merge patch
+✓ a schema's errors
+✓ pointer escapes and the fragment form
+✓ a missing member is refused
+✓ remove, move, copy, test
+✓ the patched input is unchanged
+✓ a failing test operation fails the patch
+✓ numbers, texts, arrays and combinators
+✓ $ref, oneOf, additionalProperties
+✓ a valid document has no errors
+— took 6 s
+— ran to its end
+✓ deep merge
+✓ a path read
+✓ a path set
+✓ keys transformed
+✓ entries filtered
+✓ a path through a list
+✓ a path off the data
+✓ set_path leaves the data unchanged
+✓ merge, pick, omit
+✓ invert, entries, from_pairs
+✓ get_or, find_key, filter_values, map_values
+✓ a copy grows apart from the first
+✓ map.copy copies the lists inside
+— took 3 s
+— ran to its end
+✓ a = {} starts an empty map
+✓ a map's first value
+✓ a key named like no map word is the map's field
+✓ a word that takes a map wins over a key of its name, read in brackets: entries({count: 5, b: 2})
+✓ a word that takes a map wins over a key of its name, read in brackets: {count: 5, b: 2}["count"]
+✓ a word that takes a map wins over a key of its name, read in brackets: {a: 1}.count
+✓ a map in a list reads its key
+✓ a map's text is its entries in braces
+✓ a map of a thousand keys set one by one
+✓ a map's text quotes its texts, as show does
+✓ a:map = {} holds what its uses give: declared_map["key"]
+✓ xs: list = [] is a list its uses settle
+✓ for walks a map by its keys (wiki/inventions.md)
+✓ a map without commas reads its keys
+✓ an empty {} after ?? is a map of the left's type
+✓ a map written through a name that held it, then another map inside it, keeps both
+✓ a map's key may be an interpolated text
+✓ count(m) counts a map's entries, even one named count
+✓ an empty {} beside a map of lists is that map, its lists of ints
+✓ a key named like no word reads an any's map entry
+✓ a value of a union is a map where it holds one
+✓ a missing key's error names the key
+— took 2 s
+— ran to its end
+✓ an instance's fields
+✓ an instance written as data
+✓ a field set anew
+✓ a text field
+✓ an instance given to a function
+✓ a method reads its instance through self
+✓ a method's parameters follow self
+✓ a method without parentheses is called too
+✓ a method reads and sets its receiver's fields by their bare names, a parameter hiding one: fresh
+✓ a method reads and sets its receiver's fields by their bare names, a parameter hiding one: k.c
+✓ a method reads and sets its receiver's fields by their bare names, a parameter hiding one: bare.area()
+✓ a method reads and sets its receiver's fields by their bare names, a parameter hiding one: bare.scaled(10)
+✓ a class of one field
+✓ an instance shows itself in its constructor form
+✓ a field's item read and set through the dot: g.names["a"] + g.names["b"]
+✓ a field's item read and set through the dot: h.xs[0] + h.xs[1]
+✓ a field of a class type takes ø
+✓ records that refer to each other
+✓ a record holding a list of itself, the list given to a function
+✓ a record holding a function value equals itself
+✓ records holding two function values differ
+✓ a property's getter and setter
+✓ a property set by assignment calls its setter
+✓ a field of a pattern's type
+✓ this in a method
+✓ methods with result types
+✓ a sibling method called bare
+✓ a record built by position holds a named function: Act(stepped).f(1)
+✓ a record built by position holds a named function: Act{f: stepped}.f(2)
+✓ an instance's text is its show: text(Point(1, 2))
+✓ a class's own text shows its instances, in a list too
+✓ a block field runs with a call: Route("/", { "B" }).answer()
+✓ a function field runs with a call: Job("x", () => 7).work()
+✓ a bare field name inside a method's lambda reads the field
+✓ an int given a class's float field is widened
+✓ an int given a case's float field is widened
+✓ a subtype's value given its base's field is held as it is
+— took 2 s
+— ran to its end
+hint: /home/user/wax/test/test_records_used.wax line 14:12: the nearer marked does not take (int) as it is, so this calls the other:
+  marked(n: int) as text, line 13 of test_records_used.wax
+  marked(n: int) as int, line 6 of points_elsewhere.wax: far: int = marked(3)
+✓ a used module's class and the program's own of one name stay two types
+✓ the program's own word is called where its result fits the wanted type
+✓ a used module's word is called where only its result fits
+— took 1 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✓ a used module's class
+✓ an any holding a class of another's shape shows its own class
+✓ a first record holding a list of itself
+✓ a field given only its default
+✓ a field ends where the next one's name begins
+✓ a program's enum named as a language one has its own cases
+✓ a case only the language's enum of that name has is refused for the program's own
+✓ a word after the dot of an any is refused, naming the entry and the word
+✓ the refusal names an entry's entry as the program writes it
+✓ what is no case of an enum is refused at its line
+✓ a field of a value that may be missing is not read before a test
+✓ a field of a value known to be there is read
+— took 10 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1125 s
+— ran to its end
