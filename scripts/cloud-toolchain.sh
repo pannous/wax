@@ -21,9 +21,8 @@ PROFILE=/etc/profile.d/wax-toolchain.sh
 # mirrors are out of its network gets a warning)
 # test_self measures with the time command at its usual place, which a bare box lacks
 TIME_COMMAND=/usr/bin/time
-# Python's C library as Ubuntu names it, and the name the native wax finds it by (lib/native/libraries.h)
+# Python's C library as Ubuntu names it, where the native wax finds it (lib/native/libraries.h)
 PYTHON_C_LIBRARY=/usr/lib/x86_64-linux-gnu/libpython3.12.so.1.0
-PYTHON_C_LINK=/usr/lib/x86_64-linux-gnu/libpython3.so
 # uniscript's C library for `use uniscript`, built from its release where the native wax finds it
 UNISCRIPT=uniscript-c-1.0.0
 UNISCRIPT_URL=https://github.com/pannous/uniscript/releases/download/v1.0.0/$UNISCRIPT.tar.gz
@@ -135,7 +134,6 @@ toolchain_present || toolchain_installed
 . "$PROFILE"
 [ -x "$TIME_COMMAND" ] || ln -s "$ROOT/bin/time" "$TIME_COMMAND"
 packages_installed
-[ ! -e "$PYTHON_C_LIBRARY" ] || [ -e "$PYTHON_C_LINK" ] || ln -s "$PYTHON_C_LIBRARY" "$PYTHON_C_LINK"
 python_library_named
 ln -sf "$(command -v clang)" "$ROOT/bin/cc"
 uniscript_installed
