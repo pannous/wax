@@ -852,8 +852,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let slow (row : Row) : List funcidx := all_of row.word
   /- of the module's texts those the program writes -/
   let written := Std.HashSet.ofList (program.functions.flatMap fun f => (formsIn f.body).flatMap textsIn)
-  let own {α : Type} (among : List (String × α)) := among.filter fun (t, _) => other.isNone || written.contains t
-  let texts := own (textsOf m).reverse
+  let texts := (textsOf m).reverse.filter fun (t, _) => other.isNone || written.contains t
   let coded := names.filterMap fun (name, place) => if place < taken then none else (funcs[place - taken]?).map (name, place, ·)
   let parts_named := classes.flatMap (·.parts)
   let enums := (cases.map (·.enum)).eraseDups
@@ -887,7 +886,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   /- the cases of all enums stand in lists of one struct, one no name says as well -/
   let lists := lists ++ (lists.find? (·.1 matches .enum _)).toList.flatMap fun (_, made) => (enums.filter fun enum => lists.all (·.1 ≠ .enum enum)).map (.enum ·, made)
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].flatMap fun (wanted, said) => ((helpers.reverse.filterMap fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).eraseDupsBy all_alike).map (said, ·)
-  let literals := own (literalsOf m).reverse
+  let literals := (literalsOf m).reverse
   let large := once_each (program.functions.flatMap fun f => (formsIn f.body).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none)
   let catching := m.funcs.findSome? fun f => seek (fun | .BLOCK (._IDX caught) (.TRY_TABLE _ (.CATCH x _ :: _) _ :: _) :: _ => some (x, caught) | _ => none) f.body
   let places : Places := ⟨slow, .of texts, builtOf m texts shapes, (literals.head?).map (·.2.1), .of (literals.map fun (t, _, data) => (t, data)), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), all_of "raise_text", catching, all_of "int_of_digits(text) → int", large, all_of "equal(text, text) → bool", all_of "joined(text, text) → text", all_of "text(int) → text", .of shapes, .of classes, lists, refusals, .of (boundsOf program), default, [], default, default, closingOf m, bases, .of (tabledOf m), default, boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
