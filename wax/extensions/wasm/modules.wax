@@ -26,6 +26,7 @@ use core.parse.reader
 use core.parse.operators
 use core.language
 use core.pipeline
+use core.rules.lowering
 use core.rules.stages
 use extensions.packed
 use extensions.warm
@@ -305,7 +306,7 @@ runs_at_start(statement: Node) as bool := match statement {
 # The first assignment defines the value of a header line, `x: int`.
 value_defined(program: Node, header: text) as Node := top_level_statements(program).find(statement => assigns(statement, [value_name(header)]))!
 # `global ` before a value the module declares `global x = 1`, which every function of its file may change
-declared_global(assigned: Node) as text := match assigned { Call(called, [place]) => if global_named(place) then "${kind_word(Global)} " else ""; _ => "" }
+declared_global(assigned: Node) as text := if global_named(assigned) then "${kind_word(Global)} " else ""
 value_name(header: text) as text := header.split(": ")#1
 assigns(statement: Node, names: list<text>) as bool := declaration_of(statement) != ø and names.contains(text(declaration_name(declaration_of(statement)!)))
 /* the kernel's declarations of the functions compiled once, the bodies their wasm erases, and of each constant they
