@@ -27,7 +27,7 @@ wasm_checked=$([ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] && echo yes)
 wasm_needed() { [ "$wasm_checked" ] || { check "the theorems about the emitted wasm" "NOT CHECKED: no built WasmPi at $wasmpi" "checked"; exit "$failures"; }; }
 modules="$folder/modules"
 mkdir -p "$modules"
-cp "$language"/{host,forms,forms_apart,unset,forms_meet,keys}.lean "$modules/"
+cp "$language"/{host,forms,forms_apart,unset,forms_meet,keys,silent}.lean "$modules/"
 { echo 'import Lean'; cat "$language/names.lean"; } >"$modules/names.lean"
 { echo 'import names'; cat "$language/words.lean"; } >"$modules/words.lean"
 # a program's exported forms as the module <program>_forms, or of the name given
