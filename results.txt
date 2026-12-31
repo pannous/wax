@@ -1,0 +1,165 @@
+✓ a float made into an int is cut, written either way: int(2.7)
+✓ a float made into an int is cut, written either way: 2.7 as int
+✓ a bool made from a text is read from it: bool("no")
+✓ a bool made from a text is read from it: bool("0")
+✓ a bool made from a text is read from it: bool("yes")
+✓ a bool made from any other value is its test: bool([])
+✓ a bool made from any other value is its test: bool(3)
+✓ a condition tests a text, it does not read it
+✓ a copy is a list of its own: #a
+✓ a copy is a list of its own: #b
+✓ an instance whose class says nothing counts as yes
+✓ a range where a list is wanted
+✓ a text and a number join: "a" + 3
+✓ a text and a number join: "x·" + 12
+✓ an atom where a Node is wanted is its case, in assignments, arguments and arms
+✓ a text of one character is that character
+✓ an instance made from a map, each field made into its type
+✓ a word with several results gives the one that is wanted
+✓ a class says when it is empty, and every test follows: if empty_bag then "full" else "empty"
+✓ a class says when it is empty, and every test follows: if full_bag then "full" else "empty"
+✓ a class says when it is empty, and every test follows: if empty_bag is empty then "empty" else "full"
+✓ a class says when it is empty, and every test follows: if not full_bag then "empty" else "full"
+✓ an any holding a character is a text
+✓ a constant list of one-letter texts is a list of texts inside a function
+✓ an any holding an instance is that instance with as
+✓ a number holding an int is that int with as
+✓ a bool counts as 1 or 0 in arithmetic
+✓ a bool is still a bool
+✓ an any holding a range is a list of its numbers
+✓ a computed any holding a range reads as its list
+✓ a written character is a subtype of text where one is wanted
+✓ a written character is a subtype of a subtype of text where one is wanted
+✓ an i32 is read as an int where an int is wanted
+✓ an int is made an i32 by its maker
+✓ an int too big for an i32 raises as it is made one
+✓ an int is made an i32 in a choice on a bound as large as the word's
+✓ an int is made an i32 in a choice on its equality with a number as large as the word's
+✓ an int is read as a float where a float is wanted
+✓ a list of chars as a list of texts is each char's text
+✓ a list of ints as a list of floats is each int's float
+✓ a list of ints as a list of a subtype is checked and copied
+✓ an empty list as a list of texts is an empty list
+✓ an any holding ints as a list of a subtype fits
+✓ an empty list as a list of anys is an empty list
+✓ a list of numbers is a list of anys where one is wanted
+✓ an any's items made numbers are the list of numbers a function gives
+✓ as takes the other spellings of list of int, int[] and [int]
+✓ a range as list, in a typed name and as a result
+✓ a list of texts is given where a list of ints or texts is wanted
+✓ an int tested not to be 0 and a nat are read as floats where a float is wanted
+✓ a missing value taken as a map raises where it is taken
+✓ a missing value taken as an optional map is missing
+✓ a map held as any is taken as an optional map
+✓ an empty list is of the item type a test settles it to
+✓ a list settled by a test takes items of that type
+✓ an any tested to be of a class with the function's letter is that instance
+✓ an any converted to a class with the function's letter stays that instance
+✓ a function held in a list is no int
+— took 5 s
+— ran to its end
+hint: /home/user/wax/test/test_conversion_page.wax line 51:46: write cast for as!
+hint: /home/user/wax/test/test_conversion_page.wax line 26:32: text here calls the function: the nearer text is a text: number_shown(text: text) := (3 as text) + text
+hint: /home/user/wax/test/test_conversion_page.wax line 49:14: the nearer cast does not take (int) as it is, so this calls the other:
+  cast(n: int) as Channel, line 47 of test_conversion_page.wax
+  cast(n: int) as byte, line 402 of types.wasm: kept: byte = cast(300)
+✓ an int fits where a number is wanted
+✓ a T fits where a T? is wanted
+✓ everything fits where an any is wanted
+✓ an empty list is a list of what is wanted
+✓ an item of a bare list is checked, then plain again
+✓ a list<int> is repacked where a list is wanted
+✓ a range is a list of its numbers
+✓ text made from a number
+✓ a list made from a range
+✓ an int read from a text
+✓ a float read from a text
+✓ a class adds its own making
+✓ as reads the type, beside a variable of its name
+✓ is beside that variable compares with it
+✓ a machine word is a type to convert to, too
+✓ a type written with a condition or as a union converts too
+✓ as takes an enum whose name is another enum's case
+✓ a | between numbers is no type
+✓ an int that is an i32 keeps its own arithmetic
+✓ cast forces a value by the wanted type's lossy rule: an int wraps into a byte
+✓ cast wraps an int into an i32: 2^40
+✓ cast wraps an int into an i32: 2^31
+✓ cast wraps 2^63 into an i64
+✓ cast wraps a negative int into a byte
+✓ cast forces each item of a list
+✓ a type declares its own lossy rule: a channel stops at its limit
+✓ the wanted type chooses the rule cast calls
+✓ as! is another spelling of cast
+✓ a variable may be named cast, before a block too
+— took 2 s
+— ran to its end
+✓ a list of ints is repacked as bytes, the same items
+✓ an int is made an i32 as written
+✓ an int too big for an i32 raises under as, as its maker does
+✓ 2^63 as an i64 raises, an error that can be caught
+✓ an any as a list of anys keeps the checked cast
+— took 1 s
+— ran to its end
+✓ JSON read into a class
+✓ a class in a class
+✓ a field left out takes its default
+✓ an optional field left out is ø
+✓ a list in a class
+✓ a list of classes
+✓ a missing field is named
+✓ an unknown field is named
+✓ a value of another type is named by its path
+✓ an item of another type is named by its place
+✓ a value is made into the field's type
+✓ a value that is no list is named
+✓ a value that is no map is named
+✓ a list where a class is wanted is refused
+✓ a null where a value is wanted is named
+✓ an optional number read from a whole one
+✓ lists of lists in a class
+✓ a class that holds a list of itself
+✓ a field of a subtype is read
+✓ a value its condition refuses is named
+✓ an item its condition refuses is named by its place
+✓ a list in JSON is converted to a list of ints
+✓ cast drops the unknown fields of a class and of the classes in it
+✓ cast drops the unknown fields of every item of a list
+✓ a list of maps given as a list of a class stops the call, naming the cast that makes them
+✓ a field cast does not find is still required
+✓ a value of another type is named under cast too
+✓ a class with a letter made from a map takes the letter of the type wanted
+✓ cast makes a class with a letter from a map
+✓ as makes a class with a letter from a map
+✓ as keeps an instance that is of the type already
+— took 5 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ the compiler wax makes of itself compiles a program that runs
+✓ wax built by itself is a fixed point: wax2 is wax1's bytes
+— wax1 retired no instructions compiling the seed's source
+— stage costs: unavailable, this host has no instructions clock
+— walked: 0
+— rejected: 0
+— empty roots: 0
+— by effect: 0
+— formed by typing: 2767
+— unopened functions: 0
+— waits for unknowns nothing settles: 0
+⊘ no operators counted on this machine: wax1 compiles the seed's source within 268 G operators and 1%
+— took 485 s
+— ran to its end
