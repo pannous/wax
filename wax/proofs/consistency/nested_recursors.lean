@@ -75,18 +75,6 @@ theorem Aimed.added_inputs (aimed : Aimed E Γ F) (sane : E ⊢ ok) (good : E[Γ
   rw [levels_ i, Metalean.Level.inst_inst] at read
   obtain ⟨into, what, premises, choices⟩ := b
   exact ⟨read.1, fun right => (read.2 (Defeq.sections_wkN fun i => (right.values i)) right.allowed (Defeq.minors_wkN right.minor) (ChoiceEq.choices_wkN right.choices)).value⟩
-/-- Where the types' own recursor is well said, so is the one of each type added for a container that a case of theirs asks for, with the choice made there. -/
-theorem Eliminates.added (right : Eliminates E Γ F) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (early : E[Δ] ⊢ ok) (given_ : Subst.comp ps'{F.args.levels} σ = F.args.params) (fits : E[Γ] ⊢ σ ⊣ Δ{F.args.levels})
-    (asked : PosFieldWF E (E.get F.args.head).block Δ ps' (.nested η us qs args' is'))
-    (chosen : E[Γ] ⊢ [F; (PosField.nested η us qs args' is'){F.args.levels}.subst σ] .nested b es ≡ [F; (PosField.nested η us qs args' is'){F.args.levels}.subst σ] .nested b es) :
-    Eliminates E Γ (Kernel.added E F η us{F.args.levels} (Subst.comp qs{F.args.levels} σ) (fun i => (args' i){F.args.levels}.subst (σ.liftN _)) b es) := by
-  cases asked with
-  | nested params_ args_ levels_ _ =>
-  cases chosen with
-  | nested chosen_ allowed_ motive_ minor_ choices_ =>
-  obtain ⟨params, inputs⟩ := right.toAimed.added_inputs sane good early given_ fits params_ args_ levels_ chosen_
-  exact ⟨⟨⟨params, fun i => (inputs i).1, motive_⟩, choices_⟩, fun i => (inputs i).2 right, allowed_, minor_⟩
-
 /-! ### Without the environment -/
 
 variable {d : FieldSig ι.toIndArity} {ζ' : Sigs} {ℓ' : Nat}
@@ -145,7 +133,7 @@ theorem tied_instL (put_ : Param ℓ → Metalean.Level ℓ') : (tied F η ls ps
   simp only [tied, Eliminator.ofLiftings_instL, shown_instL]; simp
 theorem tied_map (within : ζ ≤ ζ') : (tied F η ls ps args b es).map within = tied (F.map within) (η.map within) ls (ps.map within) (fun i => (args i).map within) (b.map within) fun i => (es i).map within := by
   simp only [tied, Eliminator.ofLiftings_map, shown_map]; simp
-#print axioms Eliminates.added
+#print axioms Aimed.added_inputs
 #print axioms Eliminates.computes
 #print axioms tied_is
 #print axioms tied_subst

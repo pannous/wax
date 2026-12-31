@@ -459,8 +459,6 @@ theorem grove_tells : ∀ s : Fin 2, (parts rows trees s).Tells E grove_text ∨
   | 1 => .inr ⟨(0 : Fin 1), .one, rfl, by
     have := Contained.Names.type (η := groves rows trees apart) (known := fun other : Fin 2 => other.val < 1) (k := 0) (0 : Fin 2) (by simp) (fun i => i.elim0)
     rwa [tree_kind] at this⟩
-/-- What is gathered of the tree MetaLean declares and of the list at that tree stands for the two types: each type and each case is one where it is given the same, a case holds what it is given, and two that are one are given the same. -/
-theorem groves_made : (groves rows trees apart).Made E grove_text := contained_made sane grove_right (fun s => s.val) fun s => ⟨_, right sane row_at tree_at s, grove_tells s⟩
 end
 end Grove
 end Language.Kernel
