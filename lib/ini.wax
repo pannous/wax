@@ -8,7 +8,8 @@
 # - a value wholly inside matching "…" or '…' loses those quotes, no escapes inside, so spaces at its ends can be kept
 # - a key twice in one section, or a section twice, is refused, as Python's strict configparser, never merged
 # - a section name is taken whole: [a.b] is the section "a.b", no nesting
-# to_ini(m) writes the top-level values first, then each map as a [section]; a map deeper down is refused
+# to_ini(m) writes the top-level values first, then each map as a [section]; a map deeper down is refused,
+# and so is a key or section name that would not read back as it is
 use text
 use map
 use list
@@ -62,14 +63,20 @@ unquoted(value: text): text := if #value >= 2 and QUOTES.any(quote => value.star
 to_ini(m: map<text, V>): text := {
 	split_keys = m.keys().partition(key => is_map(m[key]))
 	plain = split_keys#2.map(key => ini_line(key, m[key])).join("")
-	([plain] + split_keys#1.map(key => section_text(key, m[key]))).filter(part => part != "").join("\n")
+	([plain] + split_keys#1.map(key => named_section(key, m[key]))).filter(part => part != "").join("\n")
 }
+# a value of the map as a section (any, as the map's value type need not be a map)
+named_section(name: text, section: any): text := section_text(name, section)
 section_text(name: text, section: map<text, W>): text := {
+	if not stands_alone(name) { raise "to_ini: INI cannot hold the section name '${name}'" }
 	for key in section.keys() { if is_map(section[key]) { raise "to_ini: the section ${name} holds the map ${key}: INI has one level of sections" } }
 	"[${name}]\n" + section.keys().map(key => ini_line(key, section[key])).join("")
 }
+# a name on one line that trimming leaves as it is
+stands_alone(name: text): bool := name != "" and name == trim(name) and not name.contains("\n")
 # key = value, the value quoted when its ends are spaces or a quote
 ini_line(key: text, value: any): text := {
+	if not stands_alone(key) or ignored(key) or key.starts_with("[") or split_place(key) > 0 { raise "to_ini: INI cannot hold the key '${key}'" }
 	written = "${value}"
 	if written.contains("\n") { raise "to_ini: the value of ${key} spans lines" }
 	kept = if written != trim(written) or QUOTES.any(quote => written.starts_with(quote)) then "\"${written}\"" else written

@@ -5,3 +5,26 @@ use test.check
 check("INI sections and top-level keys, values kept as texts", show(parse_ini("debug = true\n[db]\nhost = localhost\nport = 5432\n")), "{debug: \"true\", db: {host: \"localhost\", port: \"5432\"}}")
 check("INI written", to_ini({db: {host: "localhost"}}), "[db]\nhost = localhost\n")
 check("INI comments are whole lines, quotes keep a value's spaces", show(parse_ini("; note\nurl: http://x/#top\npad = \" a \"")), "{url: \"http://x/#top\", pad: \" a \"}")
+
+# a key or section name INI cannot hold is refused, never written as something else
+written_or_refused(m: map<text, any>): text := {
+	try { return to_ini(m) } catch e { return "${e}" }
+}
+keyed(key: text): map<text, any> := {
+	m: map<text, any> = {}
+	m[key] = "c"
+	m
+}
+sectioned(name: text): map<text, any> := {
+	m: map<text, any> = {}
+	m[name] = {k: "c"}
+	m
+}
+for key in ["a=b", "a:b", ";a", "#a", "[a", " a ", "", "a\nb"] {
+	check("INI refuses the key '${key}'", written_or_refused(keyed(key)), "to_ini: INI cannot hold the key '${key}'")
+}
+for name in [" a ", "", "a\nb"] {
+	check("INI refuses the section '${name}'", written_or_refused(sectioned(name)), "to_ini: INI cannot hold the section name '${name}'")
+}
+check("INI keeps a key with spaces and marks inside", show(parse_ini(to_ini(keyed("a ;[#] b")))), "{a ;[#] b: \"c\"}")
+check("INI keeps a section name with marks", show(parse_ini(to_ini(sectioned(";a=b]")))), "{;a=b]: {k: \"c\"}}")
