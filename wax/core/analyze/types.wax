@@ -184,6 +184,8 @@ class TypingState {
 	rebound_globals: list<Node> = []
 	# The globals some code gives another value than their first, by place key: none is a constant of the kernel (terms.wax global_constant).
 	changed_globals: list<text> = []
+	# the fields some code gives a value, by step (fields_set)
+	changed_fields: list<text> = []
 	# whether proofs are read: by wax verify, and where the program asks `axioms of`, which a proof answers
 	reads_proofs: bool = no
 	# The closed value term of each global no code changes, of a type no code changes in place, by place key (terms.wax global_filled).
@@ -222,6 +224,8 @@ class Lack { type: text; protocol: text; word: text }
 class Lacked { message: text = ""; lacking: list<Lack> = [] }
 # in place of a key, every global some code changes: what a call sets whose code typing does not know
 ANY_GLOBAL = "any global"
+# What a call of a function its own parameter holds sets: any global there; for its callers what they give counts where they give it (function_values.wax function_converted).
+GIVEN_SETS = "${ANY_GLOBAL}, given"
 /* A function typed for one tuple of argument types: the function, its argument types, its result's type (ø until its
    body gives it) and the Define it became */
 class TypedFunction {
@@ -324,7 +328,7 @@ class TypeFrame {
 	# The globals it reads before the statements that give them their values (TypedFunction late).
 	late: list<Node> = []
 	# The globals it gives values (TypedFunction sets).
-	sets: list<text> = []
+	sets: map<text, bool> = {}
 	# whether what is typed is a typed rule's output, on which the typed rules do not fire (core/rules/typed.wax)
 	rewritten: bool = no
 	# the names this path gives a binding of their own, and the loop's around it as its round began (core/analyze/flow.wax)
@@ -355,6 +359,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	givers_held(library + statements_in(program), s)
 	s.reads_proofs = TERMS.defines != ø or nodes_in(program).any(n => question_word(n, AXIOMS_OF_WORD))
 	s.changed_globals = statements_in(program).flat_map(statement => global_changes(statement, no).map(change => change.key) + fact_items(statement, SETS).map(text)).unique
+	s.changed_fields = fields_set(Block(library + [program]))
 	runtime_typed(defines, s, TEXT_WORDS)
 	# the declared subtypes' conditions enter before the code, so a function entered while typing reads them (terms.wax obligation_statement);
 	# they may call the program's own records and definitions, held first
@@ -876,7 +881,7 @@ setter_called(n: Node, held: Node, key: Node, value: Node, s: TypingState, f: Ty
 # A value given to a name: its type the one the name holds, written or given before; the value expected it
 set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := match place {
 	Get(subject, key) => {
-		forgotten(path_key(place) ?? "", f)
+		forgotten([path_key(place) ?? ""], f)
 		held = typed_form(subject, s, f)
 		setter_called(n, held, key, value, s, f) ?? signal_set(n, part_got(place, held, key, s, f, ø), value, s, f) ?? varying_set(n, held, key, value, s, f) ?? item_set_typed(n, part_got(place, held, key, s, f, ø), value, s, f)
 	}
@@ -903,6 +908,7 @@ varying_set(n: Node, held: Node, key: Node, value: Node, s: TypingState, f: Type
 	if not letter_field(field, record) and not reads_fields(field) or [GETTER_WORD, SET_WORD].any(word => hooked(word, holder, s, f)) { return ø }
 	wanted = field_type_in(field, holder!, record)
 	given = typed_form(value, s, f, wanted)
+	globals_set([path_step(key)!], s, f)
 	refitted(Set(with_type_of(refitted(Get(held, key), n), if letter_field(field, record) then ANY_TERM else wanted), field_checked(given, field, holder!, record, value, s, f, fields: fields_of(record).map(each => typed_form(placed_like(Get(held, Text(name_text(each))), n), s, f)))), n)
 }
 # a receiver's field named bare in a method, `c`, as the Get `self.c` (core/analyze/scope.wax receiver_fields)
@@ -935,7 +941,7 @@ name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, 
 	written = if said != ø and is_family_call(said!) then type_read(said!, f, s) else if is_statement_written(said) and f.gamma != ø then statement_held(said, f, f.gamma!, s) else if read == ø then ø else opened(letters_given(read!, f.letters), s)
 	declared = if written != ø and shaped(written, s) == ANY_TERM and not is_changed(name, s) then ø else written
 	key = variable_key(name)
-	if is_bound(name, Global) and f.typed_function != ø and not key in f.sets { f.sets += [key] }
+	if is_bound(name, Global) and f.typed_function != ø { f.sets[key] = yes }
 	if declared != ø or is_kind_word(fact_of(n, Fact.Assigns), DefinitionKind.Local) { s.fixed.add(key) }
 	wanted = if declared != ø then shaped(declared, s) else variable_type(name, s, f) ?? widened_type(name, s)
 	# a type written where the name holds another is a binding of its own, as a value of another type is
@@ -1017,7 +1023,7 @@ item_set_typed(n: Node, read: Node, value: Node, s: TypingState, f: TypeFrame) a
 	   field of a class with a set (wiki/property.md) */
 	match place {
 		Call(called, arguments) => if text(called) == PLACE_WORD or text(called) == GETTER_WORD and #arguments == 2 then return word_called(n, SET_WORD, [given, arguments#1, arguments#2], ø, s, f) else if text(called) == ITEM_AT_INDEX then return word_called(n, SET_AT_INDEX, [given] + arguments, ø, s, f) else if text(called).starts_with(FIELD_MARK) then refused(n, "the fields of an any are only read: give the value its type first, `card: Card = item`") else refused(n, NO_PLACE)
-		Get(subject, key) => if hooked(SET_WORD, value_type(subject), s, f) then return word_called(n, SET_WORD, [given, subject, key_text(key)], ø, s, f)
+		Get(subject, key) => if key is text and not hooked(SET_WORD, value_type(subject), s, f) then globals_set([path_step(key)!], s, f) else if hooked(SET_WORD, value_type(subject), s, f) then return word_called(n, SET_WORD, [given, subject, key_text(key)], ø, s, f)
 		_ => ø
 	}
 	refitted(Set(place, given), n)
@@ -1046,12 +1052,15 @@ called_reads(chosen: TypedFunction, at: Node, s: TypingState, f: TypeFrame) := {
 		refused(at, "this call runs code that reads ${pending#1} before the statement that gives it its value: give ${pending#1} its value before this call runs")
 	}
 }
-# what a call sets, by its function's `sets`: what decisions knew of those globals ends, and the function around it sets them too
+# what a call sets, by its function's `sets`, globals and the fields of any object, `.value`: what decisions knew of them ends, and the function around it sets them too
 globals_set(sets: list<text>, s: TypingState, f: TypeFrame) := {
-	ended = if ANY_GLOBAL in sets then s.changed_globals else sets
-	given_anew(ended, f)
-	for key in ended { forgotten(key, f) }
-	if f.typed_function != ø { f.sets += sets.filter(key => not key in f.sets) }
+	if f.gamma != ø or f.present or f.held {
+		sets_any = sets.any(key => key.starts_with(ANY_GLOBAL))
+		globals = if sets_any then s.changed_globals else sets.filter(key => not key.starts_with(FIELD_STEP))
+		given_anew(globals, f)
+		if f.present or f.held { forgotten(globals + (if sets_any then s.changed_fields else sets.filter(key => key.starts_with(FIELD_STEP))), f) }
+	}
+	if f.typed_function != ø { for key in sets { f.sets[key] = yes } }
 }
 # whether a function's late reads hold the global a name reads, known by its declaration (core/stage.wax definer_id)
 read_late(name: Node, f: TypeFrame) as bool := f.late.any(held => definer_id(defined_at(held)) == definer_id(defined_at(name)))
@@ -1181,12 +1190,14 @@ path_step(key: Node) as text? := match key {
 }
 FIELD_STEP := "."
 ITEM_STEP := "#"
-# whether a path is this one or part of it, `x.inner` and `x#1` within `x`
-within(key: text, path: text) as bool := key == path or [FIELD_STEP, ITEM_STEP].any(step => key.starts_with(path + step))
-# what conditions found, without this path and the paths within it, which a new value changes
-forgotten(key: text, f: TypeFrame) := {
-	f.present = f.present.filter(known => not within(known.key, key))
-	f.held = f.held.filter(held => not within(held.key, key) and not held.findings.any(known => within(known.key, key)))
+# the steps of the fields code gives a value, `.value` of `box.value = 3`, whatever object holds them
+fields_set(code: Node) as list<text> := unique(nodes_in(code).flat_map(part => match part { Set(Get(subject, key), value) => if key is text then [path_step(key)!] else []; Set(place, value) => if is_bound(place, DefinitionKind.Field) then ["${FIELD_STEP}${text(place)}"] else []; _ => [] }))
+# whether a path is this one or part of it, `x.inner` and `x#1` within `x`; any path through a field is within its step, `x.inner` within `.inner`
+within(key: text, path: text) as bool := key.contains(path) and (key == path or [FIELD_STEP, ITEM_STEP].any(step => key.starts_with(path + step) or path.starts_with(FIELD_STEP) and "${key}${step}".contains(path + step)))
+# what conditions found, without these paths and the paths within them, which a new value changes
+forgotten(keys: list<text>, f: TypeFrame) := {
+	f.present = f.present.filter(known => not keys.any(key => within(known.key, key)))
+	f.held = f.held.filter(held => not keys.any(key => within(held.key, key) or held.findings.any(known => within(known.key, key))))
 }
 /* whether a function's name is a call: it names a definition without parameters, `n := 5`, and no function its
    definitions could be is wanted; `g := x => x + 1` is called where `(int) -> int` is */
@@ -1199,7 +1210,7 @@ names_constant(n: Node, expected: Term?, s: TypingState) as bool := {
 variables_of(name: Node, s: TypingState, f: TypeFrame) as list<Binding> := if is_bound(name, Global) then s.globals else f.variables
 remembered(name: Node, type: Term, s: TypingState, f: TypeFrame) := {
 	first = variable_key(name)
-	forgotten(first, f)
+	forgotten([first], f)
 	definer = rebound_definer(name, f.bound)
 	variables_added(name, Binding(if definer == ø then first else place_key(definer!), type), s, f)
 }
