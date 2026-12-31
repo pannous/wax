@@ -118,6 +118,7 @@ effects_written(s: TypingState, statements: list) := {
 		key = instance_key(typed)
 		found = shown_of(key, joining)
 		typed.define = with_fact(typed.define, EFFECTS, Text(effects_text(found, failing_claim(own_of(key, joining), typed))))
+		if typed.sets { typed.define = with_fact(typed.define, SETS, text_list(typed.sets)) }
 		counted = if found is empty then [PURE_WORD] else found.map(text)
 		for effect in counted { TYPES.effects[effect] = (TYPES.effects.get(effect) ?? 0) + 1 }
 	}

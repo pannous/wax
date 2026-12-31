@@ -1427,7 +1427,7 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	}
 	typed.define = refitted(Define(signed_name(typed, s), with_items(parameters, typed_parameters), typed_body), define_of(definition, s))
 	typed.late = frame.late
-	typed.sets = frame.sets
+	typed.sets = frame.sets + fact_items(typed.define, SETS).map(text)
 	s.within = enclosing
 	reads_entered(reading, s)
 }
