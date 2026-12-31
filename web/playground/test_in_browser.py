@@ -1133,17 +1133,18 @@ def stopped_rests_wrong():
 
 
 def restarted_wrong():
-	"""a stopped program ends its worker: each next one takes the compiler the page kept, downloading and compiling none, and runs the next program"""
+	"""a stopped program ends its worker: each next one takes the compiler the page kept, downloading and compiling none, and runs the next program. The first
+	stop, not counted, uses up a standby worker an animation before left: its stages are never listed"""
 	shown = browser("eval", f"""(async () => {{
 		const pause = milliseconds => new Promise(done => setTimeout(done, milliseconds));
 		const starts = [];
-		for (let start = 0; start < {RESTARTS}; start++) {{
+		for (let start = 0; start <= {RESTARTS}; start++) {{
 			const finished = playground.runCode({json.dumps(STOP_BUTTON_CODE)});
 			await pause({STOP_BUTTON_WAIT_MS});
 			document.getElementById("run").click();
 			await finished;
 			while (playground.state().ready === "starting") await pause(20);
-			starts.push([...playground.state().stages]);
+			if (start > 0) starts.push([...playground.state().stages]);
 		}}
 		return JSON.stringify(starts);
 	}})()""")
@@ -1902,9 +1903,10 @@ def show_example(name, after=""):
 
 def wait_for_isolation():
 	"""a deployed page reloads once under coi-serviceworker.js (index.html) before it is cross-origin isolated: an example
-	chosen before that reload is lost; the local server sends the headers itself"""
+	chosen before that reload is lost; the local server sends the headers itself. (Safari still shows the blank page before
+	it for a moment, complete and isolated too)"""
 	deadline = time.time() + ISOLATION_SECONDS
-	while browser("eval", "document.readyState === 'complete' && self.crossOriginIsolated") != "true" and time.time() < deadline:
+	while browser("eval", "location.href !== 'about:blank' && document.readyState === 'complete' && self.crossOriginIsolated") != "true" and time.time() < deadline:
 		time.sleep(0.5)
 
 
