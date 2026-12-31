@@ -9,12 +9,11 @@ variable [Hosted]
 set_option linter.unusedSectionVars false
 set_option maxRecDepth 100000
 
-/-- The host has so many functions, the library's first and then a program's own, and the library takes its own and nothing else. -/
-def HOSTED : Nat := 21
-def LIBRARY_GIVEN : Nat := 18
+/- The functions the host has, the library's first and then a program's own, and those of them the library takes, which it takes and nothing else. -/
+hosts_counted HOSTED LIBRARY_GIVEN "library.wasm" "verify.wasm"
 def library_functions : List externaddr := (List.range LIBRARY_GIVEN).map .FUNC
 whole_module library "library.wasm"
-module_remains library.remains "library.wasm" of 21
+module_remains library.remains "library.wasm" of HOSTED
 
 /- The host's functions, whichever they are. -/
 variable (given : Nat → funcinst)
