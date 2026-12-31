@@ -281,6 +281,27 @@ check("the program's own rule wins over a module's", ran("own_rule", "rule share
 heard_beside(module: text, data: text) := ran("heard_beside_${module}", "use ${module}\nheat = 0\non alarm { heat += ${data}.level }\nemit alarm{level: 2}\nprint heat")
 check("the program's own event is heard beside signals, keys and markup", ["signals", "keys", "markup"].map(module => heard_beside(module, "it")), ["2", "2", "2"])
 check("its fields are read as the event's beside frames", heard_beside("frames", "event"), "2")
+# a compiled module's enum and class are the ones the program and other modules know (wiki/use.md)
+write(staged("signal_lights.wax"), "enum Light { Red, Amber, Green }\nlight(at: int) as Light := if at == 1 then Red else if at == 2 then Amber else Green\nlight_any() as any := Red")
+write(staged("signal_paints.wax"), "enum Paint { Matt, Gloss, Silk, Chalk }\npaint_any() as any := Gloss")
+for module in ["signal_lights", "signal_paints"] { check("${module} compiles", said([script.wax, script.compiler, staged("${module}.wax"), staged("${module}.wasm")]), "") }
+check("a program matches a compiled module's enum beside another's", ran("reads_lights", "use \"signal_paints.wasm\"\nuse \"signal_lights.wasm\"\nprint match light(1) { Red => \"stop\"; Amber => \"wait\"; Green => \"go\" }\nprint light(2) as int\nprint light_any() is Paint\nprint paint_any() is Paint"), "stop\n1\nno\nyes")
+check("a compiled module's case is printed by its name, beside a case of the program's own", ran("shows_lights", "use \"signal_lights.wasm\"\nenum Lamp { on, off }\nprint light(2)\nprint Lamp.off\nprint light_any()"), "Amber\noff\nRed")
+for module in ["left_pair", "right_pair"] {
+	write(staged("${module}.wax"), "class Pair { left: int; right: int }\n${module}() as any := Pair(1, 2)\nis_${module}(x: any) as bool := x is Pair")
+	check("${module} compiles", said([script.wax, script.compiler, staged("${module}.wax"), staged("${module}.wasm")]), "")
+}
+check("two compiled modules' classes of one name stay apart", ran("two_pairs", "use \"left_pair.wasm\"\nuse \"right_pair.wasm\"\nprint is_left_pair(left_pair())\nprint is_left_pair(right_pair())\nprint is_right_pair(right_pair())"), "yes\nno\nyes")
+check("a compiled module under another name keeps its classes", { run(["cp", staged("left_pair.wasm"), staged("moved_pair.wasm")]); ran("moved_pairs", "use \"moved_pair.wasm\"\nshown(x: any) as bool := x is Pair\nprint is_left_pair(left_pair())\nprint shown(left_pair())") }, "yes\nyes")
+# two packages, each with a file of one name and in it a class of one name
+for package in ["ducks", "geese"] {
+	run(["mkdir", "-p", staged("packages/${package}")])
+	write(staged("packages/${package}/shapes.wax"), "class Pair { left: int; right: int }\n${package}_pair() as any := Pair(1, 2)\nis_${package}(x: any) as bool := x is Pair")
+	check("the ${package} compile", said([script.wax, script.compiler, staged("packages/${package}/shapes.wax"), staged("packages/${package}/shapes.wasm")]), "")
+}
+for ending in ["wax", "wasm"] {
+	check("two packages' classes of one name in files of one name stay apart (${ending})", ran("birds_${ending}", "use \"packages/ducks/shapes.${ending}\"\nuse \"packages/geese/shapes.${ending}\"\nprint is_ducks(ducks_pair())\nprint is_ducks(geese_pair())\nprint is_geese(geese_pair())"), "yes\nno\nyes")
+}
 # a program's own class beside a module's of its name and fields: an any tells their values apart, and a read of the module's class is none of the own one's (wiki/use.md)
 write(staged("pairs.wax"), "class Pair { left: int; right: int }\ntext(p: Pair): text := \"their pair\"\ntheir_pair(): Pair := Pair(1, 2)\n")
 check("an any tells a program's own class from a module's of its name", ran("own_pair", "use \"pairs.wax\"\nclass Pair { left: int; right: int }\ntext(p: Pair): text := \"own pair\"\nshown(x: any): text := text(x)\nprint(shown(Pair(1, 2)))\nprint(shown(their_pair()))"), "own pair\ntheir pair")

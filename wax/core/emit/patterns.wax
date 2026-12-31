@@ -198,8 +198,8 @@ node_record(p: Emission) as Record := {
 meta_case(node: Record) as Node := {
 	cases_of(node).find(case => text(case_name(case)) == META_CASE) ?? refused(Text(META_CASE), "the Node enum has no case of this name")
 }
-/* A bound case's tag is its place among the cases of every enum the program declares, found by the declaration's
-   place, so cases of two enums never share a tag, even when they have the same name and shape. */
+/* A bound case's tag follows its enum's by its place among the cases (core/stage.wax class_tag), so cases of two enums
+   never share a tag, even when they have the same name and shape. */
 tag_of(case: Node, p: Emission) as int := case_place(p.records, case).tag
 declared_tag(declared: Node, p: Emission) as int := p.records.cases[place_key(case_name(declared))].tag
 is_case(name: Node) as bool := is_bound(name, DefinitionKind.Case)
