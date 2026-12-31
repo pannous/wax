@@ -37,7 +37,7 @@ trial(e: Environment) := {
 	promise(e, Declaration(INT_WORD, [], universe(TYPE_LEVEL), DeclarationKind.Axiom), yes)
 	declared(e, Declaration("text", [], universe(TYPE_LEVEL), DeclarationKind.Axiom), yes)
 	truths = inductive_declared(e, InductiveBlock([], 0, [BlockType("bool", universe(TYPE_LEVEL), [truth_case("bool.no"), truth_case("bool.yes")])]), yes)
-	e.literals = Literals(word(e, INT_WORD), word(e, "text"), word(e, "bool"), word(e, "bool.yes"), word(e, "bool.no"))
+	literals_declared(e, "text", "bool")
 	# equality, the quotients that rest on it, and the numbers
 	equality_declared(e)
 	logic_declared(e)
