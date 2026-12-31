@@ -6,7 +6,7 @@ namespace Language.Wasm
 open _root_.Wasm Language.Forms Language.Kernel
 variable [Hosted]
 
-/-- Each function of the kernel in the shipped tool is what its forms compile to. -/
+-- each function of the kernel in the shipped tool is what its forms compile to
 compiled_by_parts shipped_compiles : shipped.program of 32
 rests_on shipped_compiles
 
