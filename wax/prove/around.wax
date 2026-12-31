@@ -1,0 +1,63 @@
+/* What the matches around code make known where it runs: an arm runs where its pattern fits and none before it did. An
+   obligation is judged once, at its one place, under what is known there (bodies.wax open_met); each fact is the
+   premise that a pattern's test gives its answer, so the kernel's term is a function of it. */
+
+use core.stage
+use core.bindings
+use core.type_notation
+use kernel.forms
+use kernel.terms
+use kernel.equality
+use kernel.recursors
+use core.analyze.types
+use core.analyze.terms
+use core.analyze.effects
+use core.analyze.fits
+use core.analyze.variables
+use core.analyze.matching
+use prove.bodies
+use prove.matches
+
+# the reading of an obligation with what the matches around its argument make known, from its function's body inwards
+known_there(obligation: Obligation, x: Entering) as Entering := {
+	typed = obligation.within ?? return x
+	changing = changes_values(instance_key(typed), effects_joined(x.s))
+	known = x
+	around = body_of(typed)
+	# code written once and typed as several, `0 | 1 => f(n)`, is one obligation: no single place tells what is known of it
+	if #nodes_in(around).filter(n => same_place(n, obligation.argument) and n == obligation.argument) > 1 { return x }
+	while not same_object(around, obligation.argument) {
+		part = direct_parts(around).find(n => anywhere(n, inner => same_object(inner, obligation.argument))) ?? return known
+		match around { Case(subject, arms) => if part is Arm and stays(subject, part, changing, known) { known = in_arm(subject, arms, part, known) }; _ => ø }
+		around = part
+	}
+	known
+}
+/* whether what this code reads is the same all through a body: each name is a local or a parameter the body gives no other
+   value, its value one that nothing changes in place; a function value never reads a name that is given another later */
+stays(code: Node, body: Node, changing: bool, x: Entering) as bool := {
+	given = given_in(body, x.s)
+	nodes_in(code).filter(n => n is symbol and definer_of(n) != ø and not names_function(n)).map(variable_key).all(name => {
+		at = binder_place(x, name)
+		at > 0 and not given.contains(name) and not (changing and changeable(x.c, x.variables#at))
+	})
+}
+# the reading in an arm: its own test passed, the tests before it failed, each that is all its pattern asks
+in_arm(subject: Node, arms: list, arm: Node, x: Entering) as Entering := {
+	domain = type_under(erased(value_type(subject)) ?? return x, x) ?? return x
+	major = fitted_to(term_of(subject, x) ?? return x, domain, x) ?? return x
+	truths = TYPES.environment.literals!
+	at = (1 to #arms).find(place => same_object(arms#place, arm)) ?? return x
+	arms.take(at).fold(x, (known, each) => {
+		pattern = arm_pattern(each)
+		own = same_object(each, arm)
+		test = pattern_test(pattern, major, domain, known) ?? return known
+		if not own and not pattern_parts(pattern).all(fits_any) { return known }
+		known.under([entered(known.c, NO_BINDER, truths_equal(TYPES.environment, known.lets_unfolded(test), if own then truths.yes_case else truths.no_case))], [NO_BINDER])
+	})
+}
+# the test a pattern makes of its subject, an inverse's condition or being the literal's value; ø for another pattern
+pattern_test(pattern: Node, major: Term, type: Term, x: Entering) as Term? := {
+	inverse = inverse_at(pattern, major, x)
+	if inverse != ø then inverse!.condition else if pattern is Number or pattern is Text then equality_at(type, major, literal_term(pattern, type) ?? return ø, x) else ø
+}
