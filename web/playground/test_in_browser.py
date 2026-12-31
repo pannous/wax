@@ -872,7 +872,8 @@ def run_code(code):
 	script = f"""(async () => {{
 		await playground.runCode({json.dumps(code)});
 		{SHOWN_WAIT}
-		return {SHOWN_VALUE};
+		const shown = {SHOWN_VALUE};
+		return shown.startsWith("{STOPPED}") ? shown + "\\n" + document.getElementById("diagnostics").textContent : shown; // where it hung
 	}})()"""
 	shown = browser("eval", script)
 	return json.loads(shown) if shown.startswith('"') else f"(page gave no answer: {shown or browser_complaint})"
