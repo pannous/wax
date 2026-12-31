@@ -5,6 +5,7 @@
 use types.host
 use types.big
 use types.text_steps
+use types.text_writes
 
 # a character is a text of one, its length counted in code points (wiki/char.md, wiki/subtype.md)
 type char = text where #it == 1

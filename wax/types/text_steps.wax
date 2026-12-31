@@ -1,6 +1,7 @@
 /* The steps of the types module's text words (texts.wax, characters.wax), over a text's UTF-8 bytes: only library
    functions call them, so the module `use`s this file and programs do not see them. A word the compiler calls itself,
    one a generic function calls and one keeping a value stay in the module: a program would get a copy of its own. */
+use types.text_writes
 
 continuation_byte(code: int) as text := byte_text(CONTINUATION_FROM + code rem CONTINUATION_BITS)
 is_continuation_byte(b: int) as bool := b >= CONTINUATION_FROM and b < CONTINUATION_UNTIL

@@ -1,5 +1,5 @@
 /- Bytes moved from one text to another that is being made: the array instructions on arrays of bytes, and the program's function that calls them,
-   `bytes_copied` of wax/types/text_bytes.wax. -/
+   `bytes_copied` of wax/types/text_writes.wax. -/
 import texts
 import rows
 namespace Language.Wasm

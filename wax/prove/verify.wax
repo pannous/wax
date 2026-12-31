@@ -31,6 +31,13 @@ USES := "uses: "
    module is refused, naming it */
 CONSTRUCTIVE := "constructive"
 CLASSICAL := "classical"
+/* the types module's words that write into a text: a module outside it that uses them can change a text whose count is
+   kept, so a law about texts could be proved and false, and nothing is proved of such a program */
+TEXT_WRITES := "text_writes"
+writes_refused(modules: list<Module>, wax_folder: text) := {
+	writer = modules.find(module => not of_language(module.file, wax_folder) and module.uses.any(file => of_language(file, wax_folder) and file_module_name(file) == TEXT_WRITES)) ?? return
+	raise "${writer.file} uses types.${TEXT_WRITES}, which changes a text once made: the laws of texts do not hold of this program, so none is proved"
+}
 # the axioms a program's proofs may not rest on: the classical module's and Lean's choice, where the program uses constructive
 barred_axioms(modules: list<Module>) as list<text> := {
 	named = (module: Module, word: text) => file_module_name(module.file) == word
@@ -91,6 +98,7 @@ try {
 	if arguments.answers != "" { answers_taken(arguments.answers, arguments.wax_folder) }
 	# what the used modules export for a host is typed where the program is built, or its proofs written, never for its laws alone
 	typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: arguments.module != "", hosted: arguments.built + arguments.lean + arguments.certify != "")
+	writes_refused(typed.front.modules, arguments.wax_folder)
 	laws = typed.laws
 	/* the modules of source the program uses, for `wax verify --all` to check in turn: the program's own is the last, the
 	   language's are left out, and the trial callers' library unless the program uses it itself */

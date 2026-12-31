@@ -1,0 +1,21 @@
+/* The words that write into a text in a native build, which takes this file for text_writes.wax: the text's bytes are
+   in the module's memory (memory_texts.wax). */
+use types.host
+
+# one byte of a text set, from 0
+set_text_byte(t: text, at: int, b: int) := {
+	owned(t)
+	set_memory_byte(bytes_address(t) + at, b)
+}
+# the bytes of a text from `start` up to `stop` set in another from `at`
+bytes_copied(source: text, start: int, stop: int, target: text, at: int) := {
+	owned(target)
+	from = bytes_address(source) - start
+	to = bytes_address(target) + at - start
+	for offset in (start) .. stop { set_memory_byte(to + offset, memory_byte(from + offset)) }
+}
+# This function copies a text's bytes into another from `at` and returns where they end.
+copied_into(target: text, at: int, t: text) as int := {
+	bytes_copied(t, 0, byte_count(t), target, at)
+	at + byte_count(t)
+}

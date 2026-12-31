@@ -2,6 +2,7 @@
    programs do not see it. Plain warp uses the module's memory and WASI's calls. Its primitives access memory bytes
    and words, grow memory, place a text in it and write a text from it (core/emit/host.wax), and name each WASI
    call (core/emit/primitives.wax). */
+use types.text_writes
 
 /* Memory holds, in cells of 8 bytes from 0, an iovec [address, length], a call's moved count or opened file, and a
    path's bytes from the third. A read goes into scratch(count). */

@@ -243,11 +243,6 @@ join(xs: list<text>, separator: text) as text := {
 	for place in 2 to #xs { at = copied_into(out, copied_into(out, at, separator), xs#place) }
 	out
 }
-# This function copies a text's bytes into another from `at` and returns where they end.
-copied_into(target: text, at: int, t: text) as int := {
-	bytes_copied(t, 0, byte_count(t), target, at)
-	at + byte_count(t)
-}
 
 # These functions take the first n items or drop them: `[1, 2, 3].take(2)` is [1, 2], `[1, 2, 3].drop(2)` is [3].
 take(xs: list<T>, n: int) as list<T> := xs[(0) .. n]

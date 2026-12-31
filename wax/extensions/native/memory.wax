@@ -17,7 +17,7 @@ NATIVE_MEMORY := MemoryLayout{
 	layouts: { "text": I32, "list": I32, "map": I32, "enum": I32 }
 	text_bytes: memory_text_bytes
 	raised: raise_written
-	files: { "types/text_bytes.wax": "types/memory_texts.wax", "types/list_items.wax": "types/memory_lists.wax" }
+	files: { "types/text_bytes.wax": "types/memory_texts.wax", "types/text_writes.wax": "types/memory_writes.wax", "types/list_items.wax": "types/memory_lists.wax" }
 }
 
 # A text in the module's data has its header, its bytes its own and shared by none, followed by its bytes.

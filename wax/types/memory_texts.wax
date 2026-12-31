@@ -6,6 +6,7 @@
      Fix: free a text once nothing refers to it, and forget it in texts.wax's found_text, far_text, counted_text and far_counted_text too.
    (copied over text_bytes.wax in a native build, so beside host.wax) */
 use types.host
+use types.text_writes
 
 /* A text's header: its byte count, where its bytes are, as an offset from the text's own address, and how many other
    texts share them; a text's own bytes follow its header, then a zero. A slice is a header of its own whose offset
@@ -28,7 +29,7 @@ byte_count(t: text) as int := memory_word(field_address(address_of(t), TextHeade
 byte_at(t: text, at: int) as int := memory_byte(bytes_address(t) + at)
 # whether two texts are at one address: then equal without reading a byte
 one_text(a: text, b: text) as bool := address_of(a) == address_of(b)
-# a text of `count` zero bytes (the memory grown is zero), its own, and one of them set
+# a text of `count` zero bytes (the memory grown is zero), its own
 text_made(count: int) as text := {
 	at = memory_taken(TEXT_HEADER_BYTES + count + 1)
 	set_memory_word(field_address(at, TextHeader.Count), count)
@@ -38,23 +39,12 @@ text_made(count: int) as text := {
 /* the address of `bytes` new zero bytes past the memory the module started with, which grows; never freed (texts and
    lists share it, list_items.wax) */
 memory_taken(bytes: int) as int := prim memory_taken(bytes)
-set_text_byte(t: text, at: int, b: int) := {
-	owned(t)
-	set_memory_byte(bytes_address(t) + at, b)
-}
 # A text whose bytes other texts share takes a copy of its own before it is written, its address unchanged.
 owned(t: text) := if shares(t) != 0 {
 	own = text_made(byte_count(t))
 	bytes_copied(t, 0, byte_count(t), own, 0)
 	set_memory_word(field_address(address_of(t), TextHeader.Offset), bytes_address(own) - address_of(t))
 	set_shares(t, 0)
-}
-# the bytes of a text from `start` up to `stop` set in another from `at`
-bytes_copied(source: text, start: int, stop: int, target: text, at: int) := {
-	owned(target)
-	from = bytes_address(source) - start
-	to = bytes_address(target) + at - start
-	for offset in (start) .. stop { set_memory_byte(to + offset, memory_byte(from + offset)) }
 }
 # the text of the bytes from `start` up to `stop`: a view sharing them, never a copy
 bytes_between(t: text, start: int, stop: int) as text := {

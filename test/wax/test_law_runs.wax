@@ -56,6 +56,10 @@ check("wax verify exits 1 when a law fails", run([script.wax, "verify", written(
 # wiki/proof.md: a law over natural numbers is tried on them; one over a function the kernel only assumes, float's ==, is tested
 check("a law over natural numbers shows the natural number that breaks it", verdicts("nat_broken", "law broken(n: nat): n * n > n"), "broken: FAILED, counterexample n = 0")
 check("a law over floats is tested, its == only assumed by the kernel", verdicts("float_tested", "law tested(x: float): x * 1.0 == x"), "tested: Tested")
+# a text the program changes keeps its old count, so no law is proved of a program or a module it uses that writes into one
+WRITES_TEXT := "use types.text_writes\nspoiled(t: text) := set_text_byte(t, 0, 98)\n"
+written("spoiling", WRITES_TEXT)
+check("nothing is proved of a program that writes into a text, itself or through a module", [["writes_itself", WRITES_TEXT], ["writes_through", "use \"spoiling.wax\"\n"]].map(program => verdicts(program#1, program#2 + "law four: 2 + 2 == 4")), ["", ""])
 # wiki/proof.md "What a proof rests on": `axioms of` on a plain build names the axioms a law or a function rests on
 check("axioms of names the axiom a law rests on, and an axiom itself", ran("axioms_named", "axiom given: 1 == 1\nlaw uses_given: 1 == 1 := given\nprint axioms of uses_given\nprint axioms of given"), "[given]\n[given]")
 check("a function resting on no axiom has none", ran("axioms_none", "double(n: int) := n + n\nprint axioms of double"), "[]")

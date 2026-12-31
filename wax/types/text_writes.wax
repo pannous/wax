@@ -1,0 +1,14 @@
+/* The words that write into a text: only the types module calls them, each on a text it has just made and not yet
+   given to anyone, so the module `use`s this file and programs do not see them. A text a program holds never changes:
+   its count and its characters' places are kept (texts.wax counted_text, found_text), and laws speak of them.
+   A native build takes types/memory_writes.wax for it. */
+
+# one byte of a text set, from 0
+set_text_byte(t: text, at: int, b: int) := prim array.set(t, at, b)
+# the bytes of a text from `start` up to `stop` set in another from `at`
+bytes_copied(source: text, start: int, stop: int, target: text, at: int) := prim array.copy(target, at, source, start, stop - start)
+# This function copies a text's bytes into another from `at` and returns where they end.
+copied_into(target: text, at: int, t: text) as int := {
+	bytes_copied(t, 0, byte_count(t), target, at)
+	at + byte_count(t)
+}
