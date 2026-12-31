@@ -1,0 +1,3 @@
+axiom bad(n: int): n * n != 15241578750190521
+theorem fine(n: int): n * n != 15241578750190521 by bad
+half(n: int) as int := n / 2

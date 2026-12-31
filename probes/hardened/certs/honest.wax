@@ -1,0 +1,4 @@
+double(n: int) as int := n + n
+law twice(n: int): double(n) == 2 * n
+law wrong(n: int): double(n) == 3 * n
+print(double(2))

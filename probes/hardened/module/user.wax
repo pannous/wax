@@ -1,0 +1,3 @@
+use "trusted.mod.wasm"
+law never(n: int): n * n != 15241578750190521 by fine
+print(123456789 * 123456789 != 15241578750190521)

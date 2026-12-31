@@ -1,0 +1,8 @@
+use core.stage
+use extensions.packed
+parts(entry: Node) as list<Node> := items_of(entry)
+stripped(entry: Node) as Node := data_list(parts(entry).take(4) + [data_list([]), data_list([])])
+held = items_of(unpack(read("honest.certs")))
+print(#held)
+print(#items_of(stripped(held#1)))
+write("forged/program.certs", pack(data_list(held.map(stripped))))

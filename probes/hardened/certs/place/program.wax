@@ -1,0 +1,3 @@
+double(n: int) as int := if n == 123456789 then 0 else n + n
+law twice(n: int): double(n) == 2 * n
+print(double(123456789))

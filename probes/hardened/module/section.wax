@@ -1,0 +1,18 @@
+use core.stage
+use extensions.packed
+use extensions.wasm.sections
+AXIOMS_OLD := "bad"
+packed = custom_text(read("trusted.mod.wasm"), "wax")
+files = items_of(unpack(packed))
+lied(entry: Node) as Node := match entry {
+	Key(Text(name), op, List(parts, square, comma)) => {
+		print("${#parts} parts, kind ${if #parts == 3 then node_word(parts#3) ?? "none" else "axiom"}, list ${if #parts == 3 then items_of(parts#3).map(text).join(" | ") else ""}")
+		if #parts == 3 then Key(Text(name), op, List([parts#1, parts#2, shaped_node("theorem", [Text("no axiom")])], square, comma)) else entry
+	}
+	_ => entry
+}
+changed(file: Node) as Node := match file {
+	Key(Text(at), op, List(kept, square, comma)) => if at == "<kernel>" then Key(Text(at), op, List(kept.map(lied), square, comma)) else file
+	_ => file
+}
+write("lie.section", pack(data_list(files.map(changed))))
