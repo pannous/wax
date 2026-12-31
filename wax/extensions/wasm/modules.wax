@@ -285,7 +285,7 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	stubbed = (path: text) => Operated(stubbed_code(language.operated[path].code, if path == file then boxes else []), language.operated[path].words)
 	entry = if ready then ready_entry(language, file, module, stubbed(file), code => stubbed_code(code, boxes), types) else file_entry(file, stubbed(file))
 	files = written_files(file) + carried
-	declaring = typed.filter(statement => statement is Record).map(record => file_of(record_declared(record)) ?? "")
+	declaring = typed.filter(statement => statement is Record).map(record_file)
 	pack(data_list([entry] + carried.map(path => file_entry(path, stubbed(path))) + [kernel_entry(compiled, files), homes_entry(files.filter(each => each in declaring))]), written => marked(language.build.folder, module_written(written, files)))
 }
 /* a ready module's entry: its code with the header line of each definition compiled once, declared and lowered too. Such

@@ -634,7 +634,7 @@ class Records {
 	by_word: map<int, Node> = {}
 	# each case by its definition's key: its record's place, its own among the record's cases, and its tag, which follow its record's
 	cases: map<text, CasePlace> = {}
-	# the name of the class or enum each tag is of
+	# the class or enum each tag is of
 	tagged: map<int, Node> = {}
 	# each list and map type a module lays out, by its wasm type, and that by the type's hash (emit/values.wax collection_index)
 	collections: map<int, Term> = {}
@@ -650,11 +650,11 @@ added_records(records: Records, added: list<Node>) as Records := {
 	grown = Records(records.items + kept, records.names, records.extending + kept.filter(record => class_extended(record) != ø).map(record_name), records.reads + reads, records.by_word, records.cases, records.tagged)
 	for record in #records.items + 1 to #grown.items {
 		cases = cases_of(grown.items#record)
-		name = record_declared(grown.items#record)
-		tag = class_tag(grown.items#record)
+		declared = grown.items#record
+		tag = class_tag(declared)
 		for at in 0 to #cases {
-			other = grown.tagged.setdefault(tag + at, name)
-			if class_key(other) != class_key(name) { refused(name, "no value would tell ${name} from ${other} (${place_said(other, file_of(other) ?? "")}): rename one of the two") }
+			other = grown.tagged.setdefault(tag + at, declared)
+			if not same_object(other, declared) and part_names(other) != part_names(declared) { refused(record_declared(declared), "no value would tell ${record_name(declared)} from ${record_name(other)} (${place_said(record_declared(other), record_file(other))}): rename one of the two") }
 			if at > 0 { grown.cases[place_key(case_name(cases#at))] = CasePlace(record, at, tag + at) }
 		}
 	}
@@ -695,11 +695,11 @@ record_name(record: Record) as text := text(record_declared(record))
 record_declared(record: Record) as Node := match record { Record(name, fields, variants) => name }
 /* A class's tag, which an enum's cases count on from: the hash of its name and of its file as every machine names it,
    a package's from the package's name on, so every module gives a class one tag, and two files' classes of one name have two */
-class_tag(record: Record) as int := crc32(class_key(record_declared(record))) % TAG_RANGE
-class_key(name: Node) as text := "${name} ${file_home(file_of(name) ?? "")}"
+class_tag(record: Record) as int := crc32("${record_name(record)} ${file_home(record_file(record))}") % TAG_RANGE
+part_names(record: Record) as list<text> := (fields_of(record) + cases_of(record).map(case_name)).map(name_text)
+record_file(record: Record) as text := file_of(record_declared(record)) ?? STANDARD_INPUT_PATH
 file_home(file: text) as int := TYPES.homes.get(file) ?? crc32(steady_path(file.split("/${PACKAGES_FOLDER}/").last))
-# every tag is a positive i32
-TAG_RANGE := 1 << 30
+TAG_RANGE := 1 << 30  # every tag is a positive i32
 # the class a class extends, `@extends(A)` on its name (wax/sugar/records.wax), ø for one extending none
 class_extended(record: Node) as Node? := annotated(record_declared(record), Extends)
 # the sort an enum's header names, `@inductive(Prop)` on its name (wax/sugar/records.wax), ø for an enum naming none
