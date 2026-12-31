@@ -49,6 +49,13 @@ async function loadDriverCompiler(progress = () => {}) {
 	compilerModule = compiled ?? await WebAssembly.compile(bytes);
 }
 
+// what an earlier worker of the page loaded (worker.js giveLoaded) taken over: nothing is downloaded or compiled again
+function takeLoaded({ module, files, libraries }) {
+	compilerModule = module;
+	files.forEach((file, path) => preloaded.set(path, file));
+	libraries.forEach((library, url) => compiledLibraries.set(url, library));
+}
+
 async function preloadedSources() {
 	const response = await fetch(ofThisBuild(SOURCES_URL));
 	if (!response.ok) return console.warn(`${SOURCES_URL}: HTTP ${response.status}, each library source is fetched on its own; build it with web/playground/build.sh`);

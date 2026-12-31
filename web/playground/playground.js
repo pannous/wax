@@ -296,6 +296,13 @@ function startWorker(restarts = 0) {
 let standby;
 const prepareStandby = () => standby ??= newWorker();
 
+// the compiler and its library as the first worker loaded them, handed to each later one: a stopped run ends its worker,
+// and the next must not download the compiler again (card compiler-loading)
+const loadedCompiler = { module: undefined, files: new Map(), libraries: new Map() };
+function keepLoaded({ module = loadedCompiler.module, files, libraries = loadedCompiler.libraries }) {
+	Object.assign(loadedCompiler, { module, files: new Map([...loadedCompiler.files, ...files]), libraries });
+}
+
 // a worker loading the compiler: `ready` resolves once it can run programs
 function newWorker(restarts = 0) {
 	const options = new URLSearchParams();
@@ -305,6 +312,7 @@ function newWorker(restarts = 0) {
 	if (slowStart) options.set(SLOW_START_PARAMETER, slowStart);
 	if (PLAYGROUND_VERSION) options.set(BUILD_PARAMETER, PLAYGROUND_VERSION.built); // host.js ofThisBuild
 	const starting = serveTaskWorkers(new Worker(ofPage(options.size ? `worker.js?${options}` : "worker.js"))); // task-workers.js
+	starting.postMessage({ loaded: loadedCompiler });
 	keptInDatabase().then(kept => starting.postMessage({ kept })); // kept-database.js
 	starting.memory = new Map(); // what its Workers hold for the run, by Worker (host-memory.js), and what the browser measured
 	starting.liveLoops = new Map(); // its run's live loops: name → {start, period} of their last cycle (liveCycled)
@@ -351,6 +359,7 @@ function newWorker(restarts = 0) {
 				if (shown) stageBegan("ready");
 				return ready();
 			}
+			if (data.type === "loaded") return keepLoaded(data.loaded);
 			if (data.type === "memory") return memoryTold(starting, data.holder, data.bytes);
 			if (data.type === "stored") return keepValue(data.name, data.value, data.file);
 			if (data.type === "keep") return keepInDatabase(data.change);

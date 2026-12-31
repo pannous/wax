@@ -96,10 +96,18 @@ async function downloaded(response) {
 	return bytes;
 }
 
+// what the page kept of the workers before this one, its first message; nothing on a visit's first start
+let takeKeptLoaded;
+const keptLoaded = new Promise(given => takeKeptLoaded = given);
+// what this worker loaded, kept by the page for its next one: each stopped run ends its worker
+const giveLoaded = loaded => post({ type: "loaded", loaded });
+
 async function loadCompiler() {
+	const loaded = await keptLoaded;
+	if (loaded.module) return takeLoaded(loaded); // driver.js
 	stage(`downloading ${COMPILER_URL}`);
 	await loadDriverCompiler(response => (answering || post({ type: "compiling" }), downloaded(response)));
-	return true;
+	giveLoaded({ module: compilerModule, files: preloaded });
 }
 
 // the code compiled and run as the native warp runs it (driver.js); a crash of the compiler itself loads it anew
@@ -145,6 +153,7 @@ function compileAhead({ code, file }) {
 	const source = file || TYPED_FILE;
 	withSource(code, source, () => compiledOnce(code, source, () => {})); // (what it says, its run says)
 	compilerWarm = true;
+	keptLoaded.then(({ libraries }) => libraries.size || giveLoaded({ files: libraryRead(COMPILER_FOLDER), libraries: compiledLibraries }));
 }
 
 // (the kept values and files too: a compile is kept with the files a program could have read)
@@ -257,6 +266,7 @@ self.onmessage = async ({ data }) => {
 	if (data.environment) return Object.assign(self, { pageEnvironment: data.environment, pageSecrets: data.secrets }); // host-files.js os.env, withPageSecret
 	if (data.stored) return Object.assign(storedValues, data.stored) && Object.assign(sessionValues, data.session); // host-files.js STD_ADAPTERS.store
 	if (data.kept) return kept(data.kept);
+	if (data.loaded) return takeKeptLoaded(data.loaded);
 	if (data.firstProgram) return named(firstProgram = data.firstProgram);
 	if (data.pageCompiled) return pageCompiled(data.pageCompiled);
 	await waitedFor("waiting for the compiler", ready);

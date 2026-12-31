@@ -114,10 +114,15 @@ function preloadSources(sources, folder) {
 	}
 }
 
+// the library files read so far, for the page's next worker (worker.js giveLoaded): repository path → {bytes, size}
+const libraryRead = folder => new Map([...servedFiles].filter(([path, file]) => path.startsWith(`${folder}/`) && file.isRead)
+	.map(([path, { bytes }]) => [path, { bytes, size: bytes.length }]));
+
 // a served file, read only when its bytes are wanted: a directory walk stats every file of the repository
 function lazyFile(url) {
 	let bytes;
 	return {
+		get isRead() { return bytes !== undefined; },
 		get bytes() { return bytes ??= bytesOf(requestSync("GET", url, why => console.error(`${url} did not arrive and is read as empty: ${why}`)) ?? { responseText: "" }); },
 		get size() { return bytes?.length ?? Number(requestSync("HEAD", url)?.getResponseHeader("Content-Length") ?? 0); },
 	};
