@@ -1,0 +1,368 @@
+✓ use draw gives a canvas to paint on
+✓ a circle covers its center
+✓ clear(paper) leaves the paper where nothing is drawn
+✓ a rect covers the pixels it spans
+✓ a line covers the pixels it runs through
+painted 320×200: /tmp/warp-iRWOuO/paint.png
+✓ save writes the canvas as a PNG
+painted 40×40: /tmp/warp-iRWOuO/paint-2.png
+✓ plot draws a function's graph from its lowest value to its highest
+✓ window.possible tells that a run without a window opens none
+✓ text_mask gives a width, a height and a number for each pixel
+✓ and the words cover some of them
+✓ the canvas takes a list of pixels, its size as it was
+✓ a canvas given another size is blank again
+— took 13 s
+— ran to its end
+painted 640×480: /tmp/warp-myKZvw/paint.png
+✓ show() shows the canvas a used module drew on
+— took 27 s
+— ran to its end
+✓ writing canvas.width and canvas.height makes a canvas of that many pixels
+— took 7 s
+— ran to its end
+✗ class aged { age as int }: got line 4:18: a class member is a field, `name: type` (`addresses: list<text>`) or `name = default`, or a method `name(…) := …`: class aged { age as int }, expected it compiles
+✓ as gives a field its type
+✓ an optional field may be left out
+✓ a field named like a type is of that type
+✓ optional marks a field as ? does: it may be left out
+✓ a field written as its optional type may be left out
+✓ a parameter written as its optional type takes ø
+✓ a field named like a built-in type is of that type
+— took 3 s
+— ran to its end
+✓ a list of the parameter reads as a list of its items
+✓ a list of the parameter is written in place
+✓ a map to the parameter
+✓ an optional of the parameter, given
+✓ an optional of the parameter, missing
+✓ lists of lists of the parameter
+✓ one class holds lists of two types
+✓ a list held by a parameter is equal item by item
+✓ and differs in an item
+✓ a list of the parameter is equal item by item
+✓ and differs in its count
+✓ instances in a list of the parameter are equal by value
+✓ lists held in a list of any are equal item by item
+✓ a list held by a parameter is given anew
+✓ an instance shows a list of its parameter
+✓ a copy holds a list of its own
+✓ a field of a letter's type takes a function's value
+✓ and another object made with one
+✓ a block writes a variable that starts as a function's value
+✓ a method of a generic class gives its letter's type
+✓ a method calls a function the class holds
+✓ a method takes and gives the letter's type
+✓ data names a generic class's fields in any order
+✓ a letter two fields share is bound by both, a field of another type between them
+— took 2 s
+— ran to its end
+⊘ paint([ones: one]): skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+✓ cpu { … } keeps a map exact
+hint: gpu { … } runs on the CPU here, exact in f64
+✓ gpu { … } runs a map on the graphics card
+✓ @cpu before a definition is cpu { … } around it
+✗ a field drawn on the graphics card is read back on the CPU: got 0, expected 1
+— took 316 s
+— ran to its end
+✓ a case named number leaves the library's number its type
+— took 1 s
+— ran to its end
+✓ a raw block keeps its own operators and words
+✓ a block without an entry is a fragment shader's body
+✓ a block with its own entry stays as written
+✓ a pass names the values of its own
+✓ and leaves the shader it was made of
+— took 16 s
+— ran to its end
+✓ without a window the paint loop runs once
+✓ each frame emits the frame event
+— took 3 s
+— ran to its end
+✓ a wax function is a fragment shader
+✓ the same function runs on the CPU
+— took 20 s
+— ran to its end
+✓ display's words compile
+✓ frames's words compile
+✓ gpu_passes's words compile
+✓ pga_draw's words compile
+✓ splats's words compile
+✓ keys's words compile
+✓ shown_frames's words compile
+✓ a picture saved as BMP reads back with its size and pixels
+✓ a picture saved as PNG reads back with its size
+✓ shown_frames runs headless for its time
+— took 51 s
+— ran to its end
+✓ the frames start after the program
+✓ without a window one frame runs, then the exit
+✓ on click hears the click event
+✓ on frame needs no use
+✓ on frame stands beside the keys
+✓ a program's own frame and click win
+✓ the timers run beside the frames, until one ends the run
+✓ a program ending in a listener prints nothing for it
+✓ without a window the pointer rests at 0, its button up
+✓ exit still ends a run beside on exit
+✓ on every needs no use
+✓ a handler of one if runs
+✓ an error in on exit is said
+✓ so is a raised value that is no text
+✓ and ends the run as a failure
+✓ the window's size is read and written as a field
+✓ on exit runs beside any module's own events
+✓ on exit runs once the timers end the run
+— took 78 s
+— ran to its end
+✓ on exit runs once the run ends
+— took 6 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ lib/PHP.wax compiles alone
+✓ lib/R.wax compiles alone
+✓ lib/agent.wax compiles alone
+✓ lib/app/command.wax compiles alone
+✓ lib/app/serve.wax compiles alone
+✓ lib/app/steps.wax compiles alone
+✓ lib/app/window.wax compiles alone
+✓ lib/audio.wax compiles alone
+✓ lib/bits.wax compiles alone
+✓ lib/c.wax compiles alone
+✓ lib/callbacks.wax compiles alone
+✓ lib/channels.wax compiles alone
+✓ lib/cli.wax compiles alone
+✓ lib/clustering.wax compiles alone
+✓ lib/code.wax compiles alone
+✓ lib/collections.wax compiles alone
+✓ lib/collector.wax compiles alone
+✓ lib/color.wax compiles alone
+✓ lib/complex.wax compiles alone
+✓ lib/compress.wax compiles alone
+✓ lib/constructive.wax compiles alone
+✓ lib/cron.wax compiles alone
+✓ lib/crypto.wax compiles alone
+✓ lib/csv.wax compiles alone
+✓ lib/dev/server.wax compiles alone
+✓ lib/diff.wax compiles alone
+✓ lib/display.wax compiles alone
+✓ lib/draw.wax compiles alone
+✓ lib/earthquakes.wax compiles alone
+✓ lib/encoding.wax compiles alone
+✓ lib/english.wax compiles alone
+✓ lib/events.wax compiles alone
+✓ lib/exact.wax compiles alone
+✓ lib/exact_reals.wax compiles alone
+✓ lib/extra/cpp.wax compiles alone
+✓ lib/extra/fast_decimals.wax compiles alone
+✓ lib/extra/haskell.wax compiles alone
+✓ lib/extra/julia.wax compiles alone
+✓ lib/extra/kotlin.wax compiles alone
+✓ lib/extra/netbase.wax compiles alone
+✓ lib/extra/real_field.wax compiles alone
+✓ lib/extra/ruby.wax compiles alone
+✓ lib/extra/spoken.wax compiles alone
+✓ lib/extra/tex.wax compiles alone
+✓ lib/fast.wax compiles alone
+✓ lib/fast_math.wax compiles alone
+✓ lib/feeds.wax compiles alone
+✓ lib/file.wax compiles alone
+✓ lib/foreign.wax compiles alone
+✓ lib/forest.wax compiles alone
+✓ lib/fractions.wax compiles alone
+✓ lib/frames.wax compiles alone
+✓ lib/functions.wax compiles alone
+✓ lib/geometry.wax compiles alone
+✓ lib/gpu_passes.wax compiles alone
+✓ lib/graphs.wax compiles alone
+✓ lib/hash.wax compiles alone
+✓ lib/host/native.wax compiles alone
+✓ lib/host/native/curl.wax compiles alone
+✓ lib/host/native/gpu.wax compiles alone
+✓ lib/host/native/javascript.wax compiles alone
+✓ lib/host/native/page.wax compiles alone
+✓ lib/host/native/paint.wax compiles alone
+✓ lib/host/native/platform.wax compiles alone
+✓ lib/host/native/requests.wax compiles alone
+✓ lib/host/native/sound.wax compiles alone
+✓ lib/host/native/webview.wax compiles alone
+✓ lib/host/native/window.wax compiles alone
+✓ lib/host/window_state.wax compiles alone
+✓ lib/html.wax compiles alone
+✓ lib/hyperreal.wax compiles alone
+✓ lib/i18n.wax compiles alone
+✓ lib/idna.wax compiles alone
+✓ lib/image.wax compiles alone
+✓ lib/ini.wax compiles alone
+✓ lib/intervals.wax compiles alone
+✓ lib/jpeg.wax compiles alone
+✓ lib/json.wax compiles alone
+✓ lib/json_tools.wax compiles alone
+✓ lib/keys.wax compiles alone
+✓ lib/lambda/answers.wax compiles alone
+✓ lib/lambda/command.wax compiles alone
+✓ lib/laws.wax compiles alone
+✓ lib/list.wax compiles alone
+✓ lib/lsp/lsp.wax compiles alone
+✓ lib/machine_math.wax compiles alone
+✓ lib/map.wax compiles alone
+✓ lib/markdown.wax compiles alone
+✓ lib/markup.wax compiles alone
+✓ lib/math.wax compiles alone
+✓ lib/math/group.wax compiles alone
+✓ lib/matrix.wax compiles alone
+✓ lib/memory.wax compiles alone
+✓ lib/meshlets.wax compiles alone
+✓ lib/money.wax compiles alone
+✓ lib/mouse.wax compiles alone
+✓ lib/music.wax compiles alone
+✓ lib/native/SDL2.wax compiles alone
+✓ lib/native/SDL3.wax compiles alone
+✓ lib/native/js.wax compiles alone
+✓ lib/native/m.wax compiles alone
+✓ lib/native/python.wax compiles alone
+✓ lib/native/raylib.wax compiles alone
+✓ lib/native/sqlite3.wax compiles alone
+✓ lib/native/uniscript_c.wax compiles alone
+✓ lib/native/wasm.wax compiles alone
+✓ lib/native/z.wax compiles alone
+✓ lib/net.wax compiles alone
+✓ lib/numerals.wax compiles alone
+✓ lib/numeric.wax compiles alone
+✓ lib/ordering.wax compiles alone
+✓ lib/os.wax compiles alone
+✓ lib/path.wax compiles alone
+✓ lib/pga.wax compiles alone
+✓ lib/pga_draw.wax compiles alone
+✓ lib/png.wax compiles alone
+✓ lib/polymarket.wax compiles alone
+✓ lib/polynomials.wax compiles alone
+✓ lib/powershell.wax compiles alone
+✓ lib/primitive.wax compiles alone
+✓ lib/process.wax compiles alone
+✓ lib/random.wax compiles alone
+✓ lib/reals.wax compiles alone
+✓ lib/regex.wax compiles alone
+✓ lib/roots.wax compiles alone
+✓ lib/router.wax compiles alone
+✓ lib/scene.wax compiles alone
+✓ lib/script.wax compiles alone
+✓ lib/semver.wax compiles alone
+✓ lib/shader_values.wax compiles alone
+✓ lib/shaders.wax compiles alone
+✓ lib/shell.wax compiles alone
+✓ lib/shown_frames.wax compiles alone
+✓ lib/signals.wax compiles alone
+✓ lib/site/command.wax compiles alone
+✓ lib/site/native/gpu.wax compiles alone
+✓ lib/site/native/javascript.wax compiles alone
+✓ lib/site/native/page.wax compiles alone
+✓ lib/site/native/paint.wax compiles alone
+✓ lib/site/native/requests.wax compiles alone
+✓ lib/site/native/sound.wax compiles alone
+✓ lib/site/native/window.wax compiles alone
+✓ lib/slugs.wax compiles alone
+✓ lib/sorted.wax compiles alone
+✓ lib/sound.wax compiles alone
+✓ lib/splats.wax compiles alone
+✓ lib/storage.wax compiles alone
+✓ lib/strsim.wax compiles alone
+✓ lib/symbolic.wax compiles alone
+✓ lib/tables.wax compiles alone
+✓ lib/tasks.wax compiles alone
+✓ lib/template.wax compiles alone
+✓ lib/terminal.wax compiles alone
+✓ lib/tests.wax compiles alone
+✓ lib/text.wax compiles alone
+✓ lib/time.wax compiles alone
+✓ lib/timers.wax compiles alone
+✓ lib/toml.wax compiles alone
+✓ lib/ui.wax compiles alone
+✓ lib/uncertain.wax compiles alone
+✓ lib/unicode.wax compiles alone
+✓ lib/unicode_data.wax compiles alone
+✓ lib/uniscript.wax compiles alone
+✓ lib/units.wax compiles alone
+✓ lib/url.wax compiles alone
+✓ lib/uuid.wax compiles alone
+✓ lib/version.wax compiles alone
+✓ lib/wagi.wax compiles alone
+✓ lib/web.wax compiles alone
+✓ lib/wgsl.wax compiles alone
+✓ lib/wgsl_translation.wax compiles alone
+✓ lib/wikipedia.wax compiles alone
+✓ lib/window.wax compiles alone
+✓ lib/xml.wax compiles alone
+✓ lib/yaml.wax compiles alone
+✓ lib/bits.laws.wax verifies
+✓ lib/classical.wax verifies
+✓ lib/collections.laws.wax verifies
+✓ lib/color.laws.wax verifies
+✓ lib/complex.laws.wax verifies
+✓ lib/csv.laws.wax verifies
+✓ lib/encoding.laws.wax verifies
+✓ lib/exact.laws.wax verifies
+✓ lib/fractions.laws.wax verifies
+✓ lib/geometry.laws.wax verifies
+✓ lib/hash.laws.wax verifies
+✓ lib/html.laws.wax verifies
+✓ lib/json.laws.wax verifies
+✓ lib/list.laws.wax verifies
+✓ lib/logic.laws.wax verifies
+✓ lib/logic.proof.wax verifies
+✓ lib/logic.wax verifies
+✓ lib/map.laws.wax verifies
+✓ lib/markup.laws.wax verifies
+✓ lib/math.laws.wax verifies
+✓ lib/matrix.laws.wax verifies
+✓ lib/path.laws.wax verifies
+✓ lib/pga.laws.wax verifies
+✓ lib/random.laws.wax verifies
+✓ lib/regex.laws.wax verifies
+✓ lib/router.laws.wax verifies
+✓ lib/tables.laws.wax verifies
+✓ lib/text.laws.wax verifies
+✓ lib/time.laws.wax verifies
+✓ lib/time.proof.wax verifies
+✓ lib/units.laws.wax verifies
+✓ lib/url.laws.wax verifies
+✓ lib/yaml.laws.wax verifies
+— took 1548 s
+— ran to its end
+✓ the page holds the header of each module, in either comment form, and no laws or proofs
+✓ the page written again stays the same
+— took 0 s
+— ran to its end
+left to the page: playground.wax: // an unclear line is an error that offers its readings say(x) := x : playground.wax line 3:1: say 3 == 3 reads two ways: say(3) == 3 or say(3 == 3): say 3 == 3
+✓ the page's window takes the width a program gives it
+✓ a raylib program paints its frames in the page
+✓ fetch gives a program the text of a file the page serves
+✓ uniscript is spelled out in the page
+✓ a program reaches the page's JavaScript
+✓ a listed file that does not arrive is named with its status
+⊘ the tour in the page: skipped, no browser here
+— took 290 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1388 s
+— ran to its end
