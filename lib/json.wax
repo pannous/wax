@@ -25,9 +25,13 @@ to_json(value: any): text := {
 	else if is_scalar(value) then scalar_word(value)
 	else {
 		fields = fields_of(value)
-		if fields == ø then double_quoted("${value}") else json_object(fields!)
+		if fields == ø or is_moment(fields!, "${value}") then double_quoted("${value}") else json_object(fields!)
 	}
 }
+# A date, an instant or a time of day is written as its text, "2026-12-29", "15:00". A class is one by its fields, those
+# of the module time's, and by its whole text: one with a field more keeps its fields, whatever its text looks like.
+MOMENT_FIELDS := ["year month day", "hour minute", "ms", "wall", "wall offset zone"]
+is_moment(fields: map<text, any>, shown: text): bool := (is_date(shown) or is_time(shown)) and fields.keys().join(" ") in MOMENT_FIELDS
 /* the data quoted code is written as, an operation or a call as its word with what it is given: `data a * (b + 1)` is
    {"*":["a",{"+":["b",1]}]} (wiki/string.md) */
 quoted_data(code: Node): any := match code {

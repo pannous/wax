@@ -144,7 +144,6 @@ token_value(s: Cursor): any := {
 	else if is_date(token) or token.contains(":") then token
 	else raise "toml: ${token} is no value"
 }
-is_date(token: text): bool := #token >= 10 and token[4:5] == "-" and token[7:8] == "-"
 
 # --- writing
 

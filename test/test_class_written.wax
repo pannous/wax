@@ -1,5 +1,5 @@
 # values of classes and enums written as data: YAML, TOML and templates by their fields, but by its own text where the
-# class says one; JSON always by its fields (wiki/library-config-formats.md)
+# class says one; JSON always by its fields, but a date or a time of day by its text (wiki/library-config-formats.md)
 use yaml
 use toml
 use json
@@ -32,3 +32,29 @@ check("JSON writes an enum's value as a text", to_json({c: Red, d: Mixed(3)}), "
 check("JSON writes a class by its fields, one with its own text too", to_json(Ratio(1, 2)), "{\"part\":1,\"whole\":2}")
 check("a template shows a class with its own text as that text", mustache("{{name}} {{at}} {{under}}", event), "start 2026-12-29 1.2.3")
 check("a template reaches into a class's fields", mustache("{{lead.name}} {{at.year}}", {lead: ann, at: event.at}), "Ann 2026")
+check("JSON writes a date as its text, the class around it by its fields", to_json({at: event.at, all: [event.at], under: Ratio(1, 2)}), "{\"at\":\"2026-12-29\",\"all\":[\"2026-12-29\"],\"under\":{\"part\":1,\"whole\":2}}")
+check("JSON writes an instant as its text", to_json({at: "2026-12-29T10:30:00Z" as Instant}), "{\"at\":\"2026-12-29T10:30:00Z\"}")
+check("a date in a class written by JSON reads back as that date", [(parse_json(to_json(event)) as Event).at, (parse_json(to_json(event)) cast Event).at].map(at => at == event.at), [yes, yes])
+check("a date alone written by JSON reads back as that date", (parse_json(to_json({at: event.at}))["at"] as Date) == event.at, yes)
+class Visit { at: Date }
+visit_read(json: text) := try "${(parse_json(json) as Visit).at}" catch (e: text) { e.message }
+check("a class's date is read from its fields too", visit_read("{\"at\": {\"year\": 2026, \"month\": 12, \"day\": 29}}"), "2026-12-29")
+check("a text that is no date is refused naming the field", visit_read("{\"at\": \"soon\"}").starts_with("at"), yes)
+class Shift { from: LocalTime; to: LocalTime }
+shift := Shift(LocalTime(9, 5), LocalTime(15, 0))
+check("JSON writes a time of day as its text", to_json(shift), "{\"from\":\"09:05\",\"to\":\"15:00\"}")
+check("a time of day in a class written by JSON reads back as that time", (parse_json(to_json(shift)) as Shift) == shift, yes)
+shift_read(json: text) := try "${(parse_json(json) as Shift).to}" catch (e: text) { e.message }
+check("a text that is no time of day is refused naming the field", ["25:00", "3 pm"].map(to => shift_read("{\"from\": \"09:05\", \"to\": \"${to}\"}").starts_with("to")), [yes, yes])
+class Score { home: int; away: int }
+text(s: Score) := "${s.home}:${s.away}"
+check("a class whose own text only looks like a time keeps its fields", to_json(Score(10, 12)), "{\"home\":10,\"away\":12}")
+class Entry { at: Date; what: text }
+text(e: Entry) := "${e.at} ${e.what}"
+party := Entry(event.at, "party")
+check("a class whose own text begins with a date keeps its fields", to_json(party), "{\"at\":\"2026-12-29\",\"what\":\"party\"}")
+check("TOML quotes a text that only begins with a date", parse_toml(to_toml({entry: party}))["entry"], "2026-12-29 party")
+class Birthday { of: Date; who: text }
+text(b: Birthday) := "${b.of}"
+check("a class whose own text is a date keeps its fields", to_json(Birthday(event.at, "Ann")), "{\"of\":\"2026-12-29\",\"who\":\"Ann\"}")
+check("JSON writes a date and time on a zone's clock as its text", to_json({at: in("2026-12-29T10:30:00Z" as Instant, "Europe/Berlin")}), "{\"at\":\"2026-12-29T11:30+01:00[Europe/Berlin]\"}")
