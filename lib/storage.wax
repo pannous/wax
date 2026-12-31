@@ -91,20 +91,32 @@ set(to: V, of: Kept<map<K, V>>, key: K) := { of.value[key] = to; set(of.value, o
 # the variable with the value an earlier run kept, else its default, kept from now on
 restored(of: Kept<T>): Kept<T> := {
 	found = storage[of.name]
-	if found == ø { set(of.value, of) } else { of.value = read_like(of.value, found) }
+	if found == ø { set(of.value, of) } else { of.value = items_read([of.value], [found])#1 }
 	of
 }
-# a value read back, which holds what JSON and SQLite know, as the type of the one given
-read_like(given: T, found: any): T := found
-# SQLite and JSON know a decimal as a float: its digits, shown as the one given is, `0.5` or `1/2`
-read_like(given: exact, found: any): exact := { digits = exact("${found}"); exact(digits.top, digits.bottom, given.decimal) }
-read_like(given: list<T>, found: any): list<T> := if given is empty then found as list<T> else (found as list<any>).map(item => read_like(given#1, item))
-read_like(given: map<text, V>, found: any): map<text, V> := {
-	kept = found as map<text, any>
-	read: map<text, V> = {}
-	for key in keys(kept) { read[key] = if given is empty then kept[key] else read_like(given.values#1, kept[key]) }
-	read
+/* values read back, which hold what JSON and SQLite know, as items of the given list's type, which an empty list has too:
+   a decimal, a float to both, by its digits, shown as the one given is, `0.5` or `1/2`; a list and a map part by part,
+   an instance from its fields */
+items_read(given: list<any>, found: list<any>): list<any> := found
+items_read(given: list<text>, found: list<any>): list<text> := found as list<text>
+items_read(given: list<int>, found: list<any>): list<int> := found as list<int>
+items_read(given: list<float>, found: list<any>): list<float> := found as list<float>
+items_read(given: list<bool>, found: list<any>): list<bool> := found as list<bool>
+items_read(given: list<exact>, found: list<any>): list<exact> := {
+	decimal = given is empty or given#1.decimal
+	found.map(item => { digits = exact("${item}"); exact(digits.top, digits.bottom, decimal) })
 }
+items_read(given: list<list<T>>, found: list<any>): list<list<T>> := found.map(items => items_read(if given is empty then [] else given#1, items as list<any>))
+items_read(given: list<map<text, V>>, found: list<any>): list<map<text, V>> := {
+	values: list<V> = if given is empty then [] else given#1.values
+	found.map(item => {
+		kept = item as map<text, any>
+		read: map<text, V> = {}
+		for key in keys(kept) { read[key] = items_read(values, [kept[key]])#1 }
+		read
+	})
+}
+items_read(given: list<T>, found: list<any>): list<T> := found cast list<T>
 rule stored $name default $value => $name = restored(Kept("$name", $value))
 
 # a database table of a class's instances, `stored people: [Person]` (wiki/keyword.md), made where it is new: it reads as
