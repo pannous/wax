@@ -1,0 +1,370 @@
+✓ INI sections and top-level keys, values kept as texts
+✓ INI written
+✓ INI comments are whole lines, quotes keep a value's spaces
+✓ INI refuses the key 'a=b'
+✓ INI refuses the key 'a:b'
+✓ INI refuses the key ';a'
+✓ INI refuses the key '#a'
+✓ INI refuses the key '[a'
+✓ INI refuses the key ' a '
+✓ INI refuses the key ''
+✓ INI refuses the key 'a
+b'
+✓ INI refuses the section ' a '
+✓ INI refuses the section ''
+✓ INI refuses the section 'a
+b'
+✓ INI keeps a key with spaces and marks inside
+✓ INI keeps a section name with marks
+— took 2 s
+— ran to its end
+✓ a case named number leaves the library's number its type
+— took 0 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✓ lib/PHP.wax compiles alone
+✓ lib/R.wax compiles alone
+✓ lib/agent.wax compiles alone
+✓ lib/app/command.wax compiles alone
+✓ lib/app/serve.wax compiles alone
+✓ lib/app/steps.wax compiles alone
+✓ lib/app/window.wax compiles alone
+✓ lib/audio.wax compiles alone
+✓ lib/bits.wax compiles alone
+✓ lib/c.wax compiles alone
+✓ lib/callbacks.wax compiles alone
+✓ lib/channels.wax compiles alone
+✓ lib/cli.wax compiles alone
+✓ lib/clustering.wax compiles alone
+✓ lib/code.wax compiles alone
+✓ lib/collections.wax compiles alone
+✓ lib/collector.wax compiles alone
+✓ lib/color.wax compiles alone
+✓ lib/complex.wax compiles alone
+✓ lib/compress.wax compiles alone
+✓ lib/constructive.wax compiles alone
+✓ lib/cron.wax compiles alone
+✓ lib/crypto.wax compiles alone
+✓ lib/csv.wax compiles alone
+✓ lib/dev/server.wax compiles alone
+✓ lib/diff.wax compiles alone
+✓ lib/display.wax compiles alone
+✓ lib/draw.wax compiles alone
+✓ lib/earthquakes.wax compiles alone
+✓ lib/encoding.wax compiles alone
+✓ lib/english.wax compiles alone
+✓ lib/events.wax compiles alone
+✓ lib/exact.wax compiles alone
+✓ lib/exact_reals.wax compiles alone
+✓ lib/extra/cpp.wax compiles alone
+✓ lib/extra/fast_decimals.wax compiles alone
+✓ lib/extra/haskell.wax compiles alone
+✓ lib/extra/julia.wax compiles alone
+✓ lib/extra/kotlin.wax compiles alone
+✓ lib/extra/netbase.wax compiles alone
+✓ lib/extra/real_field.wax compiles alone
+✓ lib/extra/ruby.wax compiles alone
+✓ lib/extra/spoken.wax compiles alone
+✓ lib/extra/tex.wax compiles alone
+✓ lib/fast.wax compiles alone
+✓ lib/fast_math.wax compiles alone
+✓ lib/feeds.wax compiles alone
+✓ lib/file.wax compiles alone
+✓ lib/foreign.wax compiles alone
+✓ lib/forest.wax compiles alone
+✓ lib/fractions.wax compiles alone
+✓ lib/frames.wax compiles alone
+✓ lib/functions.wax compiles alone
+✓ lib/geometry.wax compiles alone
+✓ lib/gpu_passes.wax compiles alone
+✓ lib/graphs.wax compiles alone
+✓ lib/hash.wax compiles alone
+✓ lib/host/native.wax compiles alone
+✓ lib/host/native/curl.wax compiles alone
+✓ lib/host/native/gpu.wax compiles alone
+✓ lib/host/native/javascript.wax compiles alone
+✓ lib/host/native/page.wax compiles alone
+✓ lib/host/native/paint.wax compiles alone
+✓ lib/host/native/platform.wax compiles alone
+✓ lib/host/native/requests.wax compiles alone
+✓ lib/host/native/sound.wax compiles alone
+✓ lib/host/native/webview.wax compiles alone
+✓ lib/host/native/window.wax compiles alone
+✓ lib/host/window_state.wax compiles alone
+✓ lib/html.wax compiles alone
+✓ lib/hyperreal.wax compiles alone
+✓ lib/i18n.wax compiles alone
+✓ lib/idna.wax compiles alone
+✓ lib/image.wax compiles alone
+✓ lib/ini.wax compiles alone
+✓ lib/intervals.wax compiles alone
+✓ lib/jpeg.wax compiles alone
+✓ lib/json.wax compiles alone
+✓ lib/json_tools.wax compiles alone
+✓ lib/keys.wax compiles alone
+✓ lib/lambda/answers.wax compiles alone
+✓ lib/lambda/command.wax compiles alone
+✓ lib/laws.wax compiles alone
+✓ lib/list.wax compiles alone
+✓ lib/lsp/lsp.wax compiles alone
+✓ lib/machine_math.wax compiles alone
+✓ lib/map.wax compiles alone
+✓ lib/markdown.wax compiles alone
+✓ lib/markup.wax compiles alone
+✓ lib/math.wax compiles alone
+✓ lib/math/group.wax compiles alone
+✓ lib/matrix.wax compiles alone
+✓ lib/memory.wax compiles alone
+✓ lib/meshlets.wax compiles alone
+✓ lib/money.wax compiles alone
+✓ lib/mouse.wax compiles alone
+✓ lib/music.wax compiles alone
+✓ lib/native/SDL2.wax compiles alone
+✓ lib/native/SDL3.wax compiles alone
+✓ lib/native/js.wax compiles alone
+✓ lib/native/m.wax compiles alone
+✓ lib/native/python.wax compiles alone
+✓ lib/native/raylib.wax compiles alone
+✓ lib/native/sqlite3.wax compiles alone
+✓ lib/native/uniscript_c.wax compiles alone
+✓ lib/native/wasm.wax compiles alone
+✓ lib/native/z.wax compiles alone
+✓ lib/net.wax compiles alone
+✓ lib/numerals.wax compiles alone
+✓ lib/numeric.wax compiles alone
+✓ lib/ordering.wax compiles alone
+✓ lib/os.wax compiles alone
+✓ lib/path.wax compiles alone
+✓ lib/pga.wax compiles alone
+✓ lib/pga_draw.wax compiles alone
+✓ lib/png.wax compiles alone
+✓ lib/polymarket.wax compiles alone
+✓ lib/polynomials.wax compiles alone
+✓ lib/powershell.wax compiles alone
+✓ lib/primitive.wax compiles alone
+✓ lib/process.wax compiles alone
+✓ lib/random.wax compiles alone
+✓ lib/reals.wax compiles alone
+✓ lib/regex.wax compiles alone
+✓ lib/roots.wax compiles alone
+✓ lib/router.wax compiles alone
+✓ lib/scene.wax compiles alone
+✓ lib/script.wax compiles alone
+✓ lib/semver.wax compiles alone
+✓ lib/shaders.wax compiles alone
+✓ lib/shell.wax compiles alone
+✓ lib/shown_frames.wax compiles alone
+✓ lib/signals.wax compiles alone
+✓ lib/site/command.wax compiles alone
+✓ lib/site/native/gpu.wax compiles alone
+✓ lib/site/native/javascript.wax compiles alone
+✓ lib/site/native/page.wax compiles alone
+✓ lib/site/native/paint.wax compiles alone
+✓ lib/site/native/requests.wax compiles alone
+✓ lib/site/native/sound.wax compiles alone
+✓ lib/site/native/window.wax compiles alone
+✓ lib/slugs.wax compiles alone
+✓ lib/sorted.wax compiles alone
+✓ lib/sound.wax compiles alone
+✓ lib/splats.wax compiles alone
+✓ lib/storage.wax compiles alone
+✓ lib/strsim.wax compiles alone
+✓ lib/symbolic.wax compiles alone
+✓ lib/tables.wax compiles alone
+✓ lib/tasks.wax compiles alone
+✓ lib/template.wax compiles alone
+✓ lib/terminal.wax compiles alone
+✓ lib/tests.wax compiles alone
+✓ lib/text.wax compiles alone
+✓ lib/time.wax compiles alone
+✓ lib/timers.wax compiles alone
+✓ lib/toml.wax compiles alone
+✓ lib/ui.wax compiles alone
+✓ lib/uncertain.wax compiles alone
+✓ lib/unicode.wax compiles alone
+✓ lib/unicode_data.wax compiles alone
+✓ lib/uniscript.wax compiles alone
+✓ lib/units.wax compiles alone
+✓ lib/url.wax compiles alone
+✓ lib/uuid.wax compiles alone
+✓ lib/version.wax compiles alone
+✓ lib/wagi.wax compiles alone
+✓ lib/web.wax compiles alone
+✓ lib/wgsl.wax compiles alone
+✓ lib/wgsl_translation.wax compiles alone
+✓ lib/wikipedia.wax compiles alone
+✓ lib/window.wax compiles alone
+✓ lib/xml.wax compiles alone
+✓ lib/yaml.wax compiles alone
+✓ lib/bits.laws.wax verifies
+✓ lib/classical.wax verifies
+✓ lib/collections.laws.wax verifies
+✓ lib/color.laws.wax verifies
+✓ lib/complex.laws.wax verifies
+✓ lib/csv.laws.wax verifies
+✓ lib/encoding.laws.wax verifies
+✓ lib/exact.laws.wax verifies
+✓ lib/fractions.laws.wax verifies
+✓ lib/geometry.laws.wax verifies
+✓ lib/hash.laws.wax verifies
+✓ lib/html.laws.wax verifies
+✓ lib/json.laws.wax verifies
+✓ lib/list.laws.wax verifies
+✓ lib/logic.laws.wax verifies
+✓ lib/logic.proof.wax verifies
+✓ lib/logic.wax verifies
+✓ lib/map.laws.wax verifies
+✓ lib/markup.laws.wax verifies
+✓ lib/math.laws.wax verifies
+✓ lib/matrix.laws.wax verifies
+✓ lib/path.laws.wax verifies
+✓ lib/pga.laws.wax verifies
+✓ lib/random.laws.wax verifies
+✓ lib/regex.laws.wax verifies
+✓ lib/router.laws.wax verifies
+✓ lib/tables.laws.wax verifies
+✓ lib/text.laws.wax verifies
+✓ lib/time.laws.wax verifies
+✓ lib/time.proof.wax verifies
+✓ lib/units.laws.wax verifies
+✓ lib/url.laws.wax verifies
+✓ lib/yaml.laws.wax verifies
+— took 1674 s
+— ran to its end
+✓ a used module's function, its statements run first
+✓ a module uses its own modules and variables
+✓ a module used twice runs once
+✓ a used module's class that extends another is made, named as a type and extended
+✓ a class sharing its name with another module's is named by its place
+✓ a call passing over a used module's function names both and how to call it
+✓ a file's own @read holds after a used module's function was tried on a list and then on its items
+✓ a library file of another folder than the compiler's own is compiled as the library's
+✓ a used module's function for other types is passed over silently
+✓ modules may use each other
+✓ a missing file is refused at its include
+✓ a missing file is refused at its embedded
+✓ a module of rules only
+✓ a used module's rule
+✓ a rule reaches the files using a module that uses it
+✓ a rule does not fire in a file that does not use its module
+✓ a used module's case with fields
+✓ a used module's class and bare case
+✓ a program's own case hides the module's
+✓ a used module's case matched with its field
+✓ a used module's pattern builds its shape
+✓ a pattern builds its shape, a rest hole taking a list
+✓ a pattern held in a map is a Node wherever one is wanted
+✓ a pattern's rest hole read as its part
+✓ a used module's pattern takes its shape apart in an arm
+✓ a pattern's rest hole takes the rest of its shape in an arm
+✓ a module in a folder uses one beside its folder, loaded once
+✓ a used module's word hides the types module's of the same parameters
+✓ a.twice is the used module a's word, beside the program's own twice
+✓ two used modules defining one name are refused naming both, even where nothing calls it
+✓ two used modules defining one word identically are no clash
+✓ two used modules taking one C function identically are no clash
+✓ a variable named like a used module is the variable: a.twice() is twice(a)
+✓ a used module's code keeps its own class where the program declares another of that name
+✓ two used modules each keep their own class of one name
+✓ a class name two used modules share is refused where the program writes it, naming both
+✓ a class named by its module is that module's, made and as a type
+✓ a module's variable is named by the module
+✓ a variable named like a used module keeps its own fields
+✓ the program's own class of that name hides both
+✓ a function value whose body is refused names the body's fault
+✓ a call of a case name picks the case taking its values: Key(a, op, b) is Node's beside a used module's fieldless Key
+✓ a module is one module however often a program names it
+✓ an included file's definitions are the program's own; its use is found beside it
+✓ a host calls an exported overload by its header line
+✓ a program uses a compiled module as it uses its source
+✓ a compiled module that exports no function declares nothing
+✓ a compiled module's classes, generic functions and values work in the program using it
+✓ a value a compiled module assigns twice is one value in the program using it
+✓ a program changes a used module's variable
+✓ a program's own variable is read back where one used module has a function of its name and another a variable
+✓ a host calls a word's one function by its plain word
+✓ a program uses a compiled module whose one function is exported by its plain word too
+✓ a module exports a word's overloads under their plain word, as the dispatcher
+✓ a program calls a list and a text function of a module declaring a recursive record
+✓ a raise in a used compiled module is caught by the program
+✓ a value a used compiled module computes at its top level is set for the program
+✓ a used compiled module's statements run once where the program calls it
+✓ a used compiled module's statements run once where the program calls nothing of it
+✓ a compiled module two others use starts once
+✓ use folder brings in a word of a file beside it
+✓ use name brings in the module of that name beside the program
+✓ use name brings in a standard module from the library beside the compiler
+✓ use name finds the library's own module before its folders'
+✓ import name brings in a module from a folder of the library
+✓ ini keeps the keys before any section
+✓ the list module's words take typed lists
+✓ path globs a class of letters, machine_math raises two
+✓ a library word takes an any holding its type
+✓ a module's alias reads in the module and the file using it
+✓ an alias of a rule's word starts its phrase
+✓ a module's alias stays out of a file not using it
+✓ a used file's raw word takes its block verbatim
+✓ a global declared with its type is written and read
+✓ a used module's global declared with its type is written and read
+✓ a used module's global reads in the modules using it
+✓ a standard word without its use runs without a hint
+✓ a module runs whose used module's module has a global, beside a C binding of its own
+✓ a word of a module every program has runs without its use and without a hint
+✓ an operator a used module places binds by its place
+✓ an operator reads as before in a file that does not use the module placing it
+✓ a case word as a type means its own module's enum beside another module's case of that name
+✓ a module's word the file does not use names the use that reaches it
+✓ a word no use of the file reaches offers no use
+✓ a word no use of the file reaches is refused after a dot as in a call
+✓ a program uses a compiled module whose source is gone, its rule among its words
+✓ a library replacing a word every program has compiles as a module, and its word serves the program
+✓ a library with an enum of plain cases may replace a word every program has
+✓ a module's function taking a text by a type's own word is refused, naming both places
+✓ a module's function taking more than a word every program has is refused, naming both places
+✓ a type's own equals from another module is what == and != compare by
+✓ a constant a compiled module defines is a value in the program using it
+✓ a constant of a function type a compiled module defines is a value the program using it calls
+✓ use with dots brings in the module its folders name, the first one found above the program
+✓ an operator of a module used by its dotted name reads in the lines below the use
+✗ a compiled module and the program using it share the values of a file both use: got "0", expected "2"
+✓ a case a compiled module makes is matched by the program using it
+✓ p.describe takes its type's own word, as describe(p) does
+✓ a program's class fraction beside the library's makes the program's fractions
+✓ a compiled module's decision is called as its source's is
+✓ a program named json.wax that uses json reaches the library's json
+✓ a nearer folder named as a dotted use's first word, holding no such module, hides none
+✓ a file used by its path and by its dotted name is one module, the program named from its folder
+✓ a program and the module it uses run after their folder is moved
+✓ a dotted use no folder above holds reads the compiler's own file
+✓ an unknown uniscript entity is refused, naming it
+✓ a program writing \:world is the program writing 🌍
+✓ a saved consumer reads replacement callback state across modules
+✓ a library's inner file uses its own library's module
+✓ a word of a module's rule runs without its use and without a hint
+✓ an operator of two modules is refused, naming both
+✓ the program's own rule wins over a module's
+✓ the program's own event is heard beside signals, keys and markup
+✓ its fields are read as the event's beside frames
+✓ an any tells a program's own class from a module's of its name
+✓ a program's own class Real stands beside the module reals
+✓ a compiled module's class is known beside the program's own of its name
+— took 225 s
+— ran to its end
+✓ a pattern's rest part is matched by a list pattern
+✓ a compiled module's match on a case the program makes prints only its result
+— took 4 s
+— ran to its end
