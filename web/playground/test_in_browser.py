@@ -10,8 +10,8 @@ WebDriver: macOS CI runners, after `sudo safaridriver --enable`; its console is 
 as an iPad in landscape (webkit_driver.mjs, Playwright).
 Its known failures are the lines of web/playground/tour-reds.txt, `<browser>: <name>`: only another one fails the run, and a
 listed one that passes is named, to be taken off. `--part 2/8` runs one of eight parts (pages.yml runs them side by side). Beside each example stand the seconds its compile took.
-`test_in_browser.py --examples --guide` checks the guide instead (guide.md: each snippet's `=> value` and ```printed
-lines); with example names, both.
+A run without names also checks the guide (guide.md: each program answers without an error, with its `=> value` and
+```printed lines where it shows them); `test_in_browser.py --examples --guide` checks the guide alone; with example names, both.
 `test_in_browser.py --examples --site _site [name…]` checks it in a collected site (pages.yml), served as its root: a file
 the deploy forgot fails here, not on the live page.
 `test_in_browser.py --samples [samples/….warp…]` (scripts/samples-web.sh) runs every sample in the page, each as its own
@@ -155,7 +155,7 @@ SLOWEST_SHOWN = 10  # the examples whose compile took longest, listed at the end
 COMPILE_SECONDS = """(() => { const stages = playground.state().stages, at = stages.findLastIndex(({ stage }) => stage.startsWith("evaluating run "));
 	const began = stages[at], ran = stages[at + 1];
 	return JSON.stringify(ran?.stage === "running the compiled program" ? (ran.at - began.at) / 1000 : null); })()"""
-# `--examples --guide`: every guide.md snippet's `=> value` and ```printed lines in the page (guide.js SNIPPET_FENCE)
+# every guide.md program in the page, its `=> value` and ```printed lines among what it answers (guide.js SNIPPET_FENCE)
 GUIDE = "--guide"
 GUIDE_FILE = "web/playground/guide.md"
 # the page skips reloadWhenStale under this query (playground.js noStaleReload), so a version.js
@@ -164,14 +164,17 @@ NO_STALE_RELOAD = "no_stale_reload"
 SNIPPET_FENCE = re.compile(r"^```wax(?: => (.*))?$")
 PRINTED_FENCE = "```printed"
 # a snippet run in the page (%s: its code as JSON, the milliseconds it may take): its value and stdout, or {stuck}
+SNIPPET_ANIMATED_MS = 3000  # a guide program that shows frames is stopped then: it ends only so
 RUN_SNIPPET = """(async () => {
 	if (typeof playground !== "object") return JSON.stringify({ value: "playground is not defined", printed: "" });
 	try {
+		const animated = setInterval(() => playground.stopAnimation(), """ + str(SNIPPET_ANIMATED_MS) + """);
 		const report = await Promise.race([playground.evaluate(%s), new Promise(done => setTimeout(() => done({ stuck: true }), %d))]);
+		clearInterval(animated);
 		// (markup shows rendered, its » value line hidden: playground.js showValue)
-		return JSON.stringify(report.stuck ? report : { value: report.html || report.value, printed: (report.printed || []).filter(part => part.stream !== 2).map(part => part.text).join("") });
+		return JSON.stringify(report.stuck ? report : { value: report.html || report.value, error: Boolean(report.error), printed: (report.printed || []).filter(part => part.stream !== 2).map(part => part.text).join("") });
 	} catch (failure) {
-		return JSON.stringify({ value: String(failure), printed: "" });
+		return JSON.stringify({ value: String(failure), printed: "", error: true });
 	}
 })()"""
 TEXT_HOLE = "(a computed text between children changes alone)"  # card web-fine-text-nodes: markup.rs text_holes
@@ -1932,8 +1935,8 @@ def fresh_browser():
 
 
 def guide_snippets(path=os.path.join(REPOSITORY, GUIDE_FILE)):
-	"""(line, code, value, printed) of each guide fence that shows a value (```wax => value) or what it prints (a
-	```printed fence right after it), as guide.js renders them"""
+	"""(name, code, value, printed) of each guide program, as guide.js renders them: its value (```wax => value) and what it
+	prints (a ```printed fence right after it), None where the guide shows none; named by its section and its first line that is no `use`"""
 	with open(path, encoding="utf-8") as guide:
 		lines = guide.read().split("\n")
 	def fence_body(index):
@@ -1943,17 +1946,17 @@ def guide_snippets(path=os.path.join(REPOSITORY, GUIDE_FILE)):
 			body.append(lines[index])
 			index += 1
 		return "\n".join(body), index
-	snippets, index = [], 0
+	snippets, index, section = [], 0, ""
 	while index < len(lines):
+		if lines[index].startswith("#"):
+			section = lines[index].strip("# ")
 		fence = SNIPPET_FENCE.match(lines[index])
 		if fence:
-			line = index + 1
 			code, index = fence_body(index)
 			printed = None
 			if index + 1 < len(lines) and lines[index + 1] == PRINTED_FENCE:
 				printed, index = fence_body(index + 1)
-			if fence.group(1) is not None or printed is not None:
-				snippets.append((line, code, fence.group(1), printed))
+			snippets.append((f"guide {section}: {next((line for line in code.splitlines() if not line.startswith("use ")), code)}", code, fence.group(1), printed))
 		index += 1
 	return snippets
 
@@ -2000,6 +2003,8 @@ def snippet_wrong(code, value, printed, page_url=None):
 	if shown.get("stuck"):
 		return [f"no answer after {SAMPLE_ANSWER_SECONDS} s"]
 	wrong = [f"value: {shown['value']!r}, the guide shows {value!r}"] if value is not None and shown["value"] != value else []
+	if shown.get("error") and value is None:
+		wrong.append(f"error: {shown['value']!r}")
 	# where the guide shows no value, the script's last printed line is among the printed ones
 	lines = shown["printed"] + (shown["value"] if value is None else "")
 	if printed is not None and lines.rstrip("\n") != printed:
@@ -2093,9 +2098,9 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 				print(f"skip {name}: this browser {NO_GPU}")
 				shown = {**shown, "value": expected.get("value"), "canvases": expected.get("canvases")}
 			verdict(name, [f"{part}: {shown.get(part)!r}, expected {expected[part]!r}" for part in ("value", "printed", "after", "canvases", "clicked", "clickedPrinted", "kept", "keyed", "animated", "address") if part in expected and shown.get(part) != expected[part]] + [f"status: {shown.get('failed')}"] * bool(shown.get("failed")), compile_seconds())
-	snippets = guide_snippets() if GUIDE in names else []
-	for line, code, value, printed in snippets:
-		verdict(f"{GUIDE_FILE}:{line}", snippet_wrong(code, value, printed, page_url))
+	snippets = part_of(guide_snippets(), part) if GUIDE in names or not names else []
+	for name, code, value, printed in snippets:
+		verdict(name, snippet_wrong(code, value, printed, page_url))
 	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), *([(BUILT_SITE, built_site_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
