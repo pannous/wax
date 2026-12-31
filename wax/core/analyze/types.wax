@@ -1265,10 +1265,13 @@ case_typed_as(n: Node, called: Node, given: list, s: TypingState, holder: Term? 
 	typed = if given is empty and n === called then n else refitted(Call(called, given), n)
 	with_closed_term(with_type_of(typed, holder ?? holder_of(enum_declaring(s.records, called), [], s)), given, s, f)
 }
+# the primitives that write into a text: only the types module, which fills a text before it gives it, holds them
+TEXT_WRITES := ["array.set", "array.copy"]
 /* a primitive's value is of the type its row names where the row gives a 64-bit word, which an int and an i64 hold
    alike: `i64.rotr` gives an i64 and `int.add` an int; a text row's of the type it gives; else of the type its built-in's definition writes, or its place expects (`x: int = prim …`, a value
    of another module), none when neither says one */
 prim_typed(n: Node, operation: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
+	if TEXT_WRITES.contains(text(operation)) and not of_types_module(n, s) { refused(n, "only the types module may write into a text: a text never changes once it is made") }
 	# A primitive written by the typing stage, a test or a checked cast, keeps its type.
 	given = arguments.map(argument => typed_form(argument, s, f))
 	if not TYPES.proving { for each in given { if in_prop(value_type(each)) and not is_function_type(value_type(each)) { refused(each, "a proof has no value when the program runs: nothing shows or compares it") } } }

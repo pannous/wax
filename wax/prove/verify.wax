@@ -33,10 +33,10 @@ CONSTRUCTIVE := "constructive"
 CLASSICAL := "classical"
 /* the types module's words that write into a text: a module outside it that uses them can change a text whose count is
    kept, so a law about texts could be proved and false, and nothing is proved of such a program */
-TEXT_WRITES := "text_writes"
+TEXT_WRITING_MODULE := "text_writes"
 writes_refused(modules: list<Module>, wax_folder: text) := {
-	writer = modules.find(module => not of_language(module.file, wax_folder) and module.uses.any(file => of_language(file, wax_folder) and file_module_name(file) == TEXT_WRITES)) ?? return
-	raise "${writer.file} uses types.${TEXT_WRITES}, which changes a text once made: the laws of texts do not hold of this program, so none is proved"
+	writer = modules.find(module => not of_language(module.file, wax_folder) and module.uses.any(file => of_language(file, wax_folder) and file_module_name(file) == TEXT_WRITING_MODULE)) ?? return
+	raise "${writer.file} uses types.${TEXT_WRITING_MODULE}, which changes a text once made: the laws of texts do not hold of this program, so none is proved"
 }
 # the axioms a program's proofs may not rest on: the classical module's and Lean's choice, where the program uses constructive
 barred_axioms(modules: list<Module>) as list<text> := {

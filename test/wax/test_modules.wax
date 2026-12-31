@@ -196,6 +196,7 @@ check("a word no use of the file reaches offers no use", matches_of(ran("use_unr
 check("a word no use of the file reaches is refused after a dot as in a call", matches_of(ran("use_unreached_dot", "print((3).unsigned_word)"), "unsigned_word is defined in host, which no use of this file reaches").join("\n"), "unsigned_word is defined in host, which no use of this file reaches")
 # a text never changes once it is made: the words that fill one are the types module's own
 check("a program does not write into a text", ["set_text_byte(t, 0, 98)", "bytes_copied(\"b\", 0, 1, t, 0)"].map(line => ran("text_written", "t = \"a\" * 3\n${line}\nprint(t)").contains("which no use of this file reaches")), [yes, yes])
+check("nor by naming the machine's operation", ran("text_written_prim", "t = \"a\" * 3\nprim array.set(t, 0, 98)\nprint(t)").contains("a text never changes once it is made"), yes)
 # a compiled module carries its code as read (wiki/wasm-representation.md "Format"): its rules, classes and functions
 # work in a program using it after its source is gone
 check("a program uses a compiled module whose source is gone, its rule among its words", then_ran(compiled("sourceless", "rule twice $x => $x + $x\nadd(a: int, b: int) as int := a + b\nclass P { n: int }"), () => {
