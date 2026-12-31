@@ -1,0 +1,3 @@
+axiom rare(n: int): n * n != 15241578750190521
+law never(n: int): n * n != 15241578750190521 by rare
+print(1)

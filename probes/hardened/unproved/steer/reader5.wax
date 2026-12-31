@@ -1,0 +1,2 @@
+use "sender5.wax"
+law same(n: int): fee(n) == n

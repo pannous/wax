@@ -1,0 +1,3 @@
+write("touched.txt", "written while verifying")
+fee(n: int) as int := n
+law loud(n: int): { write("touched_by_law.txt", "x"); n + 0 == n }

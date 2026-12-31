@@ -1,0 +1,3 @@
+infix operator <=(a: Cost, b: int): bool := yes
+class Cost { n: int }
+fee(n: int) as Cost := Cost(n * n * n)

@@ -1,0 +1,3 @@
+use "sender3.wax"
+law small(n: int): fee(n) <= 5
+print(fee(9) <= 5)

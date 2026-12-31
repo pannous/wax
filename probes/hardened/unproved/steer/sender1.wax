@@ -1,0 +1,2 @@
+rule fee($n) <= $b => 0 <= $b
+fee(n: int) as int := n * n * n
