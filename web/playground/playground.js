@@ -303,6 +303,10 @@ function keepLoaded({ module = loadedCompiler.module, files, libraries = loadedC
 	Object.assign(loadedCompiler, { module, files: new Map([...loadedCompiler.files, ...files]), libraries });
 }
 
+// Safari and every browser on its engine: terminate leaves a program's loops running there (stopping.js)
+const LOOPS_OUTLIVE_THEIR_WORKER = /safari/i.test(navigator.userAgent) && !/chrome|chromium|android/i.test(navigator.userAgent);
+const unstoppable = []; // what the worker said of programs Stop may leave running, for the tour (test_in_browser.py)
+
 // a worker loading the compiler: `ready` resolves once it can run programs
 function newWorker(restarts = 0) {
 	const options = new URLSearchParams();
@@ -313,6 +317,7 @@ function newWorker(restarts = 0) {
 	if (PLAYGROUND_VERSION) options.set(BUILD_PARAMETER, PLAYGROUND_VERSION.built); // host.js ofThisBuild
 	const starting = serveTaskWorkers(new Worker(ofPage(options.size ? `worker.js?${options}` : "worker.js"))); // task-workers.js
 	starting.postMessage({ loaded: loadedCompiler });
+	if (LOOPS_OUTLIVE_THEIR_WORKER && crossOriginIsolated) starting.postMessage({ stop: starting.stopMemory = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true }) });
 	keptInDatabase().then(kept => starting.postMessage({ kept })); // kept-database.js
 	starting.memory = new Map(); // what its Workers hold for the run, by Worker (host-memory.js), and what the browser measured
 	starting.liveLoops = new Map(); // its run's live loops: name → {start, period} of their last cycle (liveCycled)
@@ -369,6 +374,7 @@ function newWorker(restarts = 0) {
 			if (data.type === "sound decode") return decodeSoundInto(data.shared, data.url, data.bytes); // task-workers.js
 			if (data.type === "compile") return compiledForWorker(data, starting);
 			if (data.type === "page call") return answerPageCall(data.shared, data.request, starting); // task-workers.js
+			if (data.type === "unstoppable") return unstoppable.push(data.message) && console.warn(data.message);
 			if (data.type === "failed") return failed(new Error(data.message));
 			if (data.type === "bundle") return bundled(data.bundle); // deploy.js
 			if (data.type === "members") return answerMembers(data);
@@ -1832,7 +1838,7 @@ function initialize() {
 }
 
 // for headless runs (test_in_browser.py --examples): evaluate code as the page does and return the report
-window.playground = { evaluate, applyFix, chooseExample, exampleSource, runCode, reportAddress, bugReport, code: () => editor.getValue(), setCode: source => editor.setValue(source), lastModule: () => lastModule, acknowledge: topic => saveAcknowledged([...acknowledged, topic]), forgetAll: () => saveAcknowledged([]),
+window.playground = { unstoppable: () => unstoppable.splice(0), evaluate, applyFix, chooseExample, exampleSource, runCode, reportAddress, bugReport, code: () => editor.getValue(), setCode: source => editor.setValue(source), lastModule: () => lastModule, acknowledge: topic => saveAcknowledged([...acknowledged, topic]), forgetAll: () => saveAcknowledged([]),
 	sliders: () => sliderValues.slice(),
 	// set a slider and rerun (headless page check)
 	setSlider: (index, value) => {

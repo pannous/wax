@@ -201,7 +201,7 @@ jobs:
     - name: Install Playwright's WebKit
       run: npm install --no-save playwright@1.66.0 && npx playwright install --with-deps webkit
     - name: The page in WebKit
-      run: python3 web/playground/test_in_browser.py --examples --webkit --site _site hello "(the menus lie whole in the visible part of an iPad's page, above its keyboard too)" "(a written file after a reload)" "(a program answers while another tab's program blocks its worker right after writing files)" "(the worker after a stopped program downloads no compiler)"
+      run: python3 web/playground/test_in_browser.py --examples --webkit --site _site hello "(the menus lie whole in the visible part of an iPad's page, above its keyboard too)" "(a written file after a reload)" "(a program answers while another tab's program blocks its worker right after writing files)" "(the worker after a stopped program downloads no compiler)" "(a stopped endless program uses no processor)"
 
   # the painting checks in Safari on a macOS runner (card webgpu-safari: samples/graphics/webgpu ran Safari out of memory). The
   # runner's Safari has navigator.gpu but no adapter, so the GPU samples show their no-adapter error. Beside the deploy,
@@ -221,7 +221,7 @@ jobs:
     - name: Allow remote automation
       run: sudo safaridriver --enable
     - name: The painting checks in Safari
-      run: python3 web/playground/test_in_browser.py --examples --safari --site _site webgpu shader_trails "(the view's size stays as paintings of that size are shown)" "(many GPU jobs in one run)" "(many tasks in one run)" async "(named GPU arrays, a shader painted into the page's canvas)" "(the worker after a stopped program downloads no compiler)"
+      run: python3 web/playground/test_in_browser.py --examples --safari --site _site webgpu shader_trails "(the view's size stays as paintings of that size are shown)" "(many GPU jobs in one run)" "(many tasks in one run)" async "(named GPU arrays, a shader painted into the page's canvas)" "(the worker after a stopped program downloads no compiler)" "(a stopped endless program uses no processor)"
 
   # only main may deploy (the github-pages environment). The deploy follows the build and its hello; the tours run
   # beside it as checks whose failures are fixed forward, never a gate (a red tour held every deploy for a day)

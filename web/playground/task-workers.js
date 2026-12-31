@@ -39,6 +39,7 @@ function serveTaskWorkers(programWorker) {
 	};
 	reportBareErrors(programWorker, "the program's Worker");
 	programWorker.terminate = () => {
+		if (programWorker.stopMemory) Atomics.store(new Int32Array(programWorker.stopMemory.buffer), 0, 1); // stopping.js
 		taskWorkers.forEach(made => endWorker(made));
 		forgetHolder(programWorker);
 		endWorker(programWorker);

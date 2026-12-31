@@ -8,7 +8,7 @@ const stage = name => self.postMessage({ type: "stage", stage: name });
 
 stage("loading its scripts");
 // (of the page's build, as host.js ofThisBuild asks every file)
-importScripts(...["imports.js", "js-members.js", "std.js", "host.js"].map(file => file + self.location.search));
+importScripts(...["imports.js", "stopping.js", "js-members.js", "std.js", "host.js"].map(file => file + self.location.search));
 importScripts(...[...HOST_PART_FILES, "components.js", "served-files.js", "wasi.js", "driver.js"].map(ofThisBuild));
 stage("starting the task workers");
 prepareTaskPool(); // task Workers start while this worker is idle (host.js)
@@ -266,6 +266,7 @@ self.onmessage = async ({ data }) => {
 	if (data.environment) return Object.assign(self, { pageEnvironment: data.environment, pageSecrets: data.secrets }); // host-files.js os.env, withPageSecret
 	if (data.stored) return Object.assign(storedValues, data.stored) && Object.assign(sessionValues, data.session); // host-files.js STD_ADAPTERS.store
 	if (data.kept) return kept(data.kept);
+	if (data.stop) return self.stopMemory = data.stop; // stopping.js
 	if (data.loaded) return takeKeptLoaded(data.loaded);
 	if (data.firstProgram) return named(firstProgram = data.firstProgram);
 	if (data.pageCompiled) return pageCompiled(data.pageCompiled);

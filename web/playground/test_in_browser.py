@@ -238,6 +238,14 @@ STOP_BUTTON = "(Run becomes Stop while a program runs, and stops it)"
 STOP_BUTTON_CODE = "n = 0\nwhile yes { n += 1 }"
 RESTARTED = "(the worker after a stopped program downloads no compiler)"  # card compiler-loading
 RESTARTS = 3
+# card safari-stop-spins: Safari left each stopped program's loop running, a core for each Stop
+STOPPED_RESTS = "(a stopped endless program uses no processor)"
+ENDLESS_PROGRAMS = {"counting": STOP_BUTTON_CODE, "making lists": "n = 0\nxs = [1]\nwhile yes { xs = [n, n + 1]; n += #xs }",
+	"a loop in a function": "spin(n: int): int := {\n\tm = n\n\twhile yes { m += 1 }\n\treturn m\n}\nprint spin(3)"}
+# the browsers' processes that run pages, as ps names them
+PAGE_PROCESSES = ("WebContent", "WebProcess", "WPEWebProcess", "chrome", "Chrome", "headless_shell", "firefox", "Web Content", "Isolated")
+CORES_SECONDS = 5  # the time the used cores are counted over: Linux's ps tells whole seconds
+BUSY_CORES = 0.5  # one endless loop uses 1
 STOP_BUTTON_WAIT_MS = 1500  # past playground.js STOP_GRACE_MS, well before RUN_TIMEOUT_MS
 # card there-should: the clear button beside the bug button empties the editor, its undo brings the program back
 MENUS_FIT = "(the menus lie whole in the visible part of an iPad's page, above its keyboard too)"
@@ -771,7 +779,7 @@ class WebkitDriver(NodeDriver):
 
 
 class SafariDriver:
-	"""Safari through safaridriver (classic WebDriver over HTTP): open, eval and close as NodeDriver's; no console"""
+	"""Safari through safaridriver (classic WebDriver over HTTP): open, eval and close as NodeDriver's, of the console only the page's `unstoppable`"""
 	NAME = "Safari"
 
 	def __init__(self):
@@ -802,8 +810,9 @@ class SafariDriver:
 				return self.call("POST", f"{page}/execute/async", {"script": SAFARI_EVAL, "args": [arguments[0]]})
 			except urllib.error.HTTPError as failure:
 				return f"✗ {failure.read().decode(errors='replace')[:500]}"
-		if name == "messages":
-			return []
+		if name == "messages":  # no console: what stopping.js cannot read comes from the page
+			said = self.command("eval", "JSON.stringify(window.playground?.unstoppable?.() ?? [])")
+			return [{"level": "warning", "text": text, "url": ""} for text in (json.loads(json.loads(said)) if said.startswith('"') else [])]
 		if name == "close":
 			self.call("DELETE", page)
 			self.process.terminate()
@@ -1086,6 +1095,41 @@ def stop_button_wrong():
 	shown = json.loads(json.loads(shown)) if shown.startswith('"') else {"running": f"(page gave no answer: {shown or browser_complaint})"}
 	expected = {"running": "Stop ■", "after": "Run ▶", "value": "stopped"}
 	return [f"{part}: {shown.get(part)!r}, expected {value!r}" for part, value in expected.items() if shown.get(part) != value]
+
+
+def page_seconds():
+	"""the processor seconds each process of PAGE_PROCESSES used so far"""
+	used = {}
+	for line in subprocess.run(["ps", "-axo", "pid=,time=,comm="], capture_output=True, text=True, check=True).stdout.splitlines():
+		process, spent, name = line.split(None, 2)
+		if any(page in name for page in PAGE_PROCESSES):
+			used[process] = sum(float(part) * 60 ** place for place, part in enumerate(reversed(spent.split("-")[-1].split(":"))))
+	return used
+
+
+def cores_used():
+	"""the cores the browser's pages keep busy"""
+	before = page_seconds()
+	time.sleep(CORES_SECONDS)
+	return sum(spent - before.get(process, 0) for process, spent in page_seconds().items()) / CORES_SECONDS
+
+
+def stopped_rests_wrong():
+	"""an endless program keeps a core busy until Stop, then none"""
+	wrong = []
+	for name, code in ENDLESS_PROGRAMS.items():
+		stop_running()
+		browser("eval", f"playground.runCode({json.dumps(code)}); 1")
+		time.sleep(STOP_BUTTON_WAIT_MS / 1000)
+		running = cores_used()
+		browser("eval", "document.getElementById('run').click(); 1")
+		stop_running()
+		time.sleep(CORES_SECONDS)  # the next worker's compiler warms up
+		stopped = cores_used()
+		print(f"     {STOPPED_RESTS}: {name}: {running:.1f} cores running, {stopped:.1f} stopped")
+		wrong += [f"{name}: {running:.1f} cores running, expected 1"] if running < BUSY_CORES else []
+		wrong += [f"{name}: {stopped:.1f} cores still busy after Stop, expected 0"] if stopped > BUSY_CORES else []
+	return wrong
 
 
 def restarted_wrong():
@@ -2128,7 +2172,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = part_of(guide_snippets(), part) if GUIDE in names or not names else []
 	for name, code, value, printed in snippets:
 		verdict(name, snippet_wrong(code, value, printed, page_url))
-	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
+	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
 		verdict(check, wrong())

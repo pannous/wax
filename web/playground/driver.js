@@ -437,7 +437,7 @@ function programRan(bytes, file, hooks) {
 	holder.pausing = word => yields ? new WebAssembly.Suspending(word) : word; // a host word that may give a promise
 	wasi.poll_oneoff = holder.pausing(slept);
 	try {
-		const module = new WebAssembly.Module(bytes);
+		const module = self.stopMemory ? moduleWithStopQuestion(bytes) : new WebAssembly.Module(bytes); // stopping.js
 		holder.run = { module, bytes };
 		self.joinVoice?.();
 		eachHostPart("started", holder.run);
@@ -447,6 +447,7 @@ function programRan(bytes, file, hooks) {
 		// (kept: a module the run links on a host word's first call, unicode for canonical_text, takes the same imports)
 		holder.imports = withWasi(programImports(holder, hooks), wasi);
 		holder.exports = new WebAssembly.Instance(module, withRuntime(bytes, holder.imports, holder.linked)).exports;
+		if (self.stopMemory) giveStop(holder.exports, self.stopMemory);
 	} catch (failure) {
 		return { status: FAILURE_STATUS, said: String(failure.message ?? failure) };
 	}
