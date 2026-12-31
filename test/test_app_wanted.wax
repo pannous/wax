@@ -11,4 +11,6 @@ program_file = "data/app-check/counter.wax"
 write(program_file, "use markup\nuse signals\ncount = signal(0)\nhtml {\n\tp { \"n = " + DOLLAR + "{count}\" }\n\tbutton { on click { count += 1 }; \"+1\" }\n}\n# check: click \"+1\", click \"+1\" → n = 2\n")
 check("a check line's steps are done and the page's text compared", app_command(["check", program_file]), 0)
 check("a page is read in the web view", page_html(program_file, "").starts_with("<"), yes)
-
+opened_file = "data/app-check/ready.wax"
+write(opened_file, "use markup\nhtml { p { \"ready\" } }\n# check: → ready\n")
+check("a check line without steps checks the page as it opens", app_command(["check", opened_file]), 0)
