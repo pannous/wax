@@ -920,7 +920,7 @@ widened(name: Node, types: list<Term?>, at: Node, s: TypingState, collection: Te
 		yes
 	}
 }
-items_widened(held: Node, given: Term?, at: Node, s: TypingState) := if is_variable(held) and type_word(value_type(held)!) in COLLECTION_WORDS then widened(held, [arguments(value_type(held)!).last, given], at, s, value_type(held))
+items_widened(held: Node, given: Term?, at: Node, s: TypingState) := if is_variable(held) and last_part(value_type(held)) != ø then widened(held, [last_part(value_type(held)), given], at, s, value_type(held))
 name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	name = declared_name(place)
 	if not name is symbol { rule_refused(n, UNKNOWN_NAME, NO_PLACE) }

@@ -795,10 +795,10 @@ definition_keyed(key: text, s: TypingState) as Signature? := {
 	if keyed is empty then ø else reached(keyed#1, s)
 }
 
-/* the type of the item a call adds to its first argument, `xs.add(1.5)`, `xs += ["a"]`: a definition changing a list
+/* the type of the item a call adds to its first argument, `xs.add(1.5)`, `s.push("a")`, `xs += ["a"]`: a definition changing a list
    gives nothing, or the list a compound assignment keeps; ø for any other */
 item_given(definition: Signature, types: list, compound: bool) as Term? := {
-	item = if #definition.parameters == #types and (compound or definition.result == ø) then item_type(definition.parameters#1) else ø
+	item = if #definition.parameters == #types and (compound or definition.result == ø) then last_part(definition.parameters#1) else ø
 	at = (2 to #types).find(at => is_letter(item) and item in [definition.parameters#at, item_type(definition.parameters#at)]) ?? return ø
 	if definition.parameters#at == item then types#at else item_type(types#at)
 }
