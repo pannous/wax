@@ -42,6 +42,7 @@ first(xs: list<T>): T := xs#1
 first(t: text): text := t#1
 # the lists inside one list, one after another
 flatten(xss: list<list<T>>): list<T> := xss.flat_map(xs => xs)
+flatten(xss: list<any>): list<any> := xss.flat_map(xs => xs as list<any>)
 # the items in parts of n, the last part what is left: `chunk([1, 2, 3], 2)` is [[1, 2], [3]]
 chunk(xs: list<T>, n: int): list<list<T>> := (0 upto (#xs + positive_size(n, "chunk") - 1) ÷ n).map(at => xs.drop(at * n).take(n))
 # every run of n neighbours: `window([1, 2, 3], 2)` is [[1, 2], [2, 3]]
