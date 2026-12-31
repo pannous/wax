@@ -172,7 +172,7 @@ theorem Layer.Read.alike {M' : Meanings ζ} {layer : Layer} (read : layer.Read E
     have here := own.constant one.id (List.mem_singleton_self _) levels
     rw [Expr.map_refl] at here
     rw [← here, ← Valued.reading_alike names alike]; exact read levels
-theorem Layer.Fits.names {layer : Layer} {older : List Layer} (fits : layer.Fits world (world.only (world.ground chains older equalities))) : layer.Names (world.ground chains older equalities) := by
+theorem Layer.Fits.names {layer : Layer} {older : List Layer} (fits : layer.Fits world chains older equalities) : layer.Names (world.ground chains older equalities) := by
   have known : ∀ {id}, (world.only (world.ground chains older equalities)).declared id ≠ none → world.ground chains older equalities id := fun is => let ⟨_, is⟩ := Option.ne_none_iff_exists'.mp is; (World.only_declared.mp is).1
   cases layer with
   | types => exact ⟨fits.1.said, fits.2.2.2.names.wider fun _ => known⟩

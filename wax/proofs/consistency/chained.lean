@@ -567,6 +567,28 @@ theorem World.Linked.placed_first (linked : world.Linked chains layers equalitie
   obtain ⟨number, uncounted, numbers⟩ := numbers_read (heads := heads) linked
   obtain ⟨operation, joins, untrue, compares⟩ := operations_read (heads := heads) linked text
   exact ⟨ζ, E, last.since, ⟨⟨last.sane, text, text_at, same, same_at, heads, each, number, uncounted, numbers, operation, joins, untrue, compares⟩⟩⟩
+/-- Each recursor that the first of these types bring takes apart a type of theirs. -/
+theorem World.Linked.recursors_ground (linked : world.Linked chains layers equalities) {older : List Layer} (laid : world.Laid chains equalities older) {id : Int} {declared : Declared} {facts : Recursor} (is : world.ground chains older equalities id) (known : world.declared id = some declared) (kind : declared.kind = .recursor facts) : world.ground chains older equalities facts.of := by
+  rcases is with (⟨links, among, inside⟩ | ⟨pattern | one, among, inside⟩ | ⟨equating, among, inside⟩) | is
+  · rcases (linked.stand _ among).2.kinds inside _ known with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨_, rfl⟩
+    · rw [kind] at is; cases is
+    · rw [kind] at is; cases is
+    · cases kind; exact .inl (.inl ⟨links, among, Links.type_among⟩)
+  · obtain ⟨_, _, _, _, _, declared, _⟩ := laid.each _ among
+    rcases declared.kinds inside known with ⟨_, is⟩ | ⟨_, _, is⟩ | ⟨s, _, is⟩
+    · rw [kind] at is; cases is
+    · rw [kind] at is; cases is
+    · cases kind.symm.trans is; exact .inl (.inr (.inl ⟨.types pattern, among, Pattern.type_among s⟩))
+  · cases List.mem_singleton.mp inside
+    obtain ⟨_, _, _, _, there, ⟨_, by_, licensed⟩, _⟩ := laid.each _ among
+    cases there.symm.trans known
+    exact absurd kind ((Declared.lone_by by_ licensed.owns).bare _)
+  · rcases (linked.equated _ among).2.kinds inside _ known with is | ⟨_, _, is⟩ | ⟨_, is⟩
+    · rw [kind] at is; cases is
+    · rw [kind] at is; cases is
+    · cases kind.symm.trans is; exact .inl (.inr (.inr ⟨equating, among, Equating.type_among⟩))
+  · obtain ⟨_, same, there, _⟩ := linked.texts _ is
+    cases same; cases known.symm.trans there; cases kind
 /-- The world with none but the first of its types is as whole as it is, and each of its constants stands where these do. -/
 theorem World.Linked.only_stands (linked : world.Linked chains layers equalities) (shut : world.Shut) {older : List Layer} (laid : world.Laid chains equalities older) {E : Env ζ} {M : Meanings ζ} (sane : E ⊢ ok) (part : ∀ id field, (∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) ∨ ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = .proj (field - 1).toNat e)
     (stands : ∀ id, world.ground chains older equalities id → Stands ℓ E M world id) : (world.only (world.ground chains older equalities)).Shut ∧ ∀ id, Stands ℓ E M (world.only (world.ground chains older equalities)) id := by
@@ -577,28 +599,7 @@ theorem World.Linked.only_stands (linked : world.Linked chains layers equalities
     obtain ⟨_, is, _⟩ := Option.bind_eq_some_iff.mp is
     exact (World.only_block.mp is).1
   have based : (world.only ground).Based ground := {
-    recursors := fun id declared facts known kind => by
-      obtain ⟨is, known⟩ := World.only_declared.mp known
-      rcases is with (⟨links, among, inside⟩ | ⟨pattern | one, among, inside⟩ | ⟨equating, among, inside⟩) | is
-      · rcases (linked.stand _ among).2.kinds inside _ known with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨_, rfl⟩
-        · rw [kind] at is; cases is
-        · rw [kind] at is; cases is
-        · cases kind; exact .inl (.inl ⟨links, among, Links.type_among⟩)
-      · obtain ⟨_, _, _, _, _, declared, _⟩ := laid.each _ among
-        rcases declared.kinds inside known with ⟨_, is⟩ | ⟨_, _, is⟩ | ⟨s, _, is⟩
-        · rw [kind] at is; cases is
-        · rw [kind] at is; cases is
-        · cases kind.symm.trans is; exact .inl (.inr (.inl ⟨.types pattern, among, Pattern.type_among s⟩))
-      · cases List.mem_singleton.mp inside
-        obtain ⟨_, _, _, _, there, ⟨_, by_, licensed⟩, _⟩ := laid.each _ among
-        cases there.symm.trans known
-        exact absurd kind ((Declared.lone_by by_ licensed.owns).bare _)
-      · rcases (linked.equated _ among).2.kinds inside _ known with is | ⟨_, _, is⟩ | ⟨_, is⟩
-        · rw [kind] at is; cases is
-        · rw [kind] at is; cases is
-        · cases kind.symm.trans is; exact .inl (.inr (.inr ⟨equating, among, Equating.type_among⟩))
-      · obtain ⟨_, same, there, _⟩ := linked.texts _ is
-        cases same; cases known.symm.trans there; cases kind
+    recursors := fun id declared facts known kind => let ⟨is, known⟩ := World.only_declared.mp known; linked.recursors_ground laid is known kind
     singles := blocked
     shortcuts := fun _ _ => False.elim
     counts := fun _ known id is => by

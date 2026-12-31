@@ -80,8 +80,8 @@ theorem Writes.leveled (writes : pattern.Writes block) : (pattern.leveled rank a
     refine ⟨type, type_is, header, long.trans (List.length_map _).symm, fun at_ shape shape_is => ?_⟩
     obtain ⟨shape, stood, rfl⟩ := Option.map_eq_some_iff.mp ((List.getElem?_map ..).symm.trans shape_is)
     obtain ⟨case, case_is, given_⟩ := each at_ shape stood
-    refine ⟨case, case_is, fun keys long => ?_⟩
-    rw [leveled_case, given_ keys (long.trans (List.length_map _))]
+    refine ⟨case, case_is, fun values long => ?_⟩
+    rw [leveled_case, given_ values (long.trans (List.length_map _))]
     congr 1; funext id; simp only [standing, types, Pattern.leveled, List.map_map]; rfl
 /-- What is said of each case of the block is said of each with other levels. -/
 theorem leveled_each {motive : Kin → Shape → Prop} (each : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, motive { kin with cases := kin.cases.map (Shape.leveled rank arm_rank) } (shape.leveled rank arm_rank)) : ∀ kin ∈ (pattern.leveled rank arm_rank above).kinds, ∀ shape ∈ kin.cases, motive kin shape := fun kin among shape inside => by
@@ -147,6 +147,13 @@ theorem Wider.leveled (wider : pattern.Wider) : (pattern.leveled rank arm_rank a
   · exact .inl some_
   · exact .inr (.inl (by rw [leveled_count]; exact some_))
   · refine .inr (.inr ⟨_, List.mem_map.mpr ⟨kin, among, rfl⟩, some_.imp_right (.imp (fun some_ => by rw [List.length_map]; exact some_) fun ⟨shape, inside, some_⟩ => ⟨_, List.mem_map.mpr ⟨shape, inside, rfl⟩, some_⟩)⟩)
+theorem Names.leveled {among : Int → Prop} (names : pattern.Names among) : (pattern.leveled rank arm_rank above).Names among where
+  params := names.params
+  indices := leveled_kinds names.indices
+  fields := leveled_each names.fields
+  arms := leveled_each names.arms
+  aims := leveled_each fun kin among shape inside own few i less => names.aims kin among shape inside own few i (by rw [leveled_kin] at less; exact less)
+  targets := leveled_each names.targets
 theorem Says.leveled (said : pattern.Says) : (pattern.leveled rank arm_rank above).Says where
   params := said.params
   indices := leveled_kinds said.indices
@@ -162,10 +169,26 @@ structure Modest (pattern : Pattern) : Prop where
   anywhere : pattern.anywhere = true → ¬ (∀ given, pattern.level.value given ≠ 0) → ∀ kin shape, pattern.kinds = [kin] → kin.cases = [shape] → pattern.above = false ∧ (pattern.Lone kin shape ∨ pattern.Bare)
   plain : pattern.plain = true → pattern.above = false
   single : ∀ kin ∈ pattern.kinds, kin.indices = 0 → ∀ shape, kin.cases = [shape] → shape.places false = List.range shape.fields ∧ (pattern.above = true → shape.holds = 0 ∧ shape.Hidden)
-/-- A block that is let in fits there, with the levels stated that the rules find: `Pattern.Fits`; and it is `Pattern.Right` where it is taken apart no further than the model can. -/
-theorem _root_.Language.Kernel.LicensedBlock.fits (settled : world.Settled) (writes : pattern.Writes block) (single : pattern.types.Nodup) (said : pattern.Says) (names : pattern.Names fun id => id ∉ pattern.types) (licensed : LicensedBlock world block frame found taken) 
-    (distinct : pattern.names.Nodup) (apart : pattern.ids.Nodup) (far : taken = ⟨pattern.anywhere, pattern.plain, pattern.k⟩) :
-    ∃ rank arm_rank above, (pattern.leveled rank arm_rank above).Fits world ∧ ((pattern.leveled rank arm_rank above).Modest → (pattern.leveled rank arm_rank above).Right) := by
+/-- It is taken apart no further than its cases allow. -/
+structure Bounded (pattern : Pattern) : Prop where
+  k : pattern.k = true → pattern.Bare
+  plain : pattern.plain = true → ∃ kin shape, pattern.Lone kin shape
+  anywhere : pattern.anywhere = true → (∀ given, pattern.level.value given ≠ 0) ∨ (∃ kin, pattern.kinds = [kin] ∧ kin.cases = []) ∨ ∃ kin shape, pattern.kinds = [kin] ∧ kin.cases = [shape]
+/-- So the rules let it be. -/
+theorem _root_.Language.Kernel.LicensedBlock.bounded (settled : world.Settled) (writes : pattern.Writes block) (single : pattern.types.Nodup) (said : pattern.Says) (licensed : LicensedBlock world block frame found taken) (far : taken = ⟨pattern.anywhere, pattern.plain, pattern.k⟩) : pattern.Bounded :=
+  have ⟨k, plain, anywhere⟩ := licensed.pattern_far settled.zeroed settled.followed writes single said.own far
+  ⟨k, plain, fun is => (anywhere is).imp_right (Or.imp_right fun ⟨kin, shape, _, one, case_, _⟩ => ⟨kin, shape, one, case_⟩)⟩
+theorem Bounded.leveled {rank : Shape → Nat → Level} {arm_rank : Shape → Nat → Nat → Level} {above : Bool} (bounded : pattern.Bounded) : (pattern.leveled rank arm_rank above).Bounded := by
+  have one {kin : Kin} (alone : pattern.kinds = [kin]) : (pattern.leveled rank arm_rank above).kinds = [{ kin with cases := kin.cases.map (Shape.leveled rank arm_rank) }] := by rw [Pattern.leveled, alone]; rfl
+  have cases_ {kin : Kin} {all : List Shape} (is : kin.cases = all) : kin.cases.map (Shape.leveled rank arm_rank) = all.map (Shape.leveled rank arm_rank) := congrArg _ is
+  exact {
+    k := fun is => let ⟨zero, _, _, alone, case_, none_⟩ := bounded.k is; ⟨zero, _, _, one alone, cases_ case_, none_⟩
+    plain := fun is => let ⟨_, _, alone, bare, case_, none_⟩ := bounded.plain is; ⟨_, _, one alone, bare, cases_ case_, none_⟩
+    anywhere := fun is => (bounded.anywhere is).imp_right (Or.imp (fun ⟨_, alone, none_⟩ => ⟨_, one alone, cases_ none_⟩) fun ⟨_, _, alone, case_⟩ => ⟨_, _, one alone, cases_ case_⟩) }
+/-- A block that is let in fits there, with the levels stated that the rules find: `Pattern.Fits`; and it is `Pattern.Right` where it is taken apart no further than its cases allow and the model can. -/
+theorem _root_.Language.Kernel.LicensedBlock.fits (settled : world.Settled) (writes : pattern.Writes block) (single : pattern.types.Nodup) (said : pattern.Says) (names : pattern.Names fun id => id ∉ pattern.types) (licensed : LicensedBlock world block frame found taken)
+    (distinct : pattern.names.Nodup) (apart : pattern.ids.Nodup) (bounded : pattern.Bounded) :
+    ∃ rank arm_rank above, (above = true → pattern.level.Same .zero) ∧ (pattern.leveled rank arm_rank above).Fits world ∧ ((pattern.leveled rank arm_rank above).Modest → (pattern.leveled rank arm_rank above).Right) := by
   classical
   obtain ⟨params, indices⟩ := licensed.headers_fit settled writes said
   have fields := licensed.fields_fit settled writes single said names
@@ -181,7 +204,8 @@ theorem _root_.Language.Kernel.LicensedBlock.fits (settled : world.Settled) (wri
     · obtain ⟨⟨kin, among, inside⟩, few⟩ := is; exact ((held kin among shape inside).1 own few).1.imp fun _ each _ _ => each
     · exact ⟨fun _ => .zero, fun there few => absurd ⟨there, few⟩ is⟩
   let low : Prop := ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ place, place < shape.fields → ∀ given, ((rank shape).choose place).value given ≤ pattern.level.value given
-  refine ⟨fun shape => (rank shape).choose, fun shape own => (arm_rank shape own).choose, decide ¬ low, ?_, fun modest => ?_⟩
+  have zero : (decide ¬ low) = true → pattern.level.Same .zero := fun is => Decidable.byContradiction fun some_ => of_decide_eq_true is fun kin among shape inside place few => (((rank shape).choose_spec ⟨kin, among, inside⟩ place few).2).resolve_right some_
+  refine ⟨fun shape => (rank shape).choose, fun shape own => (arm_rank shape own).choose, decide ¬ low, zero, ?_, fun modest => ?_⟩
   · exact {
       params
       indices := leveled_kinds fun kin among _ => indices kin among
@@ -190,16 +214,9 @@ theorem _root_.Language.Kernel.LicensedBlock.fits (settled : world.Settled) (wri
       aims := leveled_each fun kin among shape inside own few => by
         intro _; rw [leveled_kin]; exact ((held kin among shape inside).1 own few).2
       targets := fun kin among _ shape inside => leveled_each (rank := fun shape => (rank shape).choose) (arm_rank := fun shape own => (arm_rank shape own).choose) (motive := fun kin shape => Pattern.Aimed _ world kin shape shape.fields 0 (fun _ => .sort .zero) shape.target) (fun kin among shape inside => (held kin among shape inside).2) kin among shape inside
-      names := {
-        params := declared.params
-        indices := leveled_kinds declared.indices
-        fields := leveled_each declared.fields
-        arms := leveled_each declared.arms
-        aims := leveled_each fun kin among shape inside own few i less => declared.aims kin among shape inside own few i (by rw [leveled_kin] at less; exact less)
-        targets := leveled_each declared.targets } }
-  · have zero : (decide ¬ low) = true → pattern.level.Same .zero := fun is => Decidable.byContradiction fun some_ => of_decide_eq_true is fun kin among shape inside place few => (((rank shape).choose_spec ⟨kin, among, inside⟩ place few).2).resolve_right some_
-    have flat (never : ∀ given, pattern.level.value given ≠ 0) : (decide ¬ low) = false := Bool.eq_false_iff.mpr fun above => never (fun _ => 0) (zero above _)
-    obtain ⟨k, plain, anywhere⟩ := licensed.pattern_far settled.zeroed settled.followed (writes.leveled (rank := fun shape => (rank shape).choose) (arm_rank := fun shape own => (arm_rank shape own).choose) (above := decide ¬ low)) (by rw [leveled_types]; exact single) said.leveled.own far
+      names := declared.leveled }
+  · have flat (never : ∀ given, pattern.level.value given ≠ 0) : (decide ¬ low) = false := Bool.eq_false_iff.mpr fun above => never (fun _ => 0) (zero above _)
+    obtain ⟨k, plain, anywhere⟩ := bounded.leveled (rank := fun shape => (rank shape).choose) (arm_rank := fun shape own => (arm_rank shape own).choose) (above := decide ¬ low)
     exact {
       said := said.leveled
       distinct
@@ -210,7 +227,7 @@ theorem _root_.Language.Kernel.LicensedBlock.fits (settled : world.Settled) (wri
       anywhere := fun is => by
         by_cases never : ∀ given, pattern.level.value given ≠ 0
         · exact ⟨flat never, .inl never⟩
-        rcases anywhere is with never' | ⟨kin, one, none_⟩ | ⟨kin, shape, _, one, case_, _⟩
+        rcases anywhere is with never' | ⟨kin, one, none_⟩ | ⟨kin, shape, one, case_⟩
         · exact absurd never' never
         · refine ⟨decide_eq_false (not_not_intro fun other among shape inside => ?_), .inr (.inl ⟨kin, one, none_⟩)⟩
           have there := (List.mem_map (f := fun kin : Kin => { kin with cases := kin.cases.map (Shape.leveled (fun shape => (rank shape).choose) fun shape own => (arm_rank shape own).choose) })).mpr ⟨other, among, rfl⟩
@@ -223,30 +240,7 @@ theorem _root_.Language.Kernel.LicensedBlock.fits (settled : world.Settled) (wri
       plain := fun is => ⟨modest.plain is, plain is⟩
       single := modest.single }
 
-/-! ### In another world -/
-
-theorem _root_.Language.Kernel.Term.Ranked.wider {larger : World} (within : world.Within larger) {over : Bool → Term → Term} {term : Term} {rank : Level} (ranked : term.Ranked world over rank) : term.Ranked larger over rank :=
-  let ⟨sort, typed, same⟩ := ranked; ⟨sort, typed.wider within, same.wider within⟩
-/-- What fits in a world fits in each that has all it has. -/
-theorem Fits.wider {larger : World} (within : world.Within larger) (fits : pattern.Fits world) : pattern.Fits larger where
-  params := fits.params.wider within
-  indices kin among some_ := (fits.indices kin among some_).wider within
-  fields kin among shape inside place low := (fits.fields kin among shape inside place low).wider within
-  arms kin among shape inside own few place low := (fits.arms kin among shape inside own few place low).wider within
-  aims kin among shape inside own few some_ := Typed.wider within (fits.aims kin among shape inside own few some_)
-  targets kin among some_ shape inside := Typed.wider within (fits.targets kin among some_ shape inside)
-  names := fits.names.wider fun id known => by
-    obtain ⟨⟨_, _, _⟩, is⟩ := Option.ne_none_iff_exists'.mp known
-    obtain ⟨_, is, _⟩ := within.declared is
-    rw [is]; nofun
-/-- So a block that is let in is one of the layers of a world that has it, where the world before that layer has all that the block was let in by. -/
-theorem _root_.Language.Kernel.LicensedBlock.layer {settled_ before : World} (settled : settled_.Settled) (writes : pattern.Writes block) (single : pattern.types.Nodup) (said : pattern.Says) (names : pattern.Names fun id => id ∉ pattern.types) (licensed : LicensedBlock settled_ block frame found taken)
-    (distinct : pattern.names.Nodup) (apart : pattern.ids.Nodup) (far : taken = ⟨pattern.anywhere, pattern.plain, pattern.k⟩) (declared : pattern.Declared world) (wider : pattern.Wider) (within : settled_.Within before) :
-    ∃ rank arm_rank above, (pattern.leveled rank arm_rank above).added = pattern.added ∧ ((pattern.leveled rank arm_rank above).Modest → (Layer.types (pattern.leveled rank arm_rank above)).Fits world before) := by
-  obtain ⟨rank, arm_rank, above, fits, right⟩ := licensed.fits settled writes single said names distinct apart far
-  exact ⟨rank, arm_rank, above, leveled_added, fun modest => ⟨right modest, declared.leveled, wider.leveled, fits.wider within⟩⟩
 #print axioms LicensedBlock.names_fit
 #print axioms LicensedBlock.fits
-#print axioms LicensedBlock.layer
 end Pattern
 end Language.Kernel

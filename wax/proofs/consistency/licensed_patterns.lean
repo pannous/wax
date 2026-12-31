@@ -173,14 +173,14 @@ theorem Shape.before_holds {shape : Shape} {place : Nat} (own : shape.turns[plac
   exact List.length_filter_lt_length_iff_exists.mpr ⟨place, List.mem_filter.mpr ⟨List.mem_range.mpr low, by rw [own]; rfl⟩, by simp⟩
 namespace Pattern
 variable {pattern : Pattern} {block : WrittenBlock}
-/-- For each of the types the variable at its place. -/
-def standing (pattern : Pattern) (keys : List Int) (id : Int) : Option Term := (pattern.types.idxOf? id).bind fun place => keys[place]?.map .free
+/-- For each of the types what is given at its place. -/
+def standing (pattern : Pattern) (values : List Term) (id : Int) : Option Term := (pattern.types.idxOf? id).bind fun place => values[place]?
 /-- The types as they are written before they are declared: each header, and each case over the types of the block, which is what it is declared as once these are the constants. -/
 structure Writes (pattern : Pattern) (block : WrittenBlock) : Prop where
   parameters : block.parameters = pattern.params
   long : block.types.length = pattern.kinds.length
   each : ∀ (place : Nat) kin, pattern.kinds[place]? = some kin → ∃ type, block.types[place]? = some type ∧ type.type = pattern.header kin ∧ type.cases.length = kin.cases.length ∧
-    ∀ (at_ : Nat) shape, kin.cases[at_]? = some shape → ∃ case, type.cases[at_]? = some case ∧ ∀ keys : List Int, keys.length = pattern.kinds.length → block.given case (keys.map .free) = (pattern.case_type place shape).exchanged (pattern.standing keys)
+    ∀ (at_ : Nat) shape, kin.cases[at_]? = some shape → ∃ case, type.cases[at_]? = some case ∧ ∀ values : List Term, values.length = pattern.kinds.length → block.given case values = (pattern.case_type place shape).exchanged (pattern.standing values)
 /-- The same term where variables bound outside it stand for the block's types, the last of so many the nearest. -/
 def _root_.Language.Kernel.Term.unnamed (types : List Int) (count : Nat) : Nat → Term → Term
   | depth, .constant id levels => ((types.idxOf? id).map fun place => .bound (depth + (count - 1 - place))).getD (.constant id levels)
@@ -190,7 +190,7 @@ def _root_.Language.Kernel.Term.unnamed (types : List Int) (count : Nat) : Nat �
   | depth, .letIn a b c => .letIn (a.unnamed types count depth) (b.unnamed types count depth) (c.unnamed types count (depth + 1))
   | depth, .projection owner field of => .projection owner field (of.unnamed types count depth)
   | _, term => term
-theorem unnamed_given {keys : List Int} (long : keys.length = pattern.kinds.length) : ∀ {t : Term} {depth : Nat}, t.loose ≤ depth → (t.unnamed pattern.types pattern.kinds.length depth).placed (keys.map .free) depth = t.exchanged (pattern.standing keys) := by
+theorem unnamed_given {values : List Term} (long : values.length = pattern.kinds.length) : ∀ {t : Term} {depth : Nat}, t.loose ≤ depth → (t.unnamed pattern.types pattern.kinds.length depth).placed values depth = t.exchanged (pattern.standing values) := by
   intro t
   induction t with
   | constant id levels =>
@@ -200,8 +200,8 @@ theorem unnamed_given {keys : List Int} (long : keys.length = pattern.kinds.leng
     | none => rfl
     | some place =>
       have low : place < pattern.kinds.length := by have := (List.idxOf?_eq_some_iff.mp is).1; simpa [types] using this
-      simp only [Option.map_some, Option.getD_some, Option.bind_some, Term.placed, List.length_map]
-      rw [ite_eq_right (by omega), ite_eq_left (by omega), show keys.length - 1 - (depth + (pattern.kinds.length - 1 - place) - depth) = place by omega, List.getElem?_map, List.getElem?_eq_getElem (long ▸ low)]; rfl
+      simp only [Option.map_some, Option.getD_some, Option.bind_some, Term.placed]
+      rw [ite_eq_right (by omega), ite_eq_left (by omega), show values.length - 1 - (depth + (pattern.kinds.length - 1 - place) - depth) = place by omega, List.getElem?_eq_getElem (long ▸ low)]; rfl
   | bound index => intro depth low; simp only [Term.loose] at low; simp only [Term.unnamed, Term.placed, Term.exchanged]; exact ite_eq_left (by omega)
   | apply _ _ ih jh => intro depth low; simp only [Term.loose] at low; simp only [Term.unnamed, Term.placed, Term.exchanged]; rw [ih (by omega), jh (by omega)]
   | lambda _ _ ih jh | pi _ _ ih jh => intro depth low; simp only [Term.loose] at low; simp only [Term.unnamed, Term.placed, Term.exchanged]; rw [ih (by omega), jh (by omega)]
@@ -217,28 +217,29 @@ def written (pattern : Pattern) : WrittenBlock := ⟨pattern.params, pattern.kin
 theorem written_writes (closed : ∀ (place : Nat) kin, pattern.kinds[place]? = some kin → ∀ shape ∈ kin.cases, (pattern.case_type place shape).loose = 0) : pattern.Writes pattern.written where
   parameters := rfl
   long := List.length_mapIdx
-  each := fun place kin there => ⟨_, by rw [written, List.getElem?_mapIdx, there]; rfl, rfl, List.length_map _, fun at_ shape is => ⟨_, by rw [List.getElem?_map, is]; rfl, fun keys long => by
+  each := fun place kin there => ⟨_, by rw [written, List.getElem?_mapIdx, there]; rfl, rfl, List.length_map _, fun at_ shape is => ⟨_, by rw [List.getElem?_map, is]; rfl, fun values long => by
     rw [WrittenBlock.given, show pattern.written.types.length = pattern.kinds.length from List.length_mapIdx, under_gathered]
     exact unnamed_given long (Nat.le_of_eq (closed place kin there shape (List.mem_of_getElem? is)))⟩⟩
+/-- Each type stands at its place among the ids. -/
+theorem type_place (distinct : pattern.types.Nodup) {place : Nat} (low : place < pattern.kinds.length) : pattern.types.idxOf? (pattern.kin place).type = some place := by
+  have there : pattern.types[place]? = some (pattern.kin place).type := by rw [types, List.getElem?_map, List.getElem?_eq_getElem low, kin_is low]; rfl
+  obtain ⟨low_, at_⟩ := List.getElem?_eq_some_iff.mp there
+  rw [List.idxOf?_eq_some_iff]
+  exact ⟨low_, by simp [at_], fun before less => by
+    have := (List.nodup_iff_pairwise_ne.mp distinct |> List.pairwise_iff_getElem.mp) before place (by omega) low_ less
+    rw [at_] at this; simpa using this⟩
 /-- A type of the block at whatever it is given is the variable for it so given. -/
-theorem at_type_head (distinct : pattern.types.Nodup) {keys : List Int} (long : keys.length = pattern.kinds.length) {place depth : Nat} {indices : List Term} (low : place < pattern.kinds.length) : ∃ key, keys[place]? = some key ∧ (pattern.at_type place depth indices).exchanged (pattern.standing keys) = (Term.free key).applied ((binders pattern.params depth ++ indices).map (·.exchanged (pattern.standing keys))) := by
-  have is : pattern.types.idxOf? (pattern.kin place).type = some place := by
-    have there : pattern.types[place]? = some (pattern.kin place).type := by rw [types, List.getElem?_map, List.getElem?_eq_getElem low, kin_is low]; rfl
-    obtain ⟨low_, at_⟩ := List.getElem?_eq_some_iff.mp there
-    rw [List.idxOf?_eq_some_iff]
-    exact ⟨low_, by simp [at_], fun before less => by
-      have := (List.nodup_iff_pairwise_ne.mp distinct |> List.pairwise_iff_getElem.mp) before place (by omega) low_ less
-      rw [at_] at this; simpa using this⟩
+theorem at_type_head (distinct : pattern.types.Nodup) {keys : List Int} (long : keys.length = pattern.kinds.length) {place depth : Nat} {indices : List Term} (low : place < pattern.kinds.length) : ∃ key, keys[place]? = some key ∧ (pattern.at_type place depth indices).exchanged (pattern.standing (keys.map .free)) = (Term.free key).applied ((binders pattern.params depth ++ indices).map (·.exchanged (pattern.standing (keys.map .free)))) := by
   refine ⟨keys[place]'(long ▸ low), List.getElem?_eq_getElem _, ?_⟩
-  rw [at_type, exchanged_applied, word, Term.exchanged, standing, is, Option.bind_some, List.getElem?_eq_getElem (long ▸ low)]; rfl
+  rw [at_type, exchanged_applied, word, Term.exchanged, standing, type_place distinct low, Option.bind_some, List.getElem?_map, List.getElem?_eq_getElem (long ▸ low)]; rfl
 theorem header_spans {kin : Kin} : (pattern.header kin).spans = pattern.params + kin.indices := by rw [header, gathered_spans, gathered_spans]; simp [Term.spans]
 theorem header_ends {kin : Kin} : (pattern.header kin).Ends pattern.level := gathered_ends (gathered_ends rfl)
-theorem case_spans (distinct : pattern.types.Nodup) {keys : List Int} (long : keys.length = pattern.kinds.length) {place : Nat} (low : place < pattern.kinds.length) {shape : Shape} : ((pattern.case_type place shape).exchanged (pattern.standing keys)).spans = pattern.params + shape.size := by
+theorem case_spans (distinct : pattern.types.Nodup) {keys : List Int} (long : keys.length = pattern.kinds.length) {place : Nat} (low : place < pattern.kinds.length) {shape : Shape} : ((pattern.case_type place shape).exchanged (pattern.standing (keys.map .free))).spans = pattern.params + shape.size := by
   obtain ⟨_, _, is⟩ := at_type_head distinct long low (depth := shape.size) (indices := targets (pattern.kin place).indices shape shape.size 0)
   rw [case_type, exchanged_gathered, exchanged_gathered, gathered_spans, gathered_spans, is, applied_spans rfl]; omega
 /-- A value of a type of the block that a case holds is of a type that ends in the variable for that type. -/
 theorem case_asks (distinct : pattern.types.Nodup) {keys : List Int} (long : keys.length = pattern.kinds.length) {place at_ : Nat} {shape : Shape} (own : shape.turns[at_]?.map Option.isSome = some true) (among : shape.kin (shape.before true at_) < pattern.kinds.length) :
-    ∃ key, keys[shape.kin (shape.before true at_)]? = some key ∧ ((pattern.case_type place shape).exchanged (pattern.standing keys)).Asks key (pattern.params + at_) := by
+    ∃ key, keys[shape.kin (shape.before true at_)]? = some key ∧ ((pattern.case_type place shape).exchanged (pattern.standing (keys.map .free))).Asks key (pattern.params + at_) := by
   obtain ⟨key, there, is⟩ := at_type_head distinct long among (depth := at_ + 0 + shape.arms (shape.before true at_)) (indices := pattern.aims shape (shape.before true at_) at_ 0)
   have low : at_ < shape.size := by
     rcases Nat.lt_or_ge at_ shape.turns.length with low | high
@@ -272,7 +273,7 @@ theorem LicensedBlock.pattern_found {pattern : Pattern} {block : WrittenBlock} (
     rw [← show _ = pattern.level from ends]; exact same
   · obtain ⟨case, case_is, given_⟩ := written at_ shape shape_is
     have case := cased at_ case facts case_is facts_is
-    rw [given_ _ keys_long] at case
+    rw [given_ _ ((List.length_map _).trans keys_long)] at case
     have fields : facts.fields = shape.size := by have := case.counts.1; rw [Pattern.case_spans distinct keys_long low, params] at this; omega
     refine ⟨fields, fun field own_ => ?_⟩
     have inside : field < shape.size := by
