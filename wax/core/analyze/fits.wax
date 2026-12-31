@@ -555,12 +555,9 @@ empty_part(n: Node, wanted: Term) as Node := if value_type(n) == EMPTY_TERM and 
 # a list, a map or a value of a type not known yet put into an any or a union, its type kept for the dispatches that choose among generic definitions by it
 boxing_noted(n: Node, wanted: Term, s: TypingState) as Node := {
 	given = value_type(n) ?? return n
-	if wanted == ANY_TERM or is_union(wanted) {
-		for part in union_parts(given) {
-			if (is_container(part, s) or is_unknown(part)) and not part in s.boxed { s.boxed.add(part) }
-		}
-	}
-	n
+	held = if wanted == ANY_TERM or is_union(wanted) then union_parts(given).filter(part => is_container(part, s) or is_unknown(part)) else []
+	for part in held { if not part in s.boxed { s.boxed.add(part) } }
+	if held is empty then n else with_fact(n, BOXED, True)
 }
 /* a plain value put where a reference is wanted, an any, a number or an optional, in its box: `prim box(3)`, as a
    function of its own type is in an any where no signature is written for it (in_signature); any

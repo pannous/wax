@@ -14,6 +14,8 @@ SITE_OPTION := "--site"
 DEFAULT_SITE := "site"
 SOURCE_EXTENSION := ".wax"
 SITE_MODULE := "app.wasm"
+# the compiler's option for a module that links no other of the library's, for a site has none beside it but the types module
+WHOLE_LIBRARY := "--whole-library"
 EXIT_FAILED := 1
 /* where the scripts are, beside this file (scripts/lib/wax-beside.sh WAX_SITE_SCRIPTS puts them there), and the browser's
    own modules in place of the native ones, a folder there */
@@ -58,7 +60,7 @@ compiled_for_browser(program: text, module: text, compiler: text) := {
 	native = quoted_path(compiler + "/lib/host/native")
 	made = quoted_path(compiler)
 	command("mkdir -p ${native} && for part in ${wax}/*; do [ \"\${part##*/}\" = lib ] || ln -s \"$part\" ${made}/; done && for part in ${wax}/lib/*; do [ \"\${part##*/}\" = host ] || ln -s \"$part\" ${made}/lib/; done && cp ${wax}/lib/host/*.wax ${made}/lib/host/ && cp -R ${wax}/lib/host/native/. ${native}/ && cp ${quoted_path(script_folder())}/native/*.wax ${native}/")
-	built = run([WAX_COMMAND, compiler + "/wax.wasm", program, module], merged: yes)
+	built = run([WAX_COMMAND, compiler + "/wax.wasm", WHOLE_LIBRARY, program, module], merged: yes)
 	if built.status != 0 { raise built.out }
 }
 real_folder(folder: text) as text := command("cd ${quoted_path(folder)} && pwd -P")

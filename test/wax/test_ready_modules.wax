@@ -1,0 +1,104 @@
+# a module made ready stands compiled beside its source, and a program using the source prints what it prints without it
+use file
+use process
+use test.check
+use test.wax.scripted
+
+# makes a module ready beside its source: what the compiler says
+made_ready(name: text): text := run([script.wax, script.compiler, "--ready", staged(name + ".wax"), module_of(name)], merged: yes).out
+MEASURES := "circumfix operator ‖ ‖ := size_of\nsize_of(n: int) as int := if n < 0 then -n else n\nsize_of(xs: list<int>) as int := #xs\nrule thrice $x => $x + $x + $x\nclass Span {low: int, high: int}\nlength(span: Span) as int := ‖span.high - span.low‖\nenum Side { Low, High }\nLIMIT := 5\n"
+COUNTER := "use \"ready_measures.wax\"\nglobal count = 0\ncounted(n: int) as int := { global count; count += ‖n‖; count }\nfirst_of(xs: list<T>) as T := xs#1\nenum Way { Up, Down }\nLIMIT := 5\nprint \"the counter starts\"\n"
+PROGRAM := "use \"ready_measures.wax\"\nuse \"ready_counter.wax\"\nprint ‖-7‖\npair = [4, 5]\nprint ‖pair‖\nprint thrice 4\nprint length(Span(9, 2))\nspan = Span(1, 2)\nprint span\nprint counted(-3)\ncounted(4)\nprint count\nprint first_of([\"a\", \"b\"])\nprint LIMIT\nprint text(Side.High == \"High\")\nprint text(Way.Up == \"Down\")"
+SHOWN := "the counter starts\n7\n2\n12\n7\nSpan{low: 1, high: 2}\n3\n7\na\n5\nyes\nno"
+
+written("ready_measures", MEASURES)
+written("ready_counter", COUNTER)
+check("a program using two modules of source", ran("ready_user", PROGRAM), SHOWN)
+check("a module is made ready after those it uses", "ready_measures.wax, which it uses" in made_ready("ready_counter"), yes)
+check("modules are made ready, those they use first", made_ready("ready_measures") + made_ready("ready_counter"), "")
+check("the operators, rules, classes, values and state of ready modules are their sources'", ran("ready_user", PROGRAM), SHOWN)
+written("ready_measures", MEASURES.replace("LIMIT := 5", "LIMIT := 5\nsize_of(t: text) as int := #t"))
+check("a module edited after it was made ready is read from its source, and so are those using it", ran("ready_user", PROGRAM + "\nprint ‖\"four\"‖"), SHOWN + "\n4")
+# a compiler's folder with these modules of the library made ready in it, moved after that
+made_in = staged("made")
+moved_to = staged("moved")
+run(["mkdir", "-p", path_join(made_in, "lib")])
+run(["cp", script.compiler, types_module(), path_join(dirname(script.compiler), "types.wasm"), made_in])
+moved_compiler = path_join(moved_to, script.compiler.split("/").last)
+for name in ["events", "signals"] {
+	source = path_join(made_in, "lib/${name}.wax")
+	run(["cp", path_join(script.tree, "lib/${name}.wax"), source])
+	check("${name} of the library is made ready", said([script.wax, path_join(made_in, script.compiler.split("/").last), "--ready", source, source.replace(".wax", ".wasm")]), "")
+}
+run(["mv", made_in, moved_to])
+check("the library's ready modules run in a folder moved after they were made", ran("ready_moved", "use signals\nuse events\nx = 1\nwhenever x > 3 { print \"big\" }\nx = 5\non alarm { print \"heard\" }\nemit alarm\nprint \"end\"", compiler: moved_compiler), "big\nheard\nend")
+check("a ready module names no folder it was made in", lines_with(read(path_join(moved_to, "lib/signals.wasm")), made_in), 0)
+written("ready_boxing", "listed() as any := [1.5, 2.5]\nglobal held: int? = 5\nforgets() := { held = ø }\nglobal n = 0\ntick() as int := { n += 1; n }\ntick()")
+READ_BOXED := "use \"ready_boxing.wax\"\nx: any = listed()\nprint(#x)\nprint(x)\nif held != ø { while (held ?? 0) > 0 { forgets() } }\nprint(n)"
+check("what a used module puts into an any, empties in a loop and runs last", ran("ready_boxed", READ_BOXED), "2\n[1.5, 2.5]\n1")
+check("such a module is made ready", made_ready("ready_boxing"), "")
+check("a ready module's any, emptied optional and last statement are its source's", ran("ready_boxed", READ_BOXED), "2\n[1.5, 2.5]\n1")
+# C calls back the `export` of a module the calling one uses
+written("ready_answers", "export c_callback_fired(slot: int, a: int, b: int, c: int, d: int, e: int, f: int) as int := { print \"asked\"; 0 }")
+written("ready_sorts", "use \"ready_answers.wax\"\nqsort(base: int32, count: int, size: int, compare: int) := prim foreign(\"c\", \"qsort\", base, count, size, compare)\nc_callback_pointer(slot: int) as int := prim foreign(\"c\", \"c_callback_pointer\", slot)\nsorted_by_c() := qsort(prim i32.wrap_i64(2048), 2, 4, c_callback_pointer(0))")
+check("modules one of which C calls back are made ready", made_ready("ready_answers") + made_ready("ready_sorts"), "")
+check("C calls back what a ready module exports", ran("ready_called_back", "use \"ready_sorts.wax\"\nsorted_by_c()\nprint \"done\""), "asked\ndone")
+written("ready_lamp", "class Lamp {lit: bool}\nshow(lamp: Lamp) as text := \"a lamp\"\nlamp_on() as Lamp := Lamp(yes)")
+check("a module with a class of its own and its show is made ready", made_ready("ready_lamp"), "")
+check("a ready module's own show takes its class where a standard word brings another module in", ran("ready_lit", "use \"ready_lamp.wax\"\nbegin = now()\nprint begin > begin\nlamp_on()"), "no\na lamp")
+# a module's values: a program names one anew with a value of another type, and a number beside its unit is a quantity
+written("ready_values", "NAMES_UNITS := yes\nclass Ell {n: float}\nell = Ell(1.0)\n*(n: float, e: Ell) as Ell := Ell(n * e.n)\ntext(e: Ell) as text := \"\${e.n}ell\"\nbox = Ell(3)")
+VALUES_USED := "use \"ready_values.wax\"\nbox = 4\nprint box\nprint 3 ell"
+check("a used module's value is named anew, and its units measure", ran("ready_measuring", VALUES_USED), "4\n3ell")
+check("a module of values and units is made ready", made_ready("ready_values"), "")
+check("a ready module's value is named anew, and its units measure", ran("ready_measuring", VALUES_USED), "4\n3ell")
+# a list of a class two modules further in, put into an any there
+written("ready_dots", "class Dot {x: int}\ndots() as any := [Dot(1), Dot(2)]")
+written("ready_dots_given", "use \"ready_dots.wax\"\ngiven() as any := dots()")
+written("ready_dots_kept", "use \"ready_dots_given.wax\"\nkept() as any := given()\nspans() as any := [1..3, 4..6]")
+DOTS_READ := "use \"ready_dots_kept.wax\"\nx = kept()\nprint #x\nprint x\nprint spans()"
+DOTS_SHOWN := "2\n[Dot{x: 1}, Dot{x: 2}]\n[1..3, 4..6]"
+check("a program reads the list a module three deep puts into an any", ran("ready_dotted", DOTS_READ), DOTS_SHOWN)
+check("three modules are made ready", made_ready("ready_dots") + made_ready("ready_dots_given") + made_ready("ready_dots_kept"), "")
+check("a program reads the list a ready module three deep puts into an any", ran("ready_dotted", DOTS_READ), DOTS_SHOWN)
+# an enum and two classes of one name, each made ready beside other types than the program's
+written("ready_lights", "enum Light { Red, Amber, Green }\nlight(at: int) as Light := if at == 1 then Red else if at == 2 then Amber else Green\nlight_any() as any := Red")
+written("ready_paints", "enum Paint { Matt, Gloss, Silk, Chalk }\nclass Pair { left: int; right: int }\npaint_any() as any := Gloss\npaint_pair() as any := Pair(1, 2)")
+written("ready_crossing", "use \"ready_paints.wax\"\nuse \"ready_lights.wax\"\nclass Pair { left: int; right: int }\nat_light(at: int) as text := match light(at) { Red => \"stop\"; Amber => \"wait\"; Green => \"go\" }\ncrossing_pair() as any := Pair(1, 2)\nis_crossing_pair(x: any) as bool := x is Pair")
+CROSSING_READ := "use \"ready_crossing.wax\"\nuse \"ready_lights.wax\"\nuse \"ready_paints.wax\"\nprint [at_light(1), at_light(2), at_light(3)]\nprint light(2) as int\nprint light_any() is Paint\nprint paint_any() is Paint\nprint is_crossing_pair(crossing_pair())\nprint is_crossing_pair(paint_pair())"
+CROSSING_SHOWN := "[\"stop\", \"wait\", \"go\"]\n1\nno\nyes\nyes\nno"
+check("modules know each other's enums and tell their classes of one name apart", ran("ready_crossed", CROSSING_READ), CROSSING_SHOWN)
+check("the three are made ready", made_ready("ready_lights") + made_ready("ready_paints") + made_ready("ready_crossing"), "")
+check("ready modules know each other's enums and tell their classes of one name apart", ran("ready_crossed", CROSSING_READ), CROSSING_SHOWN)
+# a block handed to a ready module, a library word its file names without a use, and an error's line in it
+written("ready_blocks", "twice(body: block) := { body(); body() }\njoined(xs: list<T>) as text := path_join(\"a\", text(xs#1))\nhalved(n: int) as int := n ÷ 2")
+BLOCKS_READ := "use \"ready_blocks.wax\"\ntwice { print \"ho\" }\nprint joined([\"b\"])\nprint halved(4)"
+check("a program hands a block to a module", ran("ready_blocked", BLOCKS_READ), "ho\nho\na/b\n2")
+check("a module taking a block is made ready", made_ready("ready_blocks"), "")
+check("a program hands a block to a ready module", ran("ready_blocked", BLOCKS_READ), "ho\nho\na/b\n2")
+check("a refusal names a ready module's function by its line in the source", "line 3 of ready_blocks.wax" in ran("ready_refused", "use \"ready_blocks.wax\"\nprint halved(\"a\")"), yes)
+# of two functions of one name the block's is chosen for a block that names no `it`, from a ready module too
+written("ready_roads", "class Road { path: text; answer: block }\nroads: list<Road> = []\nroad(path: text, answer: block) := roads.add(Road(path, answer))\nroad(path: text, answer: (it: map<text, any>) -> any) := road(path, () => answer({name: \"wax\"}))\nanswered(path: text) := roads.find(each => each.path == path)!.answer()")
+ROADS_READ := "use \"ready_roads.wax\"\nroad \"/\" { \"home\" }\nroad \"/hi\" { \"hi \" + text(it.name) }\nprint answered(\"/\")\nprint answered(\"/hi\")"
+check("a block takes the function of its name that wants one", ran("ready_roaded", ROADS_READ), "home\nhi wax")
+check("a module of two such functions is made ready", made_ready("ready_roads"), "")
+check("a block takes the same function of a ready module", ran("ready_roaded", ROADS_READ), "home\nhi wax")
+# a rule that writes two statements keeps both, and a function taking an any reaches the program's own class
+written("ready_greetings", "rule greet \$x => print \"hello\"; print \$x\nclass Square { side: int; area() := side * side }\narea_of(x: any) := area(x)")
+GREETINGS_READ := "use \"ready_greetings.wax\"\nclass Oblong { a: int; b: int; area() := a * b }\ngreet 5\nprint area_of(Square(3))\nprint area_of(Oblong(2, 5))"
+check("a rule of two statements and a function taking any value come from a module", ran("ready_greeted", GREETINGS_READ), "hello\n5\n9\n10")
+check("a module of such a rule and function is made ready", made_ready("ready_greetings"), "")
+check("both come from a ready module", ran("ready_greeted", GREETINGS_READ), "hello\n5\n9\n10")
+# a module's statement giving a part of another module's value runs, though the program calls nothing of the module
+written("ready_settings", "class Settings { depth: int }\nsettings: Settings = Settings(1)\ndepth_now() as int := settings.depth")
+written("ready_deeper", "use \"ready_settings.wax\"\nsettings.depth = 5\nunused() as int := 6")
+DEPTH_READ := "use \"ready_settings.wax\"\nuse \"ready_deeper.wax\"\nprint depth_now()"
+check("a module gives a part of another module's value", ran("ready_depth", DEPTH_READ), "5")
+check("both modules are made ready", ["ready_settings", "ready_deeper"].map(name => made_ready(name)), ["", ""])
+check("a ready module gives a part of another module's value", ran("ready_depth", DEPTH_READ), "5")
+# a module's own type shares its name with one of the language's, `Op`, and its functions and values keep it
+written("ready_ops", "enum Op { Halt, Jump }\nlast_op: Op = Jump\nsaid_op(op: Op) as text := match op { Halt => \"halt\"; Jump => \"jump\" }")
+OPS_READ := "use \"ready_ops.wax\"\nprint said_op(last_op)"
+check("a module's type may have the name of one of the language's", ran("ready_opped", OPS_READ), "jump")
+check("a module of such a type is made ready", made_ready("ready_ops"), "")
+check("a ready module's type keeps such a name", ran("ready_opped", OPS_READ), "jump")
