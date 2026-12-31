@@ -159,7 +159,7 @@ variable {pattern : Pattern} {block : WrittenBlock}
 /-- What a case holds of other types, one after the other, after the parameters. -/
 def row (pattern : Pattern) (shape : Shape) (place : Nat) : Term := if place < pattern.params then pattern.param place else shape.field (place - pattern.params)
 theorem among_row {function : Bool} {shape : Shape} {count : Nat} {body : Term} : pattern.among function shape count body = .gathered function (pattern.params + count) (pattern.row shape) body := gathered_both
-theorem standing_none {keys : List Int} {id : Int} (apart : id ∉ pattern.types) : pattern.standing keys id = none := by
+theorem standing_none {values : List Term} {id : Int} (apart : id ∉ pattern.types) : pattern.standing values id = none := by
   rw [standing, show pattern.types.idxOf? id = none from List.idxOf?_eq_none_iff.mpr apart]; rfl
 /-- Variables for what a case holds, those of other types alone. -/
 def _root_.Language.Kernel.Shape.others (shape : Shape) (entered : List Int) : List Int := (shape.places false).map fun place => entered.getD place 0
@@ -201,7 +201,7 @@ theorem binders_exchanged {count depth : Nat} {for_ : Int → Option Term} : (bi
 /-- So it is with a type of the block, at whatever indices that name none of these types. -/
 theorem at_standing (distinct : pattern.types.Nodup) {types parameters entered : List Int} (long : types.length = pattern.kinds.length) (params : parameters.length = pattern.params) {shape : Shape} (size : entered.length = shape.size) {place : Nat} (inside_ : place ≤ shape.size) {which : Nat} (low : which < pattern.kinds.length)
     {depth count : Nat} {index : Nat → Term} (each : ∀ i, i < count → (index i).loose ≤ depth + (shape.before false place + parameters.length) ∧ ∀ id, (index i).uses id → id ∉ pattern.types) :
-    ∃ key, types[which]? = some key ∧ ((pattern.at_type which (place + 0 + depth) ((List.range count).map fun i => shape.seen_in depth place place 0 (index i))).exchanged (pattern.standing types)).standing (parameters ++ entered.take place) depth =
+    ∃ key, types[which]? = some key ∧ ((pattern.at_type which (place + 0 + depth) ((List.range count).map fun i => shape.seen_in depth place place 0 (index i))).exchanged (pattern.standing (types.map .free))).standing (parameters ++ entered.take place) depth =
       (pattern.given key (shape.before false place + depth) ((List.range count).map index)).standing (parameters ++ (shape.others entered).take (shape.before false place)) depth := by
   obtain ⟨key, there, is⟩ := at_type_head distinct long low (depth := place + 0 + depth) (indices := (List.range count).map fun i => shape.seen_in depth place place 0 (index i))
   have others_long : (shape.others entered).length = shape.fields := List.length_map _
@@ -250,14 +250,14 @@ theorem _root_.Language.Kernel.LicensedBlock.checked (settled : world.Settled) (
   obtain ⟨case, case_is, given_⟩ := written at_ shape shape_is
   have low := (List.getElem?_eq_some_iff.mp case_is).1
   have checked := cased at_ case _ case_is (List.getElem?_eq_getElem (all ▸ low))
-  rw [given_ _ (long.trans writes.long)] at checked
+  rw [given_ _ ((List.length_map _).trans (long.trans writes.long))] at checked
   obtain ⟨after, opened, rest, _, _, takes, opens, distinct, count_, _, _, fields⟩ := checked.ends
   have at_low := (List.getElem?_eq_some_iff.mp there).1
   have keys_long : frame.types.length = pattern.kinds.length := long.trans writes.long
   have size : opened.length = shape.size := by
     have := checked.counts.1; rw [Pattern.case_spans single keys_long at_low, params] at this; omega
   let entered_ := opened.map (·.1)
-  let exchange := Term.exchanged (pattern.standing frame.types)
+  let exchange := Term.exchanged (pattern.standing (frame.types.map .free))
   have whole : exchange (pattern.case_type place shape) = .gathered false (frame.parameters.length + shape.size) (fun at_ => if at_ < pattern.params then exchange (pattern.param at_) else exchange (pattern.lies shape 0 (at_ - pattern.params))) (exchange (pattern.at_type place shape.size (targets (pattern.kin place).indices shape shape.size 0))) := by
     simp only [exchange, case_type]; rw [exchanged_gathered, exchanged_gathered, params]; exact gathered_both
   have held := opens.standing (takes.standing whole)
@@ -399,7 +399,7 @@ theorem _root_.Language.Kernel.LicensedBlock.checked (settled : world.Settled) (
     have exchanged_in {t : Term} (bare : t.frees = []) : Inside (· ∈ frame.types) (exchange t) := fun id is => by
       rcases exchanged_frees is with is | ⟨constant, value, there, is⟩
       · rw [bare] at is; cases is
-      · simp only [Pattern.standing, Option.bind_eq_some_iff, Option.map_eq_some_iff] at there
+      · simp only [Pattern.standing, Option.bind_eq_some_iff, List.getElem?_map, Option.map_eq_some_iff] at there
         obtain ⟨_, _, key, key_is, rfl⟩ := there
         cases List.mem_singleton.mp is; exact List.mem_of_getElem? key_is
     have at_bare {which depth : Nat} {indices : List Term} (each : ∀ index ∈ indices, index.frees = []) : (pattern.at_type which depth indices).frees = [] := List.eq_nil_iff_forall_not_mem.mpr fun id is => by

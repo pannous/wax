@@ -359,7 +359,7 @@ theorem counted_linked : counted.world.Linked [truth, count] [.types alike, .typ
     have declared {pattern : Pattern} (inside : ∀ one ∈ pattern.added, one ∈ counted.added) : pattern.Declared counted.world := ⟨fun one among => (counted_has (inside one among)).1, fun id among => by
       obtain ⟨s, rfl⟩ := Pattern.types_are among
       exact (counted_has (inside _ (Pattern.own_among Pattern.own_type))).2⟩
-    have fits {pattern : Pattern} {before : World} (right : pattern.Right) (inside : ∀ one ∈ pattern.added, one ∈ counted.added) (wider : pattern.Wider) (fits : pattern.Fits before) : (Layer.types pattern).Fits counted.world before := ⟨right, declared inside, wider, fits⟩
+    have fits {pattern : Pattern} {older : List Layer} (right : pattern.Right) (inside : ∀ one ∈ pattern.added, one ∈ counted.added) (wider : pattern.Wider) (fits : pattern.Fits (counted.world.only (counted.world.ground [truth, count] older [equality]))) : (Layer.types pattern).Fits counted.world [truth, count] older [equality] := ⟨right, declared inside, wider, fits.judged⟩
     refine .more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more .none (away ?_) (fits list_right ?_ ?_ list_fits)) (away ?_) (fits pair_right ?_ ?_ pair_fits)) (away ?_) (fits counts_kept_right ?_ ?_ counts_kept_fits)) (away ?_) (fits int_right ?_ ?_ int_fits))
       (away ?_) (fits tree_right ?_ ?_ tree_fits)) (away ?_) (fits row_right ?_ ?_ row_fits)) (away ?_) (fits rose_right ?_ ?_ rose_fits)) (away ?_) (fits parity_right ?_ ?_ parity_fits)) (away ?_) tally_fits) (away ?_) (fits tallied_right ?_ ?_ tallied_fits)) (away ?_) (fits founded_right ?_ ?_ founded_fits)) (away ?_) (fits spread_right ?_ ?_ spread_fits)) (away ?_) (fits fan_right ?_ ?_ fan_fits)) (away ?_) (fits endless_right ?_ ?_ endless_fits)) (away ?_) (fits alike_right ?_ ?_ alike_fits)
     all_goals first | decide | exact fun one inside => by simp [counted, inside]
@@ -409,7 +409,7 @@ theorem counted_divided : counted.world.Divided [truth, count] [.types alike, .t
     · cases List.mem_singleton.mp among; exact .inr is
     · cases is
 theorem counted_proves_no_falsehood : ¬ ∃ proof, Typed counted.world .none proof falsehood := by
-  refine consistent_world_plain counted_linked counted_divided (.start fun id declared is => ?_) fun id declared is kind => ?_
+  refine World.Covered.consistent ⟨_, _, _, _, _, _, counted_linked, counted_divided, .start fun id declared is => ?_, fun id declared is kind => ?_⟩
   · obtain ⟨entry, among, _⟩ := Written.find_declared is
     simp only [counted, List.mem_append] at among
     have inside {added : List (Int × Entry)} (is : (id, entry) ∈ added) : id ∈ added.map (·.1) := List.mem_map_of_mem (f := (·.1)) is
