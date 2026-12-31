@@ -7,7 +7,7 @@ namespace Language.Wasm
 open _root_.Wasm Language.Forms
 variable [Hosted]
 set_option linter.unusedSectionVars false
-set_option maxRecDepth 100000
+set_option maxRecDepth 1000000
 variable (given : Nat → funcinst)
 /-- The host gives the tool the functions it names, each where the tool looks for it. -/
 structure ToolServed (given : Nat → funcinst) : Prop where

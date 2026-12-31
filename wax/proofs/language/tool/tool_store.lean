@@ -4,7 +4,7 @@ namespace Language.Wasm
 open _root_.Wasm
 variable [Hosted]
 set_option linter.unusedSectionVars false
-set_option maxRecDepth 100000
+set_option maxRecDepth 1000000
 variable (given : Nat → funcinst)
 /-- A type of a module by its new number, where an instance is led. -/
 noncomputable def led_type (number : typeidx → typeidx) (x : Nat) : Nat := (number (UInt32.ofNat x)).toNat

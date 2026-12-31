@@ -5,7 +5,7 @@ namespace Language.Wasm
 open _root_.Wasm
 variable [Hosted]
 set_option linter.unusedSectionVars false
-set_option maxRecDepth 100000
+set_option maxRecDepth 1000000
 variable (given : Nat → funcinst)
 theorem tool_separated {places : Places} (check : separated_written joining_types.types places = true) : separated (tool_home given).TYPES places = true := by
   rw [home_types]; exact separated_types joining_types.right check

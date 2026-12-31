@@ -5,7 +5,7 @@ namespace Language.Wasm
 open _root_.Wasm
 variable [Hosted]
 set_option linter.unusedSectionVars false
-set_option maxRecDepth 100000
+set_option maxRecDepth 1000000
 /-- The variables, the structs, the arrays, the segments and the table: the library's and then the tool's own. -/
 noncomputable def values_shown : List val := library.remains.values ++ tool.remains.values
 noncomputable def segments_made : List Segment := library.segments ++ tool.segments

@@ -4,7 +4,7 @@ namespace Language.Wasm
 open _root_.Wasm Lean
 variable [Hosted]
 set_option linter.unusedSectionVars false
-set_option maxRecDepth 100000
+set_option maxRecDepth 1000000
 /-- A check of each item of a list, computed in so many theorems: what the kernel remembers of all of them at once takes too much room. -/
 macro "computed_in " count:num &" parts" : tactic => do
   let every ← (Array.range count.getNat).foldlM (init := ← `(fun _ below => absurd below (Nat.not_lt_zero _))) fun before _ => `(one_part_more $before (by computed))

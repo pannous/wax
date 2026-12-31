@@ -4,7 +4,7 @@ namespace Language.Wasm
 open _root_.Wasm
 variable [Hosted]
 set_option linter.unusedSectionVars false
-set_option maxRecDepth 100000
+set_option maxRecDepth 1000000
 whole_module tool "verify.wasm"
 module_remains tool.remains "verify.wasm" after "library.wasm" of HOSTED
 variable (given : Nat → funcinst)
