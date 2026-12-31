@@ -4,10 +4,9 @@
 # the example menu), keywords.js (the editor's hard and soft keywords) and version.js (the commit built, shown in the ⋯
 # menu). Serve the repository root and open the page:
 #   web/playground/build.sh && python3 -m http.server 8000   →   http://localhost:8000/web/playground/
-# Usage: build.sh [--compiler <module>] [compiler|served [<site>]|site <site>]   (all when omitted)
+# Usage: build.sh [--compiler <module>] [compiler|served|site <site>]   (all when omitted)
 #   compiler  → wax-lib/: the installed lib/ (its warp.wasm, runtime.wasm, modules/ and sources), no machine code
 #   site <site> → collects the built page into a fresh <site> folder, as deployed (pages.yml, scripts/browser-dry-run.sh)
-#   served <site> → <site>/served-files.js for a collected site; every build writes the repository's
 #   served → the repository's served-files.js alone, for a wax-lib/ linked in from elsewhere (after-push.sh)
 set -euo pipefail
 
@@ -36,7 +35,7 @@ NOT_FOR_THE_BROWSER=(--exclude='*.cwasm' --exclude='*.cwasm.key' --exclude='*.dy
 	--exclude='*.stale' --exclude='*.inputs' --exclude='warp-self.wasm*' --exclude='data/'
 	--exclude='wax[0-9].wasm' --exclude='/bin/' --exclude='/wax-seed/' --exclude=/{verify,check,usage,fix}.wasm)
 # what `build.sh site <folder>` collects from web/playground into the deployed site (pages.yml)
-SITE_FILES=(index.html playground.css playground.js deploy.js assistant.js completion.js shortcuts.js entities.tsv guide.js
+SITE_FILES=(playground.css playground.js deploy.js assistant.js completion.js shortcuts.js entities.tsv guide.js
 	page-compiler.html guide.md guide-expert.md primer.md markup.js markup-transitions.js markup-forms.js canvas.js worker.js task-worker.js
 	task-workers.js kept-database.js js-members.js coi-serviceworker.js host.js "host-*.js" values.js wasi.js driver.js components.js foreign_python.py python_capi.py
 	imports.js std.js examples.js first-compile compiled codemirror-wax-mode.js codemirror lib samples.js keywords.js
@@ -48,8 +47,10 @@ COMPILES_AT_ONCE=$(source "$repository/scripts/lib/platform.sh" && slot_compiles
 # the samples slow to compile, 4 to 9 s in a browser: those whose code uses one of these libraries come compiled too
 SLOW_LIBRARIES='window|keys|mouse|shown_frames|frames|shaders|wgsl|gpu|draw|pga_draw|meshlets|forest'
 DOMAIN=wax.pannous.com
-# the digits of a file's content hash its deployed URL carries (stamp_assets)
-STAMP_DIGITS=10
+# the folder of the deployed builds, each named by its time (collect_site), and what lies beside it at the site's root: the
+# page itself, the version it compares its own with, the service worker of the whole site and the primer
+BUILDS_FOLDER=builds
+ROOT_FILES=(index.html version.js coi-serviceworker.js primer.md)
 # the library sources a first compile reads, sent to the page in one file, wax-lib/sources.json (wasi.js preloadSources)
 PRELOADED_SOURCES=('nodes.wax' 'kernel/*.wax' 'types/*.wax' 'sugar/*.wax' 'extensions/**/*.wax' 'lib/**/*.wax')
 # the exports of warp.wasm the page calls (driver.js, values.js): the browser's copy keeps only these, and Binaryen drops
@@ -209,10 +210,6 @@ linked_folder_files() {
 	return 0
 }
 
-write_site_served_files() {
-	(cd "$1" && find . -type f | sed 's|^\./||') | write_served_files "$1/served-files.js"
-}
-
 # the samples' tracked files at their paths here: samples/ is a repository of its own, linked or cloned in
 # and the tree meshes and textures in SAMPLE_ASSETS, which its git ignores (pages.yml fetches them); none
 # where a checkout has no samples
@@ -239,31 +236,38 @@ shipped() {
 
 # the deployed site from a built playground (pages.yml, scripts/browser-dry-run.sh): a fresh <site> folder
 collect_site() {
-	local site part
+	local site build own files part
 	rm -rf "$1" && mkdir -p "$1" && site=$(cd "$1" && pwd)
-	(cd "$page" && cp -r ${SITE_FILES[@]} "$site/") # unquoted: host-*.js expands in the page folder
+	# the build's folder mirrors the repository, the page's files at web/playground/ (host-files.js FILE_ROOT)
+	build=$BUILDS_FOLDER/$(sed -nE 's/.* built: "([^"]+)".*/\1/p' "$page/version.js" | tr -d ':-')
+	own=$site/$build files=$build/web/playground
+	mkdir -p "$site/$files"
+	(cd "$page" && cp -r ${SITE_FILES[@]} "$site/$files/") # unquoted: host-*.js expands in the page folder
+	(cd "$page" && cp "${ROOT_FILES[@]}" "$site/")
 	# the language primer for agents at the conventional path (llmstxt.org)
 	cp "$page/primer.md" "$site/llms.txt"
 	# the compiler at its repository path (driver.js COMPILER_LIBRARY)
-	mkdir -p "$site/web/playground" && cp -r "$page/wax-lib" "$site/web/playground/"
+	cp -r "$page/wax-lib" "$site/$files/"
 	# every host part the worker imports (host.js HOST_PART_FILES) is shipped, else no deploy
 	for part in $(grep -o '"host-[a-z]*\.js"' "$page/host.js" | tr -d '"'); do
-		[ -f "$site/$part" ] || { echo "::error::$part missing from the site" >&2; exit 1; }
+		[ -f "$site/$files/$part" ] || { echo "::error::$part missing from the site" >&2; exit 1; }
 	done
 	# the samples' neighbours at their repository paths, as natively: `play "tune.mp3"` beside samples/sound/play_mp3.wax
 	# (tune.mp3 is our own half-second C-E-G, mozart.mp3 left for its unclear copyright), the files a sample reads, writes over or includes; the regular ones, not the links
 	# (samples/tests, samples/wasm/shapes.wasm)
-	sample_files | shipped "$site"
+	sample_files | shipped "$own"
 	# the files the tour's examples read, at their repository paths too: `use wasm "test/fixtures/…/rust_demo.wasm"`,
 	# `import test/fixtures/wasm/zlib` (its .wasm and .warp), else the page's compile meets an unknown name
 	for named in $(grep -oE '(test|lib|data)/[A-Za-z0-9_./-]+' "$page/examples.js" | sort -u); do
-		shipped_tracked "$site" "$named" "$named.*"
+		shipped_tracked "$own" "$named" "$named.*"
 	done
 	echo "$DOMAIN" > "$site/CNAME"
+	# a page kept from before each build had its folder asks the root for its scripts: it is asked anew, once
+	echo 'if (!sessionStorage.getItem("wax gone build")) { sessionStorage.setItem("wax gone build", "root"); location.reload(); }' > "$site/playground.js"
 	# the files the site serves, so the compiler asks only for those (host-files.js): no 404 in the console
-	write_site_served_files "$site"
-	inline_worker_scripts "$site"
-	stamp_assets "$site"
+	(cd "$own" && find . -type f | sed 's|^\./||') | write_served_files "$site/$files/served-files.js"
+	inline_worker_scripts "$site/$files"
+	files_of_build "$site" "$files"
 	echo "collected $site"
 }
 
@@ -281,25 +285,17 @@ for worker in sys.argv[1:]:
 	open(worker, "w", encoding="utf-8").write(whole)' "${INLINED_WORKERS[@]}")
 }
 
-# each script and style sheet the site's index.html links, its URL stamped with its content hash, `playground.js?v=3f…`
-#: GitHub Pages lets a browser keep any file 10 minutes, so a reloaded page met the build
-# before's CSS; a changed file is a new URL, fetched at once. version.js is one, so the workers' ?build= (host.js
-# ofThisBuild) is the new build's too
-stamp_assets() {
-	local index=$1/index.html asset stamp
-	for asset in $(grep -oE '(src|href)="[^":?#]+\.(js|css)"' "$index" | sed -E 's/^[a-z]+="(.*)"$/\1/' | sort -u); do
-		[ -f "$1/$asset" ] || continue
-		stamp=$(shasum -a 256 "$1/$asset" | cut -c1-$STAMP_DIGITS)
-		ASSET="$asset" STAMP="$stamp" perl -pi -e 's{((?:src|href)=")\Q$ENV{ASSET}\E"}{$1$ENV{ASSET}?v=$ENV{STAMP}"}g' "$index"
-	done
+# the site's page names its files in the folder of its build, `builds/20261231T004500Z/web/playground/playground.js`
+files_of_build() {
+	SITE="$1" FOLDER="$2" perl -pi -e 's{((?:src|href)=")([^":?#]+)"}{-f "$ENV{SITE}/$ENV{FOLDER}/$2" ? "$1$ENV{FOLDER}/$2\"" : $&}ge' "$1/index.html"
 }
 
 case "${1:-all}" in
-	served) if [ -n "${2:-}" ]; then write_site_served_files "$2"; else write_repository_served_files; fi; exit ;;
+	served) write_repository_served_files; exit ;;
 	site) collect_site "$2"; exit ;;
 	compiler) build_compiler ;;
 	all) build_compiler ;;
-	*) echo "usage: $0 [compiler|served [<site>]|site <site>]" >&2; exit 2 ;;
+	*) echo "usage: $0 [compiler|served|site <site>]" >&2; exit 2 ;;
 esac
 
 # the compiled modules of test/fixtures/compiled (samples/wasm/import_compiled.wax links shapes.wasm, a link to it),

@@ -35,11 +35,25 @@
 	</script>
 	<script src="version.js" onerror="window.PLAYGROUND_VERSION = null"></script>
 	<script>
+		// the folder of the page's own files: a deployed page's holds its build alone (build.sh collect_site), so a deploy
+		// never gives an open page a file of another build
+		const PAGE_FOLDER = new URL(".", document.querySelector("script[src]").src).href;
+		const ofPage = file => new URL(file, PAGE_FOLDER).href;
+		// a page the browser kept (a tab restored days later) names a build the server no longer has: asked anew once, and
+		// a page of a gone build again says so and stays
+		const GONE_BUILD = "wax gone build";
+		const GONE_MESSAGE = "This page's version is no longer on the server. Please reload it in a few minutes.";
+		if (PLAYGROUND_VERSION) sessionStorage.removeItem(GONE_BUILD);
+		else if (!sessionStorage.getItem(GONE_BUILD)) {
+			sessionStorage.setItem(GONE_BUILD, PAGE_FOLDER);
+			console.info(`wax page: ${PAGE_FOLDER} is gone from the server, the page reloads once for the newest build`);
+			location.reload();
+		} else addEventListener("DOMContentLoaded", () => document.body.prepend(Object.assign(document.createElement("p"), { id: "gone-build", role: "alert", textContent: GONE_MESSAGE })));
 		// the compiler's worker and what it loads first are on their way while the page still loads; the worker asks for
 		// the same files and gets these downloads (coi-serviceworker.js ofBuild)
 		if (navigator.serviceWorker?.controller && PLAYGROUND_VERSION)
 			for (const file of ["worker.js", "../../web/playground/wax-lib/wax.wasm", "../../web/playground/wax-lib/sources.json", "first-compile"])
-				fetch(`${file}?build=${encodeURIComponent(PLAYGROUND_VERSION.built)}`).catch(() => {}); // (the worker says a failure)
+				fetch(`${ofPage(file)}?build=${encodeURIComponent(PLAYGROUND_VERSION.built)}`).catch(() => {}); // (the worker says a failure)
 	</script>
 	<link rel="stylesheet" href="codemirror/codemirror.min.css">
 	<link rel="stylesheet" href="playground.css">

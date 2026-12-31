@@ -6,7 +6,7 @@ name: Playground
 # the page and samples/<chapter>/*.wax.
 # The Integrator pushes main after its tests and never waits for this. Every push to main that changes the compiler,
 # the library or the page is built and deployed at once; by hand (`gh workflow run Playground -R pannous/wax`) for a
-# branch check. A failure keeps the last good site up and is fixed forward.
+# branch check or, on main, a tour of the live page, which deploys nothing. A failure keeps the last good site up and is fixed forward.
 # Twice a day the tour runs over main in headless Chrome, the first time in Firefox too, nothing deployed: a red one means
 # an example broke that web/playground/tour-reds.txt does not list; one that fails in Firefox alone gets a card.
 # A branch's run is a trial: it ends green, mailing nobody, though its tours fail; read which in the jobs' logs.
@@ -43,6 +43,7 @@ env:
   # the wasmtime command, which runs the seed and the compilers built from it (scripts/lib/wax-host.sh wasmtime_ran),
   # as .github/workflows/windows.yml takes it; the Linux runner builds no native wax (no wasm2c)
   WASMTIME: v49.0.2
+  KEPT_BUILDS: 4 # the builds the site holds, the new one among them: pages opened with one take every file of it
 
 jobs:
   build:
@@ -70,9 +71,6 @@ jobs:
       run: web/playground/build.sh
     - name: Collect the site
       run: web/playground/build.sh site _site
-    - uses: actions/upload-pages-artifact@v5
-      with:
-        path: _site
     # the tour jobs check this very site, in parallel : Chrome and Firefox each take minutes
     - uses: actions/upload-artifact@v7
       with:
@@ -228,18 +226,42 @@ jobs:
   # latest push. An urgent run (skip_checks) deploys without the hello
   deploy:
     needs: [build, hello]
-    if: ${{ !cancelled() && github.event_name != 'schedule' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.hello.result != 'failure' }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.skip_checks) && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.hello.result != 'failure' }}
     concurrency:
       group: pages-deploy-${{ github.ref }}
       cancel-in-progress: false
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 15
+    permissions: { actions: read, pages: write, id-token: write }
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: site
+        path: _site
+    # here, not in the build: deploys run one after the other, so the last one's builds are all there (a branch's trial may upload a
+    # site too, never deployed)
+    - name: The last builds stay, each in its folder, for the pages opened with them
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        last=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" -q '[.artifacts[] | select(.workflow_run.head_branch == "main" and (.name | startswith("github-pages")) and (.expired | not))] | max_by(.created_at) | .id // empty')
+        [ -n "$last" ] || { echo "::notice::no deploy of the last day: the site holds this build alone"; exit 0; }
+        mkdir last && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$last/zip" > last.zip && unzip -p last.zip artifact.tar | tar -x -C last
+        [ -d last/builds ] || exit 0
+        comm -23 <(ls last/builds) <(ls _site/builds) | tail -n $((KEPT_BUILDS - 1)) | while read -r build; do mv "last/builds/$build" _site/builds/; done
+        ls _site/builds
+    # named by the attempt: a second one of the same name in a run is refused
+    - uses: actions/upload-pages-artifact@v5
+      with:
+        name: github-pages-${{ github.run_attempt }}
+        path: _site
     - id: deployment
       uses: actions/deploy-pages@v5
+      with:
+        artifact_name: github-pages-${{ github.run_attempt }}
 
   # the deployed page shows its hello, red when it shows another value (card pages-ci)
   verify:
@@ -252,8 +274,7 @@ jobs:
       uses: actions/checkout@v7
     # the built files: the check waits until the live site serves every one of them, not a CDN's mix of old and new
     # (card playground-verify)
-    - &site
-      uses: actions/download-artifact@v8
+    - uses: actions/download-artifact@v8
       with:
         name: site
         path: _site
@@ -265,11 +286,10 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: python3 web/playground/test_in_browser.py --examples hello --url https://wax.pannous.com/ --site _site
 
-  # a run started by hand checks the whole tour on the deployed page too, in tour-chrome's parts: its console stays clean
-  # (card console-errors)
+  # a run started by hand on main checks the whole tour on the live page, as the last push deployed it, in tour-chrome's
+  # parts: its console stays clean (card console-errors)
   live-tour:
-    needs: verify
-    if: ${{ !cancelled() && !inputs.skip_checks && github.event_name == 'workflow_dispatch' && needs.verify.result == 'success' }}
+    if: ${{ !inputs.skip_checks && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
@@ -278,11 +298,10 @@ jobs:
         part: *parts
     steps:
     - *checkout
-    - *site
     - *browser
     - name: The live playground shows the tour and its console stays clean
       env: *github
-      run: python3 web/playground/test_in_browser.py --examples --part ${{ matrix.part }} --url https://wax.pannous.com/ --site _site
+      run: python3 web/playground/test_in_browser.py --examples --part ${{ matrix.part }} --url https://wax.pannous.com/
     # the page is deployed by now: a Firefox failure here (the intermittent worker-start hang, card firefox-hello) is a
     # warning annotation on the run, not a failed run mailing the user
     - *vulkan
@@ -290,5 +309,5 @@ jobs:
       timeout-minutes: 15
       env: *firefox
       run: |
-        python3 web/playground/test_in_browser.py --examples --firefox --part ${{ matrix.part }} --url https://wax.pannous.com/ --site _site ||
+        python3 web/playground/test_in_browser.py --examples --firefox --part ${{ matrix.part }} --url https://wax.pannous.com/ ||
           echo "::warning title=Firefox check of the live playground failed::see this step's log (card firefox-hello)"

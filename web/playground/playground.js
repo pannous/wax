@@ -304,7 +304,7 @@ function newWorker(restarts = 0) {
 	const slowStart = new URLSearchParams(location.search).get(SLOW_START_PARAMETER);
 	if (slowStart) options.set(SLOW_START_PARAMETER, slowStart);
 	if (PLAYGROUND_VERSION) options.set(BUILD_PARAMETER, PLAYGROUND_VERSION.built); // host.js ofThisBuild
-	const starting = serveTaskWorkers(new Worker(options.size ? `worker.js?${options}` : "worker.js")); // task-workers.js
+	const starting = serveTaskWorkers(new Worker(ofPage(options.size ? `worker.js?${options}` : "worker.js"))); // task-workers.js
 	keptInDatabase().then(kept => starting.postMessage({ kept })); // kept-database.js
 	starting.memory = new Map(); // what its Workers hold for the run, by Worker (host-memory.js), and what the browser measured
 	starting.liveLoops = new Map(); // its run's live loops: name → {start, period} of their last cycle (liveCycled)
@@ -397,7 +397,7 @@ function newWorker(restarts = 0) {
 }
 
 // a file a worker made for its build, given to the next page that asks for it (driver.js takeCompile)
-const keepOfBuild = async (url, parts) => (await self.caches?.open(`build ${PLAYGROUND_VERSION.built}`))?.put(url, new Response(new Blob(parts)));
+const keepOfBuild = async (url, parts) => (await self.caches?.open(`build ${PLAYGROUND_VERSION.built}`))?.put(ofPage(url), new Response(new Blob(parts)));
 
 // a program too large for its Worker's stack, compiled by the page (task-workers.js), the run's limit counted anew after
 async function compiledForWorker({ program, build }, asking) {
@@ -1843,11 +1843,10 @@ addEventListener("unhandledrejection", event => {
 	console.error("warp page: a promise failed without a reason", event.promise, new Error("seen here").stack);
 });
 
-// a page the browser kept from the build before (GitHub Pages lets it keep index.html 10 minutes) asks the new build's
-// files for its workers, `worker.js?build=<old>`, and runs an old page beside a new compiler: its build asked anew,
-// a newer one reloads the page once, which asks index.html anew ("bad files in the cache").
-// Asked again before each run: a tab left open over a deploy would link the new build's modules to its old compiler
-// ("math.wasm won't link: built behind another runtime.wasm"); the code typed stays over the reload
+// a page of a build before the server's reloads, before a run too, and the code typed stays over the reload: once for
+// each later build, their times only growing, so it never reloads twice for one. The browser may give the same page
+// again (GitHub Pages lets it keep index.html 10 minutes): it runs on, every file of its own build (index.html
+// PAGE_FOLDER), which the server keeps for the pages opened with it (pages.yml)
 const STALE_RELOAD = "warp stale reload";
 const RELOADED_CODE = "warp code over a reload";
 // a headless sweep (test_in_browser.py --examples --guide) sets this so a version.js poll cannot
@@ -1860,11 +1859,13 @@ async function reloadWhenStale() {
 	if (!PLAYGROUND_VERSION) return;
 	try {
 		const served = await (await fetch("version.js", { cache: "no-store" })).text();
-		if (served.includes(PLAYGROUND_VERSION.built)) return sessionStorage.removeItem(STALE_RELOAD);
+		const latest = served.match(/built: "([^"]*)"/)[1];
+		if (latest <= PLAYGROUND_VERSION.built) return;
 		self.PLAYGROUND_STALE = { built: PLAYGROUND_VERSION.built, served: served.slice(0, 240) };
 		if (noStaleReload()) return;
-		if (sessionStorage.getItem(STALE_RELOAD) === PLAYGROUND_VERSION.built) return console.error(`warp page: built ${PLAYGROUND_VERSION.built}, the server has a newer build, and a reload kept this page`);
-		sessionStorage.setItem(STALE_RELOAD, PLAYGROUND_VERSION.built);
+		if (latest <= (sessionStorage.getItem(STALE_RELOAD) ?? "")) return console.info(`wax page: a reload kept this page, built ${PLAYGROUND_VERSION.built}, though the server has ${latest}: it runs on with its own files`);
+		sessionStorage.setItem(STALE_RELOAD, latest);
+		console.info(`wax page: built ${PLAYGROUND_VERSION.built}, the server has ${latest}: the page reloads once`);
 		if (editor) sessionStorage.setItem(RELOADED_CODE, editor.getValue());
 		location.reload();
 		await new Promise(() => {}); // the run waits for the reload, never starting on this page
