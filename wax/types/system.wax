@@ -208,7 +208,7 @@ input_rest() as text := {
 input_is_piped() as bool := arguments() is not empty and not is_terminal(STANDARD_INPUT)
 /* what a program prints for its last value: the value shown, a function of one value applied to what is piped in,
    `wax "2+2" | wax "square"` is 16 (wiki/cli.md "Exit status") */
-shown_answer(x: T) := if x is function and arguments() is not empty and input_rest() != "" then raise("${show(x)} ${NOT_PIPED}") else show(x)
+shown_answer(x: T) := if x is function and input_is_piped() and input_rest() != "" then raise("${show(x)} ${NOT_PIPED}") else show(x)
 # their text whatever they hold, so a value whose item type nothing settled, `xs = []`, is shown
 shown_answer(x: T?) as text := show(x)
 shown_answer(xs: list<T>) as text := show(xs)
