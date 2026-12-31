@@ -1,0 +1,9 @@
+# The laws of the roots module (roots.wax), read by `wax verify`.
+use roots
+
+# a root times itself is the number, and a cube root three times
+law square_of_root(n: int): 0 <= n and n <= 1000 implies √n * √n == n
+law cube_of_root(n: int): 0 <= n and n <= 100 implies ∛n * ∛n * ∛n == n
+
+# the root of a square is the number
+law root_of_square(n: int): 0 <= n and n <= 1000 implies √(n * n) == n
