@@ -25,7 +25,7 @@ identified_program(program: Block, types: list<Signature>, modules: list<Module>
 	statements = statements_in(identified)
 	Identified(identified, statements, block_scope(identified, statements, scope_around(types, modules, standard), PROGRAM_DEPTH), ids)
 }
-# The program contains these statements, with its late reads checked and its definers counted.
-finished(known: Identified, statements: list<Node>) as Node := with_definers(late_reads_checked(refitted(Block(statements), known.code)), known.ids)
+# The program contains these statements, with its definers counted.
+finished(known: Identified, statements: list<Node>) as Node := with_definers(refitted(Block(statements), known.code), known.ids)
 # Typing binds a library function in the library's scope when it reaches it; any other definition stays as it is.
 reached_bound(define: Node, scopes: map<text, Scope>) as Node := if fact_of(define, Fact.Unbound) == True then bound(with_fact(define, Fact.Unbound, False), (scopes.get(file_of(define)!) ?? raise "no scope for ${file_of(define)!} among ${scopes.keys.join(', ')}"), PROGRAM_DEPTH) else define
