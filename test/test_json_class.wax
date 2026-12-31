@@ -56,3 +56,5 @@ class Paged<T> { items: list<T>; total: int; next: T? }
 paged: Paged<int> = Paged(parse("{\"items\": [\"1\", 2], \"total\": \"2\"}"))
 check("a class with a letter made from a map takes the letter of the type wanted", "${paged.items.sum} ${paged.total} ${paged.next ?? 9}", "3 2 9")
 check("cast makes a class with a letter from a map", (parse("{\"items\": [\"a\"], \"total\": 1, \"extra\": 0}") cast Paged<text>).items, ["a"])
+check("as makes a class with a letter from a map", (parse("{\"items\": [1, 2], \"total\": 2}") as Paged<int>).items.sum, 3)
+check("as keeps an instance that is of the type already", (paged as Paged<int>).total, 2)

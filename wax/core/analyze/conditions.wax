@@ -248,7 +248,7 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 		return if is_plain(type) then with_fact(back, TESTED, type_fact(written)) else back
 	}
 	# an unknown that holds function values is a function before it settles
-	known_tested(typed, written == FUNCTION_TERM and s.members.has(variable_id(type)) or conversion(type, written, s) in [Conversion.Same, Conversion.Read, Boxed], n, s, f)
+	known_tested(typed, written == FUNCTION_TERM and s.members.has(variable_id(type)) or conversion(type, written, s) in [Conversion.Same, Conversion.Read, Boxed, Settled], n, s, f)
 }
 # whether only the running program knows if a value is of another type: an any's, a union's, a number's or an optional's, `o is text` of a text?
 asked_when_run(wanted: Term, type: Term, records: Records) as bool := type != wanted and wanted != ANY_TERM and (base_of_optional(type) != ø or tested_when_run(wanted, type, records))

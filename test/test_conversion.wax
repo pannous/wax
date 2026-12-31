@@ -128,3 +128,8 @@ check("a missing value taken as a map raises where it is taken", try text(settin
 check("a missing value taken as an optional map is missing", (settings["theme"] as map<text, any>?) is ø, yes)
 size_held = settings["size"] as map<text, any>?
 check("a map held as any is taken as an optional map", text(size_held), "{width: 3, unit: \"cm\"}")
+# a type test that settles an empty list's item type says yes
+unsettled = []
+check("an empty list is of the item type a test settles it to", unsettled is list<int>, yes)
+unsettled.add(1)
+check("a list settled by a test takes items of that type", unsettled, [1])
