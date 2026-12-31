@@ -533,14 +533,14 @@ takes_count(definition: Signature, count: int, s: TypingState) as bool := count 
 defaulted(parameter: Node) as bool := has_fact(parameter, DEFAULT)
 # a parameter's default value, `= ø` the fact Empty; a call leaves out only parameters with one (takes_count)
 parameter_default(parameter: Node) as Node := fact_of(parameter, DEFAULT) ?? refused(parameter, "a call leaves out this parameter, which has no default")
-/* the defaults of the parameters a call leaves out, after the given ones, each typed as its parameter's type wants; a
+/* the defaults of the parameters a call leaves out, after the given ones, each typed as its parameter's type wants, its letters open; a
    hypothesis's, `nonzero: b != 0 = by auto`, as its statement holds at the arguments given */
 defaults_given(definition: Signature, given: list, s: TypingState, f: TypeFrame) as list := {
 	parameters = parameters_in(definition, s)
 	made: list<Node> = []
 	for at in #given + 1 to #parameters {
 		before = given + made
-		wanted = type_given(parameters#at)
+		wanted = if has_letters(type_given(parameters#at)) then opened(definition, called_as(letter_holes(definition, s), s), s)#at else type_given(parameters#at)
 		held = held_at(definition, at, before, s, f) ?? if subset_condition(wanted) != ø then wanted else ø
 		made += [held_fitted(typed_form(parameter_default(parameters#at), s, f, if held == ø then wanted else parent_type(held)), held, wanted, s, f, earlier(wanted ?? EMPTY_TERM, parameter_texts(definition, s), before))]
 	}
