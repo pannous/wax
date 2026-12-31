@@ -228,5 +228,5 @@ pattern_parts(pattern: Node) as list<Node> := match pattern { Call(called, parts
 field_taken(arm: Node, inverse: Inverse, value: Term, type: Term, x: Entering) as Term? := {
 	parts = pattern_parts(arm_pattern(arm))
 	if not parts.all(fits_any) { return ø }
-	if parts is not empty and parts#1 is Symbol and parts#1 != symbol(WILDCARD) then let_read(x, parts#1, inverse.type, value, inside => part_term(arm_result(arm), type, inside)) else part_term(arm_result(arm), type, x)
+	if parts is not empty and parts#1 is Symbol and parts#1 != symbol(WILDCARD) then let_read(x, parts#1, inverse.type, value, inside => part_term(arm_result(arm), type, let_seen(inside, value, [arm_result(arm)]))) else part_term(arm_result(arm), type, x)
 }
