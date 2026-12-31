@@ -211,6 +211,8 @@ class TypeTerms {
 	rests: map<text, RefusedAt> = {}
 	reads: list<Read> = []
 	carried: map<text, ((text) -> Term?) -> int> = {}
+	# the number each file a compiled module holds gave its classes there (core/stage.wax file_home)
+	homes: map<text, int> = {}
 	# the list and map types the code typed puts into an any, which `#` or a text of one is chosen by
 	boxed: list<Term> = []
 	# the proved laws a compile is given, carried by its modules or by wax verify, which close the obligations they state

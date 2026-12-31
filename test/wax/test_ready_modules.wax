@@ -61,3 +61,12 @@ DOTS_SHOWN := "2\n[Dot{x: 1}, Dot{x: 2}]\n[1..3, 4..6]"
 check("a program reads the list a module three deep puts into an any", ran("ready_dotted", DOTS_READ), DOTS_SHOWN)
 check("three modules are made ready", made_ready("ready_dots") + made_ready("ready_dots_given") + made_ready("ready_dots_kept"), "")
 check("a program reads the list a ready module three deep puts into an any", ran("ready_dotted", DOTS_READ), DOTS_SHOWN)
+# an enum and two classes of one name, each made ready beside other types than the program's
+written("ready_lights", "enum Light { Red, Amber, Green }\nlight(at: int) as Light := if at == 1 then Red else if at == 2 then Amber else Green\nlight_any() as any := Red")
+written("ready_paints", "enum Paint { Matt, Gloss, Silk, Chalk }\nclass Pair { left: int; right: int }\npaint_any() as any := Gloss\npaint_pair() as any := Pair(1, 2)")
+written("ready_crossing", "use \"ready_paints.wax\"\nuse \"ready_lights.wax\"\nclass Pair { left: int; right: int }\nat_light(at: int) as text := match light(at) { Red => \"stop\"; Amber => \"wait\"; Green => \"go\" }\ncrossing_pair() as any := Pair(1, 2)\nis_crossing_pair(x: any) as bool := x is Pair")
+CROSSING_READ := "use \"ready_crossing.wax\"\nuse \"ready_lights.wax\"\nuse \"ready_paints.wax\"\nprint [at_light(1), at_light(2), at_light(3)]\nprint light(2) as int\nprint light_any() is Paint\nprint paint_any() is Paint\nprint is_crossing_pair(crossing_pair())\nprint is_crossing_pair(paint_pair())"
+CROSSING_SHOWN := "[\"stop\", \"wait\", \"go\"]\n1\nno\nyes\nyes\nno"
+check("modules know each other's enums and tell their classes of one name apart", ran("ready_crossed", CROSSING_READ), CROSSING_SHOWN)
+check("the three are made ready", made_ready("ready_lights") + made_ready("ready_paints") + made_ready("ready_crossing"), "")
+check("ready modules know each other's enums and tell their classes of one name apart", ran("ready_crossed", CROSSING_READ), CROSSING_SHOWN)

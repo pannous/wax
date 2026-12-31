@@ -290,3 +290,23 @@ check("a compiled module's class is known beside the program's own of its name",
 check("a program reads the list a compiled module's function gives as an any", ran_using("boxing", "class Dot { x: int }\nfloats() as any := [1.5, 2.5]\nnested() as any := floats()\ndots() as any := [Dot(1), Dot(2), Dot(3)]", "uses_boxing", "x: any = nested()\nprint(#x)\nprint(x)\nd: any = dots()\nprint(#d)\nprint(d)"), "2\n[1.5, 2.5]\n3\n[Dot{x: 1}, Dot{x: 2}, Dot{x: 3}]")
 check("an optional a compiled module's function empties is known to be empty", ran_using("emptying", "global held: int? = 5\nforgets() := { held = ø }", "uses_emptying", "if held != ø { forgets(); print((held ?? 0) > 0) }"), "no")
 check("a compiled module's last statement that gives a value runs once", ran_using("ticking", "global n = 0\ntick() as int := { print \"tick\"; n += 1; n }\ntick()", "uses_ticking", "print(n)"), "tick\n1")
+# a compiled module's enum and class are the ones the program and other modules know (wiki/use.md)
+write(staged("signal_lights.wax"), "enum Light { Red, Amber, Green }\nlight(at: int) as Light := if at == 1 then Red else if at == 2 then Amber else Green\nlight_any() as any := Red")
+write(staged("signal_paints.wax"), "enum Paint { Matt, Gloss, Silk, Chalk }\npaint_any() as any := Gloss")
+for module in ["signal_lights", "signal_paints"] { check("${module} compiles", said([script.wax, script.compiler, staged("${module}.wax"), staged("${module}.wasm")]), "") }
+check("a program matches a compiled module's enum beside another's", ran("reads_lights", "use \"signal_paints.wasm\"\nuse \"signal_lights.wasm\"\nprint match light(1) { Red => \"stop\"; Amber => \"wait\"; Green => \"go\" }\nprint light(2) as int\nprint light_any() is Paint\nprint paint_any() is Paint"), "stop\n1\nno\nyes")
+for module in ["left_pair", "right_pair"] {
+	write(staged("${module}.wax"), "class Pair { left: int; right: int }\n${module}() as any := Pair(1, 2)\nis_${module}(x: any) as bool := x is Pair")
+	check("${module} compiles", said([script.wax, script.compiler, staged("${module}.wax"), staged("${module}.wasm")]), "")
+}
+check("two compiled modules' classes of one name stay apart", ran("two_pairs", "use \"left_pair.wasm\"\nuse \"right_pair.wasm\"\nprint is_left_pair(left_pair())\nprint is_left_pair(right_pair())\nprint is_right_pair(right_pair())"), "yes\nno\nyes")
+check("a compiled module under another name keeps its classes", { run(["cp", staged("left_pair.wasm"), staged("moved_pair.wasm")]); ran("moved_pairs", "use \"moved_pair.wasm\"\nshown(x: any) as bool := x is Pair\nprint is_left_pair(left_pair())\nprint shown(left_pair())") }, "yes\nyes")
+# two packages, each with a file of one name and in it a class of one name
+for package in ["ducks", "geese"] {
+	run(["mkdir", "-p", staged("packages/${package}")])
+	write(staged("packages/${package}/shapes.wax"), "class Pair { left: int; right: int }\n${package}_pair() as any := Pair(1, 2)\nis_${package}(x: any) as bool := x is Pair")
+	check("the ${package} compile", said([script.wax, script.compiler, staged("packages/${package}/shapes.wax"), staged("packages/${package}/shapes.wasm")]), "")
+}
+for ending in ["wax", "wasm"] {
+	check("two packages' classes of one name in files of one name stay apart (${ending})", ran("birds_${ending}", "use \"packages/ducks/shapes.${ending}\"\nuse \"packages/geese/shapes.${ending}\"\nprint is_ducks(ducks_pair())\nprint is_ducks(geese_pair())\nprint is_geese(geese_pair())"), "yes\nno\nyes")
+}
