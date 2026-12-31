@@ -5,11 +5,13 @@ const NOTHING = /(?!)/;
 const words = list => list.length ? new RegExp(`(?:${list.join("|")})\\b`) : NOTHING;
 // a definition's name, shown bold: the name before a head ending in `:=`, `film(color, x, y)
 // := {`, `square x := x*x`, `f(x): int := …`, `count := 0`; and the name after a
-// definition word, `def f …`, `class Point {…}`
+// definition word, `def f …`, `class Point {…}`, `theorem four: 2 + 2 == 4 := refl`
 const NAME = "[\\p{L}_][\\p{L}\\p{N}_]*";
-// (a spaced head's parameters taken with its name, so none of them reads as a name defined)
-const DEFINED_HEAD = new RegExp(`(${NAME})((?:[ \\t]+${NAME})*)(?=(?:\\([^()]*\\))?[ \\t]*(?:(?::|->)[^=]*)?:=)`, "u");
-const DEFINITION_WORDS = ["def", "fun", "fn", "func", "function", "define", "class", "enum"];
+// (a spaced head's parameters taken with its name, so none of them reads as a name defined;
+// a type's parentheses closed, so neither does a typed one of `f(x: int): int := …`)
+const DEFINED_HEAD = new RegExp(`(${NAME})((?:[ \\t]+${NAME})*)(?=(?:\\([^()]*\\))?[ \\t]*(?:(?::|->)(?:[^=()]|\\([^()]*\\))*)?:=)`, "u");
+const DEFINITION_WORDS = ["def", "fun", "fn", "func", "function", "define", "class", "enum",
+	"theorem", "lemma", "corollary", "axiom"];
 
 // a text runs on over line ends to its closing quote: its opening line, then a
 // state per quote holding the lines until the close; "…" and '…' take backslash escapes, “…” ‘…’ «…» none

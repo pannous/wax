@@ -189,9 +189,9 @@ REPORT_CODE = 'print "reported"'
 REPORT_PRINTED = "reported"
 FAILING_REPORT_CODE = 'raise "broken on purpose"'
 FAILING_REPORT_ERROR = "broken on purpose"
-DEFINED_NAMES = "(the editor shows a definition's name bold: film(color, x, y) := {, square x := …, def f, class Point)"  # card film-color-syntax
-DEFINED_NAMES_CODE = "film(color, x, y) := {\n\tcolor\n}\nsquare x := x*x\nf(x): int := x + 1\ncount := 0\ndef twice(x) { 2 * x }\nclass Point { x: int }\nfilm(1, 2, 3)\ny = square 3"
-DEFINED_NAMES_SHOWN = ["film", "square", "f", "count", "twice", "Point"]
+DEFINED_NAMES = "(the editor shows a definition's name bold: film(color, x, y) := {, square x := …, def f, class Point, theorem four)"  # card film-color-syntax
+DEFINED_NAMES_CODE = "film(color, x, y) := {\n\tcolor\n}\nsquare x := x*x\nf(x): int := x + 1\ncount := 0\ndef twice(x) { 2 * x }\nclass Point { x: int }\nfilm(1, 2, 3)\ny = square 3\ntheorem four: 2 + 2 == 4 := refl\nadd(a: int, b: int): int := a + b"
+DEFINED_NAMES_SHOWN = ["film", "square", "f", "count", "twice", "Point", "four", "add"]
 REPORT_PAGE = "(a report and a bug report carry the page's address, which names the example shown: #loops)"  # card include-source
 REPORTED_EXAMPLE = "loops"
 BUG_BUTTON = "(the bug button sends a comment with the program; ?bug_token stores the token, a wrong one is refused)"  # card bug-report
