@@ -31,28 +31,32 @@ enum ShaderValue {
 }
 type ShaderValues = map<text, ShaderValue>
 
-shader_values(values: map<text, any>) as ShaderValues := {
+# the values by their names, whatever kind the map holds: `{xs: [1.5, 2.0], ns: [7, 8]}` holds lists only
+shader_values(values: map) as ShaderValues := {
 	read: ShaderValues = {}
-	for name in values.keys { read[name] = shader_value(values[name]) }
+	for name in values.keys { read["${name}"] = shader_value(values[name]) }
 	read
 }
 shader_value(value: any) as ShaderValue := {
 	if value is bool { return Switch(value) }
-	if value is number { return Scalar(float(value)) }
+	if is_numeral(value) { return Scalar(float(value)) }
 	if value is Color { return Items(channels(value)) }
 	if value is Complex { return ComplexPair(value.re, value.im) }
 	if value is Picture { return Image(value) }
 	if value is text { return Words(value) }
 	if value is GpuField { return Cells(value.size) }
 	if value is list<float> { return Items(value) }
+	if value is list<float32> { return Items([float(number) for number in value]) }
 	if value is list<list<float>> { return Vectors(value) }
 	if not value is list { return Unreadable }
 	items = value as list<any>
-	if items.all(item => item is number) { return Items([float(item) for item in items]) }
+	if items.all(is_numeral) { return Items([float(item) for item in items]) }
 	rows: list<list<float>> = []
 	for item in items { rows.add(flat_numbers(shader_value(item)) ?? return Unreadable) }
 	Vectors(rows)
 }
+# a number, a machine word's too (wiki/primitive.md)
+is_numeral(value: any) as bool := value is number or value is float32 or value is int32
 # the numbers of a value that is one number or one row of them
 flat_numbers(value: ShaderValue) as list<float>? := match value {
 	Scalar(number) => [number]

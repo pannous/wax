@@ -87,7 +87,7 @@ host_gpu_picture_sized(shader: text, id: int, width: int, height: int, given: Sh
 arrays_computed(shader: text, arrays: text, workgroups: i64): i64 from 'page'
 answer_filled(codes: list<int32>): ø from 'page'
 host_gpu_computed(shader: text, arrays: any, workgroups: int): any := {
-	given = if arrays is map then values_json(shader_values(arrays as map<text, any>), ARRAYS_NAME) else value_json(shader_value(arrays), ARRAYS_NAME)
+	given = if arrays is map then values_json(shader_values(arrays), ARRAYS_NAME) else value_json(shader_value(arrays), ARRAYS_NAME)
 	codes = no_pixels(arrays_computed(shader, given, workgroups) as int, 1)
 	answer_filled(codes)
 	parse_json(codes.map(code => text(codepoint(code as int))).join(""))
