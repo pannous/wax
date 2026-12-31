@@ -7,11 +7,15 @@ use core.stage
 use core.errors
 use extensions.warm
 
-/* The wax folder a name holds, written as WAX_FOLDER_MARK so another tree reads it as its own (certificates.wax
-   lasting_in sets it). */
-class Lasting { folder: text = "" }
+/* The folders whose files a lasting name writes from there on, so another tree and another place of the program read it as
+   their own: the wax folder, as WAX_FOLDER_MARK, and the program's (certificates.wax and answers.wax set them); the
+   names written so far; and the files read so far, each by its lasting path. */
+class Lasting { folder: text = ""; beside: text = ""; written: map<text, text> = {}; files: map<text, int> = {}; numbered: int = 0 }
 LASTING: Lasting = Lasting()
-lasting_in(folder: text) := { LASTING.folder = if folder.ends_with("/") then folder else folder + "/" }
+lasting_in(folder: text, program: text) := {
+	LASTING.folder = if folder.ends_with("/") then folder else folder + "/"
+	LASTING.beside = program[.. #program - #program.split("/").last]
+}
 # A constant whose name alone means another in the scope read is written after the name of the scope it is seen from.
 CORE_SCOPE := "@core "
 OUTER_SCOPE := "@outer "
@@ -40,33 +44,88 @@ lasting_name(e: Environment, name: text, id: int) as text := {
 	# a constant its name no longer finds, a library's `Bracket` under core's, is named by its declaration's own key
 	own = e.log#id.name
 	name_found = named_id(e, name)
-	if name_found != id and named_id(e, own) == id { return place_lasting(own) }
+	if name_found != id and named_id(e, own) == id { return file_lasting(own) }
 	scope = if name_found == id then "" else if e.core.get(name) == id then CORE_SCOPE else if e.outer.get(name) == id then OUTER_SCOPE else raise "${name} names another constant in every scope: no certificate names it"
 	scope + file_lasting(name)
 }
 running_id(e: Environment, lasting: text) as int? := {
 	for scope in [CORE_SCOPE, OUTER_SCOPE] {
 		if lasting.starts_with(scope) {
-			name = running_name(lasting[byte_count(scope) ..])
-			return scoped_id(if scope == CORE_SCOPE then e.core else e.outer, name)
+			return scoped_id(if scope == CORE_SCOPE then e.core else e.outer, running_name(lasting[byte_count(scope) ..]) ?? return ø)
 		}
 	}
-	name = place_running(running_name(lasting))
+	name = running_name(lasting) ?? return ø
 	scoped_id(e.ids, name) ?? scoped_id(e.outer, name) ?? scoped_id(e.core, name)
 }
 # a scope's definition a lasting name names, whatever id the compile gives it (core/stage.wax unplaced)
 scoped_id(scope: map<text, int>, name: text) as int? := scope.get(numbered_in(name, scope.keys) ?? return ø)
-file_lasting(name: text) as text := unplaced(name).replace(LASTING.folder, WAX_FOLDER_MARK)
-/* A declaration's key, `Bracket 171 37:6`, as every run reads it: its file by its path in place of the file's number in
-   this run (core/stage.wax declaration_place); and back. */
-place_lasting(key: text) as text := file_lasting(placed_file(key, number => sources_read.keys#int(number)))
-place_running(key: text) as text := placed_file(key, path => if path.starts_with("/") then text(file_number(path)) else path)
-# a declaration key with its file, the word after its name, written by `written`; any other name as it is
-placed_file(key: text, written: (text) -> text) as text := {
-	words = key.split(" ")
-	if #words == 3 and words#3.contains(":") then [words#1, written(words#2), words#3].join(" ") else key
+# A file's path stands between two of these in a lasting name, which holds no tab else.
+PATH_MARK := "\t"
+/* A name as every run reads it: each file by its path in place of its number in this run, `index 208 148:6` and
+   `list<194#342 T>` (core/stage.wax declaration_place, DEFINER_MARK); and back, ø where this run read no such file. */
+file_lasting(name: text) as text := LASTING.written.get(name) ?? {
+	LASTING.written[name] = files_written(unplaced(name), number => PATH_MARK + path_numbered(number) + PATH_MARK)
+	LASTING.written[name]
 }
-running_name(lasting: text) as text := lasting.replace(WAX_FOLDER_MARK, LASTING.folder)
+running_name(lasting: text) as text? := {
+	numbers = files_lasting()
+	# every other part is a path; a file not read has the number of none
+	parts = lasting.split(PATH_MARK)
+	name = (1 to #parts).map(at => if at rem 2 == 0 then text(numbers.get(parts#at) ?? 0) else parts#at).join("")
+	# a name this wax writes otherwise, one holding a number say, is no other constant's
+	if (try file_lasting(name) catch (unnamed: text) { ø }) == lasting then name else ø
+}
+# the lasting path of the file of a number, which names that file alone
+path_numbered(number: text) as text := {
+	if not int(number) in 1 to #sources_read { raise "no file read has the number ${number}: no certificate names it" }
+	path = path_lasting(sources_read.keys#int(number))
+	if files_lasting().get(path) != int(number) { raise "two files read are ${path}: no certificate names them" }
+	path
+}
+path_lasting(file: text) as text := if file.starts_with(LASTING.folder) then WAX_FOLDER_MARK + file[#LASTING.folder ..] else if LASTING.beside != "" and file.starts_with(LASTING.beside) then file[#LASTING.beside ..] else file
+# the number of each file read, by its lasting path
+files_lasting() as map<text, int> := {
+	for file in sources_read.keys.drop(LASTING.numbered) {
+		LASTING.numbered += 1
+		LASTING.files.setdefault(path_lasting(file), LASTING.numbered)
+	}
+	LASTING.files
+}
+/* A name with each file's number in it written by `written`: digits at a word's start that a place or a definer's count
+   follows. A text in quotes stays as it is. */
+files_written(name: text, written: (text) -> text) as text := {
+	made = ""
+	copied = 0
+	quoted = no
+	at = 0
+	while at < byte_count(name) {
+		byte = byte_at(name, at)
+		end = digits_end(name, at)
+		if byte == QUOTE_BYTE { quoted = not quoted }
+		if not quoted and end > at and place_follows(name, end) {
+			made += bytes_between(name, copied, at) + written(bytes_between(name, at, end))
+			copied = end
+		}
+		at = if byte == ESCAPE_BYTE then at + 2 else if is_alphanumeric(byte_text(byte)) then word_end(name, end) else at + 1
+	}
+	made + bytes_between(name, copied, byte_count(name))
+}
+QUOTE_BYTE := 34
+ESCAPE_BYTE := 92
+COLON_BYTE := 58
+place_follows(name: text, at: int) as bool := {
+	mark = bytes_between(name, at, min(at + 1, byte_count(name)))
+	line_end = digits_end(name, at + 1)
+	line_end > at + 1 and (mark == DEFINER_MARK or [" ", "@"].contains(mark) and digits_end(name, line_end + 1) > line_end + 1 and byte_at(name, line_end) == COLON_BYTE)
+}
+digits_end(name: text, from: int) as int := bytes_end(name, from, is_digit)
+word_end(name: text, from: int) as int := bytes_end(name, from, is_alphanumeric)
+# where the bytes from a place on that a test holds for end
+bytes_end(name: text, from: int, holds: (text) -> bool) as int := {
+	at = from
+	while at < byte_count(name) and holds(byte_text(byte_at(name, at))) { at += 1 }
+	at
+}
 # A declaration's kind as it is written down, the words a reader tells them by.
 AXIOM_WORD := "axiom"
 DEFINED_WORD := "defined"

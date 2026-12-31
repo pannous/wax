@@ -44,6 +44,18 @@ check "a law by a law of an earlier run turns no certificate down in the next" "
 again: Proved
 grows: Proved
 again: Proved"
+# a file read before another moves no certificate, nor does the program's folder
+mkdir -p "$folder/placed"
+printf 'step := 1\n' >"$folder/placed/steps.wax"
+printf 'class Shelf { books: int }\nfilled(shelf: Shelf, n: int): Shelf := Shelf(shelf.books + n)\n' >"$folder/placed/shelves.wax"
+printf 'use steps\nuse shelves\nlaw counted(shelf: Shelf, n: int): filled(shelf, n).books == n + shelf.books\n' >"$folder/placed/count.wax"
+counted() { "$wax" verify "$folder/$1/count.wax" 2>&1 | grep -v '^rests on'; }
+check "a law of a module's class is certified" "$(counted placed)" "counted: Proved"
+printf 'one := 1\n' >"$folder/placed/ones.wax"
+printf 'use ones\nstep := one\n' >"$folder/placed/steps.wax"
+check "one more file read turns no certificate down" "$(counted placed)" "counted: Proved"
+mv "$folder/placed" "$folder/moved"
+check "a program in another folder keeps its certificates" "$(counted moved)" "counted: Proved"
 cp "$tree/samples/proofs/√2_irrational.wax" "$tree/samples/proofs/helpers.wax" "$folder/"
 cited_axioms() { "$wax" verify "$folder/√2_irrational.wax" 2>&1 | grep -cE '^certificates:|^√2 ∉ ℚ: Proved'; }
 check "a proof by a module's axioms turns no certificate down in the next run" "$(cited_axioms; cited_axioms)" "1
