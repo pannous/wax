@@ -190,8 +190,10 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	compiled = items.map(item => defines.find(define => header_line(define) == item.header) ?? raise "${item.header}: a module exports no typed function of this header")
 	reads = reads_by_header(typed)
 	function_lines = items.map(item => (reads.get(item.header) ?? "") + foreign_definition(LINKED_MARK, item.header, claims.get(item.header) ?? raise "an export's effects are not found: ${item.header}"))
-	# the statements the module runs itself when it starts: the first is its link, the others go
-	ran = typed.filter(runs_at_start).map(placed).filter(place => top_level_statements(module.code).any(statement => declaration_of(statement) == ø and placed(statement) == place))
+	# the statements the module runs itself when it starts: the first is its link, the others go; one whose value the module shows runs too
+	code = top_level_statements(module.code)
+	last_shown = if typed.last is Prim and not runs_at_start(typed.last) then [placed(code.last)] else []
+	ran = (typed.filter(runs_at_start).map(placed) + last_shown).filter(place => code.any(statement => declaration_of(statement) == ø and placed(statement) == place))
 	places = values.map(item => placed(value_defined(module.code, item.header))) + compiled.map(define => line_place(defined_name(define))) + ran.take(1)
 	stubs = operated_lines(language, file, values.map(item => foreign_value(LINKED_MARK, item.header)) + function_lines + ran.take(1).map(place => MODULE_LINK))
 	# the module computes its values: an assignment of one after the first is its own, the stub stands for them all
