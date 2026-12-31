@@ -3,9 +3,7 @@
 `wax app.wax` runs a program; `wax "2+2"` runs a line of code (4); `wax help` lists every command, and a command followed by `--help` or `-h`, `wax rename --help`, shows its own usage.  
 `wax '2+3'` runs code too, even when it starts with a command's name as a variable: `wax 'lower = "abc"; lower'`  
 gives "abc", not the `lower` command.  
-`wax -` (or `wax <compiler> - out.wasm`) reads the program from standard input: `echo 'print 1' | wax -`. Code given in  
-place of a file, on the command line, from standard input or in the console, runs in the current folder, and its  
-errors name only the line: `line 1:5: this text is never closed`.  
+`wax -` reads the program from standard input: `echo 'print 1' | wax -`.  
 
 ```sh
 wax app.wax              # run it
@@ -17,19 +15,10 @@ wax deploy app.wax       # its routes at https://<name>.lambda.pannous.com (--re
 wax app page.wax         # show its page in a window of its own (macOS web view)
 ```
 
-`wax build` makes one executable file, which runs without wax and with nothing beside it;  
-`--wasm` makes the WebAssembly modules instead (app.wasm, app.full.wasm, app.mod.wasm). <!-- `wax build` detects the kind of program, so a page program builds into an app  
+`wax build` makes one executable file, which runs without wax and with nothing beside it.  
+`--wasm` makes WebAssembly modules instead: `app.wasm` for a web page or any host, and `app.mod.wasm`, which shares wax's runtime with other programs.  
+<!-- `wax build` detects the kind of program, so a page program builds into an app  
 that shows its page, and a program with routes builds a server; no option word. -->  
-`--wasm`'s compile gives three modules:  
-- `app.full.wasm`: the program with wax's whole runtime copied in front of it, as compiled  
-- `app.wasm`: that one trimmed: what the program never reaches of the runtime is dropped and the rest optimized, by  
-  Binaryen's `wasm-opt` (`brew install binaryen`). `--trim=unused` only drops, `--trim=none` keeps it as compiled  
-- `app.mod.wasm`: the program alone, importing the runtime from `runtime.wasm` (beside wax), which a host instantiates  
-  once and shares between programs; wax runs it so, as the browser playground does. `--whole-library` puts the types  
-  library itself into it  
-A plain run (`wax app.wax`, `wax run app.wax`) writes no files.  
-An executable calls C functions as wax does (`use c`, `use sqlite3`): it carries their signatures, which the compiler  
-keeps in the module, and loads the library where it runs.  
 <!-- a page program's build also writes app.wasm for a web page, with the modules it imports as .wasm files beside it -->  
 
 ## Formatting  
@@ -73,20 +62,14 @@ The options are words, not `--flags`: see the [[style guide|style-guide]].
 
 ## Uses and renames  
 
-`wax usage word [file|folder]` lists every place the word is defined or used, as `file:line:col` with `definition` or  
-`use`; the place is the current folder by default. The compiler's own binding decides what a name means, so overloads  
-and a local of the same name are told apart: each definition and its uses are a group, the groups divided by a blank  
-line. `--at file:line:col` keeps only the group written at that place.  
-`wax rename word new [file|folder]` writes the new word at exactly those places and touches nothing else: comments and  
-layout stay. It renames every group of the word unless `--at` names one.  
+`wax usage word [file|folder]` lists every place the word is defined or used, as `file:line:col`.  
+`wax rename word new [file|folder]` writes the new word at those places; comments and layout stay. Where a word has several meanings, `--at file:line:col` picks one.  
 
 ```sh
 wax usage area app.wax                 # app.wax:2:1: definition, app.wax:8:10: use, …
 wax usage --at app.wax:3:1 area src   # only the overload written at line 3
 wax rename area size                   # in every .wax file below the current folder
 ```
-
-A word written nowhere is said and fails; a file that does not compile is named, and then nothing is renamed.  
 
 ## Options  
 
@@ -139,24 +122,11 @@ write(../x.txt, "a")       // writing ../x.txt through ..: … only inside the s
 
 ## Proofs  
 
-A build searches no proof; `wax verify file.wax` tests and proves the file's [[law]]s ([[proof]]), apart from the  
-build, alongside it or later, and what it finds never stops a build. A run or build of a file with laws looks for the  
-file's certificate, which `wax verify` writes, and says `file.wax is not certified: wax verify file.wax` where there is  
-none or the file has changed since; the run goes on. It prints each law's verdict, then the  
-conditions left to be checked when the program runs, then one line of what the verdicts rest on: the axioms the laws  
-rest on, the kernel's claims, and the kernel's files, which check every proof. `wax verify --strict` exits 1 on anything  
-not proved. `wax verify file.wax out.wasm` also compiles the program to out.wasm without the checks of the conditions  
-it proved. `wax verify --lean out.lean file.wax` also writes what the kernel accepted as a Lean file, for a second  
-check by Lean. `wax verify --answers answers.jsonl file.wax` takes laws another prover has proved, each  
-from a signed record. `wax verify` uses the certificates its proofs need, of the types module, of the modules the program  
-uses and the program's own, and writes a certificate for each proof it had to find: a law whose certificate holds, the  
-law and everything it rests on unchanged, is taken without searching. `wax verify --all` checks every law of the  
-program and of the modules it uses, not only those its proofs need. `wax verify --again` trusts no certificate: it  
-discards the ones there are, proves everything anew and writes fresh ones. `wax build --certificates` proves what it compiles  
-and writes the certificates of all of it. wax comes with the certificates of its types module, signed by wax's key. A  
-certificate file that is missing, or not signed by that key, is named in one line, and those proofs are searched.  
-Every verdict is the same with certificates as without them. `wax check` and `wax trust` are other words for `wax  
-verify`.  
+`wax verify file.wax` tests and proves the file's [[law]]s and prints a verdict for each ([[proof]]). `wax check` is the same command.  
+- `--strict` fails if anything is not proved.  
+- `--all` checks the laws of the modules it uses too.  
+- `--again` proves everything anew.  
+- `--lean out.lean` writes the proofs for a second check by Lean.  
 
 `wax verify` tries the program's top level and each law for at most 10 seconds; `wax --seconds 60 verify file.wax`  
 gives them more.  
