@@ -46,8 +46,8 @@ class Obligation {
 	settled: bool = no
 }
 obligations: list<Obligation> = []
-# an obligation is one per line, argument and values its condition reads, a default's at each call: one made again at its place, proved there, settles the one listed
-same_obligation(one: Obligation, other: Obligation) as bool := one.line == other.line and one.argument == other.argument and one.before == other.before
+# an obligation is one per typed function, line, argument and values its condition reads, a default's at each call: one made again at its place, proved there, settles the one listed
+same_obligation(one: Obligation, other: Obligation) as bool := same_object(one.within, other.within) and one.line == other.line and one.argument == other.argument and one.before == other.before
 OBLIGATION_LEFT := "is checked when the program runs"
 
 /* The dispatching function a call of these definitions with arguments of these types means; ø when no argument is an
