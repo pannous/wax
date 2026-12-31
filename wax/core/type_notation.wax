@@ -717,8 +717,13 @@ letter_word(name: text, level: Level? = ø) as Term := if level == ø or level! 
 # the word a type's name nothing declares reads as: a one-letter one its letter, any other a word of its text
 named_word(name: text) as Term := if is_letter_text(name) then letter_word(name) else word_term(name)
 is_letter_text(name: text) as bool := #name == 1 and LETTERS.contains(name)
-# a read from a letter, as the wanted type has the given one at that letter's place among its parts; ø for another read
+/* a read from a letter, as the wanted type has the given one at that letter's place among its parts, or from a type of
+   letters, a Queue<T> as a list<T>, with the given one's parts for them; ø for another read */
 read_lettered(read: Read, given: Term, wanted: Term) as Read? := {
+	letters = arguments(read.given)
+	if letters.any(is_letter) and head(read.given) == head(given) {
+		return Read(given, parts_as(read.read, part => if part in letters then arguments(given)#(letters.index_of(part)) else ø), read.word, read.key, read.passes, read.module)
+	}
 	at = arguments(read.read).index_of(read.given)
 	if not is_letter(read.given) or at <= 0 or #arguments(wanted) < at or not same(arguments(wanted)#at, given) { return ø }
 	Read(given, wanted, read.word, read.key, read.passes, read.module)
