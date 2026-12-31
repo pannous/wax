@@ -853,8 +853,8 @@ is_family_call(n: Node) as bool := {
 # whether a family is of propositions, `Or(a, not a)`, so a call given to it is a statement; any other class's is a value, `Box(first(xs))`
 takes_proposition(head: Node) as bool := is_of_propositions(family_type(head)!)
 is_of_propositions(header: Term) as bool := arrow_parts(header).any(domain => same(domain, PROP))
-# whether a name is one the kernel declares in a universe, a type as written, `True` a proposition, or a parameter holding a type
-names_kernel_type(item: Node) as bool := has_fact(item, LETTER) or item is symbol and universe_level((declaration(TYPES.environment, text(item)) ?? return no).type) != ø
+# whether a name is one the kernel declares in a universe, a type as written, `True` a proposition, or a parameter holding a type; a value of such a name, `note` beside `class note`, is none
+names_kernel_type(item: Node) as bool := has_fact(item, LETTER) or item is symbol and not is_value_written(item) and universe_level((declaration(TYPES.environment, text(item)) ?? return no).type) != ø
 /* whether a family's argument place takes a value: its header's domain there is no universe (`nat` of `nat -> Prop`)
    whether a family call's argument at this place, counted as written, is a value: the header's place past the letters
    the call leaves out */
