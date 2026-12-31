@@ -217,6 +217,11 @@ Wax: exact numbers (ints and ratios) raise `divide by zero`, an error `try` catc
 `x = 1.0 as float; x/0 → inf`, `x = 0.0 as float; x/0 → NaN`, and NaN never equals itself (`y == y → no`).  
 `sqrt -1 → ⅈ`, the exact imaginary unit, not NaN.  
 
+### Natural numbers that stop at 0  
+**Lean**: for natural numbers `3 - 5` → *0* and `7 / 0` → *0*, so a wrong count goes unnoticed and a law can hold for the wrong reason.  
+Wax: `3 - 5 → -2`, an int. `n: nat = 3 - 5` is refused, and `7 / 0` raises `divide by zero`.  
+Proofs count the same way: `law stays(x: nat): x - 1 >= 0` fails with the counterexample x = 0.  
+
 ### Octal literals  
 **C, Java, sloppy JS**: `010` → *8*  
 Wax: `010 → 10`. A leading zero never switches the base; bases are explicit (`0x10 → 16`). (`test_leading_zero_is_not_octal`)  
