@@ -1,0 +1,109 @@
+✓ short options combined, = values, many, positionals and --
+✓ --no-, a negative number, a choice
+✓ a value not among the choices
+✓ a required option left out
+✓ an unknown option
+✓ the other refusals
+✓ -h gives help and checks nothing
+✓ the help text
+✓ a command with global options
+✓ a command's positional
+✓ an unknown command
+✓ a command without options
+✓ the help of a program with commands
+✓ the help of one command
+✓ a positional missing, one too many
+— took 3 s
+— ran to its end
+✓ a value kept in the database is read back by its name
+✓ database and local are storage
+✓ a session value is kept while the run lasts
+✓ keys lists the names kept
+✓ a deleted value is gone
+✓ stored_value keeps its default the first time
+✓ a failed transaction lands none of its writes
+✓ a transaction that finishes lands its writes
+✓ a kept list, map, truth value and text come back as they were
+✓ a stored table keeps each instance added
+✓ a stored table reads as the list of its rows
+✓ a stored variable shows as its value
+✓ the storage shows the values it keeps
+✓ a stored variable of no is not true
+✓ what is put into a stored list or map is kept
+✓ a stored variable starts with what an earlier run kept
+✓ a field written to a stored row lands in its table
+✓ an undone transaction undoes a row's field
+✓ a removed instance's row is gone from its table
+✓ a stored field of no row reads as none
+✓ a stored field reads back the row it keeps
+✓ a field listing a stored class gives the rows pointing back
+✓ a row added to the rows pointing back points to that row
+✓ an add to an object's list works out both sides once
+✓ a stored class of one field keeps its rows
+✓ a stored class's field left out holds its default
+✓ a stored row knows its number in its table
+✓ a stored field of type bool keeps its truth value
+✓ a stored table without rows is empty
+✓ a stored table is shown as its rows
+✓ an empty stored list or map reads what an earlier run kept as its type
+✓ a stored instance, and a list of them, is what an earlier run kept
+— took 16 s
+— ran to its end
+✓ a stored variable keeps its value
+— took 7 s
+— ran to its end
+✓ wax runs a file
+✓ wax run runs a file
+✓ wax runs code given in a file's place
+✓ code starting with a command's name as a variable is code
+✓ wax help lists the commands
+✓ a float result exits 0
+✓ a failed run exits 1
+✓ wax format finds the folder of a dotted use above a program named from its own folder
+✓ a module used by its path and by its dotted name is one module
+✓ wax format rewrites every .wax file below a folder in place
+✓ exit alone ends the run, with or without its brackets
+✓ a block kept with := exits when it is called
+✓ wax format refuses a file whose meaning it would change
+✓ the refusal of wax format names the line that would change
+✓ a file wax format refuses stays as it was
+✓ a program ending in a pause prints nothing for it
+✓ a program ending in a pause of milliseconds prints nothing for it
+✓ a program ending in a field set of a stored row prints nothing for it
+✓ wax format and wax format check take a file and a folder with an apostrophe in their names
+✓ wax verify says each hint once
+✓ wax proved says the hint of a program it refuses, once
+✓ a kept value of another type than the default stops the program
+✓ the message names the variable, its file, the kept value and what lets go of it alone
+✓ a kept text is not read as the number its default is
+✓ the kept values stay after a misfit
+✓ deleting the one misfit starts it from its default and keeps the others
+— took 398 s
+— ran to its end
+✓ a build mode before the program: wax release
+✓ wax format check lists what would change and exits 0 when nothing would
+✓ wax build makes an executable that runs without wax
+✓ --no-window runs a program
+✓ exec runs a command and gives what it printed
+✓ wax --sandbox refuses a process
+✓ a whole-number result is printed and the run exits 0
+✓ wax format writes a file's canonical layout in place
+✓ a run whose value is a class holding a function ends well
+✓ an error in the debug build mode names its file and line
+— took 172 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 5 s
+— ran to its end
