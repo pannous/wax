@@ -60,8 +60,8 @@ theorem shipped_last_speller : Speller (tool_module given) HOSTED shipped.progra
 theorem shipped_hands_on : shipped.program.places.tells.getLastD 0 = called_first (body_of (tool_module given) HOSTED (shipped.program.places.tells.headD 0)) := by computed
 theorem shipped_speller : ∀ place ∈ shipped.program.places.tells, Helping (tool_module given) HOSTED 1 (Speller (tool_module given) HOSTED shipped.program.places) place := each_of_two (none_ := 0) (by rfl)
   (.hands ⟨by computed, by computed, by computed, by computed⟩ (shipped_hands_on given ▸ shipped_last_speller given)) (.itself (shipped_last_speller given))
-theorem shipped_shapes : shapes_written (written_types joining_types.types) shipped.program.places = true := by computed
-theorem shipped_runtime_shapes : shapes_written (written_types joining_types.types) shipped.runtime.places = true := by computed
+theorem shipped_shapes : shapes_written (written_types joining_types.types) shipped.program.places = true := shapes_from (by computed)
+theorem shipped_runtime_shapes : shapes_written (written_types joining_types.types) shipped.runtime.places = true := shapes_from (by computed)
 theorem shipped_told (served : ToolServed given) : HalfTold (tool_store given) (tool_home given) (tool_module given) HOSTED shipped.program.places where
   shapes := shipped_shapes
   outward := tool_outward served (fun _ is => List.mem_append_left _ is) (by computed)

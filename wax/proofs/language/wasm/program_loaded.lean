@@ -38,8 +38,8 @@ theorem program_loaded {steps : Nat} {start stop : config} {result : result} (lo
     result = .TRAP ∨ (stop.1 = ((left one other).1, ⟨#[], (left one other).2⟩) ∧ result = .VALS []) := leaves_is loads (left_is one other) types_written program_startable run final
 rests_on program_loaded
 
-theorem program_shapes : shapes_written (written_types emitted.whole.types) module.program.places = true := by computed
-theorem runtime_shapes : shapes_written (written_types emitted.whole.types) module.runtime.places = true := by computed
+theorem program_shapes : shapes_written (written_types emitted.whole.types) module.program.places = true := shapes_from (by computed)
+theorem runtime_shapes : shapes_written (written_types emitted.whole.types) module.runtime.places = true := shapes_from (by computed)
 theorem program_began : Began (left one other).1 (left one other).2 module.program.places where
   texts := by computed
   few := by computed
