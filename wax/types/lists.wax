@@ -175,14 +175,6 @@ unique(xs: list<T>) as list<T> := {
 	for x in xs { if not out.contains(x) { out.add(x) } }
 	out
 }
-# ints and texts are found by hash, so a long list takes no longer per item; other types' equal items may hash apart
-unique(xs: list<int>) as list<int> := each_once(xs)
-unique(xs: list<text>) as list<text> := each_once(xs)
-each_once(xs: list<K>) as list<K> := {
-	seen: map<K, bool> = {}
-	for x in xs { seen#x = yes }
-	seen.keys
-}
 # each item's result, in order: `[1, 2].map(x => x * 10)` is [10, 20]
 @on_items(xs) @kernel(list.map) map(xs: list<T>, f: (T) -> U) as list<U> := {
 	out: list<U> = []
