@@ -44,13 +44,15 @@ NAME_GOES_ON := NAME_STARTS + "0123456789"
 # how long warpWindow.next() waits without milliseconds: till an event comes
 FOREVER_MS := 1 << 62
 # AppKit's and WebKit's numbers
-POLICY_ACCESSORY := 1
+POLICY_REGULAR := 0
 POLICY_PROHIBITED := 2
 DOCUMENT_START := 0
 WINDOW_STYLE := 15
 BUFFERED := 2
 SIZES_WITH_WINDOW := 18
 ANY_EVENT := -1
+# the Edit menu of the app's window: each item's name, the message it sends to what has the focus, its key with Cmd
+EDIT_ITEMS := [["Cut", "cut:", "x"], ["Copy", "copy:", "c"], ["Paste", "paste:", "v"], ["Select All", "selectAll:", "a"]]
 # a global block (Clang's block layout): its isa, flags, invoke and descriptor, the descriptor's size
 BLOCK_IS_GLOBAL := 1 << 28
 BLOCK_BYTES := 32
@@ -307,12 +309,26 @@ failure_said(called: text, failure: text): text := {
 
 window_closing(receiver: int, selector: int, notification: int) := { web.app_window_open = no }
 window_event_over(): bool := #web.page_events > 0 or not web.app_window_open
-app_window_made(title: text): int := {
+app_window_made(): int := {
 	made = sent_with_floats(told(class_named("NSWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:", [WINDOW_STYLE, BUFFERED, 0], APP_WINDOW_FRAME)
 	sent(made, "setReleasedWhenClosed:", [0])
-	sent(made, "setTitle:", [ns_string(title)])
 	sent(made, "setDelegate:", [instance_of(class_made("WaxHostAppWindowClosing", [method_of("windowWillClose:", window_closing)]))])
 	made
+}
+menu_made(title: text): int := sent(told(class_named("NSMenu"), "alloc"), "initWithTitle:", [ns_string(title)])
+item_added(menu: int, title: text, message: text, key: text): int := sent(menu, "addItemWithTitle:action:keyEquivalent:", [ns_string(title), sel_registerName(message), ns_string(key)])
+menu_added(bar: int, title: text): int := {
+	made = menu_made(title)
+	sent(bar, "setSubmenu:forItem:", [made, item_added(bar, title, "submenuAction:", "")])
+	made
+}
+# the menu bar, which gives the window its keys: Cmd-Q closes the window, so the program ends as it does by its button
+menu_bar_made(closed: int) := {
+	bar = menu_made("")
+	sent(item_added(menu_added(bar, "wax"), "Quit", "close", "q"), "setTarget:", [closed])
+	edit = menu_added(bar, "Edit")
+	for item in EDIT_ITEMS { item_added(edit, item#1, item#2, item#3) }
+	sent(application(), "setMainMenu:", [bar])
 }
 window_shown(shown: int, shown_view: int) := {
 	sent_with_floats(shown_view, "setFrame:", [], APP_WINDOW_FRAME)
@@ -322,7 +338,8 @@ window_shown(shown: int, shown_view: int) := {
 	sent(shown, "makeKeyAndOrderFront:", [0])
 	sent(application(), "activateIgnoringOtherApps:", [1])
 }
-# `warpWindow.show()`: the run's view in a window; `warpWindow.next(milliseconds)`: the page's next event,
+# `warpWindow.show(title)`: the run's view in a window of that title, the program's name without one, an app in the Dock
+# and Cmd-Tab while it is open; shown again it takes the new title; `warpWindow.next(milliseconds)`: the page's next event,
 # {event, detail, wall}, else {event: "tick", wall} once the milliseconds are over (none or -1: wait for an event), wall
 # the local wall clock's milliseconds since 1970 (lib/timers.wax); ø once the window is closed
 window_answered(called: text, member: text, arguments: any): any? := {
@@ -330,12 +347,15 @@ window_answered(called: text, member: text, arguments: any): any? := {
 		if windowless() { raise called + ": no window under --no-window" }
 		if web.app_window == 0 {
 			shown_view = hidden_view()
-			application_made(POLICY_ACCESSORY)
+			application_made(POLICY_REGULAR)
 			told(application(), "finishLaunching")
-			web.app_window = app_window_made(run_option("program") ?? "wax")
+			web.app_window = app_window_made()
 			web.app_window_open = yes
+			menu_bar_made(web.app_window)
 			window_shown(web.app_window, shown_view)
 		}
+		title = if arguments is list and #arguments > 0 then "${arguments#1}" else ""
+		sent(web.app_window, "setTitle:", [ns_string(if title is empty then run_option("program") ?? "wax" else title)])
 		return ø
 	}
 	if member != "next" { raise called + ": the window has no " + member + ": show or next" }

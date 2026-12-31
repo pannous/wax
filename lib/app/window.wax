@@ -17,15 +17,19 @@ called_in_view(module: text, member: text, arguments: list<any>) as any := forei
 
 page_opened(html => called_in_view("globalThis", SHOW_PAGE, [html]))
 
-window_run() := {
+# the page as it is now in the window, under its own title
+window_drawn() := {
 	page_shown()
-	called_in_view(APP_WINDOW, "show", [])
+	called_in_view(APP_WINDOW, "show", [if drawn_last == ø then "" else title(document())])
+}
+window_run() := {
+	window_drawn()
 	while yes {
 		# (a view asked to wait -1 waits till something happens)
 		happened: any = called_in_view(APP_WINDOW, "next", [timers_due() ?? -1])
 		if happened == ø { exit(EXIT_CLOSED) }
 		page_happened(happened as map<text, any>)
-		page_shown()
+		window_drawn()
 	}
 }
 # an event of the page, `{"event": "click·1", "detail": {…}}`, a key's or the tick of a timer
