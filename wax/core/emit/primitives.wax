@@ -155,7 +155,8 @@ primitive_code(form: Node, operation: Node, given: list<Node>, p: Emission, f: F
 	if ListCount == name { return ending(counted_items(p)) }
 	if TEXT_ROWS.has(name) { return ending(runtime_call(p, TEXT_ROWS[name])) }
 	if INT_ROWS.has(name) {
-		row = if p.m.fast then CheckedRow(INT_ROWS[name].machine, INT_ROWS[name].slow, if name in COUNTED_ROWS then [Guard.Count] else []) else INT_ROWS[name]
+		held = INT_ROWS[name]
+		row = if p.m.fast then CheckedRow(held.machine, held.slow, held.guards.filter(guard => guard == Guard.Count)) else held # the machine reads a shift's count modulo 64
 		return if guards_hold(row, name, given, p, f) then wasm_called(form, arguments, PRIMITIVES[row.machine], p) else ending(checked_int(row, p, f))
 	}
 	if Primitive.Small == name {

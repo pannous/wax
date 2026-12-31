@@ -166,8 +166,6 @@ rows_running(codes: list<int>) as list<text> := {
 }
 # the rows that take a value's 64 bits as the other of int and i64, unconverted
 enum Reinterpret { Word = "i64.reinterpret_int", Int = "int.reinterpret_i64" }
-# the rows a `wax fast` build still tests: the machine reads a shift's count modulo 64, `64 << -3`
-COUNTED_ROWS := INT_ROWS.keys.filter(name => Guard.Count in INT_ROWS[name].guards)
 # int's slow words, each typed only for a program whose code holds its row (core/analyze/types.wax slow_words_typed)
 RUNTIME_WORDS := TEXT_WORDS + [INT_OF_DIGITS] + INT_ROWS.values().map(row => row.slow)
 # Each row on two texts calls its runtime word; the kernel computes it for two literal texts.
