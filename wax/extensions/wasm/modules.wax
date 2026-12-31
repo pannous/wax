@@ -4,6 +4,7 @@
    function and value m exports under its header line, `add(a: int, b: int = 1) → int`, a foreign primitive the host
    links by m's path (core/emit/host.wax foreign_imported). No source is read, so m needs none beside it. */
 use kernel.forms
+use kernel.surface
 use kernel.terms
 use kernel.environment
 use kernel.typing
@@ -13,6 +14,7 @@ use core.bindings
 use core.analyze.calls
 use core.analyze.declarations
 use core.analyze.effects
+use core.analyze.modules
 use core.emit.functions
 use kernel.opcodes
 use core.emit.wasm
@@ -25,8 +27,11 @@ use core.parse.reader
 use core.parse.operators
 use core.language
 use core.pipeline
+use core.rules.lowering
+use core.rules.stages
 use extensions.packed
 use extensions.warm
+use extensions.shaped
 use extensions.typed_cache
 
 # A header line writes this before its result type.
@@ -55,9 +60,9 @@ held_file(path: text) as text := {
 	held.file
 }
 /* the name a module importing the one at the path links it by, resolved now: a held module's file name, which the host
-   finds beside the importing module, in its own seed's folder or in the one the module records (library_section), else
-   the path */
-linked_name(path: text) as text := if held_modules.has(path) then file_name(held_file(path)) else short_path(path)
+   finds beside the importing module, in its own seed's folder or in the one the module records (library_section); a
+   library module's path from the compiler's folder, `lib/math.wasm`, found in the same folders; else the path */
+linked_name(path: text) as text := if held_modules.has(path) then file_name(held_file(path)) else short_path(short_path(path, program.folder + "/"))
 # Each held module is written to its file if the file does not exist.
 held_written() := for path in held_modules.keys {
 	file = held_file(path)
@@ -70,11 +75,63 @@ modules_bringable(language: Language) := { language.build.bringers[MODULE_ENDING
    inside it (`m.wasm/host.wax`); a section of no packed code is refused, as a module built before packing */
 module_brought(language: Language, path: text) as bool := {
 	section = custom_text(module_read(path), WAX_SECTION)
-	if section == "" { return plain_brought(language, path) }
-	match unpack(section, written => in_module(written, path)) {
+	if section == "" then plain_brought(language, path) else section_brought(language, path, section, path)
+}
+/* a source file whose ready module stands beside it, `lib/math.wasm` beside `lib/math.wax`, brought in as that module
+   holds it, under the source's own path: where the same compiler made it (warm.wax BUILD) and its sources are as they
+   were, itself and each module it uses, all of them ready too, so no module rests on code the program reads anew */
+sources_ready(language: Language, program: text) := {
+	language.build.bringers[SOURCE_ENDING] = (reading, file) => file != program and (ready_sources(file) ?? [""]).all(source => ready_sources(source) != ø) and section_brought(reading, file, custom_text(read(module_beside(file)), WAX_SECTION), module_beside(file))
+}
+module_beside(file: text) as text := file[.. #file - #SOURCE_ENDING] + MODULE_ENDING
+# the custom section of a ready module: the compiler that made it, the modules of source it was made of, itself first, each with its hash, and the files those include
+SOURCES_SECTION := "wax-sources"
+class ReadySources { modules: list<text>?; included: list<text> = [] }
+sources_known: map<text, ReadySources> = {}
+# the modules the ready module beside a file was made of; ø where none stands there or it is not to be used
+ready_sources(file: text) as list<text>? := {
+	if not sources_known.has(file) { sources_known[file] = sources_read_beside(file) }
+	sources_known[file].modules
+}
+sources_read_beside(file: text) as ReadySources := {
+	section = if source_there(file) and exists(module_beside(file)) then custom_text(read(module_beside(file)), SOURCES_SECTION) else ""
+	if section == "" { return ReadySources(ø) }
+	kept = items_of(unpack(section, unmarking(program.folder)))
+	if BUILD.mark == "" or text(kept#1) != BUILD.mark { other_build_said(file); return ReadySources(ø) }
+	modules = items_of(kept#2)
+	included = items_of(kept#3)
+	ReadySources(if (modules + included).all(source => is_current(source)) then modules.map(source => source_path(source)) else ø, included.map(source => source_path(source)))
+}
+# said once a compile, naming the first
+other_build_said(file: text) := if not BUILD.other_said {
+	BUILD.other_said = yes
+	eprint "${module_beside(file)} was made by another wax: it and all such modules are read from their sources"
+}
+source_there(file: text) as bool := file.ends_with(SOURCE_ENDING) and exists(file)
+# the section of the module made ready from a file; each module it uses is ready before it, or the two would each hold that module's code and values
+sources_section(language: Language, file: text) as list<int> := {
+	used = [file] + sources_used(language, file, [file])
+	known = used.map(source => sources_known.get(source)).compact
+	included = used.filter(source => language.operated.has(source) and language.operated[source].includer != ø) + known.flat_map(sources => sources.included)
+	own = used.filter(source => not source in included and source_there(source))
+	unready = own.find(source => source != file and ready_sources(source) == ø)
+	if unready != ø { raise "${file} is not made ready before ${unready!}, which it uses" }
+	modules = own + known.flat_map(sources => sources.modules ?? [])
+	hashed = (sources: list<text>) => data_list(sources.unique.filter(source_there).map(source => data_entry(source, Text(source_hash(source)))))
+	custom_section(SOURCES_SECTION, pack(data_list([Text(BUILD.mark), hashed(modules), hashed(included)]), written => marked(program.folder, written)).bytes)
+}
+/* a wax section's files brought in, the module's own under the path given, its exports linked from the module; a ready
+   module's file comes declared and lowered too */
+section_brought(language: Language, path: text, section: text, module: text) as bool := {
+	restored = unmarking(program.folder)
+	match unpack(section, written => if written == LINKED_MARK then linked_name(module) else in_module(restored(written), path)) {
 		List(files, bracket, separator) => for file in files {
 			match file {
-				Key(Text(at), op, List(kept, square, comma)) => if at == KERNEL_ENTRY then carried_brought(kept, path) else if at == HOMES_ENTRY then homes_brought(kept) else file_brought(language, at, kept)
+				Key(Text(at), op, List(kept, square, comma)) => if at == KERNEL_ENTRY then carried_brought(kept, path) else if at == HOMES_ENTRY then homes_brought(kept) else if #kept < READY_PARTS then file_brought(language, at, kept) else {
+					read_brought(language, at, kept)
+					language.operated[at].declared = kept#3
+					language.lowered[module_key(at)] = kept#READY_PARTS
+				}
 				_ => raise "${path}: its wax section holds no file: compile it again"
 			}
 		}
@@ -82,6 +139,8 @@ module_brought(language: Language, path: text) as bool := {
 	}
 	yes
 }
+# the parts of a ready module's entry: those of a kept file (extensions/shaped.wax read_brought), then its lowered code
+READY_PARTS := 7
 /* The kernel's declarations a module carries, each made where the program's kernel first asks for its key
    (core/analyze/terms.wax instance_entered), its constants then found by their names: the program's own, else entered
    as the callee `entered` gives */
@@ -168,71 +227,124 @@ library_exports(modules: list<Module>, open: list<text>) as list<Signature> := {
    compiles its own, for a module knows none of the program's types */
 open_functions(code: list<Node>) as list<text> := {
 	defines = code.filter(statement => statement is Define)
-	calls = defines.map(define => called_keys([define]))
-	open: map<text, bool> = {}
-	reached = defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES))
-	while reached {
-		for define in reached { open[function_key(define)] = yes }
-		reached = (1 to #defines).filter(at => not open.has(function_key(defines#at)) and calls#at.any(key => open.has(key))).map(at => defines#at)
-	}
+	open = calling(defines, calls_of(defines), defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES)).map(statement_key))
 	defines.filter(define => open.has(function_key(define))).map(define => definition_key(defined_name(define)))
+}
+# a statement by its key, a definition's own; the others, which no code calls, share one
+statement_key(statement: Node) as text := if statement is Define then function_key(statement) else ""
+calls_of(statements: list<Node>) as list<list<text>> := statements.map(statement => called_keys([statement]))
+# the keys of the statements that call one of these, themselves or by what they call, and these
+calling(statements: list<Node>, calls: list<list<text>>, called: list<text>) as map<text, bool> := {
+	keys: map<text, bool> = {}
+	reached = called
+	while reached {
+		for key in reached { keys[key] = yes }
+		reached = (1 to #statements).filter(at => not keys.has(statement_key(statements#at)) and calls#at.any(key => keys.has(key))).map(at => statement_key(statements#at))
+	}
+	keys
 }
 compiled_body(statement: Node) as bool := match statement {
 	Call(called, arguments) => not arguments#2 is Prim
 	_ => no
 }
+definition_place(statement: Node) as text := definer_id(declaration_name(declaration_of(statement)!))
 defined_by(statement: Node, ids: list<text>) as bool := declaration_of(statement) != ø and ids.contains(definer_id(declaration_name(declaration_of(statement)!)))
 /* the wax section: the module's file as read, each definition compiled once replaced in its place by its export's
    header line, so the statements keep their order and their ids; then each file it carries, and the kernel's
    declarations of the functions compiled once. Each path in them, a place's or a use's, and each id is written
    inside the module, so a use reads no file beside it and keys each definition as the module did */
-module_section(language: Language, file: text, module: Module, exports: list<ModuleExport>, carried: list<text>, typed: list, open: list<text>) as text := {
+module_section(language: Language, file: text, module: Module, exports: list<ModuleExport>, carried: list<text>, typed: list, open: list<text>, types: Module, ready: bool) as text := {
 	claims = claims_by_header(typed)
-	placed = (statement: Node) => line_place(statement_place(statement))
+	placed = (statement: Node) => place_of_code(statement_place(statement))
 	values = exports.filter(item => item.kind == GLOBAL_KIND)
 	defines = typed.filter(statement => statement is Define)
 	compiled_anew = defines.filter(define => open.contains(definition_key(defined_name(define)))).map(header_line)
 	items = exports.filter(item => item.kind != GLOBAL_KIND and not compiled_anew.contains(item.header))
 	compiled = items.map(item => defines.find(define => header_line(define) == item.header) ?? raise "${item.header}: a module exports no typed function of this header")
-	reads = reads_by_header(typed)
-	function_lines = items.map(item => (reads.get(item.header) ?? "") + foreign_definition(LINKED_MARK, item.header, claims.get(item.header) ?? raise "an export's effects are not found: ${item.header}"))
+	annotated = annotations_by_header(typed)
+	boxing: map<text, map<text, bool>> = if carried is not empty then {} else boxed_by(typed, written_files(file) + module.uses, types)
+	boxed_in = (key: text) => boxing.keys.filter(type => boxing[type].has(key))
+	boxes_said = (types: list<text>) => if types is empty then "" else "@${Annotation.Boxes}(${types.join(", ")}) "
+	function_lines = (1 to #items).map(at => { item = items#at; (annotated.get(item.header) ?? "") + boxes_said(boxed_in(statement_key(compiled#at))) + foreign_definition(LINKED_MARK, item.header, claims.get(item.header) ?? raise "an export's effects are not found: ${item.header}") })
 	# the statements the module runs itself when it starts: the first is its link, the others go; one whose value the module shows runs too
 	code = top_level_statements(module.code)
 	last_shown = if typed.last is Prim and not runs_at_start(typed.last) then [placed(code.filter(statement => not is_use(statement)).last)] else []
 	ran = (typed.filter(runs_at_start).map(placed) + last_shown).filter(place => code.any(statement => declaration_of(statement) == ø and placed(statement) == place))
-	places = values.map(item => placed(value_defined(module.code, item.header))) + compiled.map(define => line_place(defined_name(define))) + ran.take(1)
+	assigned = values.map(item => value_defined(module.code, item.header))
+	places = (assigned + compiled).map(placed) + ran.take(1)
 	lines_read = (lines: list<text>) => operated_lines(language, file, lines)
 	functions = lines_read(function_lines)
+	linked = lines_read((1 to #values).map(at => declared_global(assigned#at) + foreign_value(LINKED_MARK, values#at.header)))
+	givens = (1 to #linked).map(at => if type_written(assigned#at) then linked#at else with_fact(linked#at, INFERRED, True))
 	# each function with the globals it gives values; the types module's give none that a program reads
 	changing = if carried is not empty then functions else (1 to #functions).map(at => match fact_of(compiled#at, SETS) { ø => functions#at; sets => with_fact(functions#at, SETS, sets) })
-	stubs = lines_read(values.map(item => foreign_value(LINKED_MARK, item.header))) + changing + lines_read(ran.take(1).map(place => MODULE_LINK))
+	stubs = givens + changing + lines_read(ran.take(1).map(place => MODULE_LINK)).map(link => with_fact(link, STARTS, True))
 	# the module computes its values: an assignment of one after the first is its own, the stub stands for them all
 	value_names = values.map(item => value_name(item.header))
 	stub_at = (statement: Node) => (1 to #places).find(at => places#at == placed(statement))
-	stubbed = (path: text) => {
-		operated = language.operated[path]
-		boxes = if path == file then lines_read(boxed_lines(written_files(file) + module.uses)) else []
-		Operated(with_facts_of(List(top_level_statements(operated.code).filter(statement => stub_at(statement) != ø or not (assigns(statement, value_names) or ran.contains(placed(statement)))).map(statement => {
-			at = stub_at(statement)
-			if at != ø then stubs#(at!) else carried_used(language, file, statement, carried)
-		}) + boxes, Bracket.None, Newline), operated.code), operated.words)
-	}
+	# those the module says itself, each by a line that never runs
+	boxes = lines_read(boxed_in("").map(type => "if no { ([] as ${LIST_TYPE}<${type}>) as ${LIST_TYPE}<${ANY_TYPE}> }"))
+	stubbed_code = (code: Node, ending: list) => with_facts_of(List(top_level_statements(code).filter(statement => stub_at(statement) != ø or not (assigns(statement, value_names) or ran.contains(placed(statement)))).map(statement => {
+		at = stub_at(statement)
+		if at != ø then standing_at(stubs#(at!), statement_place(statement)) else carried_used(language, file, statement, carried)
+	}) + ending, Bracket.None, Newline), code)
+	stubbed = (path: text) => Operated(stubbed_code(language.operated[path].code, if path == file then boxes else []), language.operated[path].words)
+	entry = if ready then ready_entry(language, file, module, stubbed(file), code => stubbed_code(code, boxes), types) else file_entry(file, stubbed(file))
 	files = written_files(file) + carried
 	declaring = typed.filter(statement => statement is Record).map(record_file)
-	pack(data_list([file_entry(file, stubbed(file))] + carried.map(path => file_entry(path, stubbed(path))) + [kernel_entry(compiled, files), homes_entry(files.filter(each => each in declaring))]), written => module_written(written, files))
+	pack(data_list([entry] + carried.map(path => file_entry(path, stubbed(path))) + [kernel_entry(compiled, files), homes_entry(files.filter(each => each in declaring))]), written => marked(language.build.folder, module_written(written, files)))
+}
+/* a ready module's entry: its code with the header line of each definition compiled once, declared and lowered too. Such
+   a line keeps the hash of the code it stands for, so the same definition elsewhere is known as the same */
+ready_entry(language: Language, file: text, module: Module, own: Operated, stubbed: (Node) -> Node, types: Module) as Node := {
+	# a standard module whose word the code names without its use is used by name from now on
+	unnamed = standard_named(prepared(language, module, language.modules.values, types)).flat_map(standard_sources).unique
+	own.code = with_facts_of(List(operated_lines(language, file, unnamed.map(used => "${ModuleWord.Use} \"${used}\"")) + top_level_statements(own.code), Bracket.None, Newline), own.code)
+	if language.operated[file].rest == ø { rules_taken(language, file) }
+	declared = read_in(language, file, () => declared_program(shaped_rest(language, own.code, stubbed(language.operated[file].rest!))))
+	hashes = by_definition(top_level_statements(module.code), code_hash)
+	own.declared = with_facts_of(List(top_level_statements(declared).map(statement => if declaration_of(statement) == ø then statement else {
+		hash = hashes.get(definition_place(statement))
+		if hash == ø or hash! == code_hash(statement) then statement else with_fact(statement, CODE_HASH, hash!)
+	}), Bracket.None, Newline), declared)
+	lowered = lowered_module(language, Module(file, own.declared!, module.uses, signatures_of(own.declared!)), language.modules.values, types)
+	parts = match file_entry(file, own) { Key(name, op, List(kept, square, comma)) => kept; _ => [] }
+	data_entry(file, data_list(parts + read_kept(language, file) + [data_list([]), lowered]))
+}
+# a header line's code standing where the code it stands for does, its columns counted from there: a use sees it from that file, and an error names that line
+standing_at(n: Node, at: Node) as Node := {
+	parts = with_facts_of(with_parts(n, part => standing_at(part, at)), n)
+	if line_of(n) == ø or line_of(at) == ø then parts else with_fact(with_facts_of(positioned(parts, line_of(at)!, column_of(at)! + column_of(n)!), n), SOURCE_FILE, Text(file_of(at) ?? return parts))
+}
+# what the first statement of each definition gives, by the definition's place
+by_definition(statements: list, given: (Node) -> Node?) as map<text, Node> := {
+	found: map<text, Node> = {}
+	for statement in statements.filter(statement => declaration_of(statement) != ø) {
+		value = given(statement)
+		if value != ø { found.setdefault(definition_place(statement), value!) }
+	}
+	found
 }
 /* A program imports a module's start without calling it: the host starts each module it links once, before the program,
    so a module's statements run once however many modules and programs use it. */
 MODULE_LINK := "if no { prim foreign(\"${LINKED_MARK}\", \"${INIT_EXPORT}\") }"
-/* The container types the module's code puts into an any, each put into one by a line that never runs, so the program
-   using the module has the choices for them its source would give it. A type of a class these files do not see is left
-   to the module that declares it. */
-boxed_lines(files: list<text>) as list<text> := {
-	seen = (word: Term) => {
+/* The container types the module's code puts into an any, each with the keys of the statements that do, themselves or by
+   what they call, so a program has the choices for those of the functions it reaches, as their source would give it. A
+   type of a class of these files is said by the module itself, as a function of a module further out cannot name it; one
+   of a class they do not see is left to the module that declares it. */
+boxed_by(typed: list<Node>, files: list<text>, types: Module) as map<text, map<text, bool>> := {
+	everywhere = types.signatures.map(signature => file_of(signature.definer) ?? "").unique + [""]
+	named_in = (type: Term, files: list<text>) => constants_in(type).all(word => {
 		file = file_of(declared_by(word) ?? Empty) ?? ""
-		not TYPES.shared.has(constant_id(word)) and (file == "" or MODULE_ENDING in file or files.contains(file))
+		not TYPES.shared.has(constant_id(word)) and (file in everywhere or files.any(each => file == each or file.starts_with(each + "/")))
+	})
+	calls = calls_of(typed)
+	own = typed.map(statement => (nodes_in(statement).filter(part => has_fact(part, BOXED)).flat_map(part => union_parts(valued_type(part) ?? ANY_TERM)).map(unions_opened) + annotated_all(statement, Annotation.Boxes).map(type_term)).unique)
+	boxing: map<text, map<text, bool>> = {}
+	for type in TYPES.boxed.filter(type => named_in(type, files)) {
+		boxing[type_text(type)] = if named_in(type, []) then calling(typed, calls, (1 to #typed).filter(at => type in own#at).map(at => statement_key(typed#at))) else { "": yes }
 	}
-	TYPES.boxed.filter(type => constants_in(type).all(seen)).map(type => "if no { ([] as ${LIST_TYPE}<${type_text(type)}>) as ${LIST_TYPE}<${ANY_TYPE}> }")
+	boxing
 }
 # whether the module's start runs the statement: no definition, type, value or proof, nor the last one's value shown
 runs_at_start(statement: Node) as bool := match statement {
@@ -241,6 +353,13 @@ runs_at_start(statement: Node) as bool := match statement {
 }
 # The first assignment defines the value of a header line, `x: int`.
 value_defined(program: Node, header: text) as Node := top_level_statements(program).find(statement => assigns(statement, [value_name(header)]))!
+# `global ` before a value the module declares `global x = 1`, which every function of its file may change
+declared_global(assigned: Node) as text := if global_named(assigned) then "${kind_word(Global)} " else ""
+# whether a value's source writes its type, `held: int? = 5`
+type_written(assigned: Node) as bool := match assigned {
+	Call(called, parts) => declared_type(match parts#1 { Variable(name, kind) => name; place => place }) != ø
+	_ => no
+}
 value_name(header: text) as text := header.split(": ")#1
 assigns(statement: Node, names: list<text>) as bool := declaration_of(statement) != ø and names.contains(text(declaration_name(declaration_of(statement)!)))
 /* the kernel's declarations of the functions compiled once, the bodies their wasm erases, and of each constant they
@@ -306,10 +425,10 @@ written_files(file: text) as list<text> := [file] + files_named(notation(read(fi
    beside it, so reading it reads no file beside it (the library, library.wax) */
 carried_files(file: text) as list<text> := {
 	carried: list<text> = []
-	more = sources_used(written_files(file))
+	more = files_used_by(written_files(file))
 	while more {
 		carried += more
-		more = sources_used(more).filter(used => not carried.contains(used))
+		more = files_used_by(more).filter(used => not carried.contains(used))
 	}
 	names = carried.map(file_name)
 	for name in names {
@@ -320,11 +439,16 @@ carried_files(file: text) as list<text> := {
 	carried
 }
 # The source files the files use appear once each.
-sources_used(files: list<text>) as list<text> := files.flat_map(file => files_named(notation(read(file), file), ModuleWord.Use)).filter(used => used.ends_with(SOURCE_ENDING)).unique
+files_used_by(files: list<text>) as list<text> := files.flat_map(file => files_named(notation(read(file), file), ModuleWord.Use)).filter(used => used.ends_with(SOURCE_ENDING)).unique
 file_name(path: text) as text := path.split("/").last
 /* the folder the library stands in, for a module whose compiler is in no seed; every wax finds its seed's, so a module
-   made by one names no folder and has the same bytes wherever it is made */
-library_section(folder: text) as list<int> := if (folder + "/").ends_with("/" + SEED_FOLDER) then [] else custom_section(LIBRARY_SECTION, folder.bytes)
+   made by one names no folder and has the same bytes wherever it is made. A library module made ready stands in that
+   folder itself and names it from its own, `..`, so the folder can move */
+library_section(folder: text, file: text, ready: bool) as list<int> := {
+	inside = short_path(file, folder + "/")
+	if ready and inside != file { return custom_section(LIBRARY_SECTION, inside.split("/").drop(1).map(part => "..").join("/").bytes) }
+	if (folder + "/").ends_with("/" + SEED_FOLDER) then [] else custom_section(LIBRARY_SECTION, folder.bytes)
+}
 # what the module declares that a later line of the console may use or replace (native/console.wax); its values are exports
 declared_section(module: Module) as list<int> := {
 	declared = module.signatures.filter(signature => not is_value(signature) or has_fact(signature.definer, TYPE_NAMED)).map(declared_line)
@@ -344,9 +468,10 @@ by_header(typed: list, value: (Node) -> text?) as map<text, text> := {
 	}
 	found
 }
-/* the @read a compiled definition declares: its line in the section declares it too, so a program using the module
-   reads its type as the module does (core/stage.wax read_declared) */
-reads_by_header(typed: list) as map<text, text> := by_header(typed, statement => if annotation(statement, Annotation.Reading) != ø then "@${Annotation.Reading} " else ø)
+/* what a compiled definition declares that its line in the section declares too: its @read, so a program using the module
+   reads its type as the module does (core/stage.wax read_declared), and its `export`, which that program gives out too */
+LINE_ANNOTATIONS := [Annotation.Reading, Annotation.Exported]
+annotations_by_header(typed: list) as map<text, text> := by_header(typed, statement => LINE_ANNOTATIONS.filter(word => annotation(statement, word) != ø).map(word => "@${word} ").join(""))
 /* each typed function's effects by its header line, as `effects of` names them: the claim of its foreign definition; a
    value, `zero: nat := 0`, claims none */
 claims_by_header(typed: list) as map<text, text> := by_header(typed, statement => if is_value_defined(statement) then "" else text_of(fact_of(statement, EFFECTS)))

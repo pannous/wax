@@ -187,7 +187,9 @@ fixed_items(items: list) as list := items.filter(item => rest_named(item) == ø)
    a name, type and default, and the result follows the arrow if present, as in `add(a: int, b: int = 1) → int`. */
 signature_text(name: Node, parameters: list<Node>, result: Term?, arrow: text) as text := "${name}(${parameters.map(parameter_text).join(", ")})${if result == ø then "" else " ${arrow} ${type_text(result)}"}"
 parameter_text(parameter: Node) as text := {
-	type = if type_given(parameter) == ø then (if declared_type(parameter) == ø then ø else code(declared_type(parameter)!)) else type_text(type_given(parameter)!)
+	declared = declared_type(parameter) ?? block_named(parameter)
+	# `block` is said as written: a call given `{ … }` for it hands the code over, not its value
+	type = if type_given(parameter) == ø or text(declared ?? Empty) == BLOCK_WORD then (if declared == ø then ø else code(declared!)) else type_text(type_given(parameter)!)
 	default = fact_of(parameter, DEFAULT)
 	name_text(parameter) + (if type == ø then "" else ": " + type!) + (if default == ø then "" else " = " + code(default!))
 }
