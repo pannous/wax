@@ -81,7 +81,7 @@ def Unmade (kept : List Int) (state : State) : Prop := Cramped exported kept sta
   ∃ made e between held' key values, Runs exported state environmentKey [] made (.value e) ∧ Session made [(.atom "Environment", e)] between held' ∧ Cramped exported kept between key values
 /-- A host that asks the program, once its statements have run, for an environment and then calls its functions as it likes, in whatever order, handing on what they gave: the environment that stands in the store then came from the empty world by licensed steps. -/
 theorem environment_served (check : compiles exported own entries = true) (installed : Installed functions m entries) (served : heap.Serves m own (.machine kept)) (emitted : EmittedAmong exported own entries environmentKey [] anEnvironment)
-    (opened : Opened state) (bare : state.locals = []) (ready : heap.ready start_) (stands : Held heap state.objects state.globals state.world start_) {make : funcaddr} {environment : List val} {made : store}
+    (opened : Language.Kernel.Opened state) (bare : state.locals = []) (ready : heap.ready start_) (stands : Held heap state.objects state.globals state.world start_) {make : funcaddr} {environment : List val} {made : store}
     (at_make : m.FUNCS[(placeAmong entries environmentKey).place.toNat]? = some make) (makes : Finishes start_.tostore make [] environment made)
     (calls : CallsServed id own entries heap m made [(.atom "Environment", anEnvironment, environment)] now tokens') :
     Unmade kept state ∨ ∃ (after : State) (held' : List (Typing.Ty × Value)) (next : Setting) (places : List Nat) (end_ : Memory), end_.tostore = now ∧ next.world.Came next.all (fun _ => False) ∧ Serves next places after held' ∧
