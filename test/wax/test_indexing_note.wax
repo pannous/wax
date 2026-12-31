@@ -5,3 +5,4 @@ use test.wax.scripted
 tens = "tens = [10 20 30]\n"
 check("a sum of a position in brackets says the item it reads", ran("position_sum", tens + "print tens[tens.index_of(10) + 1]").contains("is the item tens#("), yes)
 check("a position alone or an index says nothing", ran("position_alone", tens + "i = 0\nprint tens[tens.index_of(10)]\nprint tens[i + 1]"), "10\n20")
+check("an end of a cut with 1 taken off says the item too, one with 1 added is what comes after it", #ran("position_cut", tens + "p = tens.index_of(20)\nprint tens[p - 1..3]\nprint tens[0..p - 1]\nprint tens[p + 1..]").split("is the item tens#(") - 1, 2)
