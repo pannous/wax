@@ -352,7 +352,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	reads_seen(s)
 	givers_held(library + statements_in(program), s)
 	s.reads_proofs = TERMS.defines != ø or nodes_in(program).any(n => question_word(n, AXIOMS_OF_WORD))
-	s.changed_globals = (library + statements_in(program)).flat_map(statement => global_changes(statement, no).map(change => change.key) + fact_items(statement, SETS).map(text)).unique
+	s.changed_globals = (statements_in(program).flat_map(statement => global_changes(statement, no).map(change => change.key)) + (library + statements_in(program)).flat_map(statement => fact_items(statement, SETS).map(text))).unique
 	runtime_typed(defines, s, TEXT_WORDS)
 	# the declared subtypes' conditions enter before the code, so a function entered while typing reads them (terms.wax obligation_statement);
 	# they may call the program's own records and definitions, held first

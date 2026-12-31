@@ -209,12 +209,14 @@ wax_library_compiled() {
 # wax_library_modules: the library's modules below the current folder, examples and the files stating laws aside
 wax_library_modules() { find "$WAX_LIBRARY" -name '*.wax' -not -path '*/examples/*' | LC_ALL=C sort | LC_ALL=C comm -23 - <(wax_library_laws .); }
 # wax_library_ready <compiler>: each library module beside the compiler made ready beside its source, those it uses first
-# (wax/extensions/wasm/modules.wax sources_ready), so a program using it compiles none of it again; one that is not is said
+# (wax/extensions/wasm/modules.wax sources_ready), so a program using it compiles none of it again; one
+# that is not is said, and the function fails
 wax_library_ready() {
 	local folder module WAX_MADE_READY=" " WAX_NOT_READY=" "
 	folder=$(cd "$(dirname "$1")" && pwd -P)
 	for module in $(cd "$folder" && wax_library_modules); do module_made_ready "$folder/${1##*/}" "$folder/$module" " " || true; done
 	echo "wax-beside: $(wc -w <<<"$WAX_MADE_READY" | tr -d ' ') library modules made ready"
+	[ "$WAX_NOT_READY" = " " ]
 }
 # module_made_ready <compiler> <module> <the modules waiting for it>: one module made ready once, after each the compiler says it uses
 module_made_ready() {

@@ -56,7 +56,7 @@ for pattern in "${CAPPED_MODULES[@]}"; do for module in "$packed/wax-seed"/$patt
 echo 'law 1 + 1 == 2' >"$target/law.wax" && "$packed/wax" verify "$target/law.wax" >/dev/null; rm -f "$target/law.wax"
 [ -s "$packed/wax-seed/verify.warm" ] || fail "wax verify kept no state"
 # each library module compiled once (scripts/lib/wax-beside.sh)
-wax_library_ready "$packed/wax-seed/wax.wasm" >&2
+PATH="$packed:$PATH" wax_library_ready "$packed/wax-seed/wax.wasm" >&2 || fail "a library module was not made ready"
 while read -r module; do code_made "$module"; done < <(find "$packed/wax-seed/$WAX_LIBRARY" -name '*.wasm')
 touch "$target/made"
 "$root/packaging/check.sh" "$packed/wax" || fail "the packed wax fails its check"
