@@ -43,7 +43,7 @@ FORMAT_CHECK_WRITTEN := "wax format check [--since <ref>] <file.wax>"
 # These options show the whole help on their own or a command's usage after the command.
 HELP_OPTIONS: list<text> = [CommandOption.Help, HelpShort]
 # wax's version appears on the first line of `wax version`, the console's start and the help.
-WAX_VERSION := "0.1.0" # todo increment minor on each compile
+WAX_VERSION := "0.2.0" # todo increment minor on each compile
 /* scripts/refresh-seed.sh appends this stamp to the seed it installs, in a custom section with lines for wax's commit
    and build time. */
 BUILD_SECTION := "wax.build"
