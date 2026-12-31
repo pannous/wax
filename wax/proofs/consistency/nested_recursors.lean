@@ -4,24 +4,27 @@ namespace Language.Kernel
 open Metalean
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
-/-- What values are taken apart with is well said: the type's parameters, what is shown of each opened one, how far it goes, what is to be shown, what shows it at each case, and what is chosen for each field that holds values of the type. -/
-structure Eliminates (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
+/-- What values are taken apart with is well said but for what shows it: the types' parameters, what is to be shown of these and of each opened one, and what is chosen for each field that holds values of the types. -/
+structure Framed (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
   params : ∀ p, E[Γ] ⊢ F.args.params p : (E.get F.args.head).block.paramType F.args.levels F.args.params p
-  inputs : ∀ i, LiftingEq E (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i) ((E.get F.args.head).block.inputLevels i){F.args.levels} (inputLifting F i) (inputLifting F i)
-  allowed : (E.get F.args.head).block.RecAllowed E F.level
+  inputs : ∀ i, PredicateEq E (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i) ((E.get F.args.head).block.inputLevels i){F.args.levels} (inputLifting F i) (inputLifting F i)
   motive : ∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E
-  minor : ∀ s c, E[Γ] ⊢ F.minor s c : F.caseFnType E s c
   choices : ∀ s c j, E[Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params] ⊢ [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j ≡ [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j
+/-- And so are what shows it of each opened parameter, how far it goes, and what shows it at each case. -/
+structure Eliminates (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop extends Framed E Γ F where
+  values : ∀ i, E[(Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc (F.args.inputs i)] ⊢ F.sections i : F.predicates i
+  allowed : (E.get F.args.head).block.RecAllowed E F.level
+  minor : ∀ s c, E[Γ] ⊢ F.minor s c : F.caseFnType E s c
 namespace Eliminates
 /-- It takes every value of the type, whatever that is. -/
 theorem taken (right : Eliminates E Γ F) {s : Fin ι.nsorts} {is is' : Subst ζ ℓ (ι.nindices s) n} {of of' : Expr ζ ℓ n} (spots : ∀ i, E[Γ] ⊢ is i ≡ is' i : (E.get F.args.head).block.indexType F.args.levels s F.args.params is i) (same : E[Γ] ⊢ of ≡ of' : F.args.ind s is) :
     E[Γ] ⊢ F.apply s is of ≡ F.apply s is' of' : Inductive.motiveResult (F.motive s) is of :=
-  .recr ⟨rfl, rfl, right.params, fun i => (right.inputs i).type⟩ rfl (fun i => (right.inputs i).predicate) (fun i => (right.inputs i).value) rfl right.allowed right.motive right.minor right.choices spots same
+  .recr ⟨rfl, rfl, right.params, fun i => (right.inputs i).type⟩ rfl (fun i => (right.inputs i).predicate) (fun i => (right.values i)) rfl right.allowed right.motive right.minor right.choices spots same
 /-- At a case it computes to what shows it there, given all the case holds and what is shown of each field that holds values of the type. -/
 theorem computes (right : Eliminates E Γ F) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {xs : Subst ζ ℓ (ι.ctors s c).nposFields n}
     (fields : ∀ f, E[Γ] ⊢ fs f : ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f) (held : ∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j) :
     E[Γ] ⊢ F.iotaLhs E s c fs xs ≡ F.iotaRhs E s c fs xs : F.iotaType E s c fs xs :=
-  WHRed.iota_defeq sane good (Eliminator.iotaLhs_hasType sane (.id good) right.params (fun i => (right.inputs i).type) (fun i => (right.inputs i).predicate) (fun i => (right.inputs i).value) right.allowed right.motive right.minor right.choices fields held)
+  WHRed.iota_defeq sane good (Eliminator.iotaLhs_hasType sane (.id good) right.params (fun i => (right.inputs i).type) (fun i => (right.inputs i).predicate) (fun i => (right.values i)) right.allowed right.motive right.minor right.choices fields held)
 end Eliminates
 
 /-! ### What is shown of a field -/
@@ -66,11 +69,11 @@ theorem Eliminates.added (right : Eliminates E Γ F) (sane : E ⊢ ok) (good : E
   have block := (sane.entryWF η).block
   have inputs (i : Fin κ.nnestables) := by
     have := ((args_ i).interpret (chosen_ i) sane rfl ((block.inputTele i params_).appendCtxWF early) ((block.inputTele i params).appendCtxWF good)
-      (Inductive.params_lift given_) (Inductive.params_lift given_) rfl rfl (Defeq.params_wkN right.params) (PredicateEq.inputs_wkN fun i => (right.inputs i).toPredicateEq) rfl
-      (Defeq.motives_wkN right.motive) (block.liftInput i params_ same)).2 (Defeq.sections_wkN fun i => (right.inputs i).value) right.allowed (Defeq.minors_wkN right.minor) (ChoiceEq.choices_wkN right.choices)
+      (Inductive.params_lift given_) (Inductive.params_lift given_) rfl rfl (Defeq.params_wkN right.params) (PredicateEq.inputs_wkN fun i => (right.inputs i)) rfl
+      (Defeq.motives_wkN right.motive) (block.liftInput i params_ same)).2 (Defeq.sections_wkN fun i => (right.values i)) right.allowed (Defeq.minors_wkN right.minor) (ChoiceEq.choices_wkN right.choices)
     rw [levels_ i, Metalean.Level.inst_inst] at this
     exact this
-  exact ⟨params, inputs, allowed_, motive_, minor_, choices_⟩
+  exact ⟨⟨params, fun i => (inputs i).toPredicateEq, motive_, choices_⟩, fun i => (inputs i).value, allowed_, minor_⟩
 
 /-! ### Without the environment -/
 

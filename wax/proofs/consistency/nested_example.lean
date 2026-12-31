@@ -210,6 +210,7 @@ theorem chosen_right (row_at : (E.get rows).block = row) (asked : Asked rows tre
 theorem tree_eliminates (row_at : (E.get rows).block = row) (tree_at : (E.get trees).block = tree rows) (asked : Asked rows trees into of_tree of_row at_node at_none at_more E Γ) : Eliminates E Γ (tree_taken trees into of_tree of_row at_node at_none at_more) where
   params := nofun
   inputs := nofun
+  values := nofun
   allowed := .inl (by change (E.get trees).block.LargeElim E; rw [tree_at]; exact ⟨rfl, .inr (by simp [tree])⟩)
   motive _ := tree_motive tree_at ▸ asked.of_tree_
   minor s c := tree_minor tree_at ▸ asked.at_node_

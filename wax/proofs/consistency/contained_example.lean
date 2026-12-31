@@ -1,4 +1,4 @@
-/- A tree that holds a value of a type and a list of such trees, beside the list of them: a block whose first type MetaLean declares, with the list as a container, and whose second is the list's own block at the tree. What stands for the two is gathered of these, and does as such types do. -/
+/- A tree that holds a value of a type and a list of such trees, beside the list of them: a block whose first type MetaLean declares, with the list as a container, and whose second is the list's own block at the tree. What stands for the two is gathered of these: each type and each case is one where it is given the same. -/
 import contained
 import Mathlib.Algebra.BigOperators.Fin
 namespace Language.Kernel
@@ -308,16 +308,10 @@ noncomputable def row_part : Contained grove ζ 1 where
 noncomputable def parts : ∀ s, Contained grove ζ s
   | 0 => tree_part rows trees
   | 1 => row_part rows trees
-/-- No value is taken apart here. -/
-def none_apart : Apart grove ζ where
-  takenIn _ _ _ _ _ _ _ _ _ _ _ := .prop
-  taken_given := rfl
-  taken_levels _ := rfl
-  taken_within _ := rfl
-/-- What stands for the two. -/
-noncomputable def groves : Realised grove ζ := gathered (parts rows trees) none_apart
+/-- What stands for the two, whatever takes their values apart. -/
+noncomputable def groves (apart : Apart grove ζ) : Realised grove ζ := gathered (parts rows trees) apart
 section
-variable {rows trees} (sane : E ⊢ ok) (row_at : (E.get rows).block = (row_said (ζ := ζ)).block) (tree_at : (tree_said rows (own_tree trees)).At E trees)
+variable {rows trees} {apart : Apart grove ζ} (sane : E ⊢ ok) (row_at : (E.get rows).block = (row_said (ζ := ζ)).block) (tree_at : (tree_said rows (own_tree trees)).At E trees)
 theorem grove_params : E[(grove_text (ζ := ζ)).params] ⊢ ok := .snoc .nil ⟨_, .sortDF⟩
 theorem grove_field (case : grove.Case) (place : Fin (grove.fields case)) : E[(grove_text (ζ := ζ)).params ++ (grove_text (ζ := ζ)).fields case place (Nat.le_of_lt place.isLt)] ⊢ (grove_text (ζ := ζ)).field case place : .sort .one := by
   match case, place with
@@ -354,7 +348,7 @@ theorem one_fits {k : Nat} {Δ : Ctx ζ ℓ 0 k} {σ : Subst ζ ℓ 1 k} {levels
 include tree_at in
 theorem own_typed : E[(tree_text rows (own_tree trees)).params] ⊢ own_tree trees : .sort .one := trees_typed tree_at (CtxWF.var (0 : Fin 1) tree_params)
 include sane row_at tree_at
-theorem stated : ∀ s, (parts rows trees s).Stated E grove_text (groves rows trees)
+theorem stated : ∀ s, (parts rows trees s).Stated E grove_text (groves rows trees apart)
   | 0 => {
     made := itself_made _ tree_at sane
     right := tree_right sane row_at (own_typed tree_at)
@@ -374,13 +368,13 @@ theorem stated : ∀ s, (parts rows trees s).Stated E grove_text (groves rows tr
     spots := one_fits (own_typed tree_at)
     spots_back := one_here (Δ := .snoc .nil (.sort .one)) (CtxWF.var (0 : Fin 1) grove_params) }
 omit sane row_at tree_at in
-theorem tree_kind {levels : Fin 0 → Metalean.Level ℓ} {ps : Fin 1 → Expr ζ ℓ n} {is : Fin 0 → Expr ζ ℓ n} : kind (groves rows trees) levels ps (0 : Fin 2) is = trees_of trees (ps 0) := gathered_kind.trans (trees_any trees)
+theorem tree_kind {levels : Fin 0 → Metalean.Level ℓ} {ps : Fin 1 → Expr ζ ℓ n} {is : Fin 0 → Expr ζ ℓ n} : kind (groves rows trees apart) levels ps (0 : Fin 2) is = trees_of trees (ps 0) := gathered_kind.trans (trees_any trees)
 omit sane row_at tree_at in
-theorem row_kind {levels : Fin 0 → Metalean.Level ℓ} {ps : Fin 1 → Expr ζ ℓ n} {is : Fin 0 → Expr ζ ℓ n} : kind (groves rows trees) levels ps (1 : Fin 2) is = rows_of rows (trees_of trees (ps 0)) := by
+theorem row_kind {levels : Fin 0 → Metalean.Level ℓ} {ps : Fin 1 → Expr ζ ℓ n} {is : Fin 0 → Expr ζ ℓ n} : kind (groves rows trees apart) levels ps (1 : Fin 2) is = rows_of rows (trees_of trees (ps 0)) := by
   refine gathered_kind.trans ((rows_any rows).trans (congrArg (rows_of rows) ?_))
   change Expr.subst ps (InstLevel.inst levels (own_tree trees)) = _
   rw [own_tree, trees_of, own_kind_instL, own_kind_subst]; exact trees_any trees
-theorem grove_called {levels : Fin 0 → Metalean.Level ℓ} {ps : Fin 1 → Expr ζ ℓ n} {is : Fin 0 → Expr ζ ℓ n} (typed : E[Γ] ⊢ ps 0 : .sort .one) (s : Fin 2) : E[Γ] ⊢ called grove_text (groves rows trees) levels ps s is ≡ kind (groves rows trees) levels ps s is typ :=
+theorem grove_called {levels : Fin 0 → Metalean.Level ℓ} {ps : Fin 1 → Expr ζ ℓ n} {is : Fin 0 → Expr ζ ℓ n} (typed : E[Γ] ⊢ ps 0 : .sort .one) (s : Fin 2) : E[Γ] ⊢ called grove_text (groves rows trees apart) levels ps s is ≡ kind (groves rows trees apart) levels ps s is typ :=
   .ofDefEq (called_is (contained_kinded grove_right fun s => ⟨_, stated sane row_at tree_at s⟩) grove_right (one_fits (σ := Fin.append ps is) typed))
 omit sane row_at tree_at in
 theorem lies_param {t : Branching} {text : t.Text ζ} {case : t.Case} {field : Fin (t.fields case)} {p : Fin t.params} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {xs : Subst ζ ℓ (t.fields case) n} (is : text.field case field = .var (p.castAdd field)) : text.lies levels ps xs field = ps p := by
@@ -401,7 +395,7 @@ omit sane row_at tree_at in
 theorem grove_branch {type : grove.Kinds ζ ℓ} {case : grove.Case} {own : Fin (grove.holds case)} {levels : Fin 0 → Metalean.Level ℓ} {ps : Fin 1 → Expr ζ ℓ n} {xs : Subst ζ ℓ (grove.fields case) n} : (grove_text (ζ := ζ)).branch type levels ps xs own = type n ps (grove.of case own) fun i => i.elim0 := by
   change type n ps (grove.of case own) _ = _
   exact congrArg (type n ps _) (funext fun i => i.elim0)
-theorem tree_places (one : Fin 1) (place : Fin 2) : E[(grove_text (ζ := ζ)).params ++ Contained.before grove_text (groves rows trees) ⟨0, one⟩ _ place.isLt.le] ⊢ grove_text.entry (groves rows trees) Metalean.Level.param ⟨0, one⟩ place ≡
+theorem tree_places (one : Fin 1) (place : Fin 2) : E[(grove_text (ζ := ζ)).params ++ Contained.before grove_text (groves rows trees apart) ⟨0, one⟩ _ place.isLt.le] ⊢ grove_text.entry (groves rows trees apart) Metalean.Level.param ⟨0, one⟩ place ≡
     ((tree_text rows (own_tree trees)).entry (itself tree_opening (tree_text rows (own_tree trees)) trees) (fun p => p.elim0) ⟨0, one⟩ place).subst (Fin.append (fun p : Fin 1 => (.var p : Expr ζ 0 1).wkN _) fun earlier => .var (earlier.natAdd _)) typ := by
   obtain rfl := Fin.eq_zero one
   match place with
@@ -411,7 +405,7 @@ theorem tree_places (one : Fin 1) (place : Fin 2) : E[(grove_text (ζ := ζ)).pa
     · refine ((congrArg (Expr.subst _) ((entry_at_field (text := tree_text rows (own_tree trees)) (case := ⟨0, 0⟩) (0 : Fin 2)).trans (lies_param (p := (0 : Fin 1)) rfl))).trans ?_).symm
       exact Fin.append_left _ _ (0 : Fin 1)
   | ⟨1, _⟩ =>
-    refine (congrArg₂ (TypeEq E _) ?_ ?_).mp (grove_called sane row_at tree_at (levels := Metalean.Level.param) (ps := fun p : Fin 1 => .var (p.castAdd 1)) (is := fun i => i.elim0) ?_ 1)
+    refine (congrArg₂ (TypeEq E _) ?_ ?_).mp (grove_called (apart := apart) sane row_at tree_at (levels := Metalean.Level.param) (ps := fun p : Fin 1 => .var (p.castAdd 1)) (is := fun i => i.elim0) ?_ 1)
     · exact ((entry_at_own (text := grove_text) (case := ⟨0, 0⟩) (0 : Fin 1)).trans grove_branch).symm
     · refine row_kind.trans ((congrArg (Expr.subst _) ((entry_at_field (text := tree_text rows (own_tree trees)) (case := ⟨0, 0⟩) (1 : Fin 2)).trans lies_trees)).trans ?_).symm
       exact (rows_subst rows).trans (congrArg (rows_of rows) (trees_subst.trans (congrArg (trees_of trees) (Fin.append_left _ _ (0 : Fin 1)))))
@@ -425,25 +419,25 @@ omit sane row_at tree_at in
 theorem row_branch {type : row.Kinds ζ ℓ} {case : row.Case} {own : Fin (row.holds case)} {levels : Fin 0 → Metalean.Level ℓ} {ps : Fin 1 → Expr ζ ℓ n} {xs : Subst ζ ℓ (row.fields case) n} : (row_text (ζ := ζ)).branch type levels ps xs own = type n ps (0 : Fin 1) fun i => i.elim0 := by
   change type n ps (0 : Fin 1) _ = _
   exact congrArg (type n ps _) (funext fun i => i.elim0)
-theorem row_places (one : Fin 2) (place : Fin (one.val + one.val)) : E[(grove_text (ζ := ζ)).params ++ Contained.before grove_text (groves rows trees) ⟨1, one⟩ _ place.isLt.le] ⊢ grove_text.entry (groves rows trees) Metalean.Level.param ⟨1, one⟩ place ≡
+theorem row_places (one : Fin 2) (place : Fin (one.val + one.val)) : E[(grove_text (ζ := ζ)).params ++ Contained.before grove_text (groves rows trees apart) ⟨1, one⟩ _ place.isLt.le] ⊢ grove_text.entry (groves rows trees apart) Metalean.Level.param ⟨1, one⟩ place ≡
     ((row_text (ζ := ζ)).entry (itself row_opening row_text rows) (fun p => p.elim0) ⟨0, one⟩ place).subst (Fin.append (fun _ => (own_tree trees).wkN _) fun earlier => .var (earlier.natAdd _)) typ := by
   match one, place with
   | ⟨1, _⟩, ⟨0, _⟩ =>
-    refine (congrArg₂ (TypeEq E _) ?_ ?_).mp (grove_called sane row_at tree_at (levels := Metalean.Level.param) (ps := fun p : Fin 1 => .var (p.castAdd 0)) (is := fun i => i.elim0) ?_ 0)
+    refine (congrArg₂ (TypeEq E _) ?_ ?_).mp (grove_called (apart := apart) sane row_at tree_at (levels := Metalean.Level.param) (ps := fun p : Fin 1 => .var (p.castAdd 0)) (is := fun i => i.elim0) ?_ 0)
     · exact ((entry_at_own (text := grove_text) (case := ⟨1, 1⟩) (0 : Fin 2)).trans grove_branch).symm
     · refine tree_kind.trans ((congrArg (Expr.subst _) ((entry_at_field (text := row_text (ζ := ζ)) (case := ⟨0, 1⟩) (0 : Fin 1)).trans (lies_param (p := (0 : Fin 1)) rfl))).trans ?_).symm
       exact (Fin.append_left _ _ (0 : Fin 1)).trans own_wkN
     · exact (CtxWF.var (0 : Fin 1) grove_params).wkN
   | ⟨1, _⟩, ⟨1, _⟩ =>
-    have typed : E[(grove_text (ζ := ζ)).params ++ Contained.before grove_text (groves rows trees) ⟨1, 1⟩ 1 (by decide)] ⊢ (own_tree trees).wkN 1 : .sort .one := (own_typed tree_at).wkN
-    refine (congrArg₂ (TypeEq E _) ?_ ?_).mp ((grove_called sane row_at tree_at (levels := Metalean.Level.param) (ps := fun p : Fin 1 => .var (p.castAdd 1)) (is := fun i => i.elim0) (CtxWF.var (0 : Fin 1) grove_params).wkN 1).trans
+    have typed : E[(grove_text (ζ := ζ)).params ++ Contained.before grove_text (groves rows trees apart) ⟨1, 1⟩ 1 (by decide)] ⊢ (own_tree trees).wkN 1 : .sort .one := (own_typed tree_at).wkN
+    refine (congrArg₂ (TypeEq E _) ?_ ?_).mp ((grove_called (apart := apart) sane row_at tree_at (levels := Metalean.Level.param) (ps := fun p : Fin 1 => .var (p.castAdd 1)) (is := fun i => i.elim0) (CtxWF.var (0 : Fin 1) grove_params).wkN 1).trans
       ((congrArg (TypeEq E _ · _) (row_kind.trans (congrArg (rows_of rows) own_wkN.symm)).symm).mp (row_called row_at sane (levels := fun p => p.elim0) (ps := fun _ => (own_tree trees).wkN 1) (is := fun i => i.elim0) typed).symm))
     · exact ((entry_at_own (text := grove_text) (case := ⟨1, 1⟩) (1 : Fin 2)).trans grove_branch).symm
     · refine ((congrArg (Expr.subst _) ((entry_at_own (text := row_text (ζ := ζ)) (case := ⟨0, 1⟩) (0 : Fin 1)).trans row_branch)).trans (called_subst.trans ?_)).symm
       refine congrArg₂ (called row_text (itself row_opening row_text rows) _ · (0 : Fin 1) ·) (funext fun p => ?_) (funext fun i => i.elim0)
       obtain rfl := Fin.eq_zero p
       exact Fin.append_left _ _ (0 : Fin 1)
-theorem right : ∀ s, (parts rows trees s).Right E grove_text (groves rows trees)
+theorem right : ∀ s, (parts rows trees s).Right E grove_text (groves rows trees apart)
   | 0 => { stated sane row_at tree_at 0 with
     places := tree_places sane row_at tree_at
     ends := fun one => by
@@ -453,23 +447,18 @@ theorem right : ∀ s, (parts rows trees s).Right E grove_text (groves rows tree
     places := row_places sane row_at tree_at
     ends := fun one => by
       refine (congrArg₂ (TypeEq E _) (row_kind.trans (congrArg (rows_of rows) own_wkN.symm)).symm (rows_any rows).symm).mp ?_
-      have typed : E[(grove_text (ζ := ζ)).whole (groves rows trees) Metalean.Level.param ⟨1, one⟩] ⊢ .var ((0 : Fin 1).castAdd (one.val + one.val)) : .sort .one := by
+      have typed : E[(grove_text (ζ := ζ)).whole (groves rows trees apart) Metalean.Level.param ⟨1, one⟩] ⊢ .var ((0 : Fin 1).castAdd (one.val + one.val)) : .sort .one := by
         rw [Text.whole, Ctx.instL_param]
-        have := (show E[(grove_text (ζ := ζ)).params] ⊢ .var (0 : Fin 1) : .sort .one from CtxWF.var (0 : Fin 1) grove_params).wkN (Δ := (grove_text (ζ := ζ)).held_at (groves rows trees) Metalean.Level.param ⟨1, one⟩ .var)
+        have := (show E[(grove_text (ζ := ζ)).params] ⊢ .var (0 : Fin 1) : .sort .one from CtxWF.var (0 : Fin 1) grove_params).wkN (Δ := (grove_text (ζ := ζ)).held_at (groves rows trees apart) Metalean.Level.param ⟨1, one⟩ .var)
         rwa [Expr.var_wkN, Expr.wkN_eq_subst] at this
       rw [own_wkN]; exact (congrArg (TypeEq E _ _) (congrArg (rows_of rows) own_wkN.symm)).mp (IsType.typeEq ⟨_, rows_typed rows sane row_at (trees_typed tree_at typed)⟩) }
 /-- What is gathered of the tree MetaLean declares and of the list at that tree stands for the two types: each type and each case is one where it is given the same, a case holds what it is given, and two that are one are given the same. -/
-theorem groves_made : (groves rows trees).Made E grove_text := contained_made sane grove_right (fun s => s.val) fun s => ⟨_, right sane row_at tree_at s, by
+theorem groves_made : (groves rows trees apart).Made E grove_text := contained_made sane grove_right (fun s => s.val) fun s => ⟨_, right sane row_at tree_at s, by
   match s with
   | 0 => exact .inl fun _ _ same => ⟨funext fun p => p.elim0, one_same.mpr (one_same.mp same)⟩
   | 1 => exact .inr ⟨(0 : Fin 1), .one, rfl, by
-    have := Contained.Names.type (η := groves rows trees) (known := fun other : Fin 2 => other.val < 1) (k := 0) (0 : Fin 2) (by simp) (fun i => i.elim0)
+    have := Contained.Names.type (η := groves rows trees apart) (known := fun other : Fin 2 => other.val < 1) (k := 0) (0 : Fin 2) (by simp) (fun i => i.elim0)
     rwa [tree_kind] at this⟩⟩
 end
-/-- After any others that a list is among, a tree is declared so that what is gathered of the two stands for them. -/
-theorem groves_declared (sane : E ⊢ ok) (at_ : (E.get rows).block = (row_said (ζ := ζ)).block) : ∃ pre : Env.Prefix E (E.snoc (.inductive (tree_said rows .prop).block)), (E.snoc (.inductive (tree_said rows .prop).block)) ⊢ ok ∧ (groves (rows.map pre.sigs) .here).Made (E.snoc (.inductive (tree_said rows .prop).block)) grove_text :=
-  have ⟨pre, sane, row_at, tree_at⟩ := declared rows sane at_
-  ⟨pre, sane, groves_made sane row_at tree_at⟩
-#print axioms groves_declared
 end Grove
 end Language.Kernel
