@@ -730,7 +730,7 @@ calling(called: Node, chosen: TypedFunction, s: TypingState) as Node := with_def
    field by field (core/analyze/data.wax instance_from_map); ø for any other call */
 made_from_map(n: Node, called: Node, candidates: list<Signature>, given: list, expected: Term?, s: TypingState) as Node? := {
 	casting = text(called) == CAST_WORD
-	record = record_named(s.records, if casting then expected else type_term(called))
+	record = made_by_fields(if casting then expected else type_term(called), s)
 	if record == ø or #given != 1 or key_type(value_type(given#1)) == ø and value_type(given#1) != ANY_TERM or candidates.any(definition => (not casting or definition.result == expected) and takes_fitting(definition, given, s)) {
 		return ø
 	}

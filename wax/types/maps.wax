@@ -195,7 +195,9 @@ items_made(items: list<I>, made: (any) -> T) as list<T> := (0 upto #items).map(a
 items_made(value: any, made: (any) -> T) as list<T> := raise of_another_type("a list", value)
 present_made(value: any, made: (any) -> T) as T? := if value == ø then ø else made(value)
 # A value converted by its type's own word; one it does not take is refused, naming the type.
-converted_made(value: any, made: (any) -> T, type: text) as T := try made(value) catch (e: text) { raise of_another_type(type, value) }
+converted_made(value: any, made: (any) -> T, type: text) as T := try data_made([] as list<T>, value, made) catch (e: text) { raise of_another_type(type, value) }
+# a value of data made into the type of the list's items, by its word; types/exact.wax has a decimal's
+data_made(wanted: list<T>, value: any, made: (any) -> T) as T := made(value)
 UNKNOWN_FIELD := "unknown field "
 MUST_BE := "must be "
 of_another_type(wanted: text, value: any) as text := "${MUST_BE}${wanted}, received ${kind_shown(value)}"

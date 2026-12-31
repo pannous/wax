@@ -12,30 +12,3 @@ denominator(x: exact): exact := x.bottom
 /(a: int, b: int): exact := exact(a, b)
 # x as a decimal, its period overlined: 1/8 is 0.125, 2/3 is 0.6̅, 1/6 is 0.16̅
 decimal(x: exact): text := text(exact(x.top, x.bottom, yes))
-
-# "-5", "2/3", "1.25", "0.3̅", "-0.16̅" as the exact number they write
-exact(written: text): exact := {
-	t = trim(written)
-	negative = t.starts_with("-")
-	body = if negative or t.starts_with("+") then t[1:] else t
-	halves = body.split("/")
-	if #halves > 2 { raise "exact: ${written} is no number" }
-	parts = halves.map(half => decimal_value(half, written))
-	value = if #parts == 1 then parts#1 else parts#1 / parts#2
-	if negative then -value else value
-}
-# a decimal without sign, its period's digits each followed by an overline
-decimal_value(body: text, written: text): exact := {
-	halves = body.split(".")
-	if #halves > 2 or halves[0] == "" or not is_digits(halves[0]) { raise "exact: ${written} is no number" }
-	if #halves == 1 { return exact(int(halves[0])) }
-	marked = halves[1]
-	# the period starts at the digit the first overline follows
-	overlined = find(marked, OVERLINE)
-	starts = overlined - 1
-	plain = if overlined == 0 then marked else marked[0:starts]
-	period = marked[#plain:].replace(OVERLINE, "")
-	if plain + period != "" and not is_digits(plain + period) { raise "exact: ${written} is no number" }
-	whole = exact(int(halves[0] + plain), 10 ^ #plain)
-	if period == "" then whole else whole + exact(int(period), (10 ^ #period - 1) * 10 ^ #plain)
-}

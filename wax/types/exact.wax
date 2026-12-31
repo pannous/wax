@@ -36,6 +36,42 @@ exact(n: int, d: int) as exact := exact_of(n, d, no)
 # the very number a float holds, `exact(0.5)` 1/2
 exact(x: float) as exact := if float(int(x)) == x then exact(int(x)) else exact(2.0 * x) / 2
 
+# "-5", "2/3", "1.25", "0.3̅", "-0.16̅" as the exact number they write
+exact(written: text) as exact := {
+	t = trim(written)
+	negative = t.starts_with("-")
+	body = if negative or t.starts_with("+") then t[1:] else t
+	halves = body.split("/")
+	if #halves > 2 { raise("exact: ${written} is no number") }
+	parts = halves.map(half => decimal_value(half, written))
+	value = if #parts == 1 then parts#1 else parts#1 / parts#2
+	if negative then -value else value
+}
+# a decimal without sign, its period's digits each followed by an overline
+decimal_value(body: text, written: text) as exact := {
+	halves = body.split(".")
+	if #halves > 2 or halves[0] == "" or not is_digits(halves[0]) { raise("exact: ${written} is no number") }
+	if #halves == 1 { return exact(int(halves[0])) }
+	marked = halves[1]
+	# the period starts at the digit the first overline follows
+	overlined = find(marked, OVERLINE)
+	starts = overlined - 1
+	plain = if overlined == 0 then marked else marked[0:starts]
+	period = marked[#plain:].replace(OVERLINE, "")
+	if plain + period != "" and not is_digits(plain + period) { raise("exact: ${written} is no number") }
+	whole = exact_of(int(halves[0] + plain), 10 ^ #plain, no)
+	if period == "" then whole else whole + exact_of(int(period), (10 ^ #period - 1) * 10 ^ #plain, no)
+}
+# the decimal of a float's shortest digits, 1/10 of the float nearest to it
+as_written(x: float) as exact := {
+	if x - x != 0.0 { raise("${x} is no decimal number") }
+	if x <= 0.0 { return if x == 0.0 then exact(0) else -as_written(-x) }
+	digits = float_digits(x)
+	if digits#2 > 0 then decimal(digits#1, digits#2) else exact(digits#1 * 10 ^ -digits#2)
+}
+# a decimal made from data, whose numbers are floats, is the one they write (types/maps.wax converted_made)
+data_made(wanted: list<exact>, value: any, made: (any) -> exact) as exact := if value is exact then value else if value is float then as_written(value) else made(value)
+
 /* A sum's terms can share only a divisor of what the bottoms share, and a product's only one of a top and the other's
    bottom, so a small number met by one of many digits costs one remainder, no long division (Knuth, 4.5.1) */
 +(a: exact, b: exact) as exact := {
