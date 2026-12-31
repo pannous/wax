@@ -19,8 +19,9 @@ rule dir($f: function) => $f.reflection_words
 rule [] as list<$item> => { converted: list<$item> = []; converted }
 rule $value as list<$item> => { converted: list<$item> = list($value, yes); copy(converted) }
 rule $value as map<$key, $held> => { converted: map<$key, $held> = $value; converted }
-# A class or enum with letters converts as one without does (below): `parse(reply) as Page<int>` makes the instance.
-rule $value as $name<$parts...> => { converted: $name<$parts...> = if (given = $value) is $name<$parts...> then given else $name(given); converted }
+# A class or enum with letters converts as one without does (below): `parse(reply) as Page<int>` makes the instance, its
+# letters from the type each branch wants.
+rule $value as $name<$parts...> => { given = $value; if given is $name<$parts...> then { kept: $name<$parts...> = given; kept } else { made: $name<$parts...> = $name(given); made } }
 # An optional conversion gives a missing value if it raises: `"x" as int?` is a missing int (wiki/optional.md);
 # what the value itself raises is raised on, only the conversion is tried. A missing value stays missing.
 rule $value as $type? => { given = $value; converted: $type? = if given is ø then ø else try (given as $type) else ø; converted }

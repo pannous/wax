@@ -133,3 +133,15 @@ unsettled = []
 check("an empty list is of the item type a test settles it to", unsettled is list<int>, yes)
 unsettled.add(1)
 check("a list settled by a test takes items of that type", unsettled, [1])
+# a type test and a conversion in a function with letters read them as the call gives them
+class Kept<T> { value: T }
+held_any(x: any) as any := x
+tested_kept(start: T) as Kept<T> := {
+	held = held_any(Kept(start))
+	if held is Kept<T> then { same: Kept<T> = held; same } else raise "not of the type"
+}
+converted_kept(start: T) as Kept<T> := held_any(Kept(start)) as Kept<T>
+check("an any tested to be of a class with the function's letter is that instance", tested_kept(5).value + 1, 6)
+check("an any converted to a class with the function's letter stays that instance", converted_kept(5).value + 1, 6)
+steps = [x => x + 1]
+check("a function held in a list is no int", [steps[0] is function, steps[0] is int], [yes, no])
