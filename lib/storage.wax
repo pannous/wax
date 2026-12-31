@@ -101,7 +101,7 @@ restored(of: Kept<T>): Kept<T> := {
 	}
 	of
 }
-misfit(name: text, default: text, found: text): text := "stored ${name}: ${database_file()} keeps ${truncate(found, SHOWN_WIDTH)}, which is not of the type of the default ${truncate(default, SHOWN_WIDTH)}. Write a default of the kept value's type, or run the program once with delete(storage, \"${name}\") before this line to start from the default: the other kept values stay"
+misfit(name: text, default: text, found: text): text := "stored ${name}: ${database_file()} keeps ${truncate(found, SHOWN_WIDTH)}, which cannot be read as the type of the default ${truncate(default, SHOWN_WIDTH)}. Write a default of the kept value's type, or run the program once with delete(storage, \"${name}\") before this line to start from the default: the other kept values stay"
 /* values read back, which hold what JSON and SQLite know, as items of the given list's type, which an empty list has too:
    a decimal, a float to both, by its digits, shown as the one given is, `0.5` or `1/2`; a list and a map part by part,
    an instance from its fields */
