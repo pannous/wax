@@ -160,7 +160,7 @@ inverse_seen(given: Call, value: list<int>, p: Emission, f: Frame) as Seen := ma
 # The helper takes a node out of its Meta wrappers and leaves ø as it is. Local 0 holds the node.
 meta_unwrapped_function(p: Emission) as int := {
 	node = node_record(p)
-	meta = case_struct_of(node, node_case(node, META_CASE), p.m, p.records)
+	meta = case_struct_of(node, meta_case(node), p.m, p.records)
 	not_meta = meta_left(local_get(0), 1, p)
 	inner = local_get(0) + case_field_read(meta, node, 1) + local_set(0)
 	layout = known_layout(NODE_TERM, p)
@@ -170,7 +170,7 @@ meta_unwrapped_function(p: Emission) as int := {
 meta_left(node: list<int>, depth: int, p: Emission) as list<int> := {
 	record = node_record(p)
 	leaving = instruction(BRANCH_IF, [depth])
-	meta_tag = i32_const(declared_tag(node_case(record, META_CASE), p))
+	meta_tag = i32_const(declared_tag(meta_case(record), p))
 	node + REF_IS_NULL + leaving + node + tagged(p.m) + meta_tag + I32_NE + leaving
 }
 /* A case's value, `Dime` or `Circle(3)`, puts its tag and fields' values in a new struct of its case and enum type;
@@ -195,8 +195,8 @@ fixed_value(value: Node, p: Emission) as list<int>? := {
 node_record(p: Emission) as Record := {
 	record_named(p.records, NODE_TERM) ?? refused(Text(NODE_TYPE), "a Node pattern looks through Meta, and the program declares no Node")
 }
-node_case(node: Record, word: text) as Node := {
-	cases_of(node).find(case => text(case_name(case)) == word) ?? refused(Text(word), "the Node enum has no case of this name")
+meta_case(node: Record) as Node := {
+	cases_of(node).find(case => text(case_name(case)) == META_CASE) ?? refused(Text(META_CASE), "the Node enum has no case of this name")
 }
 /* A bound case's tag is its place among the cases of every enum the program declares, found by the declaration's
    place, so cases of two enums never share a tag, even when they have the same name and shape. */

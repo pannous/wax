@@ -147,7 +147,7 @@ variable_of(name: Node, p: Emission, f: Frame) as Placed? := {
 }
 added_variable(name: Node, type: list<int>, p: Emission, f: Frame) as Placed := {
 	if is_bound(name, Global) {
-		return filed(p.globals, Placed(defining_key(name), added_global(p.m, type, MUTABLE, default_of(type)), type))
+		return filed(p.globals, Placed(defining_key(name), added_global(p.m, type), type))
 	}
 	slotted(f, defining_key(name), type, text(name))
 }

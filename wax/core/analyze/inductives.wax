@@ -152,7 +152,7 @@ field_depending(written: Node?) as Term? := {
    Even(n)` takes a Prop), any other type as written */
 case_read(written: Node?, letters: list<Term>, values: list<LetterFound>, definers: list<Node>, reading: () -> Entering, s: TypingState) as Term? := {
 	if written == ø { return ø }
-	arrow = written_parts_of(FUNCTION_ARROW, written!)
+	arrow = function_parts_written(written!)
 	if arrow != ø {
 		read = all_given(arrow!.map(part => case_read(part, letters, values, definers, reading, s))) ?? return ø
 		return read.reverse.reduce((body, domain) => pi("_", domain, body))

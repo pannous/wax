@@ -83,8 +83,8 @@ computed_once(form: Define, signed: list<int>) as bool := match form {
 only_computes(effects: text) as bool := EFFECT_ORDER.all(effect => effect in COMPUTING_EFFECTS or not effects.contains(text(effect)))
 # the value kept in a global once a flag says it is computed
 kept_once(value: Code, type: list<int>, p: Emission) as Code := {
-	kept = added_global(p.m, type, MUTABLE, default_of(type))
-	computed = added_global(p.m, I32, MUTABLE, i32_const(0))
+	kept = added_global(p.m, type)
+	computed = added_global(p.m, I32)
 	read = global_get(kept)
 	Code(type, global_get(computed) + IF + block_type(type) + read + ELSE + value.instructions + global_set(kept) + i32_const(1) + global_set(computed) + read + END)
 }

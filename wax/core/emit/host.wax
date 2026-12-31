@@ -165,7 +165,7 @@ memory_holding_function(p: Emission) as int := {
    the bytes are never freed. Each address is a multiple of the widest field's bytes, so C reads any struct there.
    Its global holds the next address, 0 until used; its locals hold 0 the count, 1 the address, 2 the pages short. */
 memory_taking_function(p: Emission) as int := {
-	end = added_global(p.m, I32, MUTABLE, i32_const(0))
+	end = added_global(p.m, I32)
 	reached = global_get(end)
 	memory_end = instruction(MEMORY_SIZE, [0]) + i32_const(PAGE_BYTES) + I32_MUL + global_set(end)
 	started = reached + I32_EQZ + if_block(memory_end)
