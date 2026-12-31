@@ -19,8 +19,7 @@ to 1. `random(a, b)` of fractions is a float from a up to b, and of two whole nu
 ends included (a die: `random(1, 6)`; `random(1.0, 6.0)` stays below 6.0). `random_below(n)` is a whole number from 0 up  
 to n; `choice(xs)`, `shuffle(xs)` (a new list), `sample(xs, k)`, `weighted_choice(xs, weights)` and `normal(mean, sd)`  
 draw from lists and distributions. `seed(42)` makes a run repeat. A generator of its own: `rng = Random(seed: 42);  
-rng.next()`. These are splitmix64 pseudo-random numbers, not for secrets: secrets take `random_bytes(n)`, the host's  
-WASI random_get mixed with the clock by xor, and `uuid()` built on it<!-- not yet -->.  
+rng.next()`. These numbers can be guessed. For secrets use `random_bytes(n)` or `uuid()`.  
 
 `random T` is a random value of the type T: `random bool` is yes or no. `random 1..6` picks a whole number of the  
 range (1 to 5, as `..` stops before its end), and `random of xs` one of the items.  
