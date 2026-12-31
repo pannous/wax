@@ -109,6 +109,9 @@ check("list of a type declares a typed list", #typed_list, 2)
 counted_items(xs: 3·int) := #xs
 check("a number times a type with a middle dot is a list of that many items: 3·int", counted_items([4, 5, 6]), 3)
 check("xs.count(2) is how often 2 is in xs", [2, 1, 2].count(2), 2)
+check("xs.count(x => x > 1) is how many items of xs fit the condition", [2, 1, 3].count(x => x > 1), 2)
+measured: list<any> = [2, 1.5, 0.5, 2]
+check("a list of any counts its items by a condition, and by an item", [measured.count(x => x > 1), measured.count(2)], [3, 2])
 check("max and min of a list and a bound hold each item to it", [[-1, 2].max(0), min([3, 1], 2)], [[0, 2], [2, 1]])
 check("a slice from one place up to another", (([3, -1, 4]) where it > 0).slice(0, 1), [3])
 class Shown { x: int }
