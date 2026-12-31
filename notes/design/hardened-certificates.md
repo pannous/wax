@@ -25,7 +25,8 @@ The reader's run, in order; the first failure ends it with a non-zero exit:
 2. **Compile** the sender's source to kernel terms. No line of it runs: no trials, no top level, no fetching.  
 3. **Refuse** each law that names, however deep, something stated without proof, unless the reader accepts it by name.  
 4. **Check** the proof file: each theorem in it, with its proof, goes through the kernel into the environment that step 2 made.  
-   A law holds when a theorem of exactly its statement is there.  
+    A law holds when a theorem of exactly its statement is there. The file may hold theorems only: a definition, an axiom  
+   or a name the program has already is refused.  
 5. **Check again** with a second kernel, from the same terms written as Lean. Both must say yes.  
 6. **Compile** the program from that same source, and write the result.  
 
@@ -33,7 +34,7 @@ The reader's run, in order; the first failure ends it with a non-zero exit:
 
 "Today" is `wax verify --strict --again`, the strictest there is. Each attack marked ✗ was carried out and gave  
 `Proved` for a false law, or ran code of the sender; the programs are in git under the tags `archive/hardened-attacks`  
-and `archive/hardened-attacks-2`.  
+and `archive/hardened-attacks-2`. The other rows are read from the code, not tried.  
 
 | Attack | Today | Hardened |  
 |---|---|---|  
@@ -41,15 +42,15 @@ and `archive/hardened-attacks-2`.
 | a declaration the kernel lets in unchecked, because a certificate vouches for it (`vouched`, `certified`) | none with `--again` | nothing vouches: every declaration of the program goes through `declared`; wax's own types module only as the reader's machine checked it |  
 | a compiled module whose theorem says "no axiom" | ✗ | a compiled module is refused: source only |  
 | a compiled module whose code is not its source | not seen | the same |  
-| an `axiom`, or a law with `unproven`, in the sender's source | named in "rests on", exit 0 | refused, unless named by `--accept`; none by default |  
+| an `axiom`, or a law with `unproven`, in the sender's source | named in "rests on", exit 0 | refused, unless the reader's laws file states the same axiom and `--accept` names it; none by default |  
 | a function with no kernel term, taken as an assumption: foreign, endless, acting | refused by effect when a law calls it | the same rule as for axioms: the list of assumptions is read from the kernel's environment, not from words in the source |  
 | `@kernel`, a claim about a function's body | only the types module may write one | the same |  
 | a rule or operator of the sender's module that rewrites the reader's law | ✗ | the laws file is read with the reader's own rules and operators |  
 | a class of the sender with its own `==` or `<=` | the law means the sender's word, unseen | allowed, but shown: see "The statement for people" |  
 | a law about another function of the same name | not seen | the same showing |  
-| the sender's code runs while its laws are tried | runs in the sandbox (card verify-sandboxed) | nothing of the sender runs |  
+| the sender's code runs while its laws are tried | ✗ outside a sandbox: it wrote files | nothing of the sender runs |  
 | `embedded("file")`, a package fetched | the reader's files are read | refused outside the sender's folder; nothing is fetched |  
-| a law whose word asks which object a value is, not what it holds (`same_object`, `one_text`): the kernel gives equal values equal answers, the machine does not | ✗ `one([n])` with `one(xs) := same_object(xs, xs)` is proved equal to `same_object([n], [n])`; the run prints yes and no | such a word has no term, so a law that reaches it is refused; nothing more is needed here |  
+| a law whose word asks which object a value is, not what it holds (`same_object`, `one_text`): the kernel gives equal values equal answers, the machine does not | ✗ `one([n])` with `one(xs) := same_object(xs, xs)` is proved equal to `same_object([n], [n])`; the run prints yes and no | such a word has no term, so a law that reaches it is refused; the same cure for both modes |  
 | a proof that never ends or fills the memory | seconds and bytes, which differ from machine to machine | counted steps, the same everywhere: see "Limits" |  
 | source changed between check and run | not seen | one result binds both, and the compile is part of the check |  
 | two texts with one hash | sha256 where a certificate is trusted, 54 bits only to find it | statements are compared as terms, never by hash; sha256 only names files |  
@@ -70,9 +71,10 @@ The line counts are estimates, to be measured by a first version.
 | Steps for reading and typing the source | the native runner: a limit in instructions | about 10 |  
 | The second kernel called, its answer read | the native driver; wean's or Lean's checker is a program beside wax | about 30 |  
 | The result written | native driver | about 30 |  
-| **Kernel** | nothing new: `declared` checks a proof today | 0 |  
+| Checking a proof | **kernel**: `declared` does it today | 0 |  
+| The depth of comparing and typing terms, counted | **kernel**, if it cannot be done outside: see "Limits" | open, 0 to about 10 |  
 
-The core part is the only one for the user to decide. It can be said in one sentence: a file read as a statement takes  
+The core part, and the kernel part if it comes, are for the user to decide. The core part can be said in one sentence: a file read as a statement takes  
 the definitions of the modules it uses, never their rules, operators or aliases. The sender's own files still use each  
 other as always. Without core lines the alternative is to refuse a sender's module that has any rule or operator: no  
 core line, but many honest programs would be refused.  
@@ -115,6 +117,8 @@ A law over `fee(n) <= 5` shows `fee`, and if `<=` is the sender's, it says so.
 ## What stays trusted  
 
 - **From source to kernel term**: wax's reading and typing. A fault there makes both kernels check the wrong statement.  
+- **From term to run**: that the program does what its kernel term says. The words that ask for identity broke exactly  
+  this: both kernels would have agreed on the false law. Another such word would pass every check in this note.  
 - **From source to wasm**: the compiler. The proof speaks of terms, the machine runs the module. What Lean has proven of  
   this step so far is in the ledger, [soundness](../../wax/proofs/soundness.md); it is a part, not the whole.  
 - **wasmtime** and the machine below it.  
