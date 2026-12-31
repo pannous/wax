@@ -98,13 +98,13 @@ jobs:
         WARP_WASMTIME_TARGET="$RUNNER_TEMP/warp-wasmtime" WARP_GPU_TARGET="$RUNNER_TEMP/warp-gpu" data/warp/scripts/wasmtime-c-api.sh "$PWD/libraries"
         cp data/warp/crates/wasmtime-capi/patched/wasmtime/LICENSE libraries/LICENSE-wasmtime
         wgpu=$(sed -n 's/^WGPU_VERSION=//p' data/warp/scripts/wasmtime-c-api.sh)
-        curl -fsSL --retry 3 "https://raw.githubusercontent.com/gfx-rs/wgpu-native/v$wgpu/LICENSE.MIT" -o libraries/LICENSE-wgpu
+        bash scripts/cloud-toolchain.sh --fetch "https://raw.githubusercontent.com/gfx-rs/wgpu-native/v$wgpu/LICENSE.MIT" libraries/LICENSE-wgpu
         # the static library is as large as all the rest, and the release links the shared one
         rm -f libraries/*.a
     - name: a wax that runs modules on wasmtime, with the seed and the compiler built
       run: |
         tar -xf compiler.tar && rm compiler.tar && cp -R libraries "$NATIVE/lib"
-        gh release download "$WASMTIME" --repo bytecodealliance/wasmtime --pattern "wasmtime-$WASMTIME-${{ matrix.wasmtime }}.tar.xz" --dir "$RUNNER_TEMP"
+        bash scripts/cloud-toolchain.sh --fetch "https://github.com/bytecodealliance/wasmtime/releases/download/$WASMTIME/wasmtime-$WASMTIME-${{ matrix.wasmtime }}.tar.xz" "$RUNNER_TEMP/wasmtime-$WASMTIME-${{ matrix.wasmtime }}.tar.xz"
         mkdir "$RUNNER_TEMP/tools" && tar -xJf "$RUNNER_TEMP/wasmtime-$WASMTIME-${{ matrix.wasmtime }}.tar.xz" -C "$RUNNER_TEMP/tools" --strip-components 1
         # one job at a time, though the runner has less memory than the slots reserve
         mkdir -p "$HOME/$SLOTS" && echo 1 >"$HOME/$SLOTS/count" && echo 99999999999 >"$HOME/$SLOTS/memory-free"
@@ -144,7 +144,8 @@ jobs:
         path: dist
         merge-multiple: true
     - run: |
-        curl -fsSL --retry 3 "$NFPM" | sudo tar -xz -C /usr/local/bin nfpm
+        bash scripts/cloud-toolchain.sh --fetch "$NFPM" "$RUNNER_TEMP/nfpm.tar.gz"
+        sudo tar -xzf "$RUNNER_TEMP/nfpm.tar.gz" -C /usr/local/bin nfpm
         for arch in x86_64:amd64 aarch64:arm64; do
           unpacked=$RUNNER_TEMP/${arch%:*} && mkdir "$unpacked" && tar -xJf "dist/wax-v$VERSION-${arch%:*}-unknown-linux-gnu.tar.xz" -C "$unpacked"
           for format in deb rpm; do (cd "$unpacked" && ARCH=${arch#*:} nfpm package -f "$GITHUB_WORKSPACE/packaging/linux/nfpm.yaml" -p "$format" -t "$GITHUB_WORKSPACE/dist"); done

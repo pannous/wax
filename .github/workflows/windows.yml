@@ -31,13 +31,13 @@ jobs:
     - name: llvm-mingw, wasmtime and warp's wasmtime library
       run: |
         mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
-        gh release download "$LLVM_MINGW" --repo mstorsjo/llvm-mingw --pattern "llvm-mingw-$LLVM_MINGW-ucrt-x86_64.zip"
+        bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/mstorsjo/llvm-mingw/releases/download/$LLVM_MINGW/llvm-mingw-$LLVM_MINGW-ucrt-x86_64.zip" "llvm-mingw-$LLVM_MINGW-ucrt-x86_64.zip"
         unzip -q "llvm-mingw-$LLVM_MINGW-ucrt-x86_64.zip"
         echo "$PWD/llvm-mingw-$LLVM_MINGW-ucrt-x86_64/bin" >>"$GITHUB_PATH"
-        gh release download "$WASMTIME" --repo bytecodealliance/wasmtime --pattern "wasmtime-$WASMTIME-x86_64-windows.zip"
+        bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/bytecodealliance/wasmtime/releases/download/$WASMTIME/wasmtime-$WASMTIME-x86_64-windows.zip" "wasmtime-$WASMTIME-x86_64-windows.zip"
         unzip -q "wasmtime-$WASMTIME-x86_64-windows.zip"
         echo "$PWD/wasmtime-$WASMTIME-x86_64-windows" >>"$GITHUB_PATH"
-        gh release download "$WARP_RELEASE" --repo pannous/warp --pattern "warp-$WARP_RELEASE-x86_64-pc-windows-gnu.zip"
+        bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/pannous/warp/releases/download/$WARP_RELEASE/warp-$WARP_RELEASE-x86_64-pc-windows-gnu.zip" "warp-$WARP_RELEASE-x86_64-pc-windows-gnu.zip"
         mkdir -p "$RUNNER_TEMP/native/lib"
         unzip -q -j "warp-$WARP_RELEASE-x86_64-pc-windows-gnu.zip" warp_wasmtime.dll libwarp_wasmtime.dll.a -d "$RUNNER_TEMP/native/lib"
     - uses: actions/cache@v4
@@ -58,7 +58,8 @@ jobs:
       # the compiler wax-seed.lock names, with what it reads beside it, where the native wax finds it: wax-seed/
       run: |
         seed="$RUNNER_TEMP/native/wax-seed" && mkdir -p "$seed"
-        gh release download "$(cut -d' ' -f1 wax-seed.lock)" --repo pannous/wax --pattern wax.wasm --pattern wax-seed-beside.tar.gz --dir "$seed"
+        release=$(cut -d' ' -f1 wax-seed.lock)
+        for asset in wax.wasm wax-seed-beside.tar.gz; do bash scripts/cloud-toolchain.sh --fetch "https://github.com/pannous/wax/releases/download/$release/$asset" "$seed/$asset"; done
         # (by a name without the drive: tar reads `D:` as a remote host)
         cd "$seed" && tar -xzf wax-seed-beside.tar.gz && rm wax-seed-beside.tar.gz
         # macOS's ._ files, which a seed packed before refresh-seed.sh set COPYFILE_DISABLE holds

@@ -5,6 +5,7 @@
 # gcc lacks), PATH set for login shells, then the seed wax-seed.lock of the checkout names, beside the native wax, where
 # the tests find it (scripts/refresh-seed.sh), and the samples' assets (scripts/sample-assets.sh). Each part is installed once: a second run checks them in a second.
 # usage: scripts/cloud-toolchain.sh [<checkout>]   (no checkout: the toolchain only, the seed on a later run)
+#        scripts/cloud-toolchain.sh --fetch <address> <file>   (one download, as the workflows make theirs)
 # then, in a shell started before it: . /etc/profile.d/wax-toolchain.sh
 set -euo pipefail
 REPOSITORY=pannous/wax
@@ -34,6 +35,9 @@ OPTIONAL_PACKAGES=(rsync:rsync binaryen:wasm-opt time:$TIME_COMMAND openssh-clie
 # the lines of apt's output that say why a package did not come, and how many of them a warning quotes
 APT_ERROR_LINES='^(E|W|Err):'
 APT_REASONS=3
+# how often a download is tried, and the seconds before the second try, twice as many before each later one
+FETCH_TRIES=4
+FETCH_PAUSE=${FETCH_PAUSE:-5}
 LOCK=wax-seed.lock
 SEED_ASSETS=(wax.wasm wax-seed-beside.tar.gz)
 # the folders on PATH, first first: bin/ holds cc, so clang wins over gcc
@@ -46,13 +50,25 @@ ARCHIVE_COMMANDS=(warp/warp wasmtime/wasmtime wabt/bin/wasm2c llvm/bin/llvm-dwar
 PYTHON_LIBRARY=$ROOT/python
 PYTHON_PATH_FILE=wax-toolchain.pth
 
-usage() { sed -n '2,8s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '2,9s/^# \{0,1\}//p' "$0"; }
 fail() { echo "cloud-toolchain: $*" >&2; exit 1; }
-# fetched <address of a release's asset> <file>: by gh where it is signed in, which reads a private repository's too
+# fetched_once <address> <file>: a release's asset by gh where it is signed in, which reads a private repository's too
+fetched_once() {
+	if [[ $1 =~ ^https://github\.com/([^/]+/[^/]+)/releases/download/([^/]+)/([^/]+)$ ]] && gh auth status >/dev/null 2>&1; then
+		gh release download "${BASH_REMATCH[2]}" --repo "${BASH_REMATCH[1]}" --pattern "${BASH_REMATCH[3]}" --output "$2" --clobber
+	else curl -fsSL "$1" -o "$2"; fi
+}
+# fetched <address> <file>: tried FETCH_TRIES times, each failed try said; a part of a file is never left
 fetched() {
-	local asset=${1##*/} release=${1%/*}
-	if gh auth status >/dev/null 2>&1; then gh release download "${release##*/}" --repo "$REPOSITORY" --pattern "$asset" --output "$2" --clobber
-	else curl -fsSL --retry 3 "$1" -o "$2"; fi || fail "the download of $1 failed"
+	local try pause=$FETCH_PAUSE
+	for ((try = 1; try <= FETCH_TRIES; try++)); do
+		if fetched_once "$1" "$2"; then return; fi
+		echo "cloud-toolchain: try $try of $FETCH_TRIES to download $1 failed, $(($(cat "$2" 2>/dev/null | wc -c))) bytes received" >&2
+		rm -f "$2"
+		[ "$try" -eq "$FETCH_TRIES" ] || sleep "$pause"
+		pause=$((pause * 2))
+	done
+	return 1
 }
 
 # missing <package:command>…: the packages whose command is not there (a path is checked as a file: `time` is a keyword)
@@ -101,7 +117,7 @@ python_library_named() {
 uniscript_installed() {
 	[ ! -e "$UNISCRIPT_LIBRARY" ] || return 0
 	local source=$ROOT/$UNISCRIPT
-	{ curl -fsSL --retry 3 "$UNISCRIPT_URL" -o "$source.tar.gz" && echo "$UNISCRIPT_SHA256  $source.tar.gz" | sha256sum -c --quiet - &&
+	{ fetched "$UNISCRIPT_URL" "$source.tar.gz" && echo "$UNISCRIPT_SHA256  $source.tar.gz" | sha256sum -c --quiet - &&
 		tar -xzf "$source.tar.gz" -C "$ROOT" &&
 		cc -std=c11 -O2 -shared -fPIC -DUNISCRIPT_INDEX_PATH="\"$source/data/entities.idx\"" -I"$source/c" -I"$source/c/native/src" -o "$UNISCRIPT_LIBRARY" "$source"/c/native/src/*.c; } ||
 		echo "cloud-toolchain: WARNING no $UNISCRIPT_LIBRARY, so test_uniscript fails" >&2
@@ -125,6 +141,7 @@ seed_installed() {
 
 case ${1-} in
 	-h | --help) usage; exit 0 ;;
+	--fetch) [ $# -eq 3 ] || { usage >&2; fail "--fetch takes an address and a file"; }; fetched "$2" "$3"; exit ;;
 	-*) usage >&2; fail "unknown option $1" ;;
 esac
 [ $# -le 1 ] || { usage >&2; fail "at most one argument: the wax checkout whose $LOCK names the seed"; }

@@ -58,10 +58,11 @@ jobs:
       # the seed where the wax on PATH finds it, wax-seed/ beside it (test/wax/compile.sh), as windows.yml has it
       run: |
         native="$RUNNER_TEMP/native" && mkdir -p "$native/wax-seed" && cd "$RUNNER_TEMP"
-        gh release download "$WASMTIME" --repo bytecodealliance/wasmtime --pattern "wasmtime-$WASMTIME-x86_64-linux.tar.xz"
+        bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/bytecodealliance/wasmtime/releases/download/$WASMTIME/wasmtime-$WASMTIME-x86_64-linux.tar.xz" "wasmtime-$WASMTIME-x86_64-linux.tar.xz"
         tar -xJf "wasmtime-$WASMTIME-x86_64-linux.tar.xz" && echo "$RUNNER_TEMP/wasmtime-$WASMTIME-x86_64-linux" >>"$GITHUB_PATH"
         cd "$native/wax-seed"
-        gh release download "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/wax-seed.lock")" --repo pannous/wax --pattern wax.wasm --pattern wax-seed-beside.tar.gz
+        release=$(cut -d' ' -f1 "$GITHUB_WORKSPACE/wax-seed.lock")
+        for asset in wax.wasm wax-seed-beside.tar.gz; do bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/pannous/wax/releases/download/$release/$asset" "$asset"; done
         tar -xzf wax-seed-beside.tar.gz && rm wax-seed-beside.tar.gz
         source "$GITHUB_WORKSPACE/scripts/lib/wax-host.sh" && wasmtime_wax_written "$native/wax"
         echo "$native" >>"$GITHUB_PATH"

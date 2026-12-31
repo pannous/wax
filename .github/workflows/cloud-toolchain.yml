@@ -83,7 +83,7 @@ jobs:
     - name: warp, with wax beside it
       run: |
         sudo mkdir -p "$ROOT" && sudo chown "$USER" "$ROOT" && mkdir -p "$ROOT/warp/lib" "$ROOT/bin"
-        gh release download "$WARP" --repo pannous/warp --pattern "warp-$WARP-$ARCH-unknown-linux-gnu.tar.gz" --dir "$RUNNER_TEMP"
+        bash scripts/cloud-toolchain.sh --fetch "https://github.com/pannous/warp/releases/download/$WARP/warp-$WARP-$ARCH-unknown-linux-gnu.tar.gz" "$RUNNER_TEMP/warp-$WARP-$ARCH-unknown-linux-gnu.tar.gz"
         tar -xzf "$RUNNER_TEMP/warp-$WARP-$ARCH-unknown-linux-gnu.tar.gz" -C "$ROOT/warp"
         # the native wax links wasmtime's library from <wax's folder>/lib (scripts/lib/wax-beside.sh wax_linked)
         ln -s ../libwarp_wasmtime.so "$ROOT/warp/lib/libwarp_wasmtime.so"
@@ -101,11 +101,11 @@ jobs:
         cp "$RUNNER_TEMP/library/libwarp_wasmtime.so" "$ROOT/warp/"
     - name: wasmtime
       run: |
-        gh release download "$WASMTIME" --repo bytecodealliance/wasmtime --pattern "wasmtime-$WASMTIME-$ARCH-linux.tar.xz" --dir "$RUNNER_TEMP"
+        bash scripts/cloud-toolchain.sh --fetch "https://github.com/bytecodealliance/wasmtime/releases/download/$WASMTIME/wasmtime-$WASMTIME-$ARCH-linux.tar.xz" "$RUNNER_TEMP/wasmtime-$WASMTIME-$ARCH-linux.tar.xz"
         mkdir "$ROOT/wasmtime" && tar -xJf "$RUNNER_TEMP/wasmtime-$WASMTIME-$ARCH-linux.tar.xz" -C "$ROOT/wasmtime" --strip-components=1
     - name: llvm-dwarfdump, with the LLVM library it links, if any
       run: |
-        gh release download "llvmorg-$LLVM" --repo llvm/llvm-project --pattern "LLVM-$LLVM-Linux-X64.tar.xz" --dir "$RUNNER_TEMP"
+        bash scripts/cloud-toolchain.sh --fetch "https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM/LLVM-$LLVM-Linux-X64.tar.xz" "$RUNNER_TEMP/LLVM-$LLVM-Linux-X64.tar.xz"
         llvm_unpacked() { tar -xJf "$RUNNER_TEMP/LLVM-$LLVM-Linux-X64.tar.xz" -C "$ROOT/llvm" --strip-components=1 --wildcards "$@"; }
         mkdir -p "$ROOT/llvm" && llvm_unpacked '*/bin/llvm-dwarfdump'
         ! ldd "$ROOT/llvm/bin/llvm-dwarfdump" | grep -q libLLVM || llvm_unpacked '*/lib/libLLVM.so*'
@@ -113,7 +113,7 @@ jobs:
         ! ldd "$ROOT/llvm/bin/llvm-dwarfdump" | grep 'not found'
     - name: lean
       run: |
-        gh release download "v$LEAN" --repo leanprover/lean4 --pattern "lean-$LEAN-linux.tar.zst" --dir "$RUNNER_TEMP"
+        bash scripts/cloud-toolchain.sh --fetch "https://github.com/leanprover/lean4/releases/download/v$LEAN/lean-$LEAN-linux.tar.zst" "$RUNNER_TEMP/lean-$LEAN-linux.tar.zst"
         mkdir "$ROOT/lean" && tar --zstd -xf "$RUNNER_TEMP/lean-$LEAN-linux.tar.zst" -C "$ROOT/lean" --strip-components=1 --wildcards '*/bin/lean' '*/lib/lean/lib*shared*' '*/lib/lean/Init*.olean*' '*/lib/lean/Std*.olean*' '*/lib/lean/Lean*.olean*' '*/lib/lean/Init*.ir*' '*/lib/lean/Std*.ir*' '*/lib/lean/Lean*.ir*'
         ! ldd "$ROOT/lean/bin/lean" | grep 'not found'
         printf '%s\n' 'import Lean' 'theorem two (a b : Nat) (h : a < b) : a + 1 < b + 1 := by omega' 'elab "rests_on " name:ident : command => do Lean.logInfo m!"{← Lean.Elab.Command.liftCoreM (Lean.collectAxioms name.getId)}"' 'rests_on two' >"$RUNNER_TEMP/two.lean" && "$ROOT/lean/bin/lean" "$RUNNER_TEMP/two.lean"
@@ -121,7 +121,7 @@ jobs:
       run: |
         mkdir "$RUNNER_TEMP/lean" && tar --zstd -xf "$RUNNER_TEMP/lean-$LEAN-linux.tar.zst" -C "$RUNNER_TEMP/lean" --strip-components=1
         rm "$RUNNER_TEMP/lean-$LEAN-linux.tar.zst"
-        curl -fsSL --retry 3 "$WASMPI" -o "$RUNNER_TEMP/wasmpi.zip"
+        bash scripts/cloud-toolchain.sh --fetch "$WASMPI" "$RUNNER_TEMP/wasmpi.zip"
         echo "$WASMPI_SHA256  $RUNNER_TEMP/wasmpi.zip" | sha256sum -c -
         unzip -q "$RUNNER_TEMP/wasmpi.zip" -d "$RUNNER_TEMP/wasmpi"
         mapfile -t modules < <(grep -rhoE '^import WasmPi[A-Za-z.]*' wax/proofs/language | sort -u | sed 's/^import \(.*\)/+\1:olean/')
@@ -134,13 +134,13 @@ jobs:
         python3 -m zipfile -e "$RUNNER_TEMP"/pillow/pillow-*.whl "$ROOT/python"
     - name: node, its archive's sha256 checked
       run: |
-        curl -fsSL --retry 3 "https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.gz" -o "$RUNNER_TEMP/node.tar.gz"
+        bash scripts/cloud-toolchain.sh --fetch "https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.gz" "$RUNNER_TEMP/node.tar.gz"
         echo "$NODE_SHA256  $RUNNER_TEMP/node.tar.gz" | sha256sum -c -
         tar -xzOf "$RUNNER_TEMP/node.tar.gz" "node-$NODE-linux-x64/bin/node" >"$ROOT/bin/node26" && chmod +x "$ROOT/bin/node26"
         rm "$RUNNER_TEMP/node.tar.gz"
     - name: binaryen, and the system's commands with the libraries they link
       run: |
-        gh release download "$BINARYEN" --repo WebAssembly/binaryen --pattern "binaryen-$BINARYEN-$ARCH-linux.tar.gz" --dir "$RUNNER_TEMP"
+        bash scripts/cloud-toolchain.sh --fetch "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/binaryen-$BINARYEN-$ARCH-linux.tar.gz" "$RUNNER_TEMP/binaryen-$BINARYEN-$ARCH-linux.tar.gz"
         mkdir "$ROOT/binaryen" "$ROOT/lib" && tar -xzf "$RUNNER_TEMP/binaryen-$BINARYEN-$ARCH-linux.tar.gz" -C "$ROOT/binaryen" --strip-components=1
         sudo apt-get install -y -q $SYSTEM_PACKAGES patchelf
         cp $SYSTEM_COMMANDS "$ROOT/bin/"
