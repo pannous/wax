@@ -1,0 +1,29 @@
+# a trial: a program opening a window with an archive's ready modules and with its sources alone, on a Mac.
+# It ends green, mailing nobody, though a step fails: read RESULT in the job's log
+name: trial-window
+on:
+  push:
+    branches: [trial-window-4]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  window:
+    runs-on: macos-15
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+    - uses: actions/download-artifact@v4
+      with: { name: archive-aarch64-macos, path: packed, run-id: 52948839652, github-token: "${{ github.token }}" }
+    - run: |
+        mkdir ready && tar -xJf packed/*.tar.xz -C ready
+        echo "RESULT ready modules: $(find ready/wax-seed/lib -name '*.wasm' | wc -l)"
+        cp -c -R ready sources
+        find sources/wax-seed/lib -name '*.wasm' | while read -r f; do [ ! -f "${f%.wasm}.wax" ] || mv "$f" "$f.off"; done
+    - run: brew install sdl3
+    - run: |
+        mkdir away && cd away
+        printf 'use wgsl\nuse frames\nf(x, y) := [x / 100, 0.2, y / 10]\npaint(f, 40, 40)\nprint "painted"\n' > p.wax
+        printf 'print "hello"\n' > h.wax
+        for w in sources ready; do for p in h p; do echo "RESULT --- $w $p"; { perl -e 'alarm 90; exec @ARGV or die "not run: $!"' ../$w/wax $p.wax 2>&1; echo "status $?"; } | head -40 | cut -c1-300 | sed 's/^/RESULT /'; done; done
+        echo "RESULT end"
