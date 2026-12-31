@@ -1,0 +1,19 @@
+# The laws of the money module (money.wax), read by `wax verify`.
+use money
+use exact
+
+# no cent is lost or made: the parts of an amount add up to it, and equal shares differ by one at most
+parts_sum(m: int, ratios: list<int>) as int := money_allocate(Money(m, "EUR"), ratios).map(part => part.minor).sum
+law parts_add_up(m: int, a: int, b: int, c: int): a >= 0 and b >= 0 and c > 0 implies parts_sum(m, [a, b, c]) == m
+law shares_even(m: int, n: int): 1 <= n and n <= 20 implies money_split(Money(m, "EUR"), n).map(part => part.minor).max - money_split(Money(m, "EUR"), n).map(part => part.minor).min <= 1
+
+# an amount written is read back, in every currency and both styles
+law text_read(m: int): CURRENCIES.all(c => money_parse(text(Money(m, c.code))) == Money(m, c.code))
+law english_read(m: int): CURRENCIES.all(c => money_parse(money_format(Money(m, c.code), "en")) == Money(m, c.code))
+law german_read(m: int): CURRENCIES.all(c => money_parse(money_format(Money(m, c.code), "de")) == Money(m, c.code))
+
+# what is added can be taken away again
+law taken_back(a: int, b: int): Money(a, "EUR") + Money(b, "EUR") - Money(b, "EUR") == Money(a, "EUR")
+
+# half to even rounds an amount and its negative alike
+law rounded_alike(m: int, n: int): money_times(Money(-m, "EUR"), exact(n, 8), HalfEven) == -money_times(Money(m, "EUR"), exact(n, 8), HalfEven)
