@@ -207,6 +207,7 @@ BUILDS = "builds"
 BESIDE_BUILDS = ("/", "/version.js", "/coi-serviceworker.js", "/favicon.ico")
 BUILD_GONE = "(a kept page whose build the server no longer has reloads once and runs)"
 GONE_BUILD_FOLDER = "a build long gone"
+GONE_WAIT_SECONDS = 3  # a reload that repeats would have come
 # version.js as a later deploy serves it: another build than the page's
 LATER_VERSION = 'const PLAYGROUND_VERSION = { built: "a later deploy" };'
 FILE_KEPT = "(a written file after a reload)"  # card files-written: host-files.js keeps written files in IndexedDB
@@ -477,7 +478,7 @@ delete_file("{OWN_MODULE_FILE}")"""
 # each GET the server began and finished, (seconds since it started, path, finished): shown after a failed tour, which
 # then says whether the browser asked for a stalled worker's scripts at all
 served = []
-kept_page = None  # what the server answers once for the page, as a browser gives one it kept (build_gone_wrong)
+kept_pages = []  # what the server answers next for the page, as a browser gives one it kept (build_gone_wrong)
 SERVED_SHOWN = 400  # the first requests: the page's and its workers' loading
 
 
@@ -518,10 +519,9 @@ def serve(root=REPOSITORY):
 			return super().send_head()
 
 		def do_GET(self):
-			global kept_page
 			split = urllib.parse.urlsplit(self.path)
-			if split.path == "/" and kept_page:
-				body, kept_page = kept_page, None
+			if split.path == "/" and kept_pages:
+				body = kept_pages.pop()
 				self.send_response(200)
 				self.send_header("Content-Type", "text/html")
 				self.send_header("Content-Length", str(len(body)))
@@ -1009,18 +1009,26 @@ def own_build_wrong(site):
 
 
 def build_gone_wrong(page_url, site):
-	"""the browser gives a page it kept, which names a build the server no longer has"""
-	global kept_page
+	"""the browser gives a page it kept, which names a build the server no longer has: the reload brings the page of
+	today; given the kept page again, it says so and reloads no more"""
 	with open(os.path.join(site, "index.html"), encoding="utf-8") as page:
-		kept_page = re.sub(f"{BUILDS}/[^/]+/", f"{BUILDS}/{GONE_BUILD_FOLDER}/", page.read()).encode()
-	open_page("about:blank")
-	open_page(f"{page_url}&kept=1")  # an address of its own: Firefox answers the known one itself
+		kept = re.sub(f"{BUILDS}/[^/]+/", f"{BUILDS}/{GONE_BUILD_FOLDER}/", page.read()).encode()
+	def opened(times, address, shows):
+		kept_pages.extend([kept] * times)
+		open_page("about:blank")
+		open_page(f"{page_url}&{address}")  # an address of its own: Firefox answers the known one itself
+		deadline = time.time() + ISOLATION_SECONDS
+		while browser("eval", shows) != "true" and time.time() < deadline:
+			time.sleep(0.5)
+	opened(1, "kept=once", "Boolean(window.playground)")
 	wait_for_isolation()
-	deadline = time.time() + ISOLATION_SECONDS
-	while browser("eval", "Boolean(window.playground)") != "true" and time.time() < deadline:
-		time.sleep(0.5)
 	shown = run_code(STALE_DEPLOY_CODE)
-	return [] if shown == "43" and kept_page is None else [f"after the reload: {shown!r}, expected '43'"]
+	wrong = [] if shown == "43" and not kept_pages else [f"after the reload: {shown!r}, expected '43'"]
+	opened(3, "kept=always", "Boolean(document.getElementById('gone-build'))")
+	time.sleep(GONE_WAIT_SECONDS)
+	said, asked = browser("eval", "Boolean(document.getElementById('gone-build'))"), 3 - len(kept_pages)
+	kept_pages.clear()
+	return wrong + ([] if said == "true" and asked == 2 else [f"the kept page again: said so: {said}, asked {asked} times, expected 2"])
 
 
 def file_kept_wrong(page_url):

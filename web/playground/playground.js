@@ -1843,9 +1843,10 @@ addEventListener("unhandledrejection", event => {
 	console.error("warp page: a promise failed without a reason", event.promise, new Error("seen here").stack);
 });
 
-// a page of a build before the server's reloads once, before a run too, and the code typed stays over the reload. The
-// browser may give the same page again (GitHub Pages lets it keep index.html 10 minutes): it runs on, every file of its
-// own build (index.html PAGE_FOLDER), which the server keeps for the pages opened with it (pages.yml)
+// a page of a build before the server's reloads, before a run too, and the code typed stays over the reload: once for
+// each later build, their times only growing, so it never reloads twice for one. The browser may give the same page
+// again (GitHub Pages lets it keep index.html 10 minutes): it runs on, every file of its own build (index.html
+// PAGE_FOLDER), which the server keeps for the pages opened with it (pages.yml)
 const STALE_RELOAD = "warp stale reload";
 const RELOADED_CODE = "warp code over a reload";
 // a headless sweep (test_in_browser.py --examples --guide) sets this so a version.js poll cannot
@@ -1858,12 +1859,13 @@ async function reloadWhenStale() {
 	if (!PLAYGROUND_VERSION) return;
 	try {
 		const served = await (await fetch("version.js", { cache: "no-store" })).text();
-		if (served.match(/built: "([^"]*)"/)[1] <= PLAYGROUND_VERSION.built) return sessionStorage.removeItem(STALE_RELOAD);
+		const latest = served.match(/built: "([^"]*)"/)[1];
+		if (latest <= PLAYGROUND_VERSION.built) return;
 		self.PLAYGROUND_STALE = { built: PLAYGROUND_VERSION.built, served: served.slice(0, 240) };
 		if (noStaleReload()) return;
-		if (sessionStorage.getItem(STALE_RELOAD) === PLAYGROUND_VERSION.built) return;
-		console.info(`wax page: built ${PLAYGROUND_VERSION.built}, the server has a newer build: the page reloads once`);
-		sessionStorage.setItem(STALE_RELOAD, PLAYGROUND_VERSION.built);
+		if (latest <= (sessionStorage.getItem(STALE_RELOAD) ?? "")) return console.info(`wax page: a reload kept this page, built ${PLAYGROUND_VERSION.built}, though the server has ${latest}: it runs on with its own files`);
+		sessionStorage.setItem(STALE_RELOAD, latest);
+		console.info(`wax page: built ${PLAYGROUND_VERSION.built}, the server has ${latest}: the page reloads once`);
 		if (editor) sessionStorage.setItem(RELOADED_CODE, editor.getValue());
 		location.reload();
 		await new Promise(() => {}); // the run waits for the reload, never starting on this page
