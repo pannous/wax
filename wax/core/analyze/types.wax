@@ -386,6 +386,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	# the instances kept distinct are joined anew
 	s.joined = ø
 	TYPES.reads = s.records.reads
+	TYPES.boxed = boxed_known(s)
 	typing_judged(conditions, kept.flat_map(definition => instances_of(definition.key, s)), s)
 	own_statements = statements_in(typed)
 	effects_written(s, own_statements)
