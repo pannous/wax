@@ -1,10 +1,10 @@
 # The standard module roots (wiki/number.md): √ and ∛ of an int or a decimal are exact: √2 * √2 is 2, √8 is 2√2, and
 # √2 + √3 stays as written. Where a float is wanted, the root is a float.
 use reals
-prefix operator √(n: int): Real := √real(n)
-prefix operator √(x: exact): Real := √real(x)
-prefix operator ∛(n: int): Real := root(real(n), 3)
-prefix operator ∛(x: exact): Real := root(real(x), 3)
-# where a float is wanted or met, the machine's own root, no Real made on the way
+prefix operator √(n: int): real := √real(n)
+prefix operator √(x: rational): real := √real(x)
+prefix operator ∛(n: int): real := root(real(n), 3)
+prefix operator ∛(x: rational): real := root(real(x), 3)
+# where a float is wanted or met, the machine's own root, no real made on the way
 rule float(√($x: value)) => √float($x)
 rule float(∛($x: value)) => ∛float($x)

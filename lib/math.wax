@@ -97,7 +97,7 @@ atan(x: float): float := {
 # the angle of the point (x, y) from the x axis, -π … π
 atan2(y: float, x: float): float := {
 	if x > 0 then atan(y / x)
-	else if x < 0 then atan(y / x) + (if y >= 0 then π else -π)
+	else if x < 0 then atan(y / x) + (if y >= 0 then 2 * HALF_PI else -2 * HALF_PI)
 	else if y > 0 then HALF_PI
 	else if y < 0 then -HALF_PI
 	else 0.0
@@ -105,8 +105,8 @@ atan2(y: float, x: float): float := {
 asin(x: float): float := atan2(x, sqrt(1 - x * x))
 acos(x: float): float := atan2(sqrt(1 - x * x), x)
 
-to_radians(degrees: float): float := degrees * π / 180
-to_degrees(radians: float): float := radians * 180 / π
+to_radians(degrees: float): float := degrees * HALF_PI / 90
+to_degrees(radians: float): float := radians * 90 / HALF_PI
 
 # --- whole numbers
 

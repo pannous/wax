@@ -87,7 +87,7 @@ emeans_steps(points: list<list<float>>, k: int, epochs: int = EMEANS_EPOCHS): li
 }
 
 # α(t) = α0 (ε + (1 - ε) (1 + cos(π t / M)) / 2), equation 5
-annealed_step(peak: float, t: int, updates: int): float := peak * (STEP_FLOOR + (1.0 - STEP_FLOOR) * (1.0 + cos(pi * float(t) / float(updates))) / 2.0)
+annealed_step(peak: float, t: int, updates: int): float := peak * (STEP_FLOOR + (1.0 - STEP_FLOOR) * (1.0 + cos(PI_FLOAT * float(t) / float(updates))) / 2.0)
 
 # equation 7: the knee of the batch size, rounded to a power of 2, from 1 up to n
 batch_size(k: int, n: int, epochs: int): int := {

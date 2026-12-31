@@ -7,13 +7,10 @@ EXPONENT_BYTES := [69, 101]
 # the digits a float reads exactly into an int before the rest only scale it
 MANTISSA_LIMIT := 100000000000000000
 
-# the circle's and growth's constants (wiki/math.md)
-π: float := 3.141592653589793
-pi := π
-τ: float := 6.283185307179586
-tau := τ
-ℯ: float := 2.718281828459045
-euler := ℯ
+# the floats nearest the circle's and growth's constants; π, τ and ℯ themselves are exact (lib/reals.wax)
+PI_FLOAT: float := 3.141592653589793
+TAU_FLOAT: float := 6.283185307179586
+EULER_FLOAT: float := 2.718281828459045
 HALF_PI: float := 1.5707963267948966
 QUARTER_PI: float := 0.7853981633974483
 # the fractions with a glyph of their own (wiki/number.md)

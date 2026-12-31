@@ -40,7 +40,7 @@ edges(polygon: list<list<float>>) as list<list<list<float>>> := (0 .. #polygon).
 perimeter(polygon: list<list<float>>) as float := edges(polygon).map(edge => geo_distance(edge[0], edge[1])).sum
 # the corners of a regular polygon around a center, counter-clockwise, the first one straight right of it
 regular_polygon(center: list<float>, radius: float, sides: int) as list<list<float>> := {
-	(0 .. sides).map(at => vec_add(center, vec_rotate([radius, 0.0], 2 * pi * at / sides)))
+	(0 .. sides).map(at => vec_add(center, vec_rotate([radius, 0.0], 2 * PI_FLOAT * at / sides)))
 }
 # the corners of a rectangle, counter-clockwise from its lowest corner
 rectangle(corner: list<float>, width: float, height: float) as list<list<float>> := {

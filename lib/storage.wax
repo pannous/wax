@@ -111,9 +111,9 @@ items_read(given: list<text>, found: list<any>): list<text> := found as list<tex
 items_read(given: list<int>, found: list<any>): list<int> := found as list<int>
 items_read(given: list<float>, found: list<any>): list<float> := found as list<float>
 items_read(given: list<bool>, found: list<any>): list<bool> := found as list<bool>
-items_read(given: list<exact>, found: list<any>): list<exact> := {
+items_read(given: list<rational>, found: list<any>): list<rational> := {
 	decimal = given is empty or given#1.decimal
-	found.map(item => { if item is text { raise "a text is no number" }; digits = data_made(given, item, value => exact("${value}")); exact(digits.top, digits.bottom, decimal) })
+	found.map(item => { if item is text { raise "a text is no number" }; digits = data_made(given, item, value => rational("${value}")); rational(digits.top, digits.bottom, decimal) })
 }
 items_read(given: list<list<T>>, found: list<any>): list<list<T>> := found.map(items => items_read(if given is empty then [] else given#1, items as list<any>))
 items_read(given: list<map<text, V>>, found: list<any>): list<map<text, V>> := {

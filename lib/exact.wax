@@ -1,14 +1,6 @@
-# The standard module exact (wiki/number.md): `use exact`. An exact number is one without bounds or rounding, a whole
-# numerator over a positive whole denominator in lowest terms (types/exact.wax). exact(n), exact(n, d) and exact("2/3"),
-# exact("-1.25"), exact("0.3̅") make one; + - * / ÷ % and the comparisons take an exact number or an int on either side, ^ a
-# whole power, and a whole number over another is exact. text(x) is "2/3" or "-5", decimal(x) the decimal with its period
-# overlined, "0.3̅"; numerator, denominator, abs, floor, ceil and round (halves away from zero) stay exact; float(x) is
-# the nearest float, int(x) truncates toward zero.
+# The standard module exact (wiki/number.md): `use exact` keeps a whole program exact: π, ℯ and roots of non-squares are
+# the reals of lib/reals.wax, and a whole number over another is the fraction it writes: 1/3 + 1/3 is 2/3 and
+# 1/10 + 2/10 == 3/10.
+use reals
 
-is_whole(x: exact): bool := x.bottom == 1
-numerator(x: exact): exact := x.top
-denominator(x: exact): exact := x.bottom
-# a whole number over another is exact, as warp's are: 1/3 + 1/3 is 2/3, 1/10 + 2/10 == 3/10 (wiki/number.md)
-/(a: int, b: int): exact := exact(a, b)
-# x as a decimal, its period overlined: 1/8 is 0.125, 2/3 is 0.6̅, 1/6 is 0.16̅
-decimal(x: exact): text := text(exact(x.top, x.bottom, yes))
+/(a: int, b: int): rational := rational(a, b)

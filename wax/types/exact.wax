@@ -1,120 +1,135 @@
-/* The exact numbers (wiki/number.md): a decimal as it is written, `0.1`, and what sums, products and quotients make of
-   it, a whole top over a positive whole bottom in lowest terms, neither ever rounded. Where a float is wanted or met it
+/* The rational numbers, the cheap ones among the exact numbers (wiki/number.md; lib/reals.wax has them all): a decimal
+   as it is written, `0.1`, and what sums, products and quotients make of it, a whole top over a positive whole bottom
+   in lowest terms, neither ever rounded. Where a float is wanted or met it
    is read as the nearest one (core/analyze/types.wax for a literal, when the program is compiled). */
 # a class of number's, so a number holds one, as a list a Range (prelude.wax)
-class @extends(number) exact { top: int; bottom: int; decimal: bool }
-type Exact = exact
+class @extends(number) rational { top: int; bottom: int; decimal: bool }
+type fraction = rational
+# every exact number, π, ℯ and roots among them: `exact x = π / 3` (lib/reals.wax); exact(1, 3), exact("0.1") and
+# exact(0.5) make the rational they write
+type exact = real
+type Exact = real
+exact(n: int) as rational := rational(n)
+exact(n: int, d: int) as rational := rational(n, d)
+exact(x: float) as rational := rational(x)
+exact(written: text) as rational := rational(written)
 # the longest period a decimal shows, overlined; a number of a longer one is shown as its fraction
 PERIOD_SHOWN := 12
 # the combining overline written after each digit of a repeating period
 OVERLINE := "̅"
+
+# its two parts, and itself written as a decimal, its period overlined: 1/8 is 0.125, 2/3 is 0.6̅
+is_whole(x: rational) as bool := x.bottom == 1
+numerator(x: rational) as rational := x.top
+denominator(x: rational) as rational := x.bottom
+decimal(x: rational) as text := text(rational(x.top, x.bottom, yes))
 
 # below 2^53 a float holds every whole number
 FLOAT_WHOLES := 9007199254740992
 QUOTIENT_BITS := 100
 
 # top over bottom in lowest terms, shown as a decimal or as a fraction
-exact_of(top: int, bottom: int, decimal: bool) as exact := {
+exact_of(top: int, bottom: int, decimal: bool) as rational := {
 	if bottom == 0 { raise(ZERO_DIVISION) }
 	common = divisor_of_both(abs(top), abs(bottom))
 	down = if bottom < 0 then -common else common
-	exact(top ÷ down, bottom ÷ down, decimal)
+	rational(top ÷ down, bottom ÷ down, decimal)
 }
 # a decimal literal: its digits as a whole number and how many of them stand after the point, `12.5` decimal(125, 1)
-decimal(digits: int, places: int) as exact := exact_of(digits, 10 ^ places, yes)
-exact(n: int, d: int) as exact := exact_of(n, d, no)
-@read exact(n: int) as exact := exact(n, 1, no)
+decimal(digits: int, places: int) as rational := exact_of(digits, 10 ^ places, yes)
+rational(n: int, d: int) as rational := exact_of(n, d, no)
+@read rational(n: int) as rational := rational(n, 1, no)
 /* the float nearest it: of numbers a float holds, their quotient; of larger ones, which no float may hold, the whole
    quotient of at least QUOTIENT_BITS - LIMB_BITS bits, moved back by the power of two that made it so long, in two
    halves, as a float holds no power that small */
-@read float(x: exact) as float := {
+@read float(x: rational) as float := {
 	if max(abs(x.top), x.bottom) < FLOAT_WHOLES { return float(x.top) / float(x.bottom) }
 	shift = QUOTIENT_BITS + LIMB_BITS * (#big(x.bottom).magnitude.limbs - #big(x.top).magnitude.limbs)
 	float(if shift < 0 then x.top ÷ (x.bottom << -shift) else (x.top << shift) ÷ x.bottom) * two_to(-(shift ÷ 2)) * two_to(shift ÷ 2 - shift)
 }
-@read number(x: exact) as number := x
-# the very number a float holds, `exact(0.5)` 1/2
-exact(x: float) as exact := if float(int(x)) == x then exact(int(x)) else exact(2.0 * x) / 2
+@read number(x: rational) as number := x
+# the very number a float holds, `rational(0.5)` 1/2
+rational(x: float) as rational := if float(int(x)) == x then rational(int(x)) else rational(2.0 * x) / 2
 
 # "-5", "2/3", "1.25", "0.3̅", "-0.16̅" as the exact number they write
-exact(written: text) as exact := {
+rational(written: text) as rational := {
 	t = trim(written)
 	negative = t.starts_with("-")
 	body = if negative or t.starts_with("+") then t[1:] else t
 	halves = body.split("/")
-	if #halves > 2 { raise("exact: ${written} is no number") }
+	if #halves > 2 { raise("rational: ${written} is no number") }
 	parts = halves.map(half => decimal_value(half, written))
 	value = if #parts == 1 then parts#1 else parts#1 / parts#2
 	if negative then -value else value
 }
 # a decimal without sign, its period's digits each followed by an overline
-decimal_value(body: text, written: text) as exact := {
+decimal_value(body: text, written: text) as rational := {
 	halves = body.split(".")
-	if #halves > 2 or halves[0] == "" or not is_digits(halves[0]) { raise("exact: ${written} is no number") }
-	if #halves == 1 { return exact(int(halves[0])) }
+	if #halves > 2 or halves[0] == "" or not is_digits(halves[0]) { raise("rational: ${written} is no number") }
+	if #halves == 1 { return rational(int(halves[0])) }
 	marked = halves[1]
 	# the period starts at the digit the first overline follows
 	overlined = find(marked, OVERLINE)
 	starts = overlined - 1
 	plain = if overlined == 0 then marked else marked[0:starts]
 	period = marked[#plain:].replace(OVERLINE, "")
-	if plain + period != "" and not is_digits(plain + period) { raise("exact: ${written} is no number") }
-	whole = exact(int(halves[0] + plain), 10 ^ #plain)
-	if period == "" then whole else whole + exact(int(period), (10 ^ #period - 1) * 10 ^ #plain)
+	if plain + period != "" and not is_digits(plain + period) { raise("rational: ${written} is no number") }
+	whole = rational(int(halves[0] + plain), 10 ^ #plain)
+	if period == "" then whole else whole + rational(int(period), (10 ^ #period - 1) * 10 ^ #plain)
 }
 # the decimal of a float's shortest digits, 1/10 of the float nearest to it
-as_written(x: float) as exact := {
+as_written(x: float) as rational := {
 	if x - x != 0.0 { raise("${x} is no decimal number") }
-	if x <= 0.0 { return if x == 0.0 then exact(0) else -as_written(-x) }
+	if x <= 0.0 { return if x == 0.0 then rational(0) else -as_written(-x) }
 	digits = float_digits(x)
-	if digits#2 > 0 then decimal(digits#1, digits#2) else exact(digits#1 * 10 ^ -digits#2)
+	if digits#2 > 0 then decimal(digits#1, digits#2) else rational(digits#1 * 10 ^ -digits#2)
 }
 # a decimal made from data, whose numbers are floats, is the one they write (types/maps.wax converted_made)
-data_made(wanted: list<exact>, value: any, made: (any) -> exact) as exact := if value is exact then value else if value is float then as_written(value) else made(value)
+data_made(wanted: list<rational>, value: any, made: (any) -> rational) as rational := if value is rational then value else if value is float then as_written(value) else made(value)
 
 /* A sum's terms can share only a divisor of what the bottoms share, and a product's only one of a top and the other's
    bottom, so a small number met by one of many digits costs one remainder, no long division (Knuth, 4.5.1) */
-+(a: exact, b: exact) as exact := {
++(a: rational, b: rational) as rational := {
 	shared = divisor_of_both(a.bottom, b.bottom)
 	top = a.top * (b.bottom ÷ shared) + b.top * (a.bottom ÷ shared)
 	common = abs(divisor_of_both(top, shared))
-	exact(top ÷ common, a.bottom ÷ shared * (b.bottom ÷ common), a.decimal or b.decimal)
+	rational(top ÷ common, a.bottom ÷ shared * (b.bottom ÷ common), a.decimal or b.decimal)
 }
--(a: exact, b: exact) as exact := a + -b
-*(a: exact, b: exact) as exact := {
+-(a: rational, b: rational) as rational := a + -b
+*(a: rational, b: rational) as rational := {
 	left = abs(divisor_of_both(a.top, b.bottom))
 	right = abs(divisor_of_both(b.top, a.bottom))
-	exact(a.top ÷ left * (b.top ÷ right), a.bottom ÷ right * (b.bottom ÷ left), a.decimal or b.decimal)
+	rational(a.top ÷ left * (b.top ÷ right), a.bottom ÷ right * (b.bottom ÷ left), a.decimal or b.decimal)
 }
-/(a: exact, b: exact) as exact := a * exact_of(b.bottom, b.top, b.decimal)
--(x: exact) as exact := exact(-x.top, x.bottom, x.decimal)
+/(a: rational, b: rational) as rational := a * exact_of(b.bottom, b.top, b.decimal)
+-(x: rational) as rational := rational(-x.top, x.bottom, x.decimal)
 # the floored quotient and the remainder it leaves: a == b * (a ÷ b) + a % b
-÷(a: exact, b: exact) as int := (a.top * b.bottom) ÷ (a.bottom * b.top)
-%(a: exact, b: exact) as exact := a - b * (a ÷ b)
+÷(a: rational, b: rational) as int := (a.top * b.bottom) ÷ (a.bottom * b.top)
+%(a: rational, b: rational) as rational := a - b * (a ÷ b)
 # a whole power, a negative one the reciprocal's: both terms' powers have no divisor in common either
-^(x: exact, k: int) as exact := if k < 0 then exact_of(x.bottom ^ -k, x.top ^ -k, x.decimal) else exact(x.top ^ k, x.bottom ^ k, x.decimal)
-==(a: exact, b: exact) as bool := a.top == b.top and a.bottom == b.bottom
-equals(a: exact, b: exact) as bool := a == b
-<(a: exact, b: exact) as bool := a.top * b.bottom < b.top * a.bottom
-compare(a: exact, b: exact) as int := order_of(a < b, b < a)
+^(x: rational, k: int) as rational := if k < 0 then exact_of(x.bottom ^ -k, x.top ^ -k, x.decimal) else rational(x.top ^ k, x.bottom ^ k, x.decimal)
+==(a: rational, b: rational) as bool := a.top == b.top and a.bottom == b.bottom
+equals(a: rational, b: rational) as bool := a == b
+<(a: rational, b: rational) as bool := a.top * b.bottom < b.top * a.bottom
+compare(a: rational, b: rational) as int := order_of(a < b, b < a)
 
-sum(xs: list<exact>) as exact := xs.fold(exact(0), (total, x) => total + x)
-product(xs: list<exact>) as exact := xs.fold(exact(1), (total, x) => total * x)
-abs(x: exact) as exact := exact(abs(x.top), x.bottom, x.decimal)
-empty(x: exact) as bool := x.top == 0
+sum(xs: list<rational>) as rational := xs.fold(rational(0), (total, x) => total + x)
+product(xs: list<rational>) as rational := xs.fold(rational(1), (total, x) => total * x)
+abs(x: rational) as rational := rational(abs(x.top), x.bottom, x.decimal)
+empty(x: rational) as bool := x.top == 0
 # a whole number still, of x's kind, as a float's are floats
-floor(x: exact) as exact := exact(x.top ÷ x.bottom)
-ceil(x: exact) as exact := -floor(-x)
+floor(x: rational) as rational := rational(x.top ÷ x.bottom)
+ceil(x: rational) as rational := -floor(-x)
 # x's nearest whole number, a half away from zero, and x's whole part, toward zero
-round(x: exact) as int := if x.top < 0 then -round(-x) else (2 * x.top + x.bottom) ÷ (2 * x.bottom)
-int(x: exact) as int := if x.top < 0 then -(-x.top ÷ x.bottom) else x.top ÷ x.bottom
-trunc(x: exact) as int := int(x)
+round(x: rational) as int := if x.top < 0 then -round(-x) else (2 * x.top + x.bottom) ÷ (2 * x.bottom)
+int(x: rational) as int := if x.top < 0 then -(-x.top ÷ x.bottom) else x.top ÷ x.bottom
+trunc(x: rational) as int := int(x)
 
 # `0.3`, `0.3̅`, and `1/3` for a number no decimal wrote
-text(x: exact) as text := if x.bottom == 1 then text(x.top) else (if x.decimal then decimal_text(x) else ø) ?? "${x.top}/${x.bottom}"
-show(x: exact) as text := text(x)
+text(x: rational) as text := if x.bottom == 1 then text(x.top) else (if x.decimal then decimal_text(x) else ø) ?? "${x.top}/${x.bottom}"
+show(x: rational) as text := text(x)
 # x's decimal digits, its period overlined; ø where the period is longer than PERIOD_SHOWN
-decimal_text(x: exact) as text? := {
+decimal_text(x: rational) as text? := {
 	# the digits before the period are as many as bottom's 2s or its 5s, whichever are more
 	places = max(factors(x.bottom, 2), factors(x.bottom, 5))
 	repeating = x.bottom ÷ 2 ^ factors(x.bottom, 2) ÷ 5 ^ factors(x.bottom, 5)

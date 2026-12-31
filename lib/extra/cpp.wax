@@ -7,4 +7,4 @@ rule unsigned int => unsigned_int
 rule long long => i64
 # `0.1f` is the float 0.1
 suffix operator f(x: float) := x
-suffix operator f(x: exact) := x as float
+suffix operator f(x: rational) := x as float

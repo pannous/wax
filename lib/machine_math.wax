@@ -7,7 +7,7 @@
 #   fast_pow             1e-14 relative, base > 0; a negative base takes whole exponents only (others give nan)
 #   fast_atan2           3e-12 radians
 
-FULL_TURN := 2.0 * π
+FULL_TURN := 2.0 * PI_FLOAT
 LN_2 := 0.6931471805599453
 SQRT_2 := 1.4142135623730951
 SQRT_3 := 1.7320508075688772
@@ -23,11 +23,11 @@ LN_SERIES_POWER := 31
 # sin of x reduced to [-π/2, π/2]: its Taylor series to x^15, whose next term is below 1e-11 there
 fast_sin(x: float): float := {
 	r = x - float(round(x / FULL_TURN)) * FULL_TURN
-	if r > π / 2.0 { r = π - r } else if r < -π / 2.0 { r = -π - r }
+	if r > PI_FLOAT / 2.0 { r = PI_FLOAT - r } else if r < -PI_FLOAT / 2.0 { r = -PI_FLOAT - r }
 	s = r * r
 	r * (1.0 + s * (-0.16666666666666666 + s * (0.008333333333333333 + s * (-0.0001984126984126984 + s * (2.7557319223985893e-06 + s * (-2.505210838544172e-08 + s * (1.6059043836821613e-10 + s * -7.647163731819816e-13)))))))
 }
-fast_cos(x: float): float := fast_sin(x + π / 2.0)
+fast_cos(x: float): float := fast_sin(x + PI_FLOAT / 2.0)
 # e^x = 2^k · e^r with r in [-ln 2 / 2, ln 2 / 2]: the Taylor series of e^r to r^13, then 2^k by squaring halves
 fast_exp(x: float): float := {
 	if x > LARGEST_EXP { return INFINITY }
@@ -80,14 +80,14 @@ small_atan(t: float): float := {
 	u = if shifted then (t * SQRT_3 - 1.0) / (t + SQRT_3) else t
 	s = u * u
 	a = u * (1.0 + s * (-0.3333333333333333 + s * (0.2 + s * (-0.14285714285714285 + s * (0.1111111111111111 + s * (-0.09090909090909091 + s * (0.07692307692307693 + s * (-0.06666666666666667 + s * 0.058823529411764705))))))))
-	if shifted then a + π / 6.0 else a
+	if shifted then a + PI_FLOAT / 6.0 else a
 }
 # the angle of the point (x, y) from the x axis in (-π, π], y first as C's atan2
 fast_atan2(y: float, x: float): float := {
 	if x == 0.0 and y == 0.0 { return 0.0 }
 	ay = abs(y)
 	ax = abs(x)
-	a = if ay <= ax then small_atan(ay / ax) else π / 2.0 - small_atan(ax / ay)
-	if x < 0.0 { a = π - a }
+	a = if ay <= ax then small_atan(ay / ax) else PI_FLOAT / 2.0 - small_atan(ax / ay)
+	if x < 0.0 { a = PI_FLOAT - a }
 	if y < 0.0 then -a else a
 }

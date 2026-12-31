@@ -41,7 +41,7 @@ ZIGZAG := [0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 3
 	21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61,
 	54, 47, 55, 62, 63]
 # the inverse DCT's weights: COSINES[u * 8 + x] is c(u)/2 · cos((2x + 1)uπ/16), c(0) = 1/√2, else 1
-COSINES := [(if u == 0 then sqrt(0.5) else 1.0) / 2.0 * cos(float((2 * x + 1) * u) * pi / 16.0) for u in 0 upto SIDE for x in 0 upto SIDE]
+COSINES := [(if u == 0 then sqrt(0.5) else 1.0) / 2.0 * cos(float((2 * x + 1) * u) * PI_FLOAT / 16.0) for u in 0 upto SIDE for x in 0 upto SIDE]
 
 # a component (Y, Cb or Cr): its sampling factors, quantization table, Huffman tables and the samples decoded so far
 class JpegComponent { id: int, horizontal: int, vertical: int, quantization: int, dc_table: int = 0, ac_table: int = 0,

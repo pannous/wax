@@ -3,24 +3,24 @@
 # A Hyperreal is a finite sum of powers of ε (ω being ε⁻¹), each times an exact real of lib/reals.wax: 1 + 2ε + ε²,
 # 3ω - 1, πε. + - * and whole powers are exact, / by a single term (2ε, ω², a number) too; dividing by a sum (1 + ε)
 # would need an infinite series and is refused. Comparing reads the term of the lowest power of ε, the largest one:
-# ω - 1000 < ω, 1 + ε > 1, πε < 4ε. hyper(x) makes one of a Real or an int.
+# ω - 1000 < ω, 1 + ε > 1, πε < 4ε. hyper(x) makes one of a real or an int.
 use reals
 
 EPSILON_GLYPH := "ε"
 OMEGA_GLYPH := "ω"
 
 # the sum of parts[i]·ε^(low + i); neither end of parts is zero, zero has none
-class Hyperreal { low: int, parts: list<Real> }
+class Hyperreal { low: int, parts: list<real> }
 
 ε := Hyperreal(1, [real(1)])
 ω := Hyperreal(-1, [real(1)])
 epsilon := ε
 omega := ω
-hyper(x: Real): Hyperreal := hyperreal(0, [x])
+hyper(x: real): Hyperreal := hyperreal(0, [x])
 hyper(n: int): Hyperreal := hyper(real(n))
 
 # the sum of parts[i]·ε^(low + i) with its zero ends dropped
-hyperreal(low: int, parts: list<Real>): Hyperreal := {
+hyperreal(low: int, parts: list<real>): Hyperreal := {
 	first = 0
 	while first < #parts and parts[first] == 0 { first += 1 }
 	last = #parts
@@ -28,7 +28,7 @@ hyperreal(low: int, parts: list<Real>): Hyperreal := {
 	if first == last then Hyperreal(0, []) else Hyperreal(low + first, parts[first:last])
 }
 # the part of ε^power, 0 where it has none
-part(x: Hyperreal, power: int): Real := if power >= x.low and power < x.low + #x.parts then x.parts[power - x.low] else real(0)
+part(x: Hyperreal, power: int): real := if power >= x.low and power < x.low + #x.parts then x.parts[power - x.low] else real(0)
 
 # --- arithmetic
 
@@ -58,7 +58,7 @@ part(x: Hyperreal, power: int): Real := if power >= x.low and power < x.low + #x
 
 # DONE (card library-widening) one widening instead of these pairs
 # a real, an int or a decimal on either side is the hyperreal it is
-widen(like: Hyperreal, x: Real): Hyperreal := hyper(x)
+widen(like: Hyperreal, x: real): Hyperreal := hyper(x)
 
 # --- comparing
 
@@ -78,7 +78,7 @@ text(x: Hyperreal): text := {
 	}
 	shown
 }
-term_text(amount: Real, power: int, leading: bool): text := {
+term_text(amount: real, power: int, leading: bool): text := {
 	unit = if power == 0 then "" else power_text(if power < 0 then OMEGA_GLYPH else EPSILON_GLYPH, abs(power))
 	negative = order(amount, real(0)) < 0
 	size = if negative then -amount else amount

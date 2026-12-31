@@ -1,4 +1,10 @@
-# What makes decimals and roots floats (lib/fast.wax), included by each module whose users are fast.
+# What makes decimals, roots, π and ℯ floats (lib/fast.wax), included by each module whose users are fast.
 decimal(digits: int, places: int): float := float(digits) / float(10 ^ places)
 √(n: int): float := √float(n)
 ∛(n: int): float := ∛float(n)
+π := PI_FLOAT
+pi := PI_FLOAT
+τ := TAU_FLOAT
+tau := TAU_FLOAT
+ℯ := EULER_FLOAT
+euler := EULER_FLOAT

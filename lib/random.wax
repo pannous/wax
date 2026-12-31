@@ -70,7 +70,7 @@ weighted_choice(xs: list<T>, weights: list<float>): T := {
 # a normally distributed float (Box-Muller); 1 - random() is never 0, so log never sees 0
 normal(mean: float, sd: float): float := {
 	if sd < 0 { raise "normal needs sd >= 0, not ${sd}" }
-	mean + sd * sqrt(-2.0 * log(1.0 - random())) * cos(2.0 * π * random())
+	mean + sd * sqrt(-2.0 * log(1.0 - random())) * cos(2.0 * PI_FLOAT * random())
 }
 # an exponentially distributed float with the mean 1 / rate
 random_exponential(rate: float): float := if rate <= 0 then raise "random_exponential needs rate > 0, not ${rate}" else 0.0 - log(1.0 - random()) / rate
