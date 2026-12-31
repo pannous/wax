@@ -1,0 +1,66 @@
+✓ a value kept in the database is read back by its name
+✓ database and local are storage
+✓ a session value is kept while the run lasts
+✓ keys lists the names kept
+✓ a deleted value is gone
+✓ stored_value keeps its default the first time
+✓ a failed transaction lands none of its writes
+✓ a transaction that finishes lands its writes
+✓ a kept list, map, truth value and text come back as they were
+✓ a stored table keeps each instance added
+✓ a stored table reads as the list of its rows
+✓ a stored variable shows as its value
+✓ the storage shows the values it keeps
+✓ a stored variable of no is not true
+✓ what is put into a stored list or map is kept
+✓ a stored variable starts with what an earlier run kept
+✓ a field written to a stored row lands in its table
+✓ an undone transaction undoes a row's field
+✓ a removed instance's row is gone from its table
+✓ a stored field of no row reads as none
+✓ a stored field reads back the row it keeps
+✓ a field listing a stored class gives the rows pointing back
+✓ a row added to the rows pointing back points to that row
+✓ an add to an object's list works out both sides once
+✓ a stored class of one field keeps its rows
+✓ a stored class's field left out holds its default
+✓ a stored row knows its number in its table
+✓ a stored field of type bool keeps its truth value
+✓ a stored table without rows is empty
+✓ a stored table is shown as its rows
+✓ an empty stored list or map reads what an earlier run kept as its type
+✓ a stored instance, and a list of them, is what an earlier run kept
+— took 18 s
+— ran to its end
+✓ a stored variable keeps its value
+— took 7 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1613 s
+— ran to its end
+✓ a dry run lists the old compilers and removes none
+✓ a store beyond its kept count loses its old compilers
+✓ the compiler a process works in stays, and so does the newest
+— took 2 s
+— ran to its end
