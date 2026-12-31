@@ -848,7 +848,7 @@ is_any_instance(type: Term) as bool := declared_by(type) != ø and arguments(typ
    terms.wax family_term reads the values under the function's parameters */
 is_family_call(n: Node) as bool := {
 	call = call_written(n) ?? return no
-	is_type_former(family_type(call#1)) and (takes_proposition(call#1) or (1 to #call - 1).any(at => takes_value(call, at)) or call.drop(1).all(item => is_type_written(item) or names_kernel_type(item) or item is Call and is_family_call(item)))
+	#call > 1 and is_type_former(family_type(call#1)) and (takes_proposition(call#1) or (1 to #call - 1).any(at => takes_value(call, at)) or call.drop(1).all(item => is_type_written(item) or names_kernel_type(item) or item is Call and is_family_call(item)))
 }
 # whether a family is of propositions, `Or(a, not a)`, so a call given to it is a statement; any other class's is a value, `Box(first(xs))`
 takes_proposition(head: Node) as bool := is_of_propositions(family_type(head)!)

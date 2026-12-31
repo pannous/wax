@@ -48,7 +48,7 @@ rule instances $name [$members...] => Record($name, [(member_as "field" $members
    `init(v) := { x = v * 2 }`, then the fields init does not name, each field given its value, then init run on the
    instance; the data it and copy write are `@made`, which run no init; any other class by its fields */
 rule constructed $name [$before..., (init($parameters...) := $body), $after...] => (@made $name($parameters..., (member_as (beside [$parameters...] $before) $before)..., (member_as (beside [$parameters...] $after) $after)...): $name := { instance = @made $name{(member_as "given" $before)..., (member_as "given" $after)...}; init(instance, (named_part $parameters)...); instance })
-rule constructed $name [$members...] => ($name((member_as "field" $members)...) := @made $name{(member_as "given" $members)...})
+rule constructed $name [$members...] => ($name((member_as "field" $members)...): $name := @made $name{(member_as "given" $members)...})
 # What a class's member writes in each part of the class rule: a method its function, a field with a default its
 # parameter as written, any other field what member_named writes for that part; a member a part does not take writes
 # nothing
