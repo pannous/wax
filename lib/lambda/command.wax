@@ -19,7 +19,7 @@ ADDRESS_OPTION := "--address"
 REMOVE_OPTION := "--remove"
 DEPLOY_PATH := "/native/deploy"
 # where the login page hands its session over: under a ticket this command made (the hosting's /auth/github and /ticket)
-LOGIN_ORIGIN := "https://warp.pannous.com"
+LOGIN_ORIGIN := "https://wax.pannous.com"
 LOGINS_FOLDER := "~/.config/wax/logins"
 TICKET_BYTES := 16
 LOGIN_PAUSE_MS := 2000
