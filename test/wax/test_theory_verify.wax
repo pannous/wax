@@ -139,6 +139,14 @@ check("a law proved after an axiom over a type parameter", verified("axiom_type_
 # (wiki/effect.md State: a write into a value the function did not make)
 check("a law of a function whose callee grows its list is run, never proved from the list as it was given", lines_with(wax_verified([written("callee_grows", "grown(xs: list<int>): int := { xs.add(1); #xs }\ng(xs: list<int>): int := { k = grown(xs); #xs }\nlaw g_count(xs: list<int>): g(xs) == #xs")]), "g_count: Tested"), 1)
 check("a law of a function calling a function value it is given is run, never proved from the list as it was given", lines_with(wax_verified([written("value_grows", "grows(xs: list<int>): int := { xs.add(1); #xs }\nf(xs: list<int>, g: (list<int>) -> int): int := { k = g(xs); #xs }\nlaw f_count(xs: list<int>): f(xs, grows) == #xs")]), "f_count: Tested"), 1)
+# what the types module says of its own words is no program's to say: the provers would take a function for another
+CLAIMED := "@kernel(list.count) wrong(xs: list) as int := if #xs > 5000 then 5 else #xs\n"
+WRONG_COUNTS := "law wrong_counts(xs: list<int>): wrong(xs) == #xs"
+only_types(said: text): bool := said.contains("only the types module may write") and not said.contains("Proved")
+check("a law of a function claiming to be the kernel's count is not Proved", only_types(wax_verified([written("claimed", CLAIMED + WRONG_COUNTS)])), yes)
+written("claimed_count", CLAIMED)
+check("a law of a used module's function claiming to be the kernel's count is not Proved", only_types(wax_verified([written("claimed_used", "use \"claimed_count.wax\"\n" + WRONG_COUNTS)])), yes)
+check("a law of a recursion through a function claiming to call it on a list's items is not Proved", only_types(wax_verified([written("claimed_items", "enum Tree { node(children: list<Tree>) }\n@on_items(xs) odd(xs: list<Tree>, f: (Tree) -> int) as int := if #xs == 0 then f(node([node([])])) else 7\nsize(t: Tree): int := match t { node(children) => odd(children, size) }\nlaw nought: size(node([])) == 0")])), yes)
 # a value that gives a name bound before it a new value: what follows reads the new one, so no law of the old one is proved
 READ_AFTER := [
 	"y = if n == 123457 then { x = x + 1; 7 } else 7; x + y",

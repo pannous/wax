@@ -7,10 +7,12 @@ use core.errors
 use core.parse.cascade
 use core.stage
 use core.type_notation
+use kernel.forms
 use kernel.surface
 
 # `x[k]` counts from 0, so its place is k + 1.
 PLUS := "+"
+MINUS_SIGN := "-"
 INDEX_POSITION := "position_of_index"
 # the words reading and writing `x[k]` of a value an any holds, a map's entry or an item, known when the program runs
 ITEM_AT_INDEX := "item_at_index"
@@ -223,12 +225,14 @@ item_typed(n: Node, subject: Node, key: Node, s: TypingState, f: TypeFrame) as N
 	map_key = key_type(value_type(held))
 	if map_key != ø { return entry_read_typed(n, held, key, map_key, s, f) }
 	range = typed_form(key, s, f)
-	if conversion(value_type(range), RANGE_TERM, s) in [Conversion.Same, Conversion.Read] { return word_called(n, SLICE, [held, range], ø, s, f) }
-	if value_type(held) == ANY_TERM and (fits_type(range, INT_TERM) or value_type(range) == ANY_TERM) { return word_called(n, ITEM_AT_INDEX, [held, range], ø, s, f) }
+	is_cut = conversion(value_type(range), RANGE_TERM, s) in [Conversion.Same, Conversion.Read]
+	if not is_cut and value_type(held) == ANY_TERM and (fits_type(range, INT_TERM) or value_type(range) == ANY_TERM) { return word_called(n, ITEM_AT_INDEX, [held, range], ø, s, f) }
 	/* A key that is no number reaches the subject's own # as written: `store["a"]` is #(store, "a"). An any's entry for
 	   that key is chosen when the program runs. */
-	if not fits_type(range, INT_TERM) and conversion(value_type(range), INT_TERM, s) != Conversion.Same and value_type(range) != ANY_TERM { return item_got(n, held, range, s, f) }
-	place = word_called(key, INDEX_POSITION, [typed_form(key, s, f, INT_TERM)], ø, s, f)
-	if value_type(place) != INT_TERM and key is Call and is_operator(reading_head(key)!) { noted(warning_of(n, "${shown_written(key)} is a position, counted from 1: this is the item ${shown_written(subject)}#(${shown_written(key)})")) }
-	item_got(n, held, place, s, f)
+	if not is_cut and not fits_type(range, INT_TERM) and conversion(value_type(range), INT_TERM, s) != Conversion.Same and value_type(range) != ANY_TERM { return item_got(n, held, range, s, f) }
+	for end in (if is_cut then cut_ends(key).filter(end => reading_head(end) == symbol(MINUS_SIGN)) else [key]).filter(end => end is Call and is_operator(reading_head(end)!) and value_type(index_place(end, s, f)) != INT_TERM) { noted(warning_of(n, "${shown_written(end)} is a position, counted from 1: this is the item ${shown_written(subject)}#(${shown_written(end)})")) }
+	if is_cut then word_called(n, SLICE, [held, range], ø, s, f) else item_got(n, held, index_place(key, s, f), s, f)
 }
+index_place(key: Node, s: TypingState, f: TypeFrame) as Node := word_called(key, INDEX_POSITION, [typed_form(key, s, f, INT_TERM)], ø, s, f)
+# the ends a cut is written with, `a` and `b` of `a .. b`, read as Range(a, b - 1) (sugar/ranges.wax)
+cut_ends(key: Node) as list<Node> := match key { Call(Symbol(RANGE_TYPE), [from, Call(_, [end, _])]) => [from, end]; Call(Symbol(RANGE_TYPE), [from, _]) => [from]; _ => [] }
