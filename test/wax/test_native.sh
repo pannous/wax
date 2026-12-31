@@ -916,4 +916,7 @@ check "wax build --help shows each form of it" "$("$native_wax" build --help | g
 mkdir -p "$words/another" && printf '%s\n' '#!/bin/sh' 'echo "another wax"' >"$words/another/wax" && chmod +x "$words/another/wax"
 printf '%s\n' 'use os' 'print command(wax_command("spaced.wax")).trim()' >"$words/starting.wax"
 check "a program's wax command is the wax that runs it" "$(cd "$words" && PATH="$words/another:$PATH" "$native_wax" starting.wax 2>&1)" "3"
+# lib/file.wax append_file adds at the file's end, so programs adding to one file at once keep every line
+printf '%s\n' 'use file' 'for i in 1 to 1000 { append_file("both.txt", "${args#1} ${i}\n") }' >"$words/adding.wax"
+check "two programs adding 1000 lines each to one file at once leave 2000" "$(cd "$words" && { "$native_wax" adding.wax a & "$native_wax" adding.wax b & wait; } 2>&1; grep -cE '^[ab] [0-9]+$' both.txt)" "2000"
 exit $((failures > 0))
