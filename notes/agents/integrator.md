@@ -37,6 +37,8 @@ wax-supervisor.
 - A handoff naming a cloud report with no newly failing line (notes/cloud/landing-suite.md compares with main's  
   newest full-suite results) lands on compiler-growth and hello only; the Mac runs areas only for a handoff without one.  
 - A landing that touches proofs or typing has `samples` among its areas: it compiles samples/proofs.  
+- A change to wax/types/, wax/core/emit/ or wax/kernel/ has `checker_proof` and `language_proof` among its areas, green  
+  before it lands: Lean's proofs describe that code, so a faster form of a word the kernel uses needs its proof first.  
 - A check that names several programs (`every headless sample compiles`) is compared by the programs it names, not by  
   its own name: a red one hides the next program that fails.  
 - Landings are benevolent: only a red hello or a build that fails holds a branch. New reds land with it and are  
