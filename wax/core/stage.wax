@@ -244,6 +244,8 @@ enum Keyword {
 RULE := "rule"
 # the fact of a name a rule's template made fresh, m·1 (core/rules/templates.wax): the name as the template wrote it
 FRESH := "fresh"
+# the fact of a typed definition: the globals it gives values, itself or through calls, by their place keys
+SETS := "sets"
 
 /* Facts a stage learns about a node (wax/compiler.wax, the stages): a name's binding, a type, the overload a
    call chose. Each is a named entry in the node's metadata, never a hole of its shape, so a form keeps the same holes
