@@ -181,6 +181,8 @@ enum Annotation {
 	Exported = "exported",
 	# This annotation names the letters of a generic record.
 	Parameters = "parameters",
+	# the annotation of a compiled module's function: the container types it puts into an any, itself or through calls, `@boxes(list<int>)`
+	Boxes = "boxes",
 	# This annotation marks a law's or a theorem's proof (sugar/laws.wax).
 	Proof = "proof",
 	# the annotation of a library word that is a kernel constant, its calls that constant, `@kernel(quotient.of)`
@@ -252,6 +254,8 @@ CODE_HASH := "code_hash"
 STARTS := "starts"
 # INFERRED on a compiled module's value whose type its source leaves out: a value of another type is a binding of its own
 INFERRED := "inferred"
+# BOXED on a list or map put into an any or a union
+BOXED := "boxed"
 
 /* Facts a stage learns about a node (wax/compiler.wax, the stages): a name's binding, a type, the overload a
    call chose. Each is a named entry in the node's metadata, never a hole of its shape, so a form keeps the same holes

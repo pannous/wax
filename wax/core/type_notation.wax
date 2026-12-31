@@ -454,6 +454,8 @@ condition_letters(condition: Node) as list<text> := unique(condition_readings(co
 letters_as(type: Term, locals: list<Local>) as Term := parts_as(type, part => if is_letter(part) then (locals.find(each => each.binder == type_text(part)) ?? return ø).variable else ø)
 # a type each of its parts replaced by what `given` gives that part, the parts it gives none of read on
 parts_as(type: Term, given: (Term) -> Term?) as Term := given(type) ?? parts_rebuilt(type, part => parts_as(part, given))
+# a union in a type is held as an any, `list<int or text>` a list<any>
+unions_opened(type: Term) as Term := parts_as(type, part => if is_union(part) then ANY_TERM else ø)
 # a type of each of its parts read, a function type's parameters keeping their names; a word alone as it is
 parts_rebuilt(type: Term, read: (Term) -> Term) as Term := {
 	parts = type_parts(type) ?? return type
