@@ -1,0 +1,798 @@
+✓ JSON read into a class
+✓ a class in a class
+✓ a field left out takes its default
+✓ an optional field left out is ø
+✓ a list in a class
+✓ a list of classes
+✓ a missing field is named
+✓ an unknown field is named
+✓ a value of another type is named by its path
+✓ an item of another type is named by its place
+✓ a value is made into the field's type
+✓ a value that is no list is named
+✓ a value that is no map is named
+✓ a list where a class is wanted is refused
+✓ a null where a value is wanted is named
+✓ an optional number read from a whole one
+✓ lists of lists in a class
+✓ a class that holds a list of itself
+✓ a field of a subtype is read
+✓ a value its condition refuses is named
+✓ an item its condition refuses is named by its place
+✓ a list in JSON is converted to a list of ints
+✓ cast drops the unknown fields of a class and of the classes in it
+✓ cast drops the unknown fields of every item of a list
+✓ a list of maps given as a list of a class stops the call, naming the cast that makes them
+✓ a field cast does not find is still required
+✓ a value of another type is named under cast too
+✓ a class with a letter made from a map takes the letter of the type wanted
+✓ cast makes a class with a letter from a map
+✓ as makes a class with a letter from a map
+✓ as keeps an instance that is of the type already
+✓ a decimal field is the decimal the JSON writes
+✓ a decimal field takes a whole number, a text of one and a small one
+✓ a decimal field given a word says which field
+— took 6 s
+— ran to its end
+✓ every item fits a test
+✓ an item fits a test
+✓ a list holds an item
+✓ texts joined by a separator
+✓ an item's position, 0 for none: [10, 20].index_of(20)
+✓ an item's position, 0 for none: [10, 20].index_of(5)
+✓ the first item that fits a test
+✓ two lists joined: #joined
+✓ two lists joined: joined#3
+✓ each item's result
+✓ the items that fit a test
+✓ the items of optionals that hold a value
+✓ each item's list of results, joined
+✓ an item in a list: 2 in [1, 2]
+✓ an item in a list: 5 in [1, 2]
+✓ the items combined from a first value
+✓ the items combined from the first on
+✓ a row in brackets is a list: [1, 2 / 3, 4] holds two rows: #rows
+✓ a row in brackets is a list: [1, 2 / 3, 4] holds two rows: rows#2#1
+✓ rows of keys in braces are one map
+✓ a slice takes the items at a range's places, counting from 0, up to the list's end: #sliced
+✓ a slice takes the items at a range's places, counting from 0, up to the list's end: sliced#1
+✓ an empty list takes its item type from what is added: doubles#3
+✓ an empty list takes its item type from what is added: #squares(4)
+✓ an empty list takes its item type from what is added: counted([])
+✓ an empty list nothing adds to counts no items: #[]
+✓ an empty list nothing adds to counts no items: count_before
+✓ an empty list nothing adds to counts no items: #nothing_added
+✓ a one-letter text beside texts is a text
+✓ the first items of a list, and the rest after them
+✓ a list's items summed
+✓ a list sorted by a key, equal keys in their order
+✓ an empty list typed by its later use: added_later.sum()
+✓ an empty list typed by its later use: #never_added
+✓ a list sorted by a key named by
+✓ a list's items spread into another list: #spread
+✓ a list's items spread into another list: spread#5
+✓ a list's last item
+✓ a list of lists shown and searched, each word typed for its item type
+✓ an empty list beside lists of ints is one too
+✓ a list's text is its items' texts in brackets: text([1, 2, 3])
+✓ a list's text is its items' texts in brackets: text([[1], [2, 3]])
+✓ a list's count, also written length or size: counting.count
+✓ a list's count, also written length or size: counting.length
+✓ a list's count, also written length or size: [1].size
+✓ two lists are equal when their items are, in order: [1, 2] == [1, 2]
+✓ two lists are equal when their items are, in order: [1, 2] == [2, 1]
+✓ two lists are equal when their items are, in order: ["a"] != ["a", "b"]
+✓ a list's items joined by their texts
+✓ a copied list grows apart from the first: #original
+✓ a copied list grows apart from the first: #copied
+✓ += grows a list in place: grown += [5, 6] and grown += 7
+✓ + makes a new list: [#grown, #appended]
+✓ += on an empty list is + on it: started += [5 6]
+✓ += on a list of anything is + on it: anything += [5 6]
+✓ a field's [] is each instance's own list: second_bag.items after first_bag.items += [1]
+✓ a list's items without their repeats, each where it first appears
+✓ a long list's ints without their repeats, each where it first appears
+✓ a long list's texts without their repeats, each where it first appears
+✓ fifty thousand different texts all stay
+✓ an empty list has no repeats
+✓ a list's floats and lists without their repeats
+✓ an optional value is in a list when it is there, a missing one in none: found(2) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: found(3) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: found(0) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: [1, 2].contains(found(1))
+✓ a missing value is in a list that holds a missing value: found(0) in [found(1), found(0)]
+✓ a missing value is in a list that holds a missing value: found(0) in [found(1)]
+✓ a list finds its first item that fits a test, none when no item does
+✓ a list of optional ints takes an int, which it holds as an int?: #optionals
+✓ a list of optional ints takes an int, which it holds as an int?: optionals#3 ?? 0
+✓ an empty list where an optional list is the result is a list of the item type it holds
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: emptiness_before#1
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: emptiness_before#2
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: empty(unsettled)
+✓ a list of a shape's values joins a list of the type it narrows
+✓ a program's own length and count are two names; size still reads as count
+✓ a list of items that have an order sorts by itself
+✓ a list sorted by a comparison
+✓ a slice by indexes, xs[1:3]
+✓ a slice by expressions, xs[start - 1: end - 1] and xs[0:end - 3]
+✓ a key's value takes the rest of its phrase, glued or not
+✓ a slice open at its end, xs[1:] and xs[end - 2:]
+✓ reverse gives the items in the other order, a new list
+✓ min and max of a list: its least and greatest item
+✓ the library's # read through an item
+✓ product of a list, of ints and of floats
+✓ ø added to a list of optionals
+✓ a list's text quotes its texts, as show does
+✓ items chained after a call with a named block argument
+✓ a list started empty is the list of what is added, for a generic too
+✓ a list<any> parameter takes a list<int>
+✓ a slice is the list of its items
+✓ a slice of a slice
+✓ an item set in a slice changes the slice
+✓ an item set in a slice leaves the list it is cut from
+✓ an item added to a slice ends the slice
+✓ an item added to a slice leaves the list it is cut from
+✓ an item set in the list leaves a slice cut from it
+✓ an item added to the list leaves a slice cut from it
+✓ a slice's item popped is its last
+✓ an item popped from a slice leaves the list it is cut from
+✓ a bare list parameter given an empty list nothing settles: vacant([])
+✓ an empty list filled from a bare list parameter, its function's result the body's: #gathered([1, 2])
+✓ an if's arms join before a letter takes them: a list<Node> through an arm narrowed to a Symbol
+✓ a slice and the list it is cut from each add after the list grew
+✓ an item added where a slice still sees the list leaves the slice
+✓ each runs a function on every item
+✓ map with a function that gives nothing runs it on every item, as each does
+✓ a plural type word is a list of its singular
+✓ a plural type word is a list also where a function has the word
+✓ a declared type is itself before the plural of another
+✓ a plain number is written into a list of a subtype
+✓ a number known when the program runs is checked at the write
+✓ slice(from, end) stops before its end
+✓ a parenthesized filter is closed: its slice is the filtered list's
+✓ xs#(2 to 3) is positions 2 through 3
+✓ xs#(2…3) is a range too
+✓ Todo list is a list of Todo
+✓ and as a field's type
+✓ a class the program names `Shop list` is that class
+✓ a list's items join in a type each fits, whichever comes first
+✓ a list of three has no item at place 4
+✓ a list of three takes no item at place 4
+✓ a list of three has no slice from 4
+✓ a list of three has no item at place 4294967297
+✓ a list of three takes no item at place 4294967297
+✓ a list of three has no slice from 4294967297
+✓ a list of three has no item at place 1180591620717411303424
+✓ a list of three takes no item at place 1180591620717411303424
+✓ a list of three has no slice from 1180591620717411303424
+✓ a list of three has no item at place -4294967295
+✓ a list of three takes no item at place -4294967295
+✓ a list of three has no slice from -4294967295
+✓ a list of three has no item at place -1180591620717411303424
+✓ a list of three takes no item at place -1180591620717411303424
+✓ a list of three has no slice from -1180591620717411303424
+✓ a write past a list's end changes none of its items
+✓ a list of three has no item at place 0
+✓ a list of three takes no item at place 0
+✓ a list of three has no item at place -4
+✓ a list of three takes no item at place -4
+✓ an empty list is mapped as it is
+✓ each on an empty list gives an empty list
+✓ an empty list mapped to ints is a list of ints
+✓ an empty list mapped to texts is a list of texts
+✓ a list is mapped before its first item settles its type
+✓ a list filled in a loop is mapped with what it holds then
+✓ a missing value is in a list that holds one, by every spelling, and in no list of plain values
+— took 20 s
+— ran to its end
+✓ space, comma and semicolon in brackets form the same list
+✓ a block's items run in order, the last one its value
+✓ a function's block yields its last item
+✓ a map written on two lines keeps both keys: keys_on_lines.a
+✓ a map written on two lines keeps both keys: keys_on_lines.b
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a -1]
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a - 1]
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a-1]
+✓ outside brackets too, a value before a glued sign starts a list: a -1
+✓ += with a list joins it
+✓ the list words work as a method or as a function: [3 1 1 2].unique()
+✓ the list words work as a method or as a function: unique([3 1 1 2])
+✓ a spread splices a list into a list literal
+✓ pop gives the last item
+✓ a map is shared by the names holding it
+✓ copy gives a list that grows apart
+✓ 1 to 4 includes 4, 1..4 does not: #(1 to 4)
+✓ 1 to 4 includes 4, 1..4 does not: #(1..4)
+✓ in is yes or no: 2 in held
+✓ in is yes or no: 5 in held
+✓ add appends
+✓ round brackets with commas are a plain list
+✓ + appends an item that is no list
+✓ an empty list started with [] takes an item
+✓ Python's pop takes out the item at a place counting from 0: popped.pop(1)
+✓ Python's pop takes out the item at a place counting from 0: #popped
+✓ Python's clear takes every item out
+✓ Python's extend adds a list's items in place
+✓ Python's reversed and tuple: reversed([1 2 3])
+✓ Python's reversed and tuple: tuple([1 2])
+✓ Python's pop of a map gives a key's value and takes the key out: popped_map.pop("a")
+✓ Python's pop of a map gives a key's value and takes the key out: #popped_map
+✓ Python's update gives a map another map's keys
+✓ Python's setdefault gives a missing key its default: defaulted.setdefault("b", 3)
+✓ Python's setdefault gives a missing key its default: defaulted.setdefault("a", 9)
+✓ Python's setdefault gives a missing key its default: #defaulted
+✓ size, count and # count items, len too: size(counted)
+✓ size, count and # count items, len too: count(counted)
+✓ size, count and # count items, len too: #counted
+✓ size, count and # count items, len too: counted.size
+✓ size, count and # count items, len too: len(counted)
+✓ norm is a list's Euclidean length, length stays the count: norm([3, 4])
+✓ norm is a list's Euclidean length, length stays the count: norm([3.0, 4.0])
+✓ a map is shown in wax notation
+✓ a spread written *xs as in Python, beside a product
+✓ values parted by blanks in round brackets are a list
+✓ a round list of spaced values counts its items
+✓ values parted by blanks are a list without brackets too
+✓ round lists of spaced values join as lists do
+✓ Python's index counts from 0, wax's index_of from 1: [10 20 30].index(20)
+✓ Python's index counts from 0, wax's index_of from 1: [10 20 30].index_of(20)
+✓ spaced values given to a name are a list
+✓ a definition naming it takes it as its parameter
+✓ a block naming it is a function of it
+✓ where keeps the items that fit a condition on it
+✓ a function value's own it stays its own
+✓ a space before a glued sign starts a new item outside brackets too
+✓ values parted by blanks in braces are a list
+✓ list of a type declares a typed list
+✓ a number times a type with a middle dot is a list of that many items: 3·int
+✓ xs.count(2) is how often 2 is in xs
+✓ max and min of a list and a bound hold each item to it
+✓ a slice from one place up to another
+✓ a list of any shows each value as its own type shows it
+✓ so does a list whose items' types are found
+✓ and a value of one type or another
+— took 4 s
+— ran to its end
+✓ a map's entries need no commas
+✓ a semicolon parts the rows of a matrix
+✓ a function of a number given a list maps over it
+✓ Python's items gives a map's entries
+✓ a plural type name is a list of it
+✓ the first item of a split text
+✓ 10·byte is ten initialized bytes
+✓ int list is [int] in English order
+✓ copy is deep
+✓ clone is deep
+✓ a list on the right of + concatenates onto a list of any
+— took 2 s
+— ran to its end
+hint: /home/user/wax/test/test_signals.wax line 60:1: unused pure function value: doubled(4)
+✓ whenever runs each time the condition comes to hold
+✓ on change runs after a write that changed the value
+✓ on set runs after each write
+✓ once runs the first time the condition holds
+✓ a listener writing what it hears does not loop
+✓ a signal reads as its value where no word takes the signal itself
+✓ a plain copy shares the signal, so it follows
+✓ a typed copy copies the value, and does not follow
+✓ the value copies, and does not follow
+✓ a listener on one object's field hears that object only
+✓ a function's own variable is not the program's
+✓ a function's listener hears its parameter's field
+✓ a listener on a map's field hears that field, not the variable it was made from
+✓ a method's write of its field is its own object's
+✓ on add runs with the item added
+✓ on change hears an item added
+✓ on remove runs with each item removed from that list
+✓ on change hears items removed and written
+✓ on add hears an item added by +=
+✓ on add hears each item added once, in order
+✓ what += adds is worked out once
+✓ a signal is written with += in a function and in its block
+✓ a removed listener hears no more
+✓ a signal in a text is its value
+✓ a map's remove works beside a listener's
+✓ a field written through a signal is heard
+— took 9 s
+— ran to its end
+✓ a value kept in the database is read back by its name
+✓ database and local are storage
+✓ a session value is kept while the run lasts
+✓ keys lists the names kept
+✓ a deleted value is gone
+✓ stored_value keeps its default the first time
+✓ a failed transaction lands none of its writes
+✓ a transaction that finishes lands its writes
+✓ a kept list, map, truth value and text come back as they were
+✓ a stored table keeps each instance added
+✓ a stored table reads as the list of its rows
+✓ a stored variable shows as its value
+✓ the storage shows the values it keeps
+✓ a stored variable of no is not true
+✓ what is put into a stored list or map is kept
+✓ a stored variable starts with what an earlier run kept
+✓ a field written to a stored row lands in its table
+✓ an undone transaction undoes a row's field
+✓ a removed instance's row is gone from its table
+✓ a stored field of no row reads as none
+✓ a stored field reads back the row it keeps
+✓ a field listing a stored class gives the rows pointing back
+✓ a row added to the rows pointing back points to that row
+✓ an add to an object's list works out both sides once
+✓ a stored class of one field keeps its rows
+✓ a stored class's field left out holds its default
+✓ a stored row knows its number in its table
+✓ a stored field of type bool keeps its truth value
+✓ a stored table without rows is empty
+✓ a stored table is shown as its rows
+✓ the fields of a stored instance are read and written, and what is written is kept
+✓ an empty stored list or map reads what an earlier run kept as its type
+✓ a stored instance, and a list of them, is what an earlier run kept
+✓ a stored decimal is read back by its digits, in an instance too
+— took 16 s
+— ran to its end
+✓ a stored variable keeps its value
+— took 6 s
+— ran to its end
+✓ wax verify proves a law
+✓ wax verify writes the certificates of the proofs it found beside the program
+✓ a law proved with the certificates of an earlier run is proved
+✓ wax verify --again trusts no certificate and writes them afresh
+✓ a second wax verify of a law found by searching turns no certificate down
+✓ a law by a law of an earlier run turns no certificate down in the next
+✓ a proof by a module's axioms turns no certificate down in the next run
+✓ a changed definition gets the changed program's verdicts
+✓ a missing certificate file is said in a line, the law proved by searching
+✓ a certificate file wax's key did not sign is refused by name
+✓ the types module's certificates leave every verdict as it is without them
+✓ wax verify of a library file leaves wax's own certificates as they are
+✓ certified runs say what runs without certificates say, the axioms too
+✓ the certificates of a program named with letters beyond ASCII bear its name
+✓ a law proved by an assumed value rests on it, with its certificate too
+✓ wax verify --all checks the laws of the modules the program uses
+✓ only wax build --certificates writes certificates
+✓ every law program has the verdicts of a search whether it reads the certificates its own first run wrote
+✓ the certificate check gives no verdict on a program whose runs end at a limit
+✓ the certificate check names the certificates left beside a program and reads none
+✓ kept declarations the key did not sign turn their certificates off in a line, the law proved by searching
+✓ a run with verify's warm state says what the run without it said
+✓ a program with laws is not certified until wax verify certifies it
+✓ wax verify --stage-costs says each stage's cost
+✓ wax verify without a program says how it is called
+✓ wax verify refuses an option it has not
+✓ a certificate one build signed is taken by another build of the same kernel
+✓ a class's own text keeps the certificates of what calls it
+✓ the first wax verify in a fresh build folder proves a law
+— took 3187 s
+— ran to its end
+✓ a law with assume, by, contradiction of assumption and ☑ runs directly
+✓ a theorem with proof steps runs directly
+✓ a lemma with proof steps runs directly
+✓ ∃a,b:int ... ∧ ... proof steps run directly
+✓ 2b² is 2 * b²
+✓ wax/proofs/sqrt2/√2_irrational.wax compiles directly
+✓ wax/proofs/sqrt2/√2_irrational.wax runs directly
+✓ the √2 proof with 2b² and 4k² verifies
+✓ an enum's parameter p is its own, not the p of a library
+✓ a proposition with a witness stands beside a page's markup
+✓ a program that uses logic shows a list and an instance holding any value
+— took 55 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✓ a law without binders that holds is Proved by computing it
+✓ a law without binders that breaks is FAILED
+✓ a law whose name takes no parameters is a law without binders, and the laws beside it run
+✓ a law over whole numbers is tried on them
+✓ a law the kernel proves of ints holds when run past 64 bits
+✓ a law the kernel proves of two negative factors holds when run
+✓ a law over whole numbers shows the number that breaks it
+✓ a false law of a nat a function chooses shows the number that breaks it
+✓ a law over truths shows the truth that breaks it by its word
+✓ a law the theory refuses leaves the other laws their verdicts
+✓ a module wax build --wasm made shows its laws' verdicts in a program that uses it
+✓ a module compiled without its laws checked shows them Untested
+✓ a module's proved law shows its verdict alone in a program that uses it
+✓ a law over a compiled module's function is proved by computing its body
+✓ a law of a recursive function of an enum is proved by computing
+✓ a law of a function matching an enum's cases is proved by computing
+✓ a law is tried on the numbers it names and those beside them
+✓ a law with a hypothesis is tried on the numbers the hypothesis names
+✓ a false law over a quotient and its remainder shows the numbers that break it
+✓ a law with a proof is tried as it is written, its brackets kept
+✓ a law with a hypothesis is tried where it holds
+✓ a hypothesis guards the statement it is given for
+✓ a parameter whose condition names an earlier one is tried where it holds
+✓ wax verify exits 1 when a law fails
+✓ a law over natural numbers shows the natural number that breaks it
+✓ a law over floats is tested, its == only assumed by the kernel
+✓ axioms of names the axiom a law rests on, and an axiom itself
+✓ a function resting on no axiom has none
+✓ axioms of a law over any proposition
+✓ a function resting on a value the program computes names it
+✓ a law without a proof beside a proved one keeps its verdict
+✓ a law over an interpolated text constant is Proved by computing the join
+✓ a law that raises is FAILED beside a law that holds
+✓ a law that never ends is Untested, past the time cap
+✓ a law after a law that raised keeps its one verdict
+✓ a law whose recursion runs out of stack is Untested, and wax verify ends
+✓ a law typing refuses leaves the other laws to run
+✓ a law past 2^63 is Proved by computing it: numbers and powers have any size
+✓ a plain run prints no verdict, even for a law that breaks
+✓ a law computing past a raise is Proved
+✓ a law reaching a raise is not Proved
+✓ a raise proves nothing
+✓ a law over a record no values are tried of is Untested
+✓ a law over a subtype of whole numbers shows the value that breaks it
+✓ a proof the kernel refuses leaves the other laws their verdicts
+✓ a law over a function changing a global is never proved
+✓ a law over a function reading a global number is proved by computing
+✓ a law over a function reading a global list is not proved
+✓ laws over functions walking and filling lists are Proved
+✓ a false law over a list filled in place is FAILED
+✓ a law about a name the program sets a second time is tested, never proved
+✓ a law about a name set twice on one line is tested, never proved
+✓ a law written with = fails as the one written with == does
+✓ a law holds beside a function that raises where its result's condition reads a parameter
+✓ a law and a theorem written with = hold as with ==
+✓ laws of a recursion are proved by induction from its smaller calls
+✓ laws proved by induction stay proved in a later run
+✓ a law's call may leave its parentheses out
+✓ a false law whose proof fails shows its counterexample
+✓ a law that raises at a value shows the value
+✓ laws over an any's value and its text are tried
+✓ a program's own function named as a law's trial is no trial
+— took 435 s
+— ran to its end
+✓ a used module's function, its statements run first
+✓ a module uses its own modules and variables
+✓ a module used twice runs once
+✓ a used module's class that extends another is made, named as a type and extended
+✓ a class sharing its name with another module's is named by its place
+✓ a call passing over a used module's function names both and how to call it
+✓ a file's own @read holds after a used module's function was tried on a list and then on its items
+✓ a library file of another folder than the compiler's own is compiled as the library's
+✓ a used module's function for other types is passed over silently
+✓ modules may use each other
+✓ a missing file is refused at its include
+✓ a missing file is refused at its embedded
+✓ a module of rules only
+✓ a used module's rule
+✓ a rule reaches the files using a module that uses it
+✓ a rule does not fire in a file that does not use its module
+✓ a used module's case with fields
+✓ a used module's class and bare case
+✓ a program's own case hides the module's
+✓ a used module's case matched with its field
+✓ a used module's pattern builds its shape
+✓ a pattern builds its shape, a rest hole taking a list
+✓ a pattern held in a map is a Node wherever one is wanted
+✓ a pattern's rest hole read as its part
+✓ a used module's pattern takes its shape apart in an arm
+✓ a pattern's rest hole takes the rest of its shape in an arm
+✓ a module in a folder uses one beside its folder, loaded once
+✓ a used module's word hides the types module's of the same parameters
+✓ a.twice is the used module a's word, beside the program's own twice
+✓ two used modules defining one name are refused naming both, even where nothing calls it
+✓ two used modules defining one word identically are no clash
+✓ two used modules taking one C function identically are no clash
+✓ a variable named like a used module is the variable: a.twice() is twice(a)
+✓ a used module's code keeps its own class where the program declares another of that name
+✓ two used modules each keep their own class of one name
+✓ a class name two used modules share is refused where the program writes it, naming both
+✓ a class named by its module is that module's, made and as a type
+✓ a module's variable is named by the module
+✓ a variable named like a used module keeps its own fields
+✓ the program's own class of that name hides both
+✓ a function value whose body is refused names the body's fault
+✓ a call of a case name picks the case taking its values: Key(a, op, b) is Node's beside a used module's fieldless Key
+✓ a module is one module however often a program names it
+✓ an included file's definitions are the program's own; its use is found beside it
+✓ a host calls an exported overload by its header line
+✓ a program uses a compiled module as it uses its source
+✓ a compiled module that exports no function declares nothing
+✓ a compiled module's classes, generic functions and values work in the program using it
+✓ a value a compiled module assigns twice is one value in the program using it
+✓ a program changes a used module's variable
+✓ a program's own variable is read back where one used module has a function of its name and another a variable
+✓ a host calls a word's one function by its plain word
+✓ a program uses a compiled module whose one function is exported by its plain word too
+✓ a module exports a word's overloads under their plain word, as the dispatcher
+✓ a program calls a list and a text function of a module declaring a recursive record
+✓ a raise in a used compiled module is caught by the program
+✓ a value a used compiled module computes at its top level is set for the program
+✓ a used compiled module's statements run once where the program calls it
+✓ a used compiled module's statements run once where the program calls nothing of it
+✓ a compiled module two others use starts once
+✓ use folder brings in a word of a file beside it
+✓ use name brings in the module of that name beside the program
+✓ use name brings in a standard module from the library beside the compiler
+✓ use name finds the library's own module before its folders'
+✓ import name brings in a module from a folder of the library
+✓ ini keeps the keys before any section
+✓ the list module's words take typed lists
+✓ path globs a class of letters, machine_math raises two
+✓ a library word takes an any holding its type
+✓ a module's alias reads in the module and the file using it
+✓ an alias of a rule's word starts its phrase
+✓ a module's alias stays out of a file not using it
+✓ a used file's raw word takes its block verbatim
+✓ a global declared with its type is written and read
+✓ a used module's global declared with its type is written and read
+✓ a used module's global reads in the modules using it
+✓ a standard word without its use runs without a hint
+✓ a module runs whose used module's module has a global, beside a C binding of its own
+✓ a word of a module every program has runs without its use and without a hint
+✓ an operator a used module places binds by its place
+✓ an operator reads as before in a file that does not use the module placing it
+✓ a case word as a type means its own module's enum beside another module's case of that name
+✓ a module's word the file does not use names the use that reaches it
+✓ a word no use of the file reaches offers no use
+✓ a word no use of the file reaches is refused after a dot as in a call
+✓ a program uses a compiled module whose source is gone, its rule among its words
+✓ a library replacing a word every program has compiles as a module, and its word serves the program
+✓ a library with an enum of plain cases may replace a word every program has
+✓ a module's function taking a text by a type's own word is refused, naming both places
+✓ a module's function taking more than a word every program has is refused, naming both places
+✓ a type's own equals from another module is what == and != compare by
+✓ a constant a compiled module defines is a value in the program using it
+✓ a constant of a function type a compiled module defines is a value the program using it calls
+✓ use with dots brings in the module its folders name, the first one found above the program
+✓ an operator of a module used by its dotted name reads in the lines below the use
+✗ a compiled module and the program using it share the values of a file both use: got "0", expected "2"
+✓ a case a compiled module makes is matched by the program using it
+✓ p.describe takes its type's own word, as describe(p) does
+✓ a program's class fraction beside the library's makes the program's fractions
+✓ a compiled module's decision is called as its source's is
+✓ a program named json.wax that uses json reaches the library's json
+✓ a nearer folder named as a dotted use's first word, holding no such module, hides none
+✓ a file used by its path and by its dotted name is one module, the program named from its folder
+✓ a program and the module it uses run after their folder is moved
+✓ a dotted use no folder above holds reads the compiler's own file
+✓ an unknown uniscript entity is refused, naming it
+✓ a program writing \:world is the program writing 🌍
+✓ a saved consumer reads replacement callback state across modules
+✓ a library's inner file uses its own library's module
+✓ a word of a module's rule runs without its use and without a hint
+✓ an operator of two modules is refused, naming both
+✓ the program's own rule wins over a module's
+✓ the program's own event is heard beside signals, keys and markup
+✓ its fields are read as the event's beside frames
+✓ an any tells a program's own class from a module's of its name
+✓ a program's own class Real stands beside the module reals
+✓ a compiled module's class is known beside the program's own of its name
+✓ a program reads the list a compiled module's function gives as an any
+✗ an optional a compiled module's function empties is known to be empty: got "yes", expected "no"
+✗ a compiled module's last statement that gives a value runs once: got "tick\n0", expected "tick\n1"
+✓ a compiled module's functions and values written on one line are each known
+— took 114 s
+— ran to its end
+✓ a pattern's rest part is matched by a list pattern
+✓ a compiled module's match on a case the program makes prints only its result
+— took 3 s
+— ran to its end
+✓ a native hello
+✓ a native program calls C
+✓ a native program with an if and a match as statements
+✓ a native program with an if as a while body's last statement
+✓ a native program compares two instances
+✓ a native program's finished() runs after its main
+✓ a native program's finished() runs after exit(0)
+✓ a native program's finished() stays out of a failed run
+✓ wax hello.wax prints Hello
+✓ wax help lists the commands and the options
+✓ wax --help and wax -h are wax help
+✓ wax version shows wax's version, when the native wax was built and the compiler's stamp, as warp version does
+✓ wax help starts with the version line
+✓ a stored variable is kept across runs
+✓ a program given as code keeps its values for the run
+✓ stored values lie beside the program that keeps them
+✓ wax run runs a program
+✓ wax repl is the console
+✓ an unknown option is refused with the options, never run as code
+✓ a native wax run shows the program's value
+✓ a native wax run of a program through a link
+✓ wax test runs the areas' tests
+✓ wax test runs the tree's tests from a folder below it
+✓ wax build makes a program a native executable named as it
+✓ wax build builds a program of a map
+✓ a built program catches a raise
+✓ a built program's on exit runs at its end
+✓ a built program collects its garbage
+✓ a built program leaves no build folder
+✓ wax build downloads its wasm2c the first time
+✓ a wasm2c of another checksum is refused
+✓ a release's wasm2c goes beside its native wax
+✓ wax runs code given in place of a file
+✓ a native list read and write past the end raise, and try catches them
+✓ a native list's places run from 1 and from -1, and one outside them is neither read nor written
+✓ wax --no-window refuses a program that opens a window
+✓ wax runs code given in place of a file without a TMPDIR
+✓ a program file stays after its run
+✓ the console keeps a definition and runs each line once
+✓ the console runs a line that only prints once, after a value
+✓ a native wax run links a module the program uses
+✓ a missing module is said once
+✓ the console keeps a value for the lines after it
+✓ the native wax keeps the compiler's machine code beside it, one for each heap size
+✓ a program runs again from its kept machine code, compiled anew when a file it uses changes
+✓ a copy of a program names its own file in an error
+✓ wax runs a compiled module with its arguments
+✓ a run names the word its module no longer exports
+✓ a used module's finished runs at the run's end
+✓ a link to the native wax runs a program
+✓ the native wax runs wax's compiler from its source
+✓ wax's compiler run from its source uses a library module
+✓ C calls back a function of the program the native wax runs
+✓ a native program's texts
+✓ a native program matches a text it built against a literal
+✓ a native program's lists
+✓ a native program's lists joined and copied
+✓ a native program's records
+✓ a native program's maps
+✓ a native program's slices
+✓ a native slice and its list each keep their items when the other is written
+✓ C calls back the export of a module the program uses
+✓ a run past its time cap stops, naming the cap and the program
+✓ Ctrl+C ends the running line and the console stays
+✓ a program that is a function says so at once on a terminal, run and built, and still takes what is piped in
+✓ the console edits its line: arrows, Home/End, Ctrl+A/E, deletes, word moves, the lines before
+✓ a native program picks and compares an enum's cases
+✓ a native program's uncaught raise says its text and exits with 1
+✓ a native list<float32> crosses as C's floats, and C's writes are seen
+✓ C's doubles cross both ways, whatever their bits
+✓ wax names the line of code given in place of a file
+✓ a misspelled event is named
+✓ a program run again says its compile's hints again
+✓ wax fast runs a program's file, its ints wrapping
+✓ a plain run after a fast one is exact
+✓ an event of the page is known
+✓ the console names the line of an error
+✓ code given uses a file of the current folder
+✓ wax - runs the program standard input gives
+✓ a compiler with no library beside it compiles hello
+✓ a compiler with no library beside it nor above it says so where a program uses it
+✓ a compiler in wax's tree, the library beside its folder, compiles hello
+✓ wax --no-window runs the program windowless
+✓ wax verify gives each axiom and law its verdict, from any folder
+✓ a module two others use starts once in a direct run
+✓ a law whose trial runs out of stack is Untested, saying why
+✓ a law without a name whose trial stops is shown once, by its statement
+✓ a counterexample is found before a larger trial runs out of stack
+✓ a law whose trial raises is FAILED
+✓ wax verify leaves a program's on exit alone
+✓ wax proved runs a program's on exit once, at its end
+✓ wax verify fails on a type error in what a used module exports
+✓ wax verify fails on a false condition in what a used module exports
+✓ wax verify names an enum of a used module the kernel refuses, which stays data, and passes
+✓ wax verify passes a used module whose exports hold
+✓ wax verify lists the kernel's files on its rests-on line
+✓ wax check and wax trust are wax verify, with a note
+✓ wax verify of a program names the axioms its laws rest on first
+✓ wax verify of a file it cannot read says so and nothing more
+✓ a standalone wax runs a program and verifies a file with no seed folder beside it
+✓ a standalone wax keeps its seed in the system's cache folder
+✓ a standalone wax follows XDG_CACHE_HOME
+✓ a new standalone wax deletes the old seeds no run holds
+✓ a run marks its seed as used
+⊘ a standalone wax needs no library but the system's: skipped, no static libwarp_wasmtime.a beside this machine's wax
+✓ wax format prints the program in canonical spelling
+✓ a native record crosses to C as the struct its fields make
+✓ a native function value runs, its captures kept and a function given by name
+✓ a native optional holds a number, a record or ø
+✓ a native optional holds an enum's first case
+✓ a native record after a text reads its float
+✓ a native program's C calls back a function value
+✓ a record crosses to C as its struct and comes back as C wrote it
+✓ wax runs a class extending another
+✓ a native program calls C from a library named by its path
+✓ a native program calls C from the newest library that names its version
+✓ wax format keeps an else-if chain over lines
+✓ wax format writes a result type after as
+✓ wax format keeps an atom before .. unbracketed
+✓ a program compiled by a compiler named by a relative path runs from any folder
+✓ a native program shows a class without fields
+✓ a native program with an enum beside a class
+✓ an error in a used module names its full path
+✓ a changed module is read anew by the module and the program using it
+✓ a changed file is read anew by the module including it
+✓ a file a kept module includes is refused as a module beside it
+✓ a module's operator and alias are known in the first run and the next
+✓ an operator and an alias of a file a module includes are known in the first run and the next
+✓ runs at the same moment get 48 temporary files of their own
+✓ wax format check exits 0 when nothing would change
+✓ wax format check lists each line that would change and exits 1
+✓ wax release runs the program
+✓ wax format spaces an operator of a used module
+✓ wax format spaces an operator of a used module that refuses a form
+✓ a file both included and used is refused, naming both
+✓ wax build --wasm links a program and its modules into app.full.wasm, which runs alone
+✓ wax build --wasm links a program and its modules into app.wasm, which runs alone
+✓ a module linked by wax build --wasm is started, its raise caught by the program
+✓ a linked module starts after the one it uses, its top-level values made
+✓ wax build --wasm --trim=none keeps the linked module whole, the default trims it
+✓ a program compiles to the same bytes in any folder
+✓ wax build --wasm drops what a program never reaches
+✓ a trimmed module keeps the functions it exports, which another program calls
+✓ a linked module names no folder to find modules in
+✓ wax verify file.wax out.wasm compiles the program, its prints too
+✓ a seed folder holding no wax source compiles hello and a program using a library module
+✓ a seed folder holding no wax source builds a native executable
+✓ wax build works from a folder outside the tree
+✓ a native build refuses raising a number, naming the fix
+✓ the console sets a value an earlier line gave
+✓ the console replaces a function a later line defines again
+✓ the console keeps an overload of other parameter types
+✓ the console keeps a class
+✓ the console keeps a function without parameter types, and its replacement
+✓ the console keeps an enum
+✓ the console keeps a library a line uses
+✓ the console takes a use after a value, and keeps both
+✓ the console reads a class of several lines
+✓ the console reads an entry of several lines
+✓ wax format check --since lists only the lines changed since the ref
+✓ a program is compiled anew when a module it uses by name changes
+✓ wax format keeps \e and \0 written as escapes
+✓ wax format check lists the lines format drops and rewrites, not the unchanged ones after them
+✓ a run holds 64 MB in the default heap
+✓ a run whose live data outgrows half its heap stops
+✓ a run makes many times its heap of garbage, collected
+✓ a run without a collector stops once it has allocated its heap
+✓ a program that paused collecting stops when its heap is full
+✓ a program that resumed collecting runs on
+✓ a program collecting itself while paused runs on
+✓ wax format keeps #ys!.last as it reads
+✓ a script a test run starts tests the run's compiler
+✓ a run past its GC heap names the heap and its option
+✓ wax --stage-costs says what each stage of the program's compile cost
+✓ a program uses a plain wasm module's exported function
+✓ a wasm module is used by its file's name, and takes a program's ints
+✓ a program may be named types/types.wax
+✓ parse reads a text as code, and raises where it cannot
+✓ print shows parsed code as code
+✓ a list shows the code it holds as code
+✓ a text shows the code in its hole as code
+✓ a program's last line shows its code as code
+✓ parsed code is the same code however it is spaced
+✓ data quotes code and takes it apart
+✓ a node's parts are read by their names
+✓ a program that is a function takes the result piped into it
+✓ a function of a text takes the piped text as it is
+✓ a word of several types given piped text answers nothing and shows how to read it
+✓ the way it shows gives the answer
+✓ a word of several types says its name at once on a terminal
+✓ a function named in the console is shown as its type, the lines after it left alone
+✓ every user reads the machine code kept
+⊘ machine code that cannot be read is said to be so: skipped, root reads every file
+⊘ a program ending in a sound of 3 s runs until it is heard: skipped, SDL3 is not part of this system's setup
+✓ wax --portable runs a program
+✓ wax debug runs a program
+✓ wax lint is wax format, with a note
+✓ wax format help shows its usage
+✓ wax format and wax optimize without a file say how they are used
+✓ an option wax build does not have is refused, and nothing is built
+✓ wax build --help shows each form of it
+— took 951 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1302 s
+— ran to its end
