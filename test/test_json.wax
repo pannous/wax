@@ -36,3 +36,6 @@ check("quoted code is written as its operators' keys", [(data a * (b + 1)).json,
 greeted(name: text): text := "hi ${name}"
 check("a function has no JSON form", try to_json(greeted) else "refused", "refused")
 check("instances in a list and a map are written by their fields", [[Pet("Rex")].json, {pet: Pet("Rex")}.json], ["[{\"name\":\"Rex\"}]", "{\"pet\":{\"name\":\"Rex\"}}"])
+# numbers in data are added and multiplied as they are, whole and not
+bill = parse("{\"items\": [{\"price\": 2.5, \"n\": 2}, {\"price\": 1, \"n\": 3}]}")
+check("numbers from data are summed and multiplied", "${bill.items.map(item => item.price * item.n).sum} ${bill.items.map(item => item.price).product}", "8 2.5")
