@@ -24,11 +24,19 @@ The reader's run, in order; the first failure ends it with a non-zero exit:
 1. **Read** the laws file, the reader's own. It uses the sender's modules only for the functions it speaks of.  
 2. **Compile** the sender's source to kernel terms. No line of it runs: no trials, no top level, no fetching.  
 3. **Refuse** each law that names, however deep, something stated without proof, unless the reader accepts it by name.  
-4. **Check** the proof file: each theorem in it, with its proof, goes through the kernel into the environment that step 2 made.  
-    A law holds when a theorem of exactly its statement is there. The file may hold theorems only: a definition, an axiom  
-   or a name the program has already is refused.  
+4. **Check** the proof file: each theorem in it, with its proof, and each helper definition goes through the kernel into  
+   the environment that steps 1 and 2 made. A law holds when a theorem of exactly its statement is there. Everything of  
+   the file enters under a prefix no name in wax can have. So a helper cannot meet a name of the program or of the laws,  
+   nor one that is only promised so far, and no law can speak of it. An axiom in the file is refused, and so is anything  
+   that is neither a theorem nor a definition.  
 5. **Check again** with a second kernel, from the same terms written as Lean. Both must say yes.  
 6. **Compile** the program from that same source, and write the result.  
+
+**The reader's own measures.** What a law measures by has to be the reader's too: a sender whose `total` always gives 0  
+makes "nothing leaks" true and worthless. The laws file is an ordinary wax file, so it defines its own functions over the  
+sender's classes, and the laws speak of those. The sender proves the reader's file: their proofs use it as a module. If  
+the sender's module has a function of the same name and arguments, the run refuses, so a clash can stop a check but  
+never bend it. What remains the sender's is the classes themselves and what the program does with them.  
 
 ## Attacks  
 
@@ -47,6 +55,8 @@ and `archive/hardened-attacks-2`. The other rows are read from the code, not tri
 | `@kernel`, a claim about a function's body | only the types module may write one | the same |  
 | a rule or operator of the sender's module that rewrites the reader's law | ✗ | the laws file is read with the reader's own rules and operators |  
 | a class of the sender with its own `==` or `<=` | the law means the sender's word, unseen | allowed, but shown: see "The statement for people" |  
+| a measure in the law, such as `total`, that the sender defined to say nothing | not seen | the reader's laws file defines its own; any of the sender's is shown |  
+| a helper in the proof file that takes the name of something in the program, or fills in a promised one | no such file | the file's names have a prefix of their own |  
 | a law about another function of the same name | not seen | the same showing |  
 | the sender's code runs while its laws are tried | ✗ outside a sandbox: it wrote files | nothing of the sender runs |  
 | `embedded("file")`, a package fetched | the reader's files are read | refused outside the sender's folder; nothing is fetched |  
