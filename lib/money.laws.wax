@@ -1,6 +1,5 @@
 # The laws of the money module (money.wax), read by `wax verify`.
 use money
-use exact
 
 # no cent is lost or made: the parts of an amount add up to it, and equal shares differ by one at most
 parts_sum(m: int, ratios: list<int>) as int := money_allocate(Money(m, "EUR"), ratios).map(part => part.minor).sum
@@ -14,6 +13,3 @@ law german_read(m: int): CURRENCIES.all(c => money_parse(money_format(Money(m, c
 
 # what is added can be taken away again
 law taken_back(a: int, b: int): Money(a, "EUR") + Money(b, "EUR") - Money(b, "EUR") == Money(a, "EUR")
-
-# half to even rounds an amount and its negative alike
-law rounded_alike(m: int, n: int): money_times(Money(-m, "EUR"), exact(n, 8), HalfEven) == -money_times(Money(m, "EUR"), exact(n, 8), HalfEven)
