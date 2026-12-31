@@ -52,3 +52,12 @@ VALUES_USED := "use \"ready_values.wax\"\nbox = 4\nprint box\nprint 3 ell"
 check("a used module's value is named anew, and its units measure", ran("ready_measuring", VALUES_USED), "4\n3ell")
 check("a module of values and units is made ready", made_ready("ready_values"), "")
 check("a ready module's value is named anew, and its units measure", ran("ready_measuring", VALUES_USED), "4\n3ell")
+# a list of a class two modules further in, put into an any there
+written("ready_dots", "class Dot {x: int}\ndots() as any := [Dot(1), Dot(2)]")
+written("ready_dots_given", "use \"ready_dots.wax\"\ngiven() as any := dots()")
+written("ready_dots_kept", "use \"ready_dots_given.wax\"\nkept() as any := given()\nspans() as any := [1..3, 4..6]")
+DOTS_READ := "use \"ready_dots_kept.wax\"\nx = kept()\nprint #x\nprint x\nprint spans()"
+DOTS_SHOWN := "2\n[Dot{x: 1}, Dot{x: 2}]\n[1..3, 4..6]"
+check("a program reads the list a module three deep puts into an any", ran("ready_dotted", DOTS_READ), DOTS_SHOWN)
+check("three modules are made ready", made_ready("ready_dots") + made_ready("ready_dots_given") + made_ready("ready_dots_kept"), "")
+check("a program reads the list a ready module three deep puts into an any", ran("ready_dotted", DOTS_READ), DOTS_SHOWN)
