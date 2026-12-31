@@ -37,6 +37,12 @@ TERMINATING_ENTRY := "<terminating>"
 PLACED_ENTRY := "<placed>"
 # the entry that holds the number each file declaring types gives them: [file: number, …] (core/stage.wax file_home)
 HOMES_ENTRY := "<homes>"
+# the entry naming the compiler build the state was written for, by the hash of its sources
+BUILD_ENTRY := "<build>"
+/* the build this compiler is, "" where its state names none: a module it makes ready names it (extensions/wasm/modules.wax
+   sources_ready); and whether a module of another build was met and said */
+class CompilerBuild { mark: text = ""; other_said: bool = no }
+BUILD := CompilerBuild()
 # Only a `use` brings in modules from these library folders, never their words (wiki/use.md "Library folders").
 USED_ONLY_FOLDERS := ["extra", "host"]
 # the constant naming the words its module brings in only by its `use`
@@ -48,8 +54,8 @@ TYPE_DECLARERS := ["class", "enum", "trait"]
    with the modules defining it: <standard>: [word: [path, …], …], and the library's modules lowered: <lowered>: [path:
    code, …], and the files read in order: <numbers>: [path, …], and the
    fingerprints of the sets of rules found terminating: <terminating>: [print, …], and the numbers compiled modules' files
-   give their types: <homes>: [path: number, …] */
-warm_state(language: Language, wax_folder: text, types: Module, placed: list<text>) as text := {
+   give their types: <homes>: [path: number, …], and the build: <build>: [hash] */
+warm_state(language: Language, wax_folder: text, types: Module, placed: list<text>, build: text) as text := {
 	# Lower the library first: lowering declares the modules the types module uses, which their entries then carry.
 	lowered = lowered_entry(language, types)
 	# a file others include stands in their code, no module of its own
@@ -63,7 +69,7 @@ warm_state(language: Language, wax_folder: text, types: Module, placed: list<tex
 	files_read = text_list(sources_read.keys)
 	numbers = data_entry(NUMBERS_ENTRY, files_read)
 	terminating = data_entry(TERMINATING_ENTRY, text_list(terminating_sets.keys))
-	pack(data_list(unplaced + [placed_files, standard, ruled, lowered, numbers, homes_entry(TYPES.homes.keys), terminating]), written)
+	pack(data_list(unplaced + [placed_files, standard, ruled, lowered, numbers, homes_entry(TYPES.homes.keys), terminating, data_entry(BUILD_ENTRY, text_list([build]))]), written)
 }
 # the names of a folder's source files, in order
 source_names(folder: text) as list<text> := list_files(folder).filter(name => SOURCE_ENDINGS.any(ending => name.ends_with(ending))).sorted()
@@ -154,6 +160,8 @@ entry_brought(language: Language, entry: Node, restored: (text) -> text) := matc
 		for numbered in kept { file_number(text(numbered)) }
 	} else if path == HOMES_ENTRY {
 		homes_brought(kept)
+	} else if path == BUILD_ENTRY {
+		BUILD.mark = text(kept#1)
 	} else if path == TERMINATING_ENTRY {
 		for set in kept { terminating_sets[text(set)] = yes }
 	} else {
@@ -176,9 +184,9 @@ held_module(file: text) as text := modules_placed.get(file) ?? {
 }
 # where each standard module lies, found once however many words it brings in
 modules_placed: map<text, text> = {}
-# A lowered library module appears in its entry as `"<wax>/types.wasm": code`.
+# A lowered library module appears in its entry as `"<wax>/types.wasm": code`, the code with its file, by which its definitions are numbered.
 lowered_brought(language: Language, entry: Node) := match entry {
-	Key(Text(file), op, Block(statements)) => (language.lowered[file] = Block(statements))
+	Key(Text(file), op, code) => (language.lowered[file] = code)
 	_ => raise "warm state: no lowered module: ${text(entry)}"
 }
 
