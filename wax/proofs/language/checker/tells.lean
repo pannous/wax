@@ -163,7 +163,7 @@ def World.Chooses (world : World) (no yes : Term) (split : Int) : Prop := ∃ at
 def Choosing (world : World) (objects : List Object) (no yes : Term) (value : Value) : Prop := ∃ id levels, Held objects (.constant id levels) value ∧ world.Chooses no yes id
 /-- What the environment says of literals, of counts, of the int's cases and of quotients is the world's; it says of counts only where it says of literals. -/
 def Speaks (world : World) (roll : List (Nat × Object)) (objects : List Object) (fields : List (String × Value)) : Prop := ∃ literals numbers quotients, fields.lookup "literals" = some literals ∧ fields.lookup "numbers" = some numbers ∧ fields.lookup "quotients" = some quotients ∧
-  (literals = .nothing ∨ ∃ address text truth split yes no b y n t, literals = .object address ∧ objects[address]? = some (.record "Literals" [("text", text), ("truth", truth), ("split", split), ("yes_case", yes), ("no_case", no)]) ∧
+  (literals = .nothing ∧ world.text = none ∧ world.truths = none ∨ ∃ address text truth split yes no b y n t, literals = .object address ∧ objects[address]? = some (.record "Literals" [("text", text), ("truth", truth), ("split", split), ("yes_case", yes), ("no_case", no)]) ∧
     Held objects b text ∧ Held objects y yes ∧ Held objects n no ∧ world.text = some b ∧ world.truths = some (y, n) ∧ Held objects t truth ∧ world.Truth t ∧ Choosing world objects n y split) ∧
   (numbers = .nothing ∧ world.counting = none ∨ ∃ counting : Counting, world.counting = some counting ∧ Numbers world counting roll objects numbers) ∧
   (quotients = .nothing ∧ world.made = none ∨ ∃ address former made id, quotients = .object address ∧ objects[address]? = some (.record "Quotients" [("former", former), ("made", made)]) ∧ Named objects id made ∧ world.made = some id) ∧
@@ -175,12 +175,12 @@ theorem Speaks.seen {world : World} {roll others' : List (Nat × Object)} {objec
     exact ⟨address, text, truth, split, yes, no, b, y, n, t, is, sees there (by nofun), hb.seen sees, hy.seen sees, hn.seen sees, z, w, ht.seen sees, of, id, levels, hs.seen sees, chooses⟩
   · rintro ⟨address, former, made, id, is, there, named, known⟩
     exact ⟨address, former, made, id, is, sees there (by nofun), named.seen sees, known⟩
-/-- A type's declaration has the facts of the world's block. -/
+/-- A type's declaration has the facts of the world's block; what is declared as anything else is of no block. -/
 def Founds (world : World) (objects : List Object) (id : Int) (value : Value) : Prop := ∃ address name levels type kind, value = .object address ∧
-  objects[address]? = some (.record "Declaration" [("name", name), ("levels", levels), ("type", type), ("kind", kind)]) ∧ ∀ facts, kind = .case (case% "Inductive") [facts] → ∃ block, world.block id = some block ∧ Blocks objects block facts
+  objects[address]? = some (.record "Declaration" [("name", name), ("levels", levels), ("type", type), ("kind", kind)]) ∧ (∀ facts, kind = .case (case% "Inductive") [facts] → ∃ block, world.block id = some block ∧ Blocks objects block facts) ∧ ((∀ facts, kind ≠ .case (case% "Inductive") [facts]) → world.block id = none)
 theorem Founds.seen {world : World} {objects others : List Object} {id : Int} {value : Value} (sees : Sees objects others) (h : Founds world objects id value) : Founds world others id value := by
-  obtain ⟨address, name, levels, type, kind, rfl, there, each⟩ := h
-  exact ⟨address, name, levels, type, kind, rfl, sees there (by nofun), fun facts is => let ⟨block, known, blocks⟩ := each facts is; ⟨block, known, blocks.seen sees⟩⟩
+  obtain ⟨address, name, levels, type, kind, rfl, there, each, bare⟩ := h
+  exact ⟨address, name, levels, type, kind, rfl, sees there (by nofun), fun facts is => let ⟨block, known, blocks⟩ := each facts is; ⟨block, known, blocks.seen sees⟩, bare⟩
 /-! ### An environment beside a check -/
 
 /-- The places that are owned, each with what is there. -/

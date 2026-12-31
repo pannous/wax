@@ -31,7 +31,7 @@ structure World.Kept (world : World) : Prop where
 theorem Counting.Of.wider {counting : Counting} (within : world.Within larger) : counting.Of world → counting.Of larger
   | ⟨a, b, c, d, number, zero, successor, truths, is⟩ => ⟨a, b, c, d, number, zero, successor, within.truths truths, within.block is⟩
 theorem World.Truths.wider {yes no : Term} (within : world.Within larger) : world.Truths yes no → larger.Truths yes no
-  | ⟨a, b, c, d, yes, no, is⟩ => ⟨a, b, c, d, yes, no, is.imp within.block within.block⟩
+  | ⟨a, b, c, d, e, yes, no, is⟩ => ⟨a, b, c, d, e, yes, no, is.imp within.block within.block⟩
 
 theorem World.Kept.with (kept : world.Kept) {declared : Declared} (free : world.Free id declared) : (world.with id declared).Kept where
   counts := fun _ is => (kept.counts _ is).wider (World.with_within free)

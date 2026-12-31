@@ -274,9 +274,39 @@ theorem World.Listed.counted {chains : List Links} {layers : List Layer} {equali
   cases holds <;> cases a
   cases holds' <;> cases b
   exact ⟨links, among, ⟨0, by simp [cases_]⟩, ⟨1, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], number, by simp [cases_, zero], by simp [cases_, successor], truths⟩
+/-- A type of the rules without parameters, one case of which is just that type, has no indices. -/
+theorem World.Listed.unindexed {chains : List Links} {layers : List Layer} {equalities : List Equating} (listed : world.Listed chains layers equalities) {type one : Int} {names : List String} {indices : Nat} {cases : List Case} {plain : Bool} (is : world.block type = some ⟨names, 0, [⟨type, indices, ⟨one, 0, .constant type []⟩ :: cases⟩], plain⟩) : indices = 0 := by
+  rcases listed.blocks _ (by rw [is]; nofun) with ⟨links, among, same⟩ | ⟨pattern, among, same⟩ | ⟨equating, among, same⟩
+  · have whole := Option.some.inj ((same ▸ (listed.stand _ among).2.block).symm.trans is)
+    simp only [Links.block, Block.mk.injEq, List.cons.injEq, Family.mk.injEq] at whole
+    exact whole.2.2.1.1.2.1.symm
+  · obtain ⟨_, older, _, _, _, declared, _⟩ := listed.laid.each _ among
+    have whole := Option.some.inj ((declared.block _ same).symm.trans is)
+    have params : pattern.params = 0 := congrArg Block.parameters whole
+    have families := congrArg Block.families whole
+    obtain ⟨kin, alone⟩ : ∃ kin, pattern.kinds = [kin] := by
+      rcases kinds : pattern.kinds with _ | ⟨kin, _ | ⟨_, _⟩⟩
+      · rw [Pattern.block, kinds] at families; cases families
+      · exact ⟨kin, rfl⟩
+      · rw [Pattern.block, kinds] at families; simp [List.mapIdx_cons] at families
+    simp only [Pattern.block, alone, List.mapIdx_cons, List.mapIdx_nil, Pattern.family, List.cons.injEq, Family.mk.injEq, and_true] at families
+    obtain ⟨-, rfl, cases_⟩ := families
+    have own_kin : pattern.kin 0 = kin := by simp [Pattern.kin, alone]
+    rcases shapes : kin.cases with _ | ⟨shape, others⟩
+    · simp [shapes] at cases_
+    simp only [shapes, List.map_cons, List.cons.injEq, Case.mk.injEq] at cases_
+    obtain ⟨⟨-, none_, made⟩, -⟩ := cases_
+    rw [Pattern.case_type, params, none_, own_kin] at made
+    have made : ((pattern.word (pattern.kin 0).type).applied (binders pattern.params 0 ++ Pattern.targets kin.indices shape 0 0)) = .constant type [] := made
+    rw [params] at made
+    rcases long : kin.indices with _ | count
+    · rfl
+    · rw [long, Pattern.targets, List.range_succ, List.map_append, List.map_cons, List.map_nil, ← List.append_assoc, Term.applied, List.foldl_append] at made
+      cases made
+  · exact absurd (congrArg Block.parameters (Option.some.inj ((same ▸ (listed.equated _ among).2.block).symm.trans is))) (by decide : ¬ (2 = 0))
 /-- And so are the truths. -/
 theorem World.Listed.truthed {chains : List Links} {layers : List Layer} {equalities : List Equating} (listed : world.Listed chains layers equalities) {yes no : Term} (truths : world.Truths yes no) : ∃ links ∈ chains, ∃ one two : Fin links.cases.length, links.names = [] ∧ links.cases[one].2 = false ∧ links.cases[two].2 = false ∧ yes = .constant links.cases[one].1 [] ∧ no = .constant links.cases[two].1 [] := by
-  obtain ⟨_, _, _, _, rfl, rfl, is | is⟩ := truths <;> obtain ⟨links, among, _, names, holds, holds', cases_, a, b⟩ := listed.two is (.inl rfl) (.inl rfl) <;> cases holds <;> cases a <;> cases holds' <;> cases b
+  obtain ⟨_, _, _, _, _, rfl, rfl, is | is⟩ := truths <;> obtain rfl := listed.unindexed is <;> obtain ⟨links, among, _, names, holds, holds', cases_, a, b⟩ := listed.two is (.inl rfl) (.inl rfl) <;> cases holds <;> cases a <;> cases holds' <;> cases b
   · exact ⟨links, among, ⟨0, by simp [cases_]⟩, ⟨1, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], by simp [cases_], by simp [cases_]⟩
   · exact ⟨links, among, ⟨1, by simp [cases_]⟩, ⟨0, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], by simp [cases_], by simp [cases_]⟩
 /-- The type of the texts, in a settled world, takes no levels. -/

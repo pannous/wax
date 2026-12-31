@@ -75,7 +75,7 @@ theorem environment_enrolled (objects : List Object) : Enrolled World.empty (Rol
   cases p with
   | record =>
     refine ⟨_, (fresh 40).trans (by simp [environment_objects, new_map]; rfl), ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, .inl ⟨rfl, rfl⟩, ?_⟩⟩
-    · exact ⟨.nothing, .nothing, .nothing, rfl, rfl, rfl, .inl rfl, .inl ⟨rfl, rfl⟩, .inl ⟨rfl, rfl⟩, .nothing, rfl, .inl ⟨rfl, rfl⟩, nofun, fun _ => rfl⟩
+    · exact ⟨.nothing, .nothing, .nothing, rfl, rfl, rfl, .inl ⟨rfl, rfl, rfl⟩, .inl ⟨rfl, rfl⟩, .inl ⟨rfl, rfl⟩, .nothing, rfl, .inl ⟨rfl, rfl⟩, nofun, fun _ => rfl⟩
     · exact ⟨_, rfl, by rfl, fun value => by word_does []⟩
   | counts | beside => exact ⟨by simp [Roll.new], fun _ none_ => absurd none_ (by simp [Roll.new])⟩
   | log => exact ⟨[], (fresh 0).trans (by simp [environment_objects, new_map]), by simp, by simp [World.empty], by simp [World.empty], rfl⟩

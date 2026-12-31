@@ -256,10 +256,10 @@ theorem int_declared_goes (depth : Nat) {state : State} (fine : Fine G s beside 
   obtain ⟨literals, numbers, quotients, literals_is, numbers_is, -, literal, speaks, -⟩ := says.speaks
   have e_there : objects4[s.r.record]? = some (.record "Environment" e_fields) := record_is ▸ e_there
   straight [part_is e_there, literals_is]
-  onward literals_asked (state := State.mk _ _ _ _) (literal.imp id fun ⟨address, _, _, _, _, _, _, _, _, _, is, _⟩ => ⟨address, is⟩)
+  onward literals_asked (state := State.mk _ _ _ _) (literal.imp And.left fun ⟨address, _, _, _, _, _, _, _, _, _, is, _⟩ => ⟨address, is⟩)
   rintro _ _ ⟨rfl, rfl, l, rfl⟩
   obtain missing | ⟨_, text, truth, split, yes, no, x, yes_, no_, truth_, is, l_there, -, -, -, -, -, truth_held, -⟩ := literal
-  · cases missing
+  · cases missing.1
   cases is
   straight [↓literals_in.calls, part_is (hide_sees l_there nofun), List.lookup]
   obtain ⟨-, missing⟩ | ⟨counting', now', told⟩ := speaks

@@ -77,7 +77,7 @@ theorem inductive_facts_is (depth : Nat) {environment x : Value} {term : Term} {
   onward declared_at_founds depth term.id _ (by exact shows) h
   rintro value _ ⟨rfl, rfl | ⟨declared, known, says, founds⟩⟩
   · straight [↓declaration_absent.calls]
-  obtain ⟨address, name, levels, type, kind, rfl, there, each⟩ := founds
+  obtain ⟨address, name, levels, type, kind, rfl, there, each, -⟩ := founds
   obtain ⟨_, _, _, _, _, same, there', -, -, kinded⟩ := says
   cases same
   cases there.symm.trans there'

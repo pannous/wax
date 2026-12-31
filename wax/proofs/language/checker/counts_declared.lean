@@ -163,10 +163,10 @@ theorem count_declared_goes (depth : Nat) {state : State} (fine : Fine G s besid
   obtain ⟨literals, numbers, quotients, literals_is, -, -, literal, -⟩ := says.speaks
   have e_there : objects5[s.r.record]? = some (.record "Environment" e_fields) := record_is ▸ e_there
   straight [part_is e_there, literals_is]
-  onward literals_asked (state := State.mk _ _ _ _) (literal.imp id fun ⟨address, _, _, _, _, _, _, _, _, _, is, _⟩ => ⟨address, is⟩)
+  onward literals_asked (state := State.mk _ _ _ _) (literal.imp And.left fun ⟨address, _, _, _, _, _, _, _, _, _, is, _⟩ => ⟨address, is⟩)
   rintro _ _ ⟨rfl, rfl, l, rfl⟩
   obtain missing | ⟨_, text, truth, split, yes, no, x, yes_, no_, truth_, is, l_there, text_held, yes_held, no_held, -, truths, truth_held, -, _, _, split_held, -⟩ := literal
-  · cases missing
+  · cases missing.1
   cases is
   have l_is : (G).is next ((G).shown next beside objects5) (.atom "Literals") (.object l) := .atom (.literals (by rw [shown_whole]; exact l_there) (by
     rw [shown_whole]; simp only [List.mem_cons, List.not_mem_nil, or_false]

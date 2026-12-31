@@ -135,8 +135,8 @@ structure Enrolled (world : World) (r : Roll) (objects : List Object) : Prop whe
 variable {world : World} {seen seen' objects objects' : List Object} {r : Roll}
 /-- What another id's declaration has of its block it has in the world with one more. -/
 theorem Founds.apart {id other : Int} {value : Value} {declared : Declared} {block : Option Block} (h : Founds world seen other value) (apart : other ≠ id) : Founds (world.with id declared block) seen other value :=
-  let ⟨address, name, levels, type, kind, is, there, each⟩ := h
-  ⟨address, name, levels, type, kind, is, there, fun facts same => let ⟨block, known, blocks⟩ := each facts same; ⟨block, by rw [World.with_block_apart apart]; exact known, blocks⟩⟩
+  let ⟨address, name, levels, type, kind, is, there, each, bare⟩ := h
+  ⟨address, name, levels, type, kind, is, there, fun facts same => let ⟨block, known, blocks⟩ := each facts same; ⟨block, by rw [World.with_block_apart apart]; exact known, blocks⟩, fun other => by rw [World.with_block_apart apart]; exact bare other⟩
 theorem MapHeld.still {κ : Type} [Keyed κ] {kind : String} {keys : List κ} {values : List Value} {m : MapPlaces} {said : List Value → Prop} (h : MapHeld kind objects keys values m.1 m.2 said) (same : ∀ address ∈ spread m, objects'[address]? = objects[address]?) :
     MapHeld kind objects' keys values m.1 m.2 said := by
   obtain ⟨a, b, c, ⟨slots, all, d⟩, rest⟩ := h
