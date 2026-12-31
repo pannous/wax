@@ -1,0 +1,366 @@
+✓ a case named number leaves the library's number its type
+— took 1 s
+— ran to its end
+✓ a value given where a condition is wanted is checked when the program runs
+✓ inside an if of the condition the value needs no check
+✓ an assignment in the if ends what its condition found
+✓ a parameter's condition holds in its body
+✓ a literal argument that meets the condition is no obligation
+✓ a computed argument that meets the condition is no obligation
+✓ a constant that meets the condition is no obligation
+✓ a decided argument leaves the undecided one of its call listed
+✓ in debug mode an obligation left to the run is a warning quoting its code
+✓ wax check --strict refuses an obligation not proved
+✓ a word's sum leaves no check to the run
+✓ a sum past 64 bits keeps its check
+✓ a value computed to meet its result's condition leaves its function Pure
+✓ wax proved runs a program whose conditions are all proved
+✓ wax proved runs a program that shows texts in a list and a map
+✓ wax proved refuses a program with a condition left to the run
+✓ wax proved hands the program its arguments
+✓ wax proved runs a program that reads a value of the library
+✓ a proved law is a fact: the obligation it implies is no line
+✓ a law over a call whose literal argument meets its parameter's subtype is computed
+✓ a call whose literal argument meets its parameter's subtype leaves its caller Pure
+✓ a result computed to meet its condition needs no check whatever the parameters
+✓ a subtype a used module declares by a call is the type its functions take
+✓ a decision that may fail is checked when the program runs
+✓ the code after a decision knows its condition
+✓ the code after a decision knows its condition, whatever else it does
+✓ a decision is no fact: a condition no decision before it settles is still checked
+✓ a law that rests on a decision is refused by effect
+✓ a law proved by the law its `by` names leaves nothing to the run
+✓ a refused law shows its statement as written
+✓ the top level's code after a decision knows its condition
+✓ an assignment after a decision keeps the check of the variable it sets
+✓ an assignment in a function after a decision keeps the check
+✓ a call of a function that sets the global after a decision keeps the check
+✓ a call of a function that sets another global keeps the decision
+✓ an enum with a text field keeps its == as a check where no condition gives it
+✓ a condition on a body's own name left to the run is listed
+✓ a proof of a parameter's value ends where a part of a choice gives the parameter another
+✓ a proof of a parameter's value ends where an arm of a match gives the parameter another
+✓ a proof of a parameter's value ends where a loop gives the parameter another
+✓ a decision before a loop says nothing of the value a round gives its name
+✓ a decision before a while says nothing of the value a round gives its name
+✓ a fact about a list ends where the list is changed in place
+✓ a fact about a list ends where a function it is given to changes it
+✓ a proof is refused where it is passed after a part of a choice gave the name it speaks of another value
+✓ a proof is refused where it is read after the name it speaks of was given another value
+✓ a proof of the statement a call states of its argument is taken
+✓ a proof of a name's value is refused once the name holds another, the refusal naming the name
+✓ a call is refused where the provers read no value of an argument its proof speaks of
+✓ a call's proof the provers cannot give is refused where the program is verified
+✓ a call's proof the provers give from the caller's condition is taken
+✓ a proof a function's call of itself leaves to the provers is refused where they cannot give it
+✓ wax verify runs no program that states no law
+✓ a call of a list typed by a later line ends what an if found of a global it sets
+✓ a call given a function value ends what an if found of a global that function sets
+✓ a library word given a function value ends what an if found of a global it sets
+✓ a failing decision as the last line is raised
+✓ a proof printed or turned into a text is refused: it has no value when the program runs
+✓ a program that runs is refused where an assumed value stands, asking for the value
+✓ a program that holds a proof and never shows it runs
+✓ wax verify takes an enum whose case holds a proof, which no line of it shows
+✓ a statement without a case is declared
+✓ a condition whose later part changes what the first tested proves nothing of it
+✓ a decision whose later part changes what the first tested proves nothing of it
+✓ a condition whose later part sets another global still proves what the first found
+✓ a program whose condition rests on a theorem left unproven is refused, naming the theorem
+✓ a program whose condition rests on an axiom runs
+✓ a call that empties an optional ends that the if found it present
+✓ a decision on a name given a computed value proves what follows it
+✓ a number of a subtype is matched against a number
+✓ a condition left open in a function whose parameter's condition names an earlier one is refused by name
+✓ an optional emptied in an arm or a loop is no longer known present after it
+✓ a loop whose call empties an optional sees it empty in the next round
+✓ a loop that calls a function given to it sees an optional that function empties
+✓ a loop sees an optional that a function held in a field or a list empties
+✓ an optional is still known present in a loop that calls no function of the program
+✓ an optional is still known present after an arm that leaves or changes nothing
+✓ a check inside a function of the language is listed at the program's call of it
+— took 675 s
+— ran to its end
+✓ a program's own text == decides its conditions
+✓ wax check app.wax out.wasm writes the program without the checks the provers proved
+✓ a proof of another statement is refused where a function's body passes it
+— took 163 s
+— ran to its end
+✓ Lean takes every module about the checker, no theorem left open
+✓ a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them
+✓ a checked declaration takes an id that is free or holds its promise, and what was declared before stays
+✓ a declaration checked by itself is let in only where the rules license it: a type for a type, a proposition for a law, a value of that type; a promise lets its axiom in the same way
+✓ types declared together, the recursor of each with them, are let in only where the rules license them
+✓ the quotients are let in only where the rules license them
+✓ equality with its laws, and what is true and false with its laws, come in by steps the rules license and leave an environment the next may start from
+✓ a program that has read none of the checker's constants yet makes an environment of the empty world, and each statement that ends leaves one from which the next may start
+✓ so does what the kernel declares by itself, equality, true and false, the counts and the ints, where no promise waits
+✓ a run that makes a constant at its first read ends as one that had it from the start
+✓ this program's first statements, evaluated, end in a state these theorems start from
+✓ no declaration keeps a promise that its type or its value rests on
+✓ what a declaration is said to rest on is each axiom reached from its type and its value, and no other
+✓ the rules that the model in Lean's own logic speaks of are the checker's
+✓ a settled world that came by the rules is as the proof of its consistency asks
+✓ the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license
+✓ the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other
+✓ the checker's emitted module, once loaded and started, has the store its calls begin with
+✓ a finished call of the checker's emitted functions lets in only what the rules license, or the machine had no room for it
+— took 3861 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 5 s
+— ran to its end
+✓ the kernel takes a count only as its one literal: none below zero, none with a limb out of range, no Large for a small one
+✓ a name promised twice is one promise: a declaration made between the two is not declared again with another value
+✓ Lean takes every module, no theorem left open
+✓ the kernel's rules of universe levels are right: simplifying, a function type's level, comparing and equating levels
+✓ a Lean file proves the types library's laws itself, none taken from its certificates
+✓ where the guards of an int row hold, the machine's words give the exact int
+✓ the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says
+✓ the compiled kernel gives a term its levels, a function type its first arguments and a free variable its value as the calculus says
+✓ the compiled kernel makes, adds, subtracts, multiplies and compares numbers of any size exactly, by the machine's own instructions alone
+✓ the compiled kernel divides numbers of any size exactly, and the big ints add, multiply, divide toward zero and compare as ints do
+✓ the compiled kernel keeps each int past the small ones once, at a place that stands for it
+✓ the compiled kernel's functions for ints past the machine's words add, multiply, divide and compare as ints
+✓ a host that takes every byte keeps what the proofs ask of one, and a write changes the program's memory only where its count goes
+✓ a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap
+✓ code that the checker accepts stands for its forms
+✓ the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them, and spells its ints
+✓ print passes a text's bytes and a line's end on to the host, all of them or the first ones and the program ends, whatever the host answers
+✓ a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int
+✓ the emitted wasm of these functions, the library's own among them, is what their forms compile to
+✓ loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean
+✓ the kernel's emitted module, the runtime in it, is what their forms compile to, and does what is asked of a heap
+✓ a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels
+✓ the kernel's emitted module, once loaded and started, has the store those calls begin with
+✓ the kernel program's emitted main, called in the store its loading leaves, passes yes, yes, no, yes, yes and yes on to the host, each on its line, or the first bytes of that and the program ends
+✓ print and what it does with the memory it shares with the host are compiled to what their forms mean
+✓ the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean
+✓ the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean
+✓ functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean
+✓ functions that join texts are compiled to what their forms mean
+✓ a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object
+✓ lists that are made, read, grown and written are compiled to what their forms mean
+✓ a variable all functions share, a constant kept from its first read and a text's bytes are compiled to what their forms mean
+— took 1191 s
+— ran to its end
+✓ lib/PHP.wax compiles alone
+✓ lib/R.wax compiles alone
+✓ lib/agent.wax compiles alone
+✓ lib/app/command.wax compiles alone
+✓ lib/app/serve.wax compiles alone
+✓ lib/app/steps.wax compiles alone
+✓ lib/app/window.wax compiles alone
+✓ lib/audio.wax compiles alone
+✓ lib/bits.wax compiles alone
+✓ lib/c.wax compiles alone
+✓ lib/callbacks.wax compiles alone
+✓ lib/channels.wax compiles alone
+✓ lib/cli.wax compiles alone
+✓ lib/clustering.wax compiles alone
+✓ lib/code.wax compiles alone
+✓ lib/collections.wax compiles alone
+✓ lib/collector.wax compiles alone
+✓ lib/color.wax compiles alone
+✓ lib/complex.wax compiles alone
+✓ lib/compress.wax compiles alone
+✓ lib/constructive.wax compiles alone
+✓ lib/cron.wax compiles alone
+✓ lib/crypto.wax compiles alone
+✓ lib/csv.wax compiles alone
+✓ lib/dev/server.wax compiles alone
+✓ lib/diff.wax compiles alone
+✓ lib/display.wax compiles alone
+✓ lib/draw.wax compiles alone
+✓ lib/earthquakes.wax compiles alone
+✓ lib/encoding.wax compiles alone
+✓ lib/english.wax compiles alone
+✓ lib/events.wax compiles alone
+✓ lib/exact.wax compiles alone
+✓ lib/exact_reals.wax compiles alone
+✓ lib/extra/cpp.wax compiles alone
+✓ lib/extra/fast_decimals.wax compiles alone
+✓ lib/extra/haskell.wax compiles alone
+✓ lib/extra/julia.wax compiles alone
+✓ lib/extra/kotlin.wax compiles alone
+✓ lib/extra/netbase.wax compiles alone
+✓ lib/extra/real_field.wax compiles alone
+✓ lib/extra/ruby.wax compiles alone
+✓ lib/extra/spoken.wax compiles alone
+✓ lib/extra/tex.wax compiles alone
+✓ lib/fast.wax compiles alone
+✓ lib/fast_math.wax compiles alone
+✓ lib/feeds.wax compiles alone
+✓ lib/file.wax compiles alone
+✓ lib/foreign.wax compiles alone
+✓ lib/forest.wax compiles alone
+✓ lib/fractions.wax compiles alone
+✓ lib/frames.wax compiles alone
+✓ lib/functions.wax compiles alone
+✓ lib/geometry.wax compiles alone
+✓ lib/gpu_passes.wax compiles alone
+✓ lib/graphs.wax compiles alone
+✓ lib/hash.wax compiles alone
+✓ lib/host/native.wax compiles alone
+✓ lib/host/native/curl.wax compiles alone
+✓ lib/host/native/gpu.wax compiles alone
+✓ lib/host/native/javascript.wax compiles alone
+✓ lib/host/native/page.wax compiles alone
+✓ lib/host/native/paint.wax compiles alone
+✓ lib/host/native/platform.wax compiles alone
+✓ lib/host/native/requests.wax compiles alone
+✓ lib/host/native/sound.wax compiles alone
+✓ lib/host/native/webview.wax compiles alone
+✓ lib/host/native/window.wax compiles alone
+✓ lib/host/window_state.wax compiles alone
+✓ lib/html.wax compiles alone
+✓ lib/hyperreal.wax compiles alone
+✓ lib/i18n.wax compiles alone
+✓ lib/idna.wax compiles alone
+✓ lib/image.wax compiles alone
+✓ lib/ini.wax compiles alone
+✓ lib/intervals.wax compiles alone
+✓ lib/jpeg.wax compiles alone
+✓ lib/json.wax compiles alone
+✓ lib/json_tools.wax compiles alone
+✓ lib/keys.wax compiles alone
+✓ lib/lambda/answers.wax compiles alone
+✓ lib/lambda/command.wax compiles alone
+✓ lib/laws.wax compiles alone
+✓ lib/list.wax compiles alone
+✓ lib/lsp/lsp.wax compiles alone
+✓ lib/machine_math.wax compiles alone
+✓ lib/map.wax compiles alone
+✓ lib/markdown.wax compiles alone
+✓ lib/markup.wax compiles alone
+✓ lib/math.wax compiles alone
+✓ lib/math/group.wax compiles alone
+✓ lib/matrix.wax compiles alone
+✓ lib/memory.wax compiles alone
+✓ lib/meshlets.wax compiles alone
+✓ lib/money.wax compiles alone
+✓ lib/mouse.wax compiles alone
+✓ lib/music.wax compiles alone
+✓ lib/native/SDL2.wax compiles alone
+✓ lib/native/SDL3.wax compiles alone
+✓ lib/native/js.wax compiles alone
+✓ lib/native/m.wax compiles alone
+✓ lib/native/python.wax compiles alone
+✓ lib/native/raylib.wax compiles alone
+✓ lib/native/sqlite3.wax compiles alone
+✓ lib/native/uniscript_c.wax compiles alone
+✓ lib/native/wasm.wax compiles alone
+✓ lib/native/z.wax compiles alone
+✓ lib/net.wax compiles alone
+✓ lib/numerals.wax compiles alone
+✓ lib/numeric.wax compiles alone
+✓ lib/ordering.wax compiles alone
+✓ lib/os.wax compiles alone
+✓ lib/path.wax compiles alone
+✓ lib/pga.wax compiles alone
+✓ lib/pga_draw.wax compiles alone
+✓ lib/png.wax compiles alone
+✓ lib/polymarket.wax compiles alone
+✓ lib/polynomials.wax compiles alone
+✓ lib/powershell.wax compiles alone
+✓ lib/primitive.wax compiles alone
+✓ lib/process.wax compiles alone
+✓ lib/random.wax compiles alone
+✓ lib/reals.wax compiles alone
+✓ lib/regex.wax compiles alone
+✓ lib/roots.wax compiles alone
+✓ lib/router.wax compiles alone
+✓ lib/scene.wax compiles alone
+✓ lib/script.wax compiles alone
+✓ lib/semver.wax compiles alone
+✓ lib/shaders.wax compiles alone
+✓ lib/shell.wax compiles alone
+✓ lib/shown_frames.wax compiles alone
+✓ lib/signals.wax compiles alone
+✓ lib/site/command.wax compiles alone
+✓ lib/site/native/gpu.wax compiles alone
+✓ lib/site/native/javascript.wax compiles alone
+✓ lib/site/native/page.wax compiles alone
+✓ lib/site/native/paint.wax compiles alone
+✓ lib/site/native/requests.wax compiles alone
+✓ lib/site/native/sound.wax compiles alone
+✓ lib/site/native/window.wax compiles alone
+✓ lib/slugs.wax compiles alone
+✓ lib/sorted.wax compiles alone
+✓ lib/sound.wax compiles alone
+✓ lib/splats.wax compiles alone
+✓ lib/storage.wax compiles alone
+✓ lib/strsim.wax compiles alone
+✓ lib/symbolic.wax compiles alone
+✓ lib/tables.wax compiles alone
+✓ lib/tasks.wax compiles alone
+✓ lib/template.wax compiles alone
+✓ lib/terminal.wax compiles alone
+✓ lib/tests.wax compiles alone
+✓ lib/text.wax compiles alone
+✓ lib/time.wax compiles alone
+✓ lib/timers.wax compiles alone
+✓ lib/toml.wax compiles alone
+✓ lib/ui.wax compiles alone
+✓ lib/uncertain.wax compiles alone
+✓ lib/unicode.wax compiles alone
+✓ lib/unicode_data.wax compiles alone
+✓ lib/uniscript.wax compiles alone
+✓ lib/units.wax compiles alone
+✓ lib/url.wax compiles alone
+✓ lib/uuid.wax compiles alone
+✓ lib/version.wax compiles alone
+✓ lib/wagi.wax compiles alone
+✓ lib/web.wax compiles alone
+✓ lib/wgsl.wax compiles alone
+✓ lib/wgsl_translation.wax compiles alone
+✓ lib/wikipedia.wax compiles alone
+✓ lib/window.wax compiles alone
+✓ lib/xml.wax compiles alone
+✓ lib/yaml.wax compiles alone
+✓ lib/bits.laws.wax verifies
+✓ lib/classical.wax verifies
+✓ lib/collections.laws.wax verifies
+✓ lib/color.laws.wax verifies
+✓ lib/complex.laws.wax verifies
+✓ lib/csv.laws.wax verifies
+✓ lib/encoding.laws.wax verifies
+✓ lib/exact.laws.wax verifies
+✓ lib/fractions.laws.wax verifies
+✓ lib/geometry.laws.wax verifies
+✓ lib/hash.laws.wax verifies
+✓ lib/html.laws.wax verifies
+✓ lib/json.laws.wax verifies
+✓ lib/list.laws.wax verifies
+✓ lib/logic.laws.wax verifies
+✓ lib/logic.proof.wax verifies
+✓ lib/logic.wax verifies
+✓ lib/map.laws.wax verifies
+✓ lib/markup.laws.wax verifies
+✓ lib/math.laws.wax verifies
+✓ lib/matrix.laws.wax verifies
+✓ lib/path.laws.wax verifies
+✓ lib/pga.laws.wax verifies
+✓ lib/random.laws.wax verifies
+✓ lib/regex.laws.wax verifies
+✓ lib/router.laws.wax verifies
+✓ lib/tables.laws.wax verifies
+✓ lib/text.laws.wax verifies
+✓ lib/time.laws.wax verifies
+✓ lib/units.laws.wax verifies
+✓ lib/url.laws.wax verifies
+✓ lib/yaml.laws.wax verifies
+— took 1372 s
+— ran to its end
