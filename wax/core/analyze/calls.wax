@@ -435,6 +435,8 @@ hooked(word: text, held: Term?, s: TypingState, f: TypeFrame?) as bool := {
 key_text(key: Node) as Node := with_type_of(placed_like(Text(text(key)), key), TEXT_TERM)
 # a value read through its class's get where it has one, `get(of: x)`, else as it is
 got(argument: Node, s: TypingState, f: TypeFrame?) as Node := if cases_listed(argument, s) is not empty then typed_form(placed_like(List(cases_listed(argument, s), Bracket.Square, Comma), argument), s, f ?? TypeFrame()) else if got_from(argument, s) then word_called(argument, GETTER_WORD, [argument], ø, s, f) else argument
+# whether what a value's class gives by its get has the field, `task.done` of a stored Task
+gives_field(argument: Node, key: Node, s: TypingState, f: TypeFrame?) as bool := got_from(argument, s) and field_named(record_named(s.records, value_type(got(argument, s, f))) ?? return no, key) != ø
 /* a list literal given alone where no definition takes one argument, its items the arguments: `no_comma (1, 2)` is
    no_comma(1, 2) (wiki/function.md); a map `{…}` stays one argument, as does a form, `(Call f 3)`, which is no list */
 spread_alone(arguments: list, candidates: list<Signature>, s: TypingState) as list := if #arguments != 1 or candidates.any(definition => takes_count(definition, 1, s)) then arguments else match arguments#1 {
@@ -614,6 +616,7 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 	if field != ø {
 		return as_found(n, with_closed_term(field_read(refitted(Get(with_type_of(typed, held), key), n), field!, held, record!, s, f), [typed], s, f), s, f)
 	}
+	if gives_field(typed, key, s, f) { return part_typed(n, got(typed, s, f), key, s, f, expected) }
 	behind = record_named(s.records, base_of_optional(held) ?? EMPTY_TERM)
 	if behind != ø and field_named(behind!, key) != ø and not own_word(key, s, parameter => type_given(parameter) == held) { refused(n, "this ${type_text(held)} may be missing, and with it its ${key}: test it first, or write !.${key} where it is there") }
 	part = pattern_part(n, typed, key, s)

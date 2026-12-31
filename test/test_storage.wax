@@ -120,6 +120,12 @@ for barge in get(barges) { barges.remove(barge) }
 check("a stored table without rows is empty", barges is empty, yes)
 barges.add(Barge("Ada"))
 check("a stored table is shown as its rows", [barges is empty, "${barges}"], [no, "[Barge{name: \"Ada\"}]"])
+# the fields of a kept instance are read as the instance's own, and one written is kept
+class Trip { name: text, stops: int = 0 }
+stored trip default Trip("Rome")
+trip.stops = 2
+trip.stops += 1
+check("the fields of a stored instance are read and written, and what is written is kept", [trip.name, text(trip.stops), text(storage["trip"])], ["Rome", "3", "{name: \"Rome\", stops: 3}"])
 # an empty default has a type too, and what an earlier run kept is read back as that; an instance from its fields
 class Meal { name: text, hours: int, done: bool = no }
 storage["weights"] = [1.5, 2]

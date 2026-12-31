@@ -138,3 +138,10 @@ check("a signal in a text is its value", ["${visitors} here", text(visitors)], [
 counts: map<text, int> = {a: 1, b: 2}
 counts.remove("a")
 check("a map's remove works beside a listener's", counts.keys, ["b"])
+# a field of a signal's value is read and written through it, and its listeners hear the change
+class Seat { row: int; taken: bool = no }
+seat = signal(Seat(4))
+moves = 0
+whenever seat.row > 5 { global moves += 1 }
+seat.row += 3
+check("a field written through a signal is heard", [seat.row, moves], [7, 1])

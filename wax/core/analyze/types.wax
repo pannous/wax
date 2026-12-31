@@ -867,6 +867,8 @@ part_got(n: Node, held: Node, key: Node, s: TypingState, f: TypeFrame, expected:
 setter_called(n: Node, held: Node, key: Node, value: Node, s: TypingState, f: TypeFrame) as Node? := {
 	record = record_named(s.records, value_type(held)) ?? return ø
 	if not key is text or field_named(record, key) != ø { return ø }
+	# a field of what its get gives is written there, and the whole given to its set, which keeps or announces it
+	if gives_field(held, key, s, f) { return word_called(n, SET_WORD, [with_type_of(refitted(Block([set_typed(n, Get(got(held, s, f), key), value, s, f, ø), got(held, s, f)]), n), value_type(got(held, s, f))), held], ø, s, f) }
 	word_called(n, text(key), [held, typed_form(value, s, f)], ø, s, f)
 }
 # A value given to a name: its type the one the name holds, written or given before; the value expected it
