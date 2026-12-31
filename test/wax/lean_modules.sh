@@ -90,7 +90,7 @@ shipped_read() {
 	parts_read shipped shipped_compiles shipped.program "$1"
 }
 # The functions that may come to an operation without a meaning: the library's makers of texts, which write into a text's own bytes, and what
-# shows terms in messages. No theorem says of one of these that it was proven.
+# shows terms in messages and values as texts. No theorem says of one of these that it was proven.
 WITHOUT_MEANING="# (text) -> int
 arguments_shown (Term, Showing) -> text
 big_text (int) -> text
@@ -122,12 +122,25 @@ operator_shown (Term, Showing) -> text?
 padded_limb (int) -> text
 replace (text, text, text) -> text
 set_text_byte (text, int, int) -> ø
+show (Account) -> text
+show (Expression) -> text
+show (Shape) -> text
+show (Tally) -> text
+show (Tree) -> text
+show (list<int>) -> text
 show (text) -> text
+show(any) (any) -> text
 shown (Term, Environment?, list<Hypothesis>) -> text
 shown_by (Checker, Term) -> text
 shown_in (Term, Showing) -> text
 side_shown (Term, Showing) -> text
+text (Account) -> text
+text (Expression) -> text
+text (Shape) -> text
+text (Tally) -> text
+text (Tree) -> text
 text (codepoint) -> text
+text(any) (any) -> text
 text_made (int) -> text
 trial (Environment) -> ø
 λ (fn λ, codepoint) -> text
