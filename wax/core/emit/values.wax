@@ -288,30 +288,49 @@ first_class(type: Term, records: Records) as Term := {
    An enum's is open to its cases, a case with fields extending it with them; a class is as an enum of one case, its
    tag its name's (class_tag), so two classes of one shape stay apart, in every module. Records that refer to each
    other are one recursion group. The base, the enum base or the struct of the class it extends, is built before the
-   record's own index is asked for, and the fields whose types name no record before the other fields, whose types may
-   reserve the record's index: a supertype comes before its subtypes, and the group holds only the
-   types that refer to its records, so a text or a list<int> is the same type in every module. */
+   record's own index is asked for: a supertype comes before its subtypes. */
 struct_of(record: Record, m: WasmModule, records: Records) as int := {
 	extended = class_extended(record)
 	below = declared_base(record_term(record), records)
 	if below != ø and not records.reads.any(read => same(read.given, record_term(record)) and same(read.read, below!)) {
 		refused(record_declared(record), "${record_name(record)} has fields, so it is seen as ${type_text(below!)} only through its read: declare @read ${type_word(below!)}(x: ${record_name(record)}): ${type_text(below!)}")
 	}
-	base = if extended == ø or below != ø then enum_base(m) else struct_of(record_named(records, type_term(extended!)) ?? refused(extended!, "a class extends a class the program declares"), m, records)
 	key = place_key(record_declared(record))
+	if m.naming is empty and not m.named.has(key) { circle_begun(record, m, records) }
+	base = if extended == ø or below != ø then enum_base(m) else struct_of(record_named(records, type_term(extended!)) ?? refused(extended!, "a class extends a class the program declares"), m, records)
 	built = named_index(m, key)
 	if built != ø { return built }
-	for field in fields_of(record).filter(field => not names_record(field_declared(field, record), records)) {
-		known_layout(field_declared(field, record), m, records)
-	}
 	fields = field_layouts(record, fields_of(record), m, records)
 	at = named_added(m, key, open_type([base], struct_type([TAG_FIELD] + fields)))
 	if extended != ø { m.supertypes[at] = base }
 	at
 }
-# A type is a record or has one among its parts, as in `list<Tree>`.
-names_record(type: Term?, records: Records) as bool := {
-	record_named(records, type) != ø or (type_parts(type) ?? []).any(part => names_record(part, records))
+/* A circle, the records whose layouts hold each other, is one group of one order in every module: what they hold besides is
+   laid out first, so a text or a list<int> is the same type in every module, then the record of the least tag, whichever the
+   code meets first. */
+circle_begun(record: Record, m: WasmModule, records: Records) := {
+	circle = records_held(record_term(record), records).filter(each => leads(record_term(each), record, records))
+	for each in circle { for type in types_held(each) { laid_outside(type, record, m, records) } }
+	first = circle.fold(record, (least, each) => if class_tag(each) < class_tag(least) then each else least)
+	if not same_object(first, record) { struct_of(first, m, records) }
+}
+# lays out a type that does not lead to the record, else its parts that do not
+laid_outside(type: Term, record: Record, m: WasmModule, records: Records) := {
+	if not leads(type, record, records) { layout_of(type, m, records) }
+	else { for part in (if key_type(type) == ø then type_parts(type) ?? [] else map_lists(type)) { laid_outside(part, record, m, records) } }
+}
+leads(type: Term, record: Record, records: Records) as bool := records_held(type, records).any(each => same_object(each, record))
+# the records a type's layout holds, `list<Tree>` its Tree and all that Tree's fields hold, after those already met
+records_held(type: Term, records: Records, met: list<Node> = []) as list<Node> := {
+	record = record_named(records, type)
+	if record != ø and met.any(each => same_object(each, record!)) { return met }
+	parts = if record == ø then type_parts(type) ?? [] else types_held(record!)
+	parts.fold(if record == ø then met else met + [record!], (held, part) => records_held(part, records, held))
+}
+# the types of a record's fields and the class it extends
+types_held(record: Record) as list<Term> := {
+	extended = class_extended(record)
+	fields_of(record).map(field => field_declared(field, record)) + (if extended == ø then [] else [type_term(extended!)])
 }
 /* A class's tag is the hash of its name as shown, by its place too where two classes share it; a compiled module's has
    its name's, as the module built alone tags it */
