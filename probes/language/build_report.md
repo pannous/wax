@@ -6,7 +6,7 @@ The files of the folder at commit `5adbbe1`, checked out fresh, without `.lake`;
 |---|---|
 | `lake build` (2529 jobs) | 0 |
 | `python3 take_rules.py --check` | 0 |
-| the modules of the list `model` with Lean 4.34.1 | not finished, see below |
+| `lean` 4.34.1 on the modules of the list `model` in `test_checker_proof.sh`, `import history` in the place of `import rules_taken`, and on all these stand on, the checker's exported forms among them (242 modules, each built here) | 0 |
 
 ## What a search of the sources finds
 
@@ -15,7 +15,7 @@ In MetaLean, its `Checker/` included: one `axiom` of Lean's, `exists_inaccessibl
 
 ## What `lake build` prints of the folder's files
 
-Every `#print axioms` line (65) and every warning, as printed; modules built without a word are left out.
+Every `#print axioms` line (62) and every warning, as printed; modules built without a word are left out.
 
 ```
 ℹ [2101/2177] Built whole (3.3s)
@@ -29,10 +29,6 @@ info: nested_recursors.lean:138:0: 'Language.Kernel.tied_is' depends on axioms: 
 info: nested_recursors.lean:139:0: 'Language.Kernel.tied_subst' depends on axioms: [propext, Classical.choice, Quot.sound]
 info: nested_recursors.lean:140:0: 'Language.Kernel.tied_instL' depends on axioms: [propext, Classical.choice, Quot.sound]
 info: nested_recursors.lean:141:0: 'Language.Kernel.tied_map' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2407/2529] Built nested_example (5.4s)
-info: nested_example.lean:271:0: 'Language.Kernel.Forest.tree_computes' depends on axioms: [propext, Classical.choice, Quot.sound]
-info: nested_example.lean:272:0: 'Language.Kernel.Forest.row_computes_more' depends on axioms: [propext, Classical.choice, Quot.sound]
-info: nested_example.lean:273:0: 'Language.Kernel.Forest.declared' depends on axioms: [propext, Classical.choice, Quot.sound]
 ℹ [2409/2529] Built sound (10s)
 info: sound.lean:727:0: 'Language.Kernel.Typed.sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 ℹ [2415/2529] Built shortcuts (3.4s)
@@ -477,4 +473,63 @@ info: counted_example.lean:441:0: 'Language.Kernel.counted_proves_no_falsehood' 
 
 ## What Lean 4.34.1 prints of the modules beside the rules
 
-Not finished when this was written: the modules are being built.
+All that Lean says of the modules of the list `model`, as printed; a module without a word is left out. In what it says of the other modules these stand on there is no `error` and no `sorry`.
+
+```
+'Language.Kernel.Typed.type_whole' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.World.Came.quotient_kept' depends on axioms: [propext]
+'Language.Kernel.World.Came.settled_counted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.World.Came.linked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.World.Came.listed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.World.Came.stated_linked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.World.Came.covered' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.links_right' depends on axioms: [propext, Quot.sound]
+'Language.Kernel.LicensedBlock.pattern_far' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Pattern.written_writes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Typed.called' depends on axioms: [propext, Quot.sound]
+'Language.Kernel.InRow.function' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.InRow.ranked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.InRow.rank' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.InRow.longer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.headers_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.fields_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.held_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.names_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.fits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Making.Right.rule' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Making.Licenses.facts_are' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Making.Licenses.type_is' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Recursed.facts_are' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.any_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Making.Inducts.computed' depends on axioms: [propext]
+'Language.Kernel.World.Opens.pattern_declared' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+
+## At commit `65ca5cb`
+
+`lake build` (2539 jobs) on top of that build, exit code 0, no `sorry` in what it prints; `python3 take_rules.py --check`: exit code 0; the search of the sources finds the same. The modules that Lean 4.34.1 builds are the same there. Of what is new or changed since:
+
+```
+info: realised.lean:689:0: 'Language.Kernel.Branching.recursor_given' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nested_recursors.lean:136:0: 'Language.Kernel.Aimed.added_inputs' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nested_recursors.lean:137:0: 'Language.Kernel.Eliminates.computes' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nested_recursors.lean:138:0: 'Language.Kernel.tied_is' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nested_recursors.lean:139:0: 'Language.Kernel.tied_subst' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nested_recursors.lean:140:0: 'Language.Kernel.tied_instL' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nested_recursors.lean:141:0: 'Language.Kernel.tied_map' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: own_types.lean:855:0: 'Language.Kernel.Branching.itself_stays' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: contained.lean:197:0: 'Language.Kernel.Branching.Contained.Right.made_at' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: contained.lean:224:0: 'Language.Kernel.Branching.Contained.Names.tells' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: contained.lean:244:0: 'Language.Kernel.Branching.contained_made' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: contained_taken.lean:86:0: 'Language.Kernel.Branching.Contained.Seats.premise_typed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: contained_taken.lean:134:0: 'Language.Kernel.Branching.Contained.Seats.Taken.computes' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: contained_taken.lean:195:0: 'Language.Kernel.Branching.contained_stands' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: containers_example.lean:107:0: 'Language.Kernel.Shelves.stands' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: framed_stand.lean:178:0: 'Language.Kernel.Branching.Frames.Right.stands' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: named_fields.lean:171:0: 'Language.Kernel.Branching.shown_put' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nests.lean:278:0: 'Language.Kernel.Branching.Nest.Stated.says' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nests_written.lean:179:0: 'Language.Kernel.Branching.Nest.Stated.right' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nests_typed.lean:368:0: 'Language.Kernel.Branching.Nest.Typed.stands' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: grove_stands.lean:139:0: 'Language.Kernel.Grove.groves_declared' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: wood_stands.lean:322:0: 'Language.Kernel.Wood.wood_declared' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
