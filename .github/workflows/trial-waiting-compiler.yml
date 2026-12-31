@@ -82,3 +82,4 @@ jobs:
         done; done 2>&1 | tee measured.log
         python3 sum.py measured.log
         python3 per_edit.py measured.log
+        node quick.mjs 5 before=http://127.0.0.1:8701 after=http://127.0.0.1:8702 # last: a wrong answer shows as a failed step, the run ends green
