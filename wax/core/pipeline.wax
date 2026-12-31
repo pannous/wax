@@ -279,11 +279,10 @@ library_code_of(language: Language, types: Module, modules: list<Module> = [], r
 typed_modules(language: Language, modules: list<Module>, types: Module, program: text, kept: map<text, list<Node>> = {}, only: bool = no) as Block := {
 	own = library_place(modules.last.file) == library_place(types.file)
 	held = if own then [] else used_modules(language, types.code).map(module => module.file)
-	# a module that comes lowered is bound as the library is, where typing reaches it; the program holds its start alone
+	# a module that comes lowered is bound as the library is, where typing reaches it
 	program_modules = modules.filter(module => not module.file in held)
 	ready = if own then [] else before_last(program_modules).filter(module => language.lowered.has(module_key(module.file)))
-	starts = ready.flat_map(module => statements_in(lowered_module(language, module, modules, types)).filter(statement => has_fact(statement, STARTS)))
-	prepared = Block(starts + statements_in(modules_prepared(language, program_modules.filter(module => not ready.any(other => other.file == module.file)), modules, if own then modules.last else types, program, kept)))
+	prepared = modules_prepared(language, program_modules.filter(module => not ready.any(other => other.file == module.file)), modules, if own then modules.last else types, program, kept)
 	# a program of uses alone has no last value of its own to show
 	whole = if top_level_statements(modules.last.code).all(is_use) then prepared else with_fact(prepared, SCRIPT, True)
 	named = standard_named(whole)

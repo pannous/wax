@@ -39,6 +39,9 @@ use js URL
 page = URL("https://a.org/docs?lang=en")
 print "js ${Math.max(2, 3)} ${page.hostname} ${page.search}"
 WAX
+# a file its folder lists and the server does not give
+ln -s nowhere "$programs/gone.wax"
+echo "use \"${programs#"$tree"/}/gone.wax\"" >"$programs/lost.wax"
 if [ "$("$page_node" -p 'process.versions.node.split(".")[0]')" -lt $NODE_RUNS_PAGE ]; then echo "⊘ page programs: node $("$page_node" --version) traps in the page's compiler, they need $NODE_RUNS_PAGE"; else
 	paged=$("$page_node" "$tree/test/wax/page_programs.mjs" "$tree" "$tree/samples" "$programs"/{window,circle,fetched,spelled,scripted}.wax 2>&1) || echo "$paged"
 	check "the page's window takes the width a program gives it" "$(echo "$paged" | grep -o 'window 320 by .*')" "window 320 by 480"
@@ -46,6 +49,7 @@ if [ "$("$page_node" -p 'process.versions.node.split(".")[0]')" -lt $NODE_RUNS_P
 	check "fetch gives a program the text of a file the page serves" "$(echo "$paged" | grep -cF "$(cat "$tree/wax-seed.lock")")" "1"
 	check "uniscript is spelled out in the page" "$(echo "$paged" | grep -o 'α 𝔄')" "α 𝔄"
 	check "a program reaches the page's JavaScript" "$(echo "$paged" | grep -o 'js 3 .*')" "js 3 a.org ?lang=en"
+	check "a listed file that does not arrive is named with its status" "$("$page_node" "$tree/test/wax/page_programs.mjs" "$tree" "$tree/samples" "$programs/lost.wax" 2>&1 | grep -o 'gone.wax did not arrive .*' | sort | uniq -c | xargs)" "1 gone.wax did not arrive and is read as empty: HTTP 404"
 fi
 # no browser is started on the Mac, and the cloud has none: the Playground workflow runs the whole tour
 if [ "$(uname)" = Darwin ] || ! command -v agent-browser >/dev/null; then echo "⊘ the tour in the page: skipped, no browser here"; else

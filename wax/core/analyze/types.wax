@@ -386,6 +386,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	# the instances kept distinct are joined anew
 	s.joined = ø
 	TYPES.reads = s.records.reads
+	TYPES.boxed = boxed_known(s)
 	typing_judged(conditions, kept.flat_map(definition => instances_of(definition.key, s)), s)
 	own_statements = statements_in(typed)
 	effects_written(s, own_statements)
@@ -441,7 +442,7 @@ runtime_words_held(n: Node) as list<text> := match n {
 values_read(values: list, code: list<Node>) as list := {
 	# each value's name, yes once some code read it
 	read: map<text, bool> = {}
-	for value in values { read[name_text(value)] = no }
+	for value in values { read[name_text(value)] = has_fact(value, STARTS) }
 	reading = code
 	while reading is not empty {
 		found = reading.flat_map(names_used).filter(name => read.get(name) == no).unique
@@ -451,11 +452,11 @@ values_read(values: list, code: list<Node>) as list := {
 	values.filter(value => read[name_text(value)])
 }
 /* the globals of a compiled library declared with their type, a host value `c_outs: int = prim foreign(…)` or a table
-   the library keeps (types/big.wax kept_bigs): typed before the program, and those its code reads run before its first statements, so the program
-   imports each as it imports a used module's, and they hold before it reads one */
+   the library keeps (types/big.wax kept_bigs), and the link of a compiled module's start: typed before the program, and those its code reads run
+   before its first statements, so the program imports each as it imports a used module's, and they hold before it reads one; a link stays unread */
 library_values(library: list) as list := library.filter(statement => match statement {
 	Set(place, value) => declared_type(place) != ø
-	_ => no
+	_ => statement is If
 })
 # the names that came to hold any, then every function wax refuses and what else stopped the program, said together
 refusals_kept(s: TypingState) := {

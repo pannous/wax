@@ -442,6 +442,15 @@ printf '%s\n' 'on exit { eprint "left" }' 'law same(n: int): n == n + 0' 'print 
 check "wax verify leaves a program's on exit alone" "$(cd "$stage" && "$native_wax" verify leaving.wax 2>&1 | grep -v '^rests on: ')" "same: Proved"
 check "wax proved runs a program's on exit once, at its end" "$(cd "$stage" && "$native_wax" proved leaving.wax 2>&1)" "runs
 left"
+# whatever the check refuses in a used module fails it too, though no law reaches it and every law is proved
+verified_beside() { printf '%s\n' "$2" 'shared(n: int) as int := n + 1' >"$stage/$1.wax"; printf '%s\n' "use \"$1.wax\"" 'law next(n: int): shared(n) == n + 1' >"$stage/$1_user.wax"; (cd "$stage" && "$native_wax" verify "$1_user.wax" 2>&1; echo "exit $?") | grep -oE 'refused by [a-z ]+|^exit .*' | uniq; }
+check "wax verify fails on a type error in what a used module exports" "$(verified_beside exports_typo 'export broken() as int := "text" * []')" "refused by argument type
+exit 1"
+check "wax verify fails on a false condition in what a used module exports" "$(verified_beside exports_false $'root(n: int where it >= 0) as int := n\nexport broken() as int := root(-3)')" "refused by condition
+exit 1"
+check "wax verify names an enum of a used module the kernel refuses, which stays data, and passes" "$(verified_beside kept_enum 'enum Loop { make(turn: (Loop) -> int), stop }')" "refused by strict positivity
+exit 0"
+check "wax verify passes a used module whose exports hold" "$(verified_beside exports_fine 'export fine() as int := 3')" "exit 0"
 # `wax verify` ends with the line of what the verdicts rest on (wiki/cli.md "Proofs"): a program's axioms its laws rest
 # on, the kernel's claims and its files; wax check and wax trust are wax verify
 check "wax verify lists the kernel's files on its rests-on line" "$(cd "$stage" && "$native_wax" verify axiom_only.wax 2>&1 | grep -c '^rests on: .*kernel/terms.wax')" "1"

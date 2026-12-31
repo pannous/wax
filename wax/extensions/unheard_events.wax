@@ -35,6 +35,8 @@ unemitted_said(handlers: list<Node>, language: Language) := {
 	# the modules the program's words come from, the page's of `html{ … on submit { … } }`, read once for all handlers
 	brought = ([ON_WORD] + own.flat_map(file => nodes_in(file.code)).filter(n => n is symbol).map(text)).unique.flat_map(word => standard.get(word) ?? []).unique
 	reading = base_language()
+	# a file carried inside a module has no source, so it is read as the compile holds it (extensions/wasm/library.wax library_files_placed)
+	for file in language.operated.keys.filter(file => not exists(file)) { reading.operated[file] = language.operated[file] }
 	cases = brought.flat_map(file => enum_words(read_notation(reading, file)))
 	for handler in unheard {
 		event = event_heard(handler)

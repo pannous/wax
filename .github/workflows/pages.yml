@@ -161,14 +161,15 @@ jobs:
       with:
         name: site
         path: _site
-    - name: Software Vulkan for Firefox's WebGPU (lavapipe)
+    - &vulkan
+      name: Software Vulkan for Firefox's WebGPU (lavapipe)
       run: sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers
     - name: The tour in headless Firefox
       # a part takes about 7 minutes; a stuck one fails loudly instead of holding the deploy (card deploy-firefox-hang)
       # a failed first attempt runs again once, loudly (card tour-firefox-stall: an intermittent worker-start stall in
       # Firefox); a real bug fails both
       timeout-minutes: 25
-      env:
+      env: &firefox
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # api.github.com's limit for samples/web/live_region (firefox_driver.mjs)
         # Linux Firefox keeps WebGPU off; on lavapipe it runs the GPU samples as the user's Firefox does (card shaders-firefox)
         FIREFOX_PREFS: "{'dom.webgpu.enabled': true, 'gfx.webgpu.ignore-blocklist': true}"
@@ -284,9 +285,10 @@ jobs:
       run: python3 web/playground/test_in_browser.py --examples --part ${{ matrix.part }} --url https://wax.pannous.com/ --site _site
     # the page is deployed by now: a Firefox failure here (the intermittent worker-start hang, card firefox-hello) is a
     # warning annotation on the run, not a failed run mailing the user
+    - *vulkan
     - name: The same in headless Firefox (a warning, not a failure)
       timeout-minutes: 15
-      env: *github
+      env: *firefox
       run: |
         python3 web/playground/test_in_browser.py --examples --firefox --part ${{ matrix.part }} --url https://wax.pannous.com/ --site _site ||
           echo "::warning title=Firefox check of the live playground failed::see this step's log (card firefox-hello)"

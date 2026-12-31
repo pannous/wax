@@ -244,10 +244,10 @@ enum Keyword {
 RULE := "rule"
 # the fact of a name a rule's template made fresh, m·1 (core/rules/templates.wax): the name as the template wrote it
 FRESH := "fresh"
+# the fact of a typed definition: the globals it gives values, itself or through calls, by their place keys
+SETS := "sets"
 # CODE_HASH on a compiled definition: the hash of the code it was compiled from
 CODE_HASH := "code_hash"
-# SETS on a typed definition: the globals it gives values, itself or through calls, by their place keys
-SETS := "sets"
 # STARTS on the statement that links a compiled module's start
 STARTS := "starts"
 

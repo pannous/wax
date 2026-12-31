@@ -5,6 +5,7 @@
 // A line is {level, text, url}; "ready" is printed once the browser's targets are attached.
 const REPORTED_LEVELS = new Set(["error", "warning", "assert"]);
 const FAILED_STATUS = 400;
+const BROWSER_PAGE = /^chrome/; // its new tab page asks Google for things, not our page
 // api.github.com answers 60 unauthenticated requests an hour per address, which a shared CI runner's address has often
 // used up (samples/web/live_region): with GITHUB_TOKEN set, its requests carry the token, added here
 // so the page never sees it
@@ -25,7 +26,7 @@ function watch(sessionId) {
 
 const watched = new Set(); // target ids: a worker attaches through the browser and through its page
 const handlers = {
-	"Target.attachedToTarget": ({ sessionId, targetInfo }) => watched.has(targetInfo.targetId) || (watched.add(targetInfo.targetId), watch(sessionId)),
+	"Target.attachedToTarget": ({ sessionId, targetInfo }) => watched.has(targetInfo.targetId) || BROWSER_PAGE.test(targetInfo.url) || (watched.add(targetInfo.targetId), watch(sessionId)),
 	"Runtime.consoleAPICalled": ({ type, args, stackTrace }) =>
 		report(type === "warn" ? "warning" : type, args.map(arg => arg.value ?? arg.description ?? arg.type).join(" "), stackTrace?.callFrames[0]?.url),
 	"Runtime.exceptionThrown": ({ exceptionDetails: details }) =>

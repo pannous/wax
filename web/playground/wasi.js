@@ -53,16 +53,19 @@ const nameOf = path => path.slice(path.lastIndexOf("/") + 1);
 
 const listings = new Map(); // directory → Map(name → is a directory) on the server, null: none; for every test of this worker
 
-function requestSync(method, url) {
+// `failed` hears why no answer came
+function requestSync(method, url, failed = () => {}) {
 	try {
 		const request = new XMLHttpRequest();
 		request.open(method, ofThisBuild(url), false);
 		request.overrideMimeType("text/plain; charset=x-user-defined");
 		request.send();
-		return request.status === 200 ? request : null;
-	} catch {
-		return null;
+		if (request.status === 200) return request;
+		failed(`HTTP ${request.status}`);
+	} catch (failure) {
+		failed(failure.message);
 	}
+	return null;
 }
 
 const bytesOf = request => Uint8Array.from(request.responseText, character => character.charCodeAt(0) & 0xff);
@@ -115,7 +118,7 @@ function preloadSources(sources, folder) {
 function lazyFile(url) {
 	let bytes;
 	return {
-		get bytes() { return bytes ??= bytesOf(requestSync("GET", url) ?? { responseText: "" }); },
+		get bytes() { return bytes ??= bytesOf(requestSync("GET", url, why => console.error(`${url} did not arrive and is read as empty: ${why}`)) ?? { responseText: "" }); },
 		get size() { return bytes?.length ?? Number(requestSync("HEAD", url)?.getResponseHeader("Content-Length") ?? 0); },
 	};
 }
