@@ -2,10 +2,12 @@
    the window; where none can open, its pixels are painted as a picture is, into a PNG (lib/image.wax paint). The page's
    own (web/playground/native/paint.wax) always has a canvas, so it writes no file */
 use image
+use shader_values
 use lib.host.native.gpu
 use lib.host.native.window
 
-paint(shader: text, width: int, height: int, values: map<text, any> = {}) := {
+paint(shader: text, width: int, height: int, values: map<text, any> = {}) := shader_shown(shader, width, height, shader_values(values))
+shader_shown(shader: text, width: int, height: int, values: ShaderValues) := {
 	if window_possible() and host_shader_shown(shader, width, height, values) == 1 { return }
 	pixels_shown(host_gpu_render(shader, width, height, values), width, height)
 }

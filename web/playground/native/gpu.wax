@@ -5,6 +5,7 @@ use color
 use json
 use text
 use bits
+use shader_values
 use lib.host.native.window
 
 VALUES_NAME := "values"
@@ -30,31 +31,19 @@ no_pixels(width: int, height: int): list<int32> := {
 	pixels
 }
 color_words(pixels: list<int32>): list<int> := pixels.map(word => (word as int) & 0xFFFFFFFF)
-/* a shader's value as JSON for host-gpu.js: a number, yes or no, a text, a picture (a texture there), or a list or map of
-   these; any other is refused by its name. (to_json takes every class of the program, so it would compile them all) */
-shader_json(value: any, name: text = VALUES_NAME) as text := {
-	parts: list<text> = []
-	if value is Picture {
-		return "{\"width\":${value.width},\"height\":${value.height},\"pixels\":[${value.pixels.map(color => text(color.argb)).join(",")}]}"
-	}
-	if value is map {
-		for key in value.keys() {
-			if not key is text { raise "${name} has a key that is no text: a shader reads its values by name" }
-			parts.add("${double_quoted(key)}:${shader_json(value[key], "${name}.${key}")}")
-		}
-		return "{" + parts.join(",") + "}"
-	}
-	if value is list {
-		for item in value as list<any> { parts.add(shader_json(item, name)) }
-		return "[" + parts.join(",") + "]"
-	}
-	if value is text { return double_quoted(value) }
-	if value is bool { return if value then "true" else "false" }
-	if value is int { return text(value) }
-	if value is int32 { return text(int(value)) }
-	if (value is float32 or value is number) and is_finite(float(value)) { return text(float(value)) }
-	raise "${name} is no finite number, text or picture, nor a list of them: a shader takes no other value"
+# a shader's values as JSON for host-gpu.js, a picture a texture there; one no shader reads is refused by its name
+values_json(values: ShaderValues, all: text = VALUES_NAME) as text := "{" + values.keys.map(name => "${double_quoted(name)}:${value_json(values[name], "${all}.${name}")}").join(",") + "}"
+value_json(value: ShaderValue, name: text) as text := match value {
+	Scalar(number) => number_json(number, name)
+	Vectors(rows) => listed(rows.map(row => row_json(row, name)))
+	Image(picture) => "{\"width\":${picture.width},\"height\":${picture.height},\"pixels\":${listed(picture.pixels.map(color => text(color.argb)))}}"
+	Words(words) => double_quoted(words)
+	other => row_json(flat_numbers(other) ?? raise refused_value(name), name)
 }
+row_json(numbers: list<float>, name: text) as text := listed(numbers.map(number => number_json(number, name)))
+number_json(number: float, name: text) as text := if is_finite(number) then text(number) else raise refused_value(name)
+listed(parts: list<text>) as text := "[" + parts.join(",") + "]"
+refused_value(name: text) as text := "${name} is no finite number, text or picture, nor a list of them: a shader takes no other value"
 
 picture_shown(picture: Picture): int := {
 	events_taken()
@@ -63,14 +52,14 @@ picture_shown(picture: Picture): int := {
 	picture_painted(pixels, picture.width, picture.height)
 	1
 }
-host_shader_shown(shader: text, width: int, height: int, values: any): int := {
+host_shader_shown(shader: text, width: int, height: int, values: ShaderValues): int := {
 	events_taken()
-	shader_painted(shader, width, height, shader_json(values))
+	shader_painted(shader, width, height, values_json(values))
 	1
 }
-host_gpu_render(shader: text, width: int, height: int, values: any): list<int> := {
+host_gpu_render(shader: text, width: int, height: int, values: ShaderValues): list<int> := {
 	pixels = no_pixels(width, height)
-	shader_rendered(shader, width, height, shader_json(values), pixels)
+	shader_rendered(shader, width, height, values_json(values), pixels)
 	color_words(pixels)
 }
 
@@ -81,16 +70,16 @@ fields_shown(shader: text, fields: i64, width: i64, height: i64, values: text): 
 fields_pictured(shader: text, fields: i64, width: i64, height: i64, values: text, pixels: list<int32>): ø from 'page'
 fields_narrow(): i64 from 'page'
 host_gpu_fields_format(): text := if fields_narrow() != 0 then "rgba8unorm" else "rgba16float"
-host_gpu_fields(width: int, height: int, given: list<text>) as int := fields_made(width, height, shader_json(given)) as int
-host_gpu_pass_recorded(shader: text, id: int, name: text, given: any) as int := pass_recorded(shader, id, name, shader_json(given)) as int
-host_gpu_show_sized(shader: text, id: int, width: int, height: int, given: any): int := {
+host_gpu_fields(width: int, height: int, given: list<text>) as int := fields_made(width, height, listed(given.map(name => double_quoted(name)))) as int
+host_gpu_pass_recorded(shader: text, id: int, name: text, given: ShaderValues) as int := pass_recorded(shader, id, name, values_json(given)) as int
+host_gpu_show_sized(shader: text, id: int, width: int, height: int, given: ShaderValues): int := {
 	events_taken()
-	fields_shown(shader, id, width, height, shader_json(given))
+	fields_shown(shader, id, width, height, values_json(given))
 	1
 }
-host_gpu_picture_sized(shader: text, id: int, width: int, height: int, given: any): list<int> := {
+host_gpu_picture_sized(shader: text, id: int, width: int, height: int, given: ShaderValues): list<int> := {
 	pixels = no_pixels(width, height)
-	fields_pictured(shader, id, width, height, shader_json(given), pixels)
+	fields_pictured(shader, id, width, height, values_json(given), pixels)
 	color_words(pixels)
 }
 
@@ -98,7 +87,8 @@ host_gpu_picture_sized(shader: text, id: int, width: int, height: int, given: an
 arrays_computed(shader: text, arrays: text, workgroups: i64): i64 from 'page'
 answer_filled(codes: list<int32>): ø from 'page'
 host_gpu_computed(shader: text, arrays: any, workgroups: int): any := {
-	codes = no_pixels(arrays_computed(shader, shader_json(arrays, ARRAYS_NAME), workgroups) as int, 1)
+	given = if arrays is map then values_json(shader_values(arrays as map<text, any>), ARRAYS_NAME) else value_json(shader_value(arrays), ARRAYS_NAME)
+	codes = no_pixels(arrays_computed(shader, given, workgroups) as int, 1)
 	answer_filled(codes)
 	parse_json(codes.map(code => text(codepoint(code as int))).join(""))
 }

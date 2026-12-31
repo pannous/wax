@@ -159,12 +159,12 @@ formatter, parse.wasm beside the compiler (wax/extensions/reading/parse.wax)
 ### collections  
 
 The standard module collections (wiki/library-collections.md): Stack, Queue, Deque, Set, Counter, PriorityQueue,  
-LRUCache and Ring, each a class over a list built from its items, `Queue([1, 2, 3])`, or empty, `Stack()`. A Set and a Counter  
-keep the items as given and count each value once, a PriorityQueue gives its smallest item first, the earlier on a  
-tie; an LRUCache of a capacity forgets its least recently used key when a new one comes, and a push into a full Ring  
-of a capacity drops its oldest item and gives it. Python's and Java's method  
-names work as aliases (append, offer, poll, appendleft, popleft, put). OrderedMap(): wax maps keep insertion order, an  
-ordered map is of protocol [[map]].  
+LRUCache and Ring, each a class over a list built from its items, `Queue([1, 2, 3])`, or empty, `Stack()`. A Set  
+keeps each value once, in the order it first comes, a Counter the items as given, to count each value once; a  
+PriorityQueue gives its smallest item first, the earlier on a tie; an LRUCache of a capacity forgets its least  
+recently used key when a new one comes, and a push into a full Ring of a capacity drops its oldest item and gives  
+it. Python's and Java's method names work as aliases (append, offer, poll, appendleft, popleft, put). OrderedMap():  
+wax maps keep insertion order, an ordered map is of protocol [[map]].  
 
 ### collector  
 
@@ -921,6 +921,12 @@ Version: its major, minor and patch, its prerelease ["rc", "1"] and its build ["
 precedence of section 11, the build ignored: semver_compare(a, b) is -1, 0 or 1, and `<`, sort, max and semver_sort follow it.  
 satisfies(version, range) with npm's ranges: ^ ~ >= > <= < =, the wildcards x X *, comparators joined by spaces (and)  
 and || (or); a prerelease satisfies only a range naming a prerelease of its own major.minor.patch.  
+
+### shader_values  
+
+The standard module shader_values (wiki/graphics.md "Pixels and shaders"): what a shader can read of a program, numbers,  
+yes or no, lists of them, vectors, complex numbers, pictures, texts and fields. A program's value is told apart once,  
+where the program hands it over (shader_value); the shader's writers and the hosts work on what it is.  
 
 ### shaders  
 

@@ -4,9 +4,11 @@
 include "extra/fast_decimals.wax"
 use shaders
 use gpu_passes
+use shader_values
 use color
 use math
 use wgsl_translation
+use lib.host.native.gpu
 use lib.host.native.paint
 use lib.host.native.window
 use lib.host.window_state
@@ -42,7 +44,7 @@ global translations: map<text, Translated> = {}
 translated_shader(kernel: text, reads: map<K, V>, into_field: bool = no) as Shader := {
 	values = named_values(reads)
 	key = "${into_field} ${kernel}"
-	if not translations.has(key) { translations[key] = translated(kernel, values, into_field) }
+	if not translations.has(key) { translations[key] = translated(kernel, shader_values(values), into_field) }
 	made = translations[key]
 	Shader(hash_known(made.wgsl), values_read(made, values))
 }
@@ -78,18 +80,17 @@ function_pass(name: text, drawn: FieldSize?, kernel: text, reads: map<K, V>) as 
 	fields: map<text, FieldSize> = {}
 	if drawn != ø { fields[name] = drawn! }
 	for each in values.keys { if field_size(values[each]) != ø { fields[each] = field_size(values[each])! } }
-	Pass(name, shader.code, shader.values, fields)
+	Pass(name, shader.code, shader_values(shader.values), fields)
 }
 # functions in a list held by a name have lost the code a shader is made of
 paint(passes: list<any>) := raise "paint turns the functions of a list into shaders where the list is written: write it in place, `paint([ink: soften, show])`"
 paint_passes(passes: list<Pass>) := paint_passes(passes, window_width(), window_height())
 paint_passes(passes: list<Pass>, width: int, height: int) := {
-	if is_alone(passes) { paint(alone(passes), width, height) } else { paint(sharing_fields(passes), width, height) }
+	if is_alone(passes) { shader_shown(passes#1.shader, width, height, passes#1.values) } else { paint(sharing_fields(passes), width, height) }
 }
-rendered_passes(passes: list<Pass>, width: int, height: int) as list<int> := if is_alone(passes) then rendered(alone(passes), width, height) else rendered(sharing_fields(passes), width, height)
+rendered_passes(passes: list<Pass>, width: int, height: int) as list<int> := if is_alone(passes) then host_gpu_render(passes#1.shader, width, height, passes#1.values) else rendered(sharing_fields(passes), width, height)
 # a list of one shader that reads no field is that shader
 is_alone(passes: list<Pass>) as bool := #passes == 1 and passes#1.name == "" and (passes#1.declared is ø or passes#1.declared is empty)
-alone(passes: list<Pass>) as Shader := Shader(passes#1.shader, passes#1.values)
 # every function of a list knows the fields of all
 sharing_fields(passes: list<Pass>) as list<Pass> := {
 	fields: map<text, FieldSize> = {}

@@ -1,0 +1,63 @@
+/* The standard module shader_values (wiki/graphics.md "Pixels and shaders"): what a shader can read of a program, numbers,
+   yes or no, lists of them, vectors, complex numbers, pictures, texts and fields. A program's value is told apart once,
+   where the program hands it over (shader_value); the shader's writers and the hosts work on what it is. */
+include "extra/fast_decimals.wax"
+use color
+use complex
+
+# what the passes last drew into a field, by its name in the set of fields; its numbers copied from the GPU once one is read
+class DrawnField { name: text, fields: int, numbers: list<float>? = ø }
+# a field's size: `width` numbers at each of its columns × rows cells
+class FieldSize { width: int, columns: int, rows: int, drawn: DrawnField? = ø }
+/* a field the passes draw and read on the GPU, `ink(x, y)` or `ink(p)` its value at a cell, for the program too: a number
+   where the field holds one, else a vector */
+class GpuField<T> {
+	start: T    # what each cell holds before a pass draws it
+	size: FieldSize
+}
+# a field's size, none where the value is no field
+field_size(value: any) as FieldSize? := if value is GpuField then value.size else ø
+
+enum ShaderValue {
+	Scalar(number: float)
+	Switch(on: bool)
+	ComplexPair(re: float, im: float)
+	Items(numbers: list<float>)          # a vector, a color's channels or a longer list
+	Vectors(rows: list<list<float>>)
+	Image(picture: Picture)
+	Words(words: text)                   # a compute shader, or the file a storage array is read from
+	Cells(size: FieldSize)
+	Unreadable
+}
+type ShaderValues = map<text, ShaderValue>
+
+shader_values(values: map<text, any>) as ShaderValues := {
+	read: ShaderValues = {}
+	for name in values.keys { read[name] = shader_value(values[name]) }
+	read
+}
+shader_value(value: any) as ShaderValue := {
+	if value is bool { return Switch(value) }
+	if value is number { return Scalar(float(value)) }
+	if value is Color { return Items(channels(value)) }
+	if value is Complex { return ComplexPair(value.re, value.im) }
+	if value is Picture { return Image(value) }
+	if value is text { return Words(value) }
+	if value is GpuField { return Cells(value.size) }
+	if value is list<float> { return Items(value) }
+	if value is list<list<float>> { return Vectors(value) }
+	if not value is list { return Unreadable }
+	items = value as list<any>
+	if items.all(item => item is number) { return Items([float(item) for item in items]) }
+	rows: list<list<float>> = []
+	for item in items { rows.add(flat_numbers(shader_value(item)) ?? return Unreadable) }
+	Vectors(rows)
+}
+# the numbers of a value that is one number or one row of them
+flat_numbers(value: ShaderValue) as list<float>? := match value {
+	Scalar(number) => [number]
+	Switch(on) => [if on then 1.0 else 0.0]
+	ComplexPair(re, im) => [re, im]
+	Items(numbers) => numbers
+	_ => ø
+}
