@@ -49,7 +49,7 @@ resultant(p: list<T>, q: list<T>): T := {
 	a = trimmed(p)
 	b = trimmed(q)
 	if a is empty or b is empty { raise "polynomials: the resultant of the zero polynomial" }
-	factor = a[0] / a[0]
+	factor = a.last / a.last
 	while #b > 1 {
 		rest = remainder(a, b)
 		if rest is empty { return a[0] - a[0] }
