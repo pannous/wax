@@ -80,8 +80,6 @@ theorem grove_holds (levels : Fin 0 → Metalean.Level ℓ) (ps : Fin 1 → Expr
   | ⟨(0 : Fin 2), one⟩, _, _ => by obtain rfl := Fin.eq_zero one; exact list_is
   | ⟨(1 : Fin 2), (1 : Fin 2)⟩, _, ⟨0, _⟩ => congrArg (fun is => (⟨.leaf is, .leaf⟩ : Branching.Held grove tree_opening.arity ζ ℓ n)) none_same
   | ⟨(1 : Fin 2), (1 : Fin 2)⟩, _, ⟨1, _⟩ => list_is
-/-- A type above propositions is taken apart into every level. -/
-theorem large {ι : IndSig} {I : Inductive ζ ι} (level : I.level = .one) (flag : ι.hasLargeElim = true) : I.LargeElim E := ⟨flag, .inr (by rw [level])⟩
 variable (sane : E ⊢ ok) (row_at : (E.get rows).block = (row_said (ζ := ζ)).block) (tree_at : (tree_said rows (own_tree trees)).At E trees)
 include sane row_at tree_at
 theorem grove_typed : (grove_nest rows trees).Typed (grove_places rows trees) (fun _ => 0) 1 E grove_text where

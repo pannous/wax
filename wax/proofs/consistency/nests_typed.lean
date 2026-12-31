@@ -75,6 +75,13 @@ inductive Of (nest : Nest t ζ) (rank : Fin nest.count → Nat) (levels : Fin t.
   | leaf {n : Nat} {ps : Subst ζ ℓ t.params n} {s : Fin nest.base.opening.arity.nsorts} (is : Subst ζ ℓ (nest.base.opening.arity.nindices s) n) : Of nest rank levels bound ps ⟨.leaf is, .leaf⟩
   | input {n : Nat} {ps : Subst ζ ℓ t.params n} {i : Fin nest.base.opening.arity.nnestables} (spots : Subst ζ ℓ (nest.base.opening.arity.arity i) n) : Of nest rank levels bound ps ⟨.input spots, .input⟩
   | added {n : Nat} {ps : Subst ζ ℓ t.params n} {held : Held t nest.base.opening.arity ζ ℓ n} (b : Fin nest.count) (s : Fin (nest.added b).of.sorts) (is : Subst ζ ℓ (t.indices ((nest.added b).sort s)) n) (below : rank b < bound) (arguments : ∀ i, Of nest rank levels bound ps ⟨nest.given b le_rfl levels ps i, nest.arguments b i⟩) (same : held = Place.whole (.added b s) levels ps is) : Of nest rank levels bound ps held
+theorem Of.less {smaller : Nat} {held : Held t nest.base.opening.arity ζ ℓ n} (of_ : nest.Of rank levels smaller ps held) (less : smaller ≤ bound) : nest.Of rank levels bound ps held := by
+  induction of_ with
+  | const type level => exact .const type level
+  | pi type level _ ih => exact .pi type level ih
+  | leaf is => exact .leaf is
+  | input spots => exact .input spots
+  | added b s is below _ same ih => exact .added b s is (by omega) ih same
 /-- What takes values apart reads each container in a field as the frame of the type it is of the block. -/
 inductive Reads (nest : Nest t ζ) (rank : Fin nest.count → Nat) (levels : Fin t.levels → Metalean.Level ℓ) (bound : Nat) : {n : Nat} → Subst ζ ℓ t.params n → Asks t ζ ℓ n → {ι : IndSig} → Eliminator ζ ℓ n ι → {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → Naming t d → Prop
   | const {n : Nat} {ps : Subst ζ ℓ t.params n} {asks : Asks t ζ ℓ n} {ι : IndSig} {F : Eliminator ζ ℓ n ι} (type : Expr ζ ℓ n) (level : Metalean.Level ℓ) : Reads nest rank levels bound ps asks F (.const type level) .const

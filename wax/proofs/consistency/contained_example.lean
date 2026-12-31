@@ -198,6 +198,8 @@ theorem tree_allowed (at_ : (E.get rows).block = (row_said (ζ := ζ)).block) : 
     change ((E.get rows).block.level{_}) ≤ Metalean.Level.one
     rw [at_]; change Metalean.Level.one{_} ≤ _; simp)
 end
+/-- A type above propositions is taken apart into every level. -/
+theorem large {ι : IndSig} {I : Inductive ζ ι} (level : I.level = .one) (flag : ι.hasLargeElim = true) : I.LargeElim E := ⟨flag, .inr (by rw [level])⟩
 theorem row_block {ζ' : Sigs} (within : ζ ≤ ζ') : (row_said (ζ := ζ)).block.map within = (row_said (ζ := ζ')).block := by
   rw [Opening.Said.block_map]
   simp only [Opening.Said.block]
