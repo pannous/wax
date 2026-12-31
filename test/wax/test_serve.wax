@@ -8,9 +8,9 @@ use test.wax.scripted
 class Served { process: int, address: text }
 served(name: text, code: text, words: text = "--port 0", server: text = "serve") as Served := {
 	said_there = staged("${name}.txt")
-	process = int(command("wax ${server} ${quoted_path(written(name, code))} ${words} >${quoted_path(said_there)} 2>&1 & echo $!").trim())
+	process = int(command("wax --seconds 1800 ${server} ${quoted_path(written(name, code))} ${words} >${quoted_path(said_there)} 2>&1 & echo $!").trim())
 	for turn in 1 to 400 {
-		if read(said_there).contains("http://") { return Served(process, first_match(read(said_there), "http://[a-z0-9.]+:[0-9]+")!) }
+		if exists(said_there) and read(said_there).contains("http://") { return Served(process, first_match(read(said_there), "http://[a-z0-9.]+:[0-9]+")!) }
 		sleep_ms(100)
 	}
 	raise "wax ${server} never served: ${read(said_there)}"

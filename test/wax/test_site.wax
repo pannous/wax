@@ -24,7 +24,7 @@ check("a page that does not compile says why, and fails", run(["wax", "build", "
 
 # wax dev on a port the system picks, asked as a browser asks it
 said_there = staged("dev.txt")
-server = int(command("wax dev ${quoted_path(page)} 0 >${quoted_path(said_there)} 2>&1 & echo $!").trim())
+server = int(command("wax --seconds 1800 dev ${quoted_path(page)} 0 >${quoted_path(said_there)} 2>&1 & echo $!").trim())
 heard(part: text) := {
 	for turn in 1 to 200 { if exists(said_there) and read(said_there).contains(part) { return }; sleep_ms(100) }
 	raise "wax dev never said ${part}: ${read(said_there)}"
