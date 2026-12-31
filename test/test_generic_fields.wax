@@ -62,3 +62,25 @@ turned = Two{b: "x", a: 1}
 check("data names a generic class's fields in any order", [turned.a + turned.c, #turned.b], [6, 1])
 class Matched<T> { first: T; second: T; name: text }
 check("a letter two fields share is bound by both, a field of another type between them", Matched{name: "n", second: 2, first: 1}.second, 2)
+# the type a place states fixes the letters a call's arguments leave open (wiki/enum.md, as an empty list takes the type wanted)
+class Heap<T> { items: list<T> = []; top: T? = ø }
+stated: Heap<int> = Heap()
+stated.items.add(3)
+check("a class made of defaults is of the type its name states", stated.items, [3])
+given_empty: Heap<text> = Heap([], ø)
+given_empty.top = "x"
+check("a class given an empty list and ø is of the type its name states", [given_empty.items == [], given_empty.top == "x"], [yes, yes])
+class Desk { papers: Heap<text> = Heap() }
+desk = Desk()
+desk.papers.items.add("a")
+check("a field's type fixes its default's letters", desk.papers.items, ["a"])
+fresh_heap() as Heap<int> := Heap([])
+check("a function's result type fixes its value's letters", fresh_heap().items, [])
+heap_size(h: Heap<int>) := #h.items
+check("a parameter's type fixes its argument's letters", heap_size(Heap()), 0)
+unstated = Heap()
+unstated.items.add("later")
+check("a use settles the letters nothing states", unstated.items, ["later"])
+nothing_of(x: T?) as list<T> := []
+listed_none: list<int> = nothing_of(ø)
+check("a function given ø takes its letter from the type wanted", listed_none, [])
