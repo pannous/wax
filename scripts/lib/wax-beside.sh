@@ -52,8 +52,6 @@ WAX_TOOLS_LOCK=.tools.lock
 WAX_TOOL_FAILED=.failed
 # the library module a compiler writes beside itself, named by its hash, which the tools link (extensions/wasm/library.wax)
 WAX_LIBRARY_LINKED='types-*.wasm'
-# the ending of the used modules a compiler keeps shaped beside itself (wax/extensions/shaped.wax), of the seed's own compiler
-WAX_SHAPED_CODE='\.shaped$'
 # a seed folder's parts, by name: the compiler, what it reads beside itself, the tools (its machine code *.cwasm is none)
 WAX_PARTS=(wax.wasm "${WAX_BESIDE[@]}" "${WAX_SOURCES[@]}" "${WAX_TOOLS[@]%%:*}")
 # the types module's certificates, their signature and the declarations kept beside them (typed_cache.wax), written
@@ -210,18 +208,29 @@ wax_library_compiled() {
 }
 # wax_library_modules: the library's modules below the current folder, examples and the files stating laws aside
 wax_library_modules() { find "$WAX_LIBRARY" -name '*.wax' -not -path '*/examples/*' | LC_ALL=C sort | LC_ALL=C comm -23 - <(wax_library_laws .); }
-# wax_library_shaped <native wax> <scratch folder>: each library module used once by a program of its own, so the wax
-# keeps it shaped beside its compiler (wax/extensions/shaped.wax) and no program's first `use` pays for it; how many are kept
-wax_library_shaped() {
-	local seed program=$2/uses.wax module
-	seed=$(cd "$(dirname "$1")/wax-seed" && pwd -P)
-	# what earlier runs of that wax kept, trial programs' modules among them, is not the library's
-	find "$seed" -maxdepth 1 -name '*.shaped' -delete
-	for module in $(cd "$seed" && wax_library_modules); do
-		printf 'use "%s"\n' "$seed/$module" >"$program"
-		"$1" "$program" </dev/null >/dev/null 2>&1 || echo "wax-beside: $module is not kept shaped, it compiles in no program" >&2
+# wax_library_ready <compiler>: each library module beside the compiler made ready beside its source, those it uses first
+# (wax/extensions/wasm/modules.wax sources_ready), so a program using it compiles none of it again; one that is not is said
+wax_library_ready() {
+	local folder module WAX_MADE_READY=" " WAX_NOT_READY=" "
+	folder=$(cd "$(dirname "$1")" && pwd -P)
+	for module in $(cd "$folder" && wax_library_modules); do module_made_ready "$folder/${1##*/}" "$folder/$module" " " || true; done
+	echo "wax-beside: $(wc -w <<<"$WAX_MADE_READY" | tr -d ' ') library modules made ready"
+}
+# module_made_ready <compiler> <module> <the modules waiting for it>: one module made ready once, after each the compiler says it uses
+module_made_ready() {
+	local said used ready=${2%.wax}.wasm
+	[[ $WAX_MADE_READY != *" $2 "* ]] || return 0
+	[[ $WAX_NOT_READY != *" $2 "* ]] || return 1
+	rm -f "$ready"
+	until said=$(wax "$1" --ready "$2" "$ready" 2>&1); do
+		used=$(sed -n 's/.* is not made ready before \(.*\), which it uses.*/\1/p' <<<"$said" | head -1)
+		if [ -z "$used" ] || [[ $3$2\  == *" $used "* ]] || ! module_made_ready "$1" "$used" "$3$2 "; then
+			echo "wax-beside: $2 is not made ready: $(grep -v '^hint: ' <<<"$said" | head -1)" >&2
+			WAX_NOT_READY="$WAX_NOT_READY$2 "
+			return 1
+		fi
 	done
-	echo "wax-beside: $(cd "$seed" && ls | grep -c "$WAX_SHAPED_CODE") library modules kept shaped"
+	WAX_MADE_READY="$WAX_MADE_READY$2 "
 }
 # library_module_compiled <compiler> <module>: one module compiled alone by the compiler of the folder it runs in, its
 # check line
@@ -324,8 +333,10 @@ wax_stage_prepared() {
 	own=$(wax_file "$folder" "${WAX_LIBRARY_MODULE##*/}")
 	[ "$1" != "$2" ] || { : >"$library" && : >"$warm"; return; }
 	if [ ! -s "$library" ]; then wax_ran "$1" --sources "$(wax_file "$folder" types/types.wax)" "$own" && { [ "$own" -ef "$library" ] || cp "$own" "$library"; } || return 1; fi
-	wax_ran "$(cd "$folder" && pwd -P)/${1##*/}" --sources warm "$warm"
+	wax_ran "$(cd "$folder" && pwd -P)/${1##*/}" --sources warm "$warm" "$(wax_build_mark "$3")"
 }
+# wax_build_mark <wax folder>: the hash of the sources a compiler is built from, by which a module it made ready is known
+wax_build_mark() { (cd "$1" && find . -name '*.wax' -type f | LC_ALL=C sort | tr '\n' '\0' | xargs -0 cat | shasum -a 256 | cut -c "1-$WAX_KEY_DIGITS"); }
 # wax_stage_compiled <compiler> <seed> <wax folder> <output>: wax's compiler compiled from the folder's source, which a
 # compiler built from the tree reads as sources, built fast, its ints wrapping i64s (wiki/fast.md), and the seed as a program
 wax_stage_compiled() {

@@ -14,7 +14,7 @@ use color
 use gpu_passes
 use lib.host.native.gpu
 use lib.host.native.window
-use lib.host.window_state
+use lib.host.window_size
 use lib.host.native.paint
 
 # a shader: its WGSL with the holes read from `values`, and the values kept with it
