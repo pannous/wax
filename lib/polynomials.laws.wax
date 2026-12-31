@@ -1,0 +1,21 @@
+# The laws of the polynomials module (polynomials.wax), read by `wax verify`.
+use polynomials
+
+fractions_of(ns: list<int>) as list<exact> := ns.map(n => exact(n, 1))
+# (x - a) · (x - b)
+with_roots(a: int, b: int) as list<exact> := fractions_of([a * b, -a - b, 1])
+
+# leading zeros change no value
+law trimmed_value(ns: list<int>, x: int): evaluate(trimmed(fractions_of(ns)), exact(x, 1)) == evaluate(fractions_of(ns), exact(x, 1))
+
+# the remainder is of a lower degree than the divisor, and by x - r it is the value at r
+law remainder_lower(ns: list<int>, ms: list<int>): not (trimmed(fractions_of(ms)) is empty) implies #remainder(fractions_of(ns), fractions_of(ms)) < #trimmed(fractions_of(ms))
+law remainder_value(ns: list<int>, r: int): remainder(fractions_of(ns), fractions_of([-r, 1])) == trimmed([evaluate(fractions_of(ns), exact(r, 1))])
+
+# the greatest common divisor does not depend on the order, and divides both
+law gcd_order(ns: list<int>, ms: list<int>): gcd(fractions_of(ns), fractions_of(ms)) == gcd(fractions_of(ms), fractions_of(ns))
+law gcd_divides(ns: list<int>, ms: list<int>): not (trimmed(fractions_of(ms)) is empty) implies remainder(fractions_of(ns), gcd(fractions_of(ns), fractions_of(ms))) is empty
+
+# the resultant is the product of the differences of the roots, so a shared root makes it 0
+law resultant_of_roots(a: int, b: int, c: int): resultant(with_roots(a, b), fractions_of([-c, 1])) == exact((a - c) * (b - c), 1)
+law resultant_of_shared_root(a: int, b: int, c: int): resultant(with_roots(a, b), with_roots(a, c)) == exact(0, 1)

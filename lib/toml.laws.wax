@@ -1,0 +1,14 @@
+# The laws of the toml module (toml.wax), read by `wax verify`.
+use toml
+
+one_key(key: text): map<text, int> := {
+	m: map<text, int> = {}
+	m[key] = 1
+	m
+}
+
+# what is written reads back as it was: any text, number and key
+law text_read_back(value: text): parse_toml(to_toml({"key": value}))["key"] == value
+law number_read_back(value: int): parse_toml(to_toml({"key": value}))["key"] == value
+law list_read_back(values: list<int>): parse_toml(to_toml({"key": values}))["key"] == values
+law key_read_back(key: text): parse_toml(to_toml(one_key(key))).keys() == [key]
