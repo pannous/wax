@@ -34,10 +34,11 @@ listing(language: Language, file: text) as Node := {
 	}
 	language.operated[file].code
 }
-# a rules file's grammar joined to the one every file starts from, which it is read in from then on, as a module too
+# a rules file's grammar joined to the one every file starts from, which it is read in from then on, as a module too; a file operated already declares there at once
 based(language: Language, file: text) := {
-	joined(language.base, grammar_of(language, file))
+	joined(language.base, grammar_of(language, file, language.base))
 	language.grammars[file] = language.base
+	language.base.declares = no
 	# its patterns taken in again there once it is used as a module, their shapes read in the whole base
 	language.operated[file].rest = ø
 }
@@ -145,15 +146,14 @@ operated_once(language: Language, file: text, program: bool) as Node := {
 }
 brought(language: Language, file: text, ending: text) as bool := language.build.bringers.has(ending) and language.build.bringers[ending](language, file)
 /* the grammar a file is read in: the base's, then those of the files it uses; a file brought in operated already
-   (extensions/warm.wax) gets its own when first asked */
-grammar_of(language: Language, file: text) as Grammar := {
+   (extensions/warm.wax) gets its own when first asked, or declares into the one given */
+grammar_of(language: Language, file: text, into: Grammar? = ø) as Grammar := {
 	code = operated_file(language, file)
-	language.grammars.get(file) ?? read_in_own(language, file, used_files(code), () => code)
+	language.grammars.get(file) ?? read_in_own(language, file, used_files(code), () => code, into)
 }
 # a file's code made in a grammar of its own, its rules then taken in
-read_in_own(language: Language, file: text, uses: list<text>, reading: () -> Node) as Grammar := {
-	grammar = Grammar([], [])
-	grammar.file = file
+read_in_own(language: Language, file: text, uses: list<text>, reading: () -> Node, into: Grammar? = ø) as Grammar := {
+	grammar = into ?? Grammar([], [], file: file)
 	# A use back to this file while it is read finds its grammar still growing.
 	language.grammars[file] = grammar
 	joined(grammar, language.base)
