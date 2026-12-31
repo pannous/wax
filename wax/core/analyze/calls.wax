@@ -84,7 +84,7 @@ level_written_call(called: Node) as Node? := match called {
 	_ => ø
 }
 # a proof's word, `by f` or `refl`, is of the statement wanted, which it makes hold (wiki/proof.md)
-proof_typed(n: Node, word: text, expected: Term?) as Node := with_type_of(n, expected ?? refused(n, "${word} proves the statement wanted here: write the statement"))
+proof_typed(n: Node, word: text, expected: Term?) as Node := with_type_of(n, if in_prop(expected) then expected! else refused(n, "${word} proves a statement, and none is wanted here: write the statement"))
 # The chain's step has its value typed and keeps the laws of its `by` as written.
 step_typed(step: Node, s: TypingState, f: TypeFrame) as Node := {
 	parts = step_parts(step)

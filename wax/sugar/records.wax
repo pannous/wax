@@ -177,6 +177,7 @@ rule sorted_enum $sort $name { $cases... } => enum $name { $cases... }
 # `Error = "error"` (wiki/enum.md "Cases with spellings"); each case a value of the enum's type; its show by match over
 # the cases; its text, a case's spelling or else its name, and the case a text spells, `"error" as Level`
 rule enum $name { $cases... } => enum_of $name [$cases...]
+rule enum_of ($name: Symbol) [] => refuse "an enum of values has at least one case, `enum Coin { Penny; Dime }`; a statement that never holds is `enum False: Prop {}`"
 # a case's field written by its name alone, `Circle(r)` (wiki/pattern-matching.md), holds a value of any type
 rule enum_of $name [$before..., $case(($typed: $type)..., $field: Symbol, $rest...), $after...] => enum_of $name [$before..., $case(($typed: $type)..., $field: any, $rest...), $after...]
 rule enum_of $name [$cases...] => Record($name, [], [(case_as "declared" $cases)...]); @read text(self: $name): text := Case(self, (case_as "text" $name $cases)...); Symbol("$name")(spelling: text): $name := { Case(spelling, (case_as "spelled" $name $cases)...); raise("no case of $name is spelled " + spelling) }; indexed $name [$cases...]; recursor_of $name [$cases...]
