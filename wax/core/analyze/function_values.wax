@@ -108,7 +108,7 @@ typed_call_through(n: Node, called: Node, arguments: list, parts: FunctionType, 
 		refused(n, "${type_text(value_type(called))} takes ${#parts.parameters} arguments")
 	}
 	typed = (1 to #arguments).map(at => typed_form(arguments#at, s, f, parts.parameters#at))
-	globals_set([ANY_GLOBAL], s, f)
+	globals_set([if is_bound(called, DefinitionKind.Parameter) or is_bound(called, DefinitionKind.Capture) then GIVEN_SETS else ANY_GLOBAL], s, f)
 	taking_once(typed, parts.parameters, s, f, given => {
 		taken = (1 to #given).map(at => converted(given#at, parts.parameters#at, s, arguments#at, FUNCTION_TAKES, f, earlier(parts.parameters#at, parts.names, given)))
 		with_type_of(refitted(Call(called, taken), n), parts.result)
@@ -163,6 +163,7 @@ function_converted(n: Node, wanted: Term, s: TypingState, f: TypeFrame?) as Node
 		return termed(with_fact(with_type_of(n, member_added(type, own, s)), FUNCTION_VALUE, type_fact(own)), s, f)
 	}
 	adapted = adapted_name(own, type, s) ?? refused(n, "a function value of ${type_text(own)} is used as ${type_text(type)}, which it does not take")
+	if f != ø { globals_set((value_function_typed(function_parts(type)!.parameters, own, s, function_parts(type)!.result)!).sets, s, f!) }
 	termed(with_fact(with_fact(with_type_of(n, type), FUNCTION_VALUE, type_fact(own)), ADAPTED, adapted), s, f)
 }
 /* a function put into an any as a value of the signature it writes, `inc(n: int) := n + 1` as an (int) -> int, which the

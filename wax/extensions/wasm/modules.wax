@@ -190,19 +190,26 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	compiled = items.map(item => defines.find(define => header_line(define) == item.header) ?? raise "${item.header}: a module exports no typed function of this header")
 	reads = reads_by_header(typed)
 	function_lines = items.map(item => (reads.get(item.header) ?? "") + foreign_definition(LINKED_MARK, item.header, claims.get(item.header) ?? raise "an export's effects are not found: ${item.header}"))
-	# the statements the module runs itself when it starts: the first is its link, the others go
-	ran = typed.filter(runs_at_start).map(placed).filter(place => top_level_statements(module.code).any(statement => declaration_of(statement) == ø and placed(statement) == place))
+	# the statements the module runs itself when it starts: the first is its link, the others go; one whose value the module shows runs too
+	code = top_level_statements(module.code)
+	last_shown = if typed.last is Prim and not runs_at_start(typed.last) then [placed(code.filter(statement => not is_use(statement)).last)] else []
+	ran = (typed.filter(runs_at_start).map(placed) + last_shown).filter(place => code.any(statement => declaration_of(statement) == ø and placed(statement) == place))
 	places = values.map(item => placed(value_defined(module.code, item.header))) + compiled.map(define => line_place(defined_name(define))) + ran.take(1)
-	stubs = operated_lines(language, file, values.map(item => foreign_value(LINKED_MARK, item.header)) + function_lines + ran.take(1).map(place => MODULE_LINK))
+	lines_read = (lines: list<text>) => operated_lines(language, file, lines)
+	functions = lines_read(function_lines)
+	# each function with the globals it gives values; the types module's give none that a program reads
+	changing = if carried is not empty then functions else (1 to #functions).map(at => match fact_of(compiled#at, SETS) { ø => functions#at; sets => with_fact(functions#at, SETS, sets) })
+	stubs = lines_read(values.map(item => foreign_value(LINKED_MARK, item.header))) + changing + lines_read(ran.take(1).map(place => MODULE_LINK))
 	# the module computes its values: an assignment of one after the first is its own, the stub stands for them all
 	value_names = values.map(item => value_name(item.header))
 	stub_at = (statement: Node) => (1 to #places).find(at => places#at == placed(statement))
 	stubbed = (path: text) => {
 		operated = language.operated[path]
+		boxes = if path == file then lines_read(boxed_lines(written_files(file) + module.uses)) else []
 		Operated(with_facts_of(List(top_level_statements(operated.code).filter(statement => stub_at(statement) != ø or not (assigns(statement, value_names) or ran.contains(placed(statement)))).map(statement => {
 			at = stub_at(statement)
 			if at != ø then stubs#(at!) else carried_used(language, file, statement, carried)
-		}), Bracket.None, Newline), operated.code), operated.words)
+		}) + boxes, Bracket.None, Newline), operated.code), operated.words)
 	}
 	files = written_files(file) + carried
 	pack(data_list([file_entry(file, stubbed(file))] + carried.map(path => file_entry(path, stubbed(path))) + [kernel_entry(compiled, files)]), written => module_written(written, files))
@@ -210,6 +217,16 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 /* A program imports a module's start without calling it: the host starts each module it links once, before the program,
    so a module's statements run once however many modules and programs use it. */
 MODULE_LINK := "if no { prim foreign(\"${LINKED_MARK}\", \"${INIT_EXPORT}\") }"
+/* The container types the module's code puts into an any, each put into one by a line that never runs, so the program
+   using the module has the choices for them its source would give it. A type of a class these files do not see is left
+   to the module that declares it. */
+boxed_lines(files: list<text>) as list<text> := {
+	seen = (word: Term) => {
+		file = file_of(declared_by(word) ?? Empty) ?? ""
+		not TYPES.shared.has(constant_id(word)) and (file == "" or MODULE_ENDING in file or files.contains(file))
+	}
+	TYPES.boxed.filter(type => constants_in(type).all(seen)).map(type => "if no { ([] as ${LIST_TYPE}<${type_text(type)}>) as ${LIST_TYPE}<${ANY_TYPE}> }")
+}
 # whether the module's start runs the statement: no definition, type, value or proof, nor the last one's value shown
 runs_at_start(statement: Node) as bool := match statement {
 	Prim(operation, given) => Primitive.Shown != text(operation)

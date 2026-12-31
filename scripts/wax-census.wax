@@ -142,7 +142,7 @@ typing_joined(modules: list<Module>) := {
 	joined = joining.flat_map(key => run.joined[key])
 	records_added(joined, run.state)
 	givers_held(joined, run.state)
-	run.state.changed_globals += joined.flat_map(statement => global_changes(statement, no)).map(change => change.key)
+	run.state.changed_globals += joined.flat_map(statement => global_changes(statement, no)).map(change => change.key) + fields_set(Block(joined))
 	for key in joining {
 		for statement in run.joined[key].filter(statement => not (statement is Define) and not (statement is Record)) {
 			before = copied(run.state)
@@ -362,7 +362,7 @@ typing_state(library: Library) as TypingState := {
 	definitions_held(defines_in(statements_in(library.code)), s)
 	records_added(statements_in(library.code), s)
 	givers_held(statements_in(library.code), s)
-	s.changed_globals = statements_in(library.code).flat_map(statement => global_changes(statement, no)).map(change => change.key)
+	s.changed_globals = statements_in(library.code).flat_map(statement => global_changes(statement, no)).map(change => change.key) + fields_set(library.code)
 	s.library_scopes = library.scopes
 	# the typed rules, as the compiler types with them: a subtype's condition is read through them
 	s.kind_rules = KindRules(language, scope_around(types.signatures, []))
