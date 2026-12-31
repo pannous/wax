@@ -1266,7 +1266,7 @@ case_typed_as(n: Node, called: Node, given: list, s: TypingState, holder: Term? 
 prim_typed(n: Node, operation: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	# A primitive written by the typing stage, a test or a checked cast, keeps its type.
 	given = arguments.map(argument => typed_form(argument, s, f))
-	for each in given { if in_prop(value_type(each)) { refused(each, "a proof has no value when the program runs: nothing shows or compares it") } }
+	if not TYPES.proving { for each in given { if in_prop(value_type(each)) { refused(each, "a proof has no value when the program runs: nothing shows or compares it") } } }
 	typed = with_type_of(refitted(Prim(operation, given), n), value_type(n) ?? row_type(text(operation)) ?? (if wants_value(expected) then expected else ø))
 	with_closed_term(typed, given, s, f)
 }
