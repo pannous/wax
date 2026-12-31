@@ -25,6 +25,7 @@ use core.analyze.types
 use core.analyze.calls
 use core.analyze.terms
 use core.analyze.dispatch
+use core.analyze.effects
 use core.analyze.fits
 use core.analyze.holes
 use core.analyze.sizes
