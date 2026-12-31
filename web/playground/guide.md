@@ -138,10 +138,10 @@ x = 5
 if x > 9 then "big" else if x > 3 then "medium" else "small"
 ```
 
-`now` compared with a duration is the time of day, so the answer depends on when you run it.  
+`now` is the clock, so the answer depends on when you run it.  
 
 ```wax
-if now < 12h : "morning" else "later"
+if now.hour < 12 then "morning" else "later"
 ```
 
 Braces hold several lines.  
@@ -165,7 +165,7 @@ A loop repeats work, so you write it only once.
 
 Do something repeatedly:  
 ```wax
-3 times: print("hi")
+3 times { print("hi") }
 ```
 
 `for` runs once for each number:  
@@ -366,16 +366,24 @@ Parentheses go first.
 2 ^ 100
 ```
 
-Decimals like 0.1 are fast numbers (floats), what the computer's chip calculates with: quick, but rounded.  
+Decimals like 0.1 are exact too:  
 
-```wax => 0.30000000000000004
+```wax => 0.3
 0.1 + 0.2
 ```
 
-So compare them with `≈`, not `==`.  
+Where speed matters, ask for a `float`, what the computer's chip calculates with: quick, but rounded.  
+
+```wax => 0.30000000000000004
+x: float = 0.1
+x + 0.2
+```
+
+So compare floats with `≈`, not `==`.  
 
 ```wax => yes
-0.1 + 0.2 ≈ 0.3
+x: float = 0.1
+x + 0.2 ≈ 0.3
 ```
 
 Examples: numbers; samples: simple, factorial, power, gcd, collatz, quadratic, sum, sin, sine, bits  
@@ -641,11 +649,11 @@ age = 15
 match age { 0 to 12 => "child"; 13 to 19 => "teen"; other => "adult" }
 ```
 
-A case can list several values, or name a type. Here `day` is today's weekday, Monday … Sunday.  
+A case can list several values, or name a type. Here `day` is today's weekday, from 1 for Monday to 7 for Sunday.  
 
 ```wax
 day = today.weekday
-match day { Saturday | Sunday => "weekend"; other => "workday" }
+match day { 6 | 7 => "weekend"; other => "workday" }
 ```
 
 A case can also describe the shape of a list or a map, and name its parts.  
@@ -966,12 +974,12 @@ To tune the performance yourself, ask for the GPU explicitly with `@gpu`:
 
 ```wax
 xs = [1.0, 2.0, 3.0]
-total = sum(xs.map(x => sin(x) * exp(x) + cos(x * 3)) @gpu)
+total = sum(@gpu xs.map(x => sin(x) * exp(x) + cos(x * 3)))
 ```
 
 A heavy `map` over a very long list of floats (sin, exp and the like, from about 300 000 items) runs on the graphics  
 card by itself, and says so once. The graphics card computes in single precision, so results are approximate by  
-design: a sum of 40 000 cosines may be off by about 40 000 × 2⁻¹¹. Write `@cpu` before or after a map, or on a  
+design: a sum of 40 000 cosines may be off by about 40 000 × 2⁻¹¹. Write `@cpu` before a map, or on a  
 block or function when every digit counts;  
 <!-- `@gpu` asks for the graphics card from about 30 000 items. -->  
 
@@ -1002,7 +1010,6 @@ use sound
 play C4
 play(C4+E4+G4, 1s)
 play(chord(A3, minor), 1s)
-🎶
 ```
 
 As always, to see everything that a module provides, you can use  
