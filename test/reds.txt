@@ -271,4 +271,5 @@ test_pattern_matching_wanted.wax: [[1, 2], [3, [1, 5]]] find [1, x]
 test_pattern_matching_wanted.wax: match [4, 5, 6] { [a, ...rest] => value.length }
 test_reflection_wanted.wax: f.name
 [Linux] test_app_wanted.wax: a check line's steps are done and the page's text compared
+[Linux] test_app_wanted.wax: a check line without steps checks the page as it opens
 [Linux] test_graphics_wanted.wax: a field drawn on the graphics card is read back on the CPU
