@@ -1,0 +1,149 @@
+✓ a product
+✓ the square root of -1
+✓ the length
+✓ Euler's identity
+✓ a plain number on the left
+✓ a quotient by a plain number on the left
+✓ log undoes exp
+✓ a power
+✓ ⅈ times ⅈ is -1
+✓ a number glued to ⅈ is its imaginary part
+✓ a whole power of a complex number
+— took 0 s
+— ran to its end
+✓ a phrase parameter takes the rest of the line as text
+✓ parentheses stop a phrase
+✓ a word parameter takes the blank-free word after it
+✓ a block parameter takes wax code to run later
+✓ a raw block keeps its foreign text verbatim, its comments too
+✓ dedented takes a raw block's common indentation off
+✓ html in a raw block
+✓ a raw block's $name reads the program's value
+✓ a phrase ends at a block, the next argument
+✓ a raw word's other parameter may hold a function type
+✓ a function of a phrase writes its result type after as
+✓ a call with a phrase goes on after as
+✓ one quoted text in a call's parentheses is that text
+✓ more than one is the phrase as written
+— took 1 s
+— ran to its end
+✗ query(q: data) := q: got line 11:10: nothing defines data, neither the program nor the library; did you mean Data?: query(q: data) := q, expected it compiles
+✗ asked = query {select: [name age], from: people}: got line 12:9: nothing defines query, neither the program nor the library; did you mean every?: asked = query {select: [name age], from: people}, expected it compiles
+✗ a data parameter keeps bare words as symbols: got this map has no key "from"; write m[key] default 0 or m.get(key), expected it runs
+✗ a data parameter keeps the structure: got this map has no key "select"; write m[key] default 0 or m.get(key), expected it runs
+✓ a raw block keeps its foreign text verbatim
+— took 158 s
+— ran to its end
+✗ class aged { age as int }: got line 4:18: a class member is a field, `name: type` (`addresses: list<text>`) or `name = default`, or a method `name(…) := …`: class aged { age as int }, expected it compiles
+✓ as gives a field its type
+✓ an optional field may be left out
+✓ a field named like a type is of that type
+✓ optional marks a field as ? does: it may be left out
+✓ a field written as its optional type may be left out
+✓ a parameter written as its optional type takes ø
+✓ a field named like a built-in type is of that type
+— took 1 s
+— ran to its end
+✓ a list of the parameter reads as a list of its items
+✓ a list of the parameter is written in place
+✓ a map to the parameter
+✓ an optional of the parameter, given
+✓ an optional of the parameter, missing
+✓ lists of lists of the parameter
+✓ one class holds lists of two types
+✓ a list held by a parameter is equal item by item
+✓ and differs in an item
+✓ a list of the parameter is equal item by item
+✓ and differs in its count
+✓ instances in a list of the parameter are equal by value
+✓ lists held in a list of any are equal item by item
+✓ a list held by a parameter is given anew
+✓ an instance shows a list of its parameter
+✓ a copy holds a list of its own
+✓ a field of a letter's type takes a function's value
+✓ and another object made with one
+✓ a block writes a variable that starts as a function's value
+✓ a method of a generic class gives its letter's type
+✓ a method calls a function the class holds
+✓ a method takes and gives the letter's type
+✓ data names a generic class's fields in any order
+✓ a letter two fields share is bound by both, a field of another type between them
+— took 2 s
+— ran to its end
+⊘ paint([ones: one]): skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+✓ cpu { … } keeps a map exact
+hint: gpu { … } runs on the CPU here, exact in f64
+✓ gpu { … } runs a map on the graphics card
+✓ @cpu before a definition is cpu { … } around it
+✗ a field drawn on the graphics card is read back on the CPU: got 0, expected 1
+— took 143 s
+— ran to its end
+✓ a definition written with = after a head
+✓ an assignment stays one
+— took 1 s
+— ran to its end
+✓ .* multiplies item by item
+✓ .+ adds item by item
+— took 1 s
+— ran to its end
+✗ each applies a function to every item: got line 5:48: no count takes (function, list<text>); the nearest:, expected it compiles
+["ab", "c"]
+— took 0 s
+— ran to its end
+✓ a raw block keeps its own operators and words
+✓ a block without an entry is a fragment shader's body
+✓ a block with its own entry stays as written
+✓ a pass names the values of its own
+✓ and leaves the shader it was made of
+— took 10 s
+— ran to its end
+✓ a wax function is a fragment shader
+✓ the same function runs on the CPU
+— took 14 s
+— ran to its end
+✓ display's words compile
+✓ frames's words compile
+✓ gpu_passes's words compile
+✓ pga_draw's words compile
+✓ splats's words compile
+✓ keys's words compile
+✓ shown_frames's words compile
+✓ a picture saved as BMP reads back with its size and pixels
+✓ a picture saved as PNG reads back with its size
+✓ shown_frames runs headless for its time
+— took 36 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 4 s
+— ran to its end
+left to the page: playground.wax: // an unclear line is an error that offers its readings say(x) := x : playground.wax line 3:1: say 3 == 3 reads two ways: say(3) == 3 or say(3 == 3): say 3 == 3
+✓ the page's window takes the width a program gives it
+✓ a raylib program paints its frames in the page
+✓ fetch gives a program the text of a file the page serves
+✓ uniscript is spelled out in the page
+✓ a program reaches the page's JavaScript
+✓ a listed file that does not arrive is named with its status
+⊘ the tour in the page: skipped, no browser here
+— took 245 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 928 s
+— ran to its end
