@@ -389,11 +389,13 @@ letters_kept(call: Node, definition: Signature, given: list, taken: list, s: Typ
 	held = type_parts(parent_type(value_type(given#at)!)) ?? return []
 	(1 to #letters).filter(place => is_letter(letters#place)).map(place => Binding(type_text(letters#place), held#place))
 }
+# the type an argument passes: an ø taken as a `T?` still open passes that, so the T the call settles is the ø's too
+passed_type(argument: Node, s: TypingState) as Term? := if has_unknowns(valued_type(argument), s.el) then valued_type(argument) else value_type(argument)
 # a typed call of the definition meant, of the arguments taken
 call_typed_of(meant: Signature, called: Node, taken: list, n: Node, s: TypingState, f: TypeFrame?) as Node := {
 	# what is proven of every proposition is one proof, typed at its own letters
 	proof = if meant.parameters.any(is_prop) then own_typed(meant, s, n) else ø
-	chosen = proof ?? function_typed(meant, taken.map(value_type), s, n, denoted: denoted_types(taken))
+	chosen = proof ?? function_typed(meant, taken.map(argument => passed_type(argument, s)), s, n, denoted: denoted_types(taken))
 	if f != ø { called_reads(chosen, n, s, f!) }
 	call = denoting_like(result_of(refitted(Call(calling(called, chosen, s), taken), n), chosen), body_of(chosen))
 	# a function a rule reads as a test, `n is even`, gives yes or no
