@@ -75,8 +75,8 @@ abbrev frame (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ ℓ t
 /-- A premise is of the type its frame asks. -/
 def Shown (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ ℓ t.params n) (into : Metalean.Level ℓ) (motive : Fin t.sorts → Expr ζ ℓ n) (premises : t.Case → Expr ζ ℓ n) (case : t.Case) : Prop :=
   E[Γ] ⊢ premises case : (frames.frame levels ps into motive premises case.1).caseFnType E (parts case.1).contained.sort ((parts case.1).contained.case case.2)
-/-- What is asked of the frames: each is of its block at the type's arguments, shows what is to be shown by the premises given, to show the same whatever these are; of each value of the block's own types it says what the frame of that value's type does; and it is well said once the premises at the types before it are, and whole once all are. -/
-structure Right (E : Env ζ) (text : t.Text ζ) (order : Fin t.sorts → Nat) : Prop where
+/-- What the frames are to say: each is of its block at the type's arguments, and shows what is to be shown by the premises given, to show the same whatever these are; and of each value of the block's own types it says what the frame of that value's type does. -/
+structure Says (E : Env ζ) (text : t.Text ζ) : Prop where
   args {ℓ n : Nat} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {into : Metalean.Level ℓ} {motive : Fin t.sorts → Expr ζ ℓ n} {premises : t.Case → Expr ζ ℓ n} (s : Fin t.sorts) :
     (frames.frame levels ps into motive premises s).args = Branching.args (parts s).head ((parts s).contained.at_levels levels) ((parts s).contained.given levels ps)
   what {ℓ n : Nat} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {into : Metalean.Level ℓ} {motive : Fin t.sorts → Expr ζ ℓ n} {premises : t.Case → Expr ζ ℓ n} (s : Fin t.sorts) :
@@ -93,6 +93,8 @@ structure Right (E : Env ζ) (text : t.Text ζ) (order : Fin t.sorts → Nat) : 
     ((frames.frame levels ps into motive premises case.1).field E (parts case.1).contained.sort ((parts case.1).contained.case case.2) (finSumFinEquiv ((parts case.1).seats.seat case.2 own))).subst (Fin.append Subst.id fun f => (parts case.1).contained.holding held (at_field ((parts case.1).opening.field f))) =
       lifting_after (t.arms case own) (fun place => ((text.arm case own place){levels}).subst ((given ps (others held) (t.ahead_low case own)).liftN place)) ranks
         (.ofEliminator ((frames.frame levels ps into motive premises (t.of case own)).subst (Subst.wkN _)) (parts (t.of case own)).contained.sort ((parts (t.of case own)).contained.spots (text.aims levels ps (others held) own)))
+/-- What is asked of the frames: that they say so, and that each is well said once the premises at the types before it are, and whole once all are. -/
+structure Right (E : Env ζ) (text : t.Text ζ) (order : Fin t.sorts → Nat) : Prop extends frames.Says E text where
   framed {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {into : Metalean.Level ℓ} {motive : Fin t.sorts → Expr ζ ℓ n} {premises : t.Case → Expr ζ ℓ n} : E[Γ] ⊢ ok → text.Opens into → E[Γ] ⊢ ps ⊣ text.params{levels} → (∀ s, E[Γ] ⊢ motive s : text.claims levels ps into s (kind frames.stand levels)) → ∀ s,
     (∀ case : t.Case, order case.1 < order s → frames.Shown E Γ levels ps into motive premises case) → Framed E Γ (frames.frame levels ps into motive premises s)
   whole {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {into : Metalean.Level ℓ} {motive : Fin t.sorts → Expr ζ ℓ n} {premises : t.Case → Expr ζ ℓ n} : E[Γ] ⊢ ok → text.Opens into → E[Γ] ⊢ ps ⊣ text.params{levels} → (∀ s, E[Γ] ⊢ motive s : text.claims levels ps into s (kind frames.stand levels)) →
