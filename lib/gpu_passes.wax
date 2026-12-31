@@ -87,7 +87,7 @@ gpu_pass(shader: text, fields: int, into: text, values: map<text, any>): int := 
 	recorded
 }
 
-paint(passes: list<Pass>, width: int, height: int) := {
+paint(passes: list<Pass>, width: int, height: int): ø := {
 	shown = passes_drawn(passes, width, height) ?? return
 	if window_possible() { host_gpu_show_sized(shown.shader, shown.fields, width, height, shown.values) }
 	else { pixels_shown(picture_of(shown, width, height), width, height) }
