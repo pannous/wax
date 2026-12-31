@@ -1090,6 +1090,7 @@ function showReport(report) {
 	$("value").title = errorAt ? `go to ${at(errorAt.line, errorAt.column)}` : "";
 	$("value").onclick = errorAt ? () => jumpTo(errorAt.line, errorAt.column) : null;
 	showPrinted(report.printed);
+	tellRendered();
 	showRendered(report.html);
 	showPaintings(report.paintings ?? []);
 	listenTo(report.listening ?? []);
@@ -1152,6 +1153,9 @@ function showRendered(html) {
 	host.hidden = !html;
 	morphChildren(host.shadowRoot ?? renderedRoot(host), parsedHtml(html ?? ""));
 }
+
+// what is typed in the shown markup belongs to it alone: the page of another run or request takes its own values (markup.js)
+const tellRendered = () => $("rendered").shadowRoot && tellFields($("rendered").shadowRoot);
 
 // task-workers.js ownerOnPage: `who`, `$who`, document.getElementById("who"): an element of the program's markup, else
 // one of the page itself, "paintings" the frame its paintings show in
@@ -1283,6 +1287,7 @@ function goTo(url) {
 
 // a request to the running program's routes (host-routes.js requestOf), answered by showServed
 function servedRequest(method, target, body = "", referer = $("address").value) {
+	tellRendered();
 	showAddress(target);
 	worker.postMessage({ request: requestOf(method, target, body), referer });
 }

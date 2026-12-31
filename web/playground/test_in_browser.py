@@ -266,6 +266,18 @@ PAGE_ELEMENTS = "(a handler reads the value of the page's element of an id: $who
 PAGE_ELEMENTS_CODE = 'greeting = "-"\nhtml{ div{ input{ id: "who" } button{ on click { greeting = "Hello " + $who }, "Greet" } p{ greeting } } }'
 PAGE_ELEMENTS_NAME = "Ada"
 PAGE_ELEMENTS_SHOWN = "Hello Ada"
+TYPING_KEPT = "(an answer leaves what is typed meanwhile, a value the program sets arrives)"  # card redraw-keeps-typing: markup.js isTypedIn
+TYPING_KEPT_CODE = """global answers = 0
+global start = "first"
+html{ div{
+	input{ id: "who" value: start }
+	input{ id: "agreed" type: checkbox }
+	button{ on click { answers += 1 } "Ask" }
+	button{ on click { start = "set"; answers += 1 } "Set" }
+	p{ answers }
+} }"""
+TYPING_KEPT_SHOWN = [["first", False], ["first and more", True], ["set", False]]  # drawn, typed before the answer comes, set
+TYPING_WAIT_MS = 10000
 # `wax build --site`: a markup program built as a static site, its page loaded and its button clicked; checked last, it
 # leaves the playground's page (.github/workflows/pages.yml's job built-site runs it alone, on a machine with a native wax)
 BUILT_SITE = "(a site wax build --site built shows its page and runs its handlers)"
@@ -1273,6 +1285,31 @@ def page_elements_wrong():
 	return [] if shown == PAGE_ELEMENTS_SHOWN else [f"typed {PAGE_ELEMENTS_NAME!r} and clicked: shown {shown!r}, expected {PAGE_ELEMENTS_SHOWN!r}"]
 
 
+def typing_kept_wrong():
+	"""what the fields hold at first, after an answer they were typed in before, and after the program set them"""
+	run_code(TYPING_KEPT_CODE)
+	shown = browser("eval", f"""(async () => {{
+		const root = document.getElementById("rendered").shadowRoot;
+		const held = () => [root.getElementById("who").value, root.getElementById("agreed").checked];
+		const answered = async count => {{
+			const deadline = Date.now() + {TYPING_WAIT_MS};
+			while (root.querySelector("p").textContent !== count && Date.now() < deadline) await new Promise(done => setTimeout(done, 50));
+			return root.querySelector("p").textContent === count ? held() : `no answer ${{count}}`;
+		}};
+		const [ask, set] = root.querySelectorAll("button");
+		const shown = [held()];
+		ask.click();
+		root.getElementById("who").value = "first and more";
+		root.getElementById("agreed").checked = true;
+		shown.push(await answered("1"));
+		set.click();
+		shown.push(await answered("2"));
+		return JSON.stringify(shown);
+	}})()""")
+	shown = json.loads(json.loads(shown)) if shown.startswith('"') else f"(page gave no answer: {shown or browser_complaint})"
+	return [] if shown == TYPING_KEPT_SHOWN else [f"the fields held {shown!r}, expected {TYPING_KEPT_SHOWN!r}"]
+
+
 def built_site_wrong(folder=BUILT_SITE_FOLDER, options=(), reloads=False, expected=BUILT_SITE_SHOWN):
 	"""the site's heading after main and after a click on its button (and after a reload of the page)"""
 	program = os.path.join(REPOSITORY, folder, "app.wax")
@@ -2174,7 +2211,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = part_of(guide_snippets(), part) if GUIDE in names or not names else []
 	for name, code, value, printed in snippets:
 		verdict(name, snippet_wrong(code, value, printed, page_url))
-	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
+	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (TYPING_KEPT, typing_kept_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
 		verdict(check, wrong())

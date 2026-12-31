@@ -36,6 +36,7 @@ let serving = false; // whether the program has routes, which answer the page's 
 let navigated = false; // the next page shown follows a link: the focus moves there
 
 function request(method, target, body = "") {
+	tellFields(root()); // the page that answers has fields of its own
 	worker.postMessage({ request: requestOf(method, target, body), referer: routeOf(location.pathname) });
 }
 
