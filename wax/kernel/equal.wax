@@ -53,6 +53,7 @@ proofs_equal(c: Checker, a: Term, b: Term, k: Comparer?) as bool := {
 # A term's head constant has its declaration place, or 0 when it unfolds to nothing; the later of two unfolds first.
 unfolding_place(c: Checker, t: Term) as int := match head(t).shape {
 	Constant(name, levels, id) => if unfolding(declared_at(c.environment, id) ?? return 0) is ø then 0 else id
+	Free(id) => if hypothesis_of(c, id).value is ø then 0 else #c.environment.log + id
 	_ => 0
 }
 

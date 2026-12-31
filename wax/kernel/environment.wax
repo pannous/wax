@@ -393,8 +393,8 @@ closed(t: Term, name: text) := {
 
 # --- the state of one check
 
-# A binder in the kernel's scope has a name for display and a type.
-class Hypothesis { binder: text; type: Term }
+# A binder in the kernel's scope has a name for display and a type, a let's the value it stands for too.
+class Hypothesis { binder: text; type: Term; value: Term? = ø }
 # A term and the result of a walk are kept so the walk need not run again.
 class Kept { of: Term; result: Term }
 # Results are stored by their term's hash; `same` distinguishes terms with the same hash.
@@ -448,8 +448,8 @@ equating(c: Checker) as Checker := Checker(c.environment, c.levels, c.hypotheses
 
 /* The free variable of a binder the kernel goes into (terms.wax: locally nameless): `(x: A) => b` is checked as
    `instantiated(b, hypothesis(c, "x", A))` */
-hypothesis(c: Checker, binder: text, type: Term) as Term := {
-	c.hypotheses.add(Hypothesis(binder, type))
+hypothesis(c: Checker, binder: text, type: Term, value: Term? = ø) as Term := {
+	c.hypotheses.add(Hypothesis(binder, type, value))
 	free(#c.hypotheses)
 }
 # A binder's body read with a free variable for the binder, and closed over it again.

@@ -267,13 +267,13 @@ descended(t: Term, k: Compiling, x: Entering) as Term? := match t.shape {
 	Pi(binder, domain, body) => bound_compiled(binder, domain, body, k, x, (local, inner) => pis([local], inner))
 	LetIn(binder, type, held, body) => {
 		value = compiled(held, k, x) ?? return ø
-		bound_compiled(binder, type, body, k, x, (local, inner) => let_in(binder, local.domain, value, abstracted(inner, variable_id(local.variable))))
+		bound_compiled(binder, type, body, k, x, (local, inner) => let_in(binder, local.domain, value, abstracted(inner, variable_id(local.variable))), value)
 	}
 	Projection(structure, field, of) => projection(structure, field, compiled(of, k, x) ?? return ø)
 	_ => t
 }
-bound_compiled(binder: text, domain: Term, body: Term, k: Compiling, x: Entering, closed: (Local, Term) -> Term) as Term? := {
-	local = entered(x.c, binder, compiled(domain, k, x) ?? return ø)
+bound_compiled(binder: text, domain: Term, body: Term, k: Compiling, x: Entering, closed: (Local, Term) -> Term, value: Term? = ø) as Term? := {
+	local = let_entered(x, binder, compiled(domain, k, x) ?? return ø, value)
 	closed(local, compiled(instantiated(body, local.variable), k, x.under([local], [NO_BINDER])) ?? return ø)
 }
 /* a recursor on a value whose values below are known: the values below riding it, its motive over them, each case's

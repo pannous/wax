@@ -17,7 +17,7 @@ MAJOR := "t"
 
 recursor_name(type: text) as text := type + RECURSOR
 
-entered(c: Checker, binder: text, domain: Term) as Local := Local(binder, domain, hypothesis(c, binder, domain))
+entered(c: Checker, binder: text, domain: Term, value: Term? = ø) as Local := Local(binder, domain, hypothesis(c, binder, domain, value))
 variables(binders: list<Local>) as list<Term> := binders.map(binder => binder.variable)
 
 # A function type's first binders, up to `count`, in their written order, and the type left inside them.

@@ -179,6 +179,7 @@ unfolded(c: Checker, t: Term) as Term? := {
 			stepped(c)
 			apply_all(with_levels(value, d.levels, levels), arguments(t))
 		}
+		Free(id) => apply_all(hypothesis_of(c, id).value ?? return ø, arguments(t))
 		_ => ø
 	}
 }

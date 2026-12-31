@@ -210,39 +210,45 @@ proof_by(statement: Term, laws: list<Node>, x: Entering, quiet: bool = no) as Te
 	prover = TYPES.prove ?? return ø
 	given = after_changes(x)
 	read = anew(given) ?? return ø
+	asked = renamed(statement, given.variables, read.variables)
 	# each function the statement or what is known names computes in the proof, no longer typing's promise of it
 	waited = x.s.waiting
-	for named in [statement] + read.variables.filter(variable => variable_id(variable) != 0).map(variable => type_of(x.c, variable)) { callees_kept(named, x) }
+	for named in [asked] + read.variables.filter(variable => variable_id(variable) != 0).map(variable => type_of(x.c, variable)) { callees_kept(named, x) }
 	x.s.waiting = waited
 	values = laws.map(law => match law { Get(subject, _) => { t = term_of(subject, given) ?? return ø; renamed(t, given.variables, read.variables) }; _ => ø })
-	found = prover(ByHole(x.c, scope_closed(x.c, read.variables.filter(variable => variable_id(variable) != 0)), renamed(statement, given.variables, read.variables), laws, name => function_named(name, x), quiet, values)) ?? return ø
+	found = prover(ByHole(x.c, scope_closed(x.c, read.variables.filter(variable => variable_id(variable) != 0)), asked, laws, name => function_named(name, x), quiet, values)) ?? return ø
 	renamed(found, read.variables, given.variables)
 }
 /* the same reading as a proof reads it, no function's Γ any more (one that is none is as it is): a variable entered
    again (terms.wax again) that a binder before speaks of, in its type or the value it is taken for, is a new one of its
    type from there on, and each binder after it whose type reads it a new one of that type read of it, so what was known
    of the value the name held before is not known of the one it holds now; none where the type of a name entered again
-   reads another's, which holds of the value that one held where this one was given its own */
+   reads another's, which holds of the value that one held where this one was given its own; a let's name is its value,
+   as a proof is kept as a theorem over the binders it is asked under, which would hold for any value */
 anew(x: Entering) as Entering? := {
-	if x.whose == ø { return x }
 	ids = x.variables.map(variable_id)
 	read: list<Term> = []
 	for at in 1 to #x.variables {
 		before = x.variables.take(at - 1)
 		was = x.variables#at
 		type = if ids#at == 0 then ø else hypothesis_of(x.c, ids#at).type
-		given = type != ø and before.contains(was)
+		value = if type == ø then ø else hypothesis_of(x.c, ids#at).value
+		given = x.whose != ø and type != ø and before.contains(was)
 		if given and free_variables(type!).any(id => ids.count(id) > 1) { return ø }
 		restated = if type == ø then ø else renamed(type!, before, read)
 		spoken = (earlier: Term) => occurs(was, if variable_id(earlier) == 0 then earlier else hypothesis_of(x.c, variable_id(earlier)).type)
-		read += [if given and before.any(spoken) or restated != type then hypothesis(x.c, hypothesis_of(x.c, ids#at).binder, restated!) else was]
+		read += [if value != ø then renamed(value!, before, read) else if given and before.any(spoken) or restated != type then hypothesis(x.c, hypothesis_of(x.c, ids#at).binder, restated!) else was]
 	}
 	Entering(x.binders, read, x.entered, x.c, x.by_key, x.s, x.lets_unfolded, x.typing)
 }
 /* Γ as a proof reads it where its function changes a value in place or calls what may (effects.wax changes_values),
    the top level too: each name of a value a call can change entered again, so nothing known of the value is known of
    it; a reading that is no function's Γ, a prover's own or one read anew already, is as it is */
-after_changes(x: Entering) as Entering := if x.whose == ø or not changes_values((x.whose!)(), effects_joined(x.s)) then x else again(x, (1 to #x.binders).filter(at => changeable(x.c, x.variables#at)).map(at => x.binders#at))
+after_changes(x: Entering) as Entering := if keeps_values(x) then x else again(x, (1 to #x.binders).filter(at => changeable(x.c, x.variables#at)).map(at => x.binders#at))
+# whether the function read, if it is one's Γ, changes no value in place
+keeps_values(x: Entering) as bool := x.whose == ø or not changes_values((x.whose!)(), effects_joined(x.s))
+# a let's local, which stands for its value where no call changes what the value reads; a proof's is what it states alone
+let_entered(x: Entering, binder: text, type: Term, value: Term?) as Local := entered(x.c, binder, type, if x.typing or not keeps_values(x) or is_proposition(x.c, type) then ø else value)
 # whether a binder holds a value a call can change in place: any but one no call changes, a type and a proof
 changeable(c: Checker, variable: Term) as bool := {
 	type = if variable_id(variable) == 0 then return no else hypothesis_of(c, variable_id(variable)).type
@@ -281,7 +287,7 @@ chain_term(called: Node, steps: list<Node>, x: Entering) as Term? := {
    read inside unfolds the name to its value */
 let_read(x: Entering, name: Node, type: Term, given: Term, body: TermUnder) as Term? := let_keyed(x, text(name), binding_key(name), type, given, body, name)
 let_keyed(x: Entering, binder: text, key: text, type: Term, given: Term, body: TermUnder, made: Node? = ø) as Term? := {
-	local = entered(x.c, binder, type)
+	local = let_entered(x, binder, type, given)
 	inside = x.under([local], [key], standing: [made_standing(local, made)])
 	inside.lets_unfolded = t => x.lets_unfolded(replaced_by(t, variable_id(local.variable), given))
 	read = body(inside) ?? return ø
