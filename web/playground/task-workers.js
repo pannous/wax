@@ -148,7 +148,7 @@ const answerPageCall = (shared, { receiver, member, arguments: values }, holder)
 // a program compiled on the page's own thread, whose stack is larger than a Worker's, by a frame that lives as long as
 // the compile (page-compiler.html): { said, compiled }
 async function compiledOnPage(program, build) {
-	const frame = Object.assign(document.createElement("iframe"), { hidden: true, src: `page-compiler.html${build}` });
+	const frame = Object.assign(document.createElement("iframe"), { hidden: true, src: ofPage(`page-compiler.html${build}`) });
 	const shown = new Promise(resolve => frame.onload = resolve);
 	document.body.append(frame);
 	try {

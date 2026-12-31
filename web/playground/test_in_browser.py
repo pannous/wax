@@ -200,6 +200,13 @@ FIX_BUTTON_LABEL = "use signals"
 FIX_BUTTON_FIXED = ("3\n[1, 2, 3]", f"{FIX_BUTTON_LABEL}\n{FIX_BUTTON_CODE}")
 STALE_DEPLOY = "(a deploy under an open page reloads it before the next run, which runs the code kept)"  # card math-wasm-link
 STALE_DEPLOY_CODE = "40 + 3"
+# a collected site's builds each lie in their folder (build.sh collect_site): what an open page asks of the site is of its
+# own build, but the page itself, the version it compares its own with and the service worker
+ONE_BUILD = "(every file the page asks of the site is of its own build)"
+BUILDS = "builds"
+BESIDE_BUILDS = ("/", "/version.js", "/coi-serviceworker.js", "/favicon.ico")
+BUILD_GONE = "(a kept page whose build the server no longer has reloads once and runs)"
+GONE_BUILD_FOLDER = "a build long gone"
 # version.js as a later deploy serves it: another build than the page's
 LATER_VERSION = 'const PLAYGROUND_VERSION = { built: "a later deploy" };'
 FILE_KEPT = "(a written file after a reload)"  # card files-written: host-files.js keeps written files in IndexedDB
@@ -326,6 +333,7 @@ FIREFOX_SKIPPED_SAMPLES = {"warp_compiled_wgsl_shader": "its worker, replaced, l
 EXPECTED_CONSOLE = {SHADER_ERROR: ["Error while parsing WGSL", "errors while creating shader module", "parsing error"],
 	STOP_BUTTON: FIREFOX_TERMINATED_PROMISING, CLIPBOARD_READ: FIREFOX_TERMINATED_PROMISING,
 	BUG_BUTTON: ["403"],  # the browser logs the refused wrong token itself
+	BUILD_GONE: ["404", "MIME", "Loading failed", "keywords.js is not built"],  # the gone build's files, asked before the reload
 	BUILT_SITE: ["favicon.ico"], DEV_VALUES: ["favicon.ico"]}  # which the browser asks of every site, and a built one has none
 # card safari-shared-buffers: a task's answer buffer, like a GPU job's, is reused once read
 MANY_TASKS = "(many tasks in one run)"
@@ -469,6 +477,7 @@ delete_file("{OWN_MODULE_FILE}")"""
 # each GET the server began and finished, (seconds since it started, path, finished): shown after a failed tour, which
 # then says whether the browser asked for a stalled worker's scripts at all
 served = []
+kept_page = None  # what the server answers once for the page, as a browser gives one it kept (build_gone_wrong)
 SERVED_SHOWN = 400  # the first requests: the page's and its workers' loading
 
 
@@ -509,7 +518,15 @@ def serve(root=REPOSITORY):
 			return super().send_head()
 
 		def do_GET(self):
+			global kept_page
 			split = urllib.parse.urlsplit(self.path)
+			if split.path == "/" and kept_page:
+				body, kept_page = kept_page, None
+				self.send_response(200)
+				self.send_header("Content-Type", "text/html")
+				self.send_header("Content-Length", str(len(body)))
+				self.end_headers()
+				return self.wfile.write(body)
 			if split.path != STUB_PATH:
 				log_served(self.path, False)
 				super().do_GET()
@@ -958,9 +975,13 @@ def report_wrong(page_url):
 	return wrong + ([] if REPORT_CODE in body else [f"report issue without the program: {address!r}"])
 
 
-def stale_deploy_wrong():
+def stale_deploy_wrong(page_url):
 	"""the server's version.js names a later build while the page is open: the next run reloads the page instead of
 	linking that build's modules, and the reloaded page runs the code typed"""
+	if NO_STALE_RELOAD in browser("eval", "location.search"):
+		open_page(page_url)
+		wait_for_isolation()
+		wait_for_first_run()
 	browser("eval", f"""(() => {{
 		window.beforeTheDeploy = true;
 		const fetched = window.fetch;
@@ -977,6 +998,29 @@ def stale_deploy_wrong():
 	shown = json.loads(json.loads(shown)) if shown.startswith('"') else {"reloaded": f"(page gave no answer: {shown or browser_complaint})"}
 	expected = {"reloaded": True, "code": STALE_DEPLOY_CODE, "value": "43"}
 	return [f"{part}: {shown.get(part)!r}, expected {value!r}" for part, value in expected.items() if shown.get(part) != value]
+
+
+def own_build_wrong(site):
+	"""the files asked of the collected site's server that are not in its build's folder"""
+	[build] = os.listdir(os.path.join(site, BUILDS))
+	asked = {urllib.parse.urlsplit(path).path for _, path, _ in served}
+	others = sorted(path for path in asked if path not in BESIDE_BUILDS and path != STUB_PATH and not path.startswith((f"/{BUILDS}/{build}/", INCLUDE_PREFIX, f"/{BUILDS}/{urllib.parse.quote(GONE_BUILD_FOLDER)}/")))
+	return [f"asked of no build: {path}" for path in others]
+
+
+def build_gone_wrong(page_url, site):
+	"""the browser gives a page it kept, which names a build the server no longer has"""
+	global kept_page
+	with open(os.path.join(site, "index.html"), encoding="utf-8") as page:
+		kept_page = re.sub(f"{BUILDS}/[^/]+/", f"{BUILDS}/{GONE_BUILD_FOLDER}/", page.read()).encode()
+	open_page("about:blank")
+	open_page(page_url)
+	wait_for_isolation()
+	deadline = time.time() + ISOLATION_SECONDS
+	while browser("eval", "Boolean(window.playground)") != "true" and time.time() < deadline:
+		time.sleep(0.5)
+	shown = run_code(STALE_DEPLOY_CODE)
+	return [] if shown == "43" and kept_page is None else [f"after the reload: {shown!r}, expected '43'"]
 
 
 def file_kept_wrong(page_url):
@@ -1964,8 +2008,9 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 		server = serve()
 		page_url = f"http://127.0.0.1:{PORT}/web/playground/"
 	page_url = f"{page_url}{'&' if '?' in page_url else '?'}slow_start={SLOW_START_MS}"
-	# a guide sweep must not reload mid-batch when version.js is polled
-	if GUIDE in names:
+	# a guide sweep must not reload mid-batch when version.js is polled, nor a tour of the live page as a deploy comes
+	reloading_url = page_url
+	if GUIDE in names or not server:
 		page_url = f"{page_url}&{NO_STALE_RELOAD}=1"
 	def page_started():
 		open_page("about:blank")
@@ -2015,10 +2060,12 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = guide_snippets() if GUIDE in names else []
 	for line, code, value, printed in snippets:
 		verdict(f"{GUIDE_FILE}:{line}", snippet_wrong(code, value, printed, page_url))
-	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, stale_deploy_wrong), (DEFINED_NAMES, defined_names_wrong), *([(BUILT_SITE, built_site_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [])) if not names or check in names]
+	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), *([(BUILT_SITE, built_site_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
 		verdict(check, wrong())
+	if site:
+		verdict(ONE_BUILD, own_build_wrong(site))
 	console.stop()
 	browser("close")
 	if server:
@@ -2026,7 +2073,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 		if failures:
 			show_served()
 	memory.report()
-	checked = len(chosen) + 1 + len(snippets) + len(extra_checks)
+	checked = len(chosen) + 1 + len(snippets) + len(extra_checks) + bool(site)
 	print(f"\nexamples and samples: {checked - len(failures)} of {checked} show what they promise, without console errors" + (f"; failed: {', '.join(failures)}" if failures else ""))
 	print("slowest to compile:" + "".join(f"\n  {seconds:5.1f} s  {name}" for seconds, name in sorted(compiles, reverse=True)[:SLOWEST_SHOWN]))
 	new = [name for name in failures if name not in known_names]
@@ -2391,14 +2438,15 @@ def chrome_allowed():
 
 
 def live_differences(url, site):
-	"""the built files at the top of `site` that `url` serves otherwise, or not at all, the latter with why"""
+	"""the built files at the top of `site` and beside its page's scripts that `url` serves otherwise, or not at all, the
+	latter with why"""
 	def served(name):
 		try:
 			with urllib.request.urlopen(urllib.parse.urljoin(url, name), timeout=30) as reply:
 				return reply.read()
 		except OSError as failure:
 			return failure
-	built = sorted(name for name in os.listdir(site) if os.path.isfile(os.path.join(site, name)))
+	built = sorted(name for pattern in ("*", f"{BUILDS}/*/web/playground/*") for name in glob.glob(pattern, root_dir=site) if os.path.isfile(os.path.join(site, name)))
 	differing = ((name, served(name)) for name in built)
 	return [f"{name} ({reply})" if isinstance(reply, OSError) else name for name, reply in differing if reply != open(os.path.join(site, name), "rb").read()]
 

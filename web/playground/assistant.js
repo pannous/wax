@@ -49,8 +49,8 @@ function programEnvironment() {
 }
 
 let settings, languageGuide;
-const assistantSettings = () => settings ??= fetch(ASSISTANT_SETTINGS).then(answer => answer.json());
-const guideText = file => fetch(file).then(answer => answer.ok ? answer.text() : "", () => "");
+const assistantSettings = () => settings ??= fetch(ofPage(ASSISTANT_SETTINGS)).then(answer => answer.json());
+const guideText = file => fetch(ofPage(file)).then(answer => answer.ok ? answer.text() : "", () => "");
 const warpGuide = () => languageGuide ??= assistantSettings().then(({ guides }) => Promise.all(guides.map(guideText))).then(texts => texts.filter(Boolean).join("\n\n"));
 
 // the same as web/assistant/assistant.mjs systemPrompt, which builds it for the proxy: the intro, guide and task prompt

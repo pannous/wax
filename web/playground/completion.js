@@ -29,7 +29,7 @@ let entities; // [name, characters] in the table's order, once fetched
 let corpusCounts; // word → uses in the examples and samples
 
 function loadEntities() {
-	entities ??= fetch(ENTITIES_FILE).then(response => response.ok ? response.text() : "").catch(() => "")
+	entities ??= fetch(ofPage(ENTITIES_FILE)).then(response => response.ok ? response.text() : "").catch(() => "")
 		.then(table => table.split("\n").map(line => line.split("\t")).filter(pair => pair.length === 2));
 	return entities;
 }
