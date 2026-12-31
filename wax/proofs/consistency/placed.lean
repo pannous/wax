@@ -24,13 +24,13 @@ theorem World.Linked.placed (linked : world.Linked chains layers equalities) (le
     obtain ⟨right, _, _, fits⟩ := fits
     have said := fits.right linked lets shut laid less_ formed right
     let opened := (pattern.text M).opening_said
-    have sane : (E.snoc (.inductive opened.block)) ⊢ ok := .snoc placed.sane (.inductive (opened.block_right placed.sane said (Branching.Text.opening_placed said)))
+    have sane : (E.snoc (.inductive opened.block)) ⊢ ok := .snoc placed.sane (.inductive (opened.block_right placed.sane said (Branching.Text.opening_placed said).toAllowed))
     let pre : Env.Prefix E (E.snoc (.inductive opened.block)) := .step .refl
     obtain ⟨M', formed', alike⟩ := formed.moved pre (placed.moved_alike (equalities := equalities) pre sane) fun _ among => (linked.patterned _ (less_ _ among)).1.said
     have same : (pattern.text M).map pre.sigs = pattern.text M' := (Pattern.text_same right.said (among := fun _ => True) .anything alike).is rfl rfl
     refine ⟨_, _, ⟨.step since, .step axiomless (by rintro ⟨⟩)⟩, placed.moved pre sane, _, .more (Branching.itself (pattern.text M).opening ((pattern.text M).map pre.sigs) .here) formed' ?_ Pattern.itself_numbered⟩
     rw [← same]
-    exact Branching.itself_stays (opened.map pre.sigs) ((Branching.Text.opening_placed said).map pre) ((congrArg Entry.block (Env.get_here E (.inductive opened.block))).trans (opened.block_map _)) (said.map pre)
+    exact Branching.itself_stays (opened.map pre.sigs) ((Branching.Text.opening_placed said).map pre) (.flat rfl ((congrArg Entry.block (Env.get_here E (.inductive opened.block))).trans (opened.block_map _))) (said.map pre)
 #print axioms World.Linked.placed
 /-- And one that has the quotients over the equality of these types besides. -/
 theorem World.Linked.placed_divided (linked : world.Linked chains layers equalities) (lets : world.Lets (grounds chains layers equalities)) (shut : world.Shut) : ∃ (ζ : Sigs) (E : Env ζ), (∃ since : Env.Prefix ClassicalEnv.E E, since.Forall (¬IsAxiom ·)) ∧ ∃ (placed : Placed world chains E) (M : Meanings ζ) (η : Head ζ .init_quot), (E.get η).eqHead = placed.same ∧ Formed E (placed.words equalities) layers M := by

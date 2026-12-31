@@ -222,7 +222,7 @@ noncomputable def opening (text : t.Text ζ) : t.Opening where
   fields _ := Parted.parts _
   early _ _ _ := Parted.early
   shapes case j := .input (text.freed_of case j)
-  apart _ _ := .input
+  apart _ _ _ := .input
   low i := (freed_frees.type _ (Parted.right i)).choose
 theorem opening_value (text : t.Text ζ) (case : t.Case) (j : Fin (text.opening.gives case)) : text.field case (text.opening.value j) = .var ((text.opening.free (text.freed_of case j)).castAdd _) := by
   rw [show text.opening.free (text.freed_of case j) = (Parted.right (these := text.OfOne text.Freed case) j).choose from (Parted.is_right (Parted.right (these := text.OfOne text.Freed case) j).choose_spec.1).choose_spec]
@@ -255,14 +255,15 @@ noncomputable def opening_said (text : t.Text ζ) : text.opening.Said text :=
     value := fun case j => by
       rw [text.opening_value case j]
       have one : (given (fun p => .var (p.castAdd (t.fields case))) (fun f => .var (f.natAdd t.params)) (text.opening.value j).isLt.le ((text.opening.free (text.freed_of case j)).castAdd _) : Expr ζ t.levels _) = .var ((text.opening.free (text.freed_of case j)).castAdd _) := Fin.append_left _ _ _
-      have two := given_over_input (ζ := ζ) (ℓ := t.levels) (n := t.params + t.fields case) (α := text.opening.arity) (i := text.freed_of case j) (spots := fun j => j.elim0) (frees := fun i => .var ((text.opening.free i).castAdd (t.fields case))) (σ := into (text.opening.held case))
-      exact one.trans (Eq.trans (Fin.append_left (Subst.id : Subst ζ t.levels _ _) _ ((text.opening.free (text.freed_of case j)).castAdd (t.fields case))).symm two.symm)
+      have two := fun owns => given_over_input (owns := owns) (ζ := ζ) (ℓ := t.levels) (n := t.params + t.fields case) (α := text.opening.arity) (i := text.freed_of case j) (spots := fun j => j.elim0) (frees := fun i => .var ((text.opening.free i).castAdd (t.fields case))) (σ := into (text.opening.held case))
+      exact one.trans (Eq.trans (Fin.append_left (Subst.id : Subst ζ t.levels _ _) _ ((text.opening.free (text.freed_of case j)).castAdd (t.fields case))).symm (two _).symm)
     arm := fun case own place => ((frees.arm case own place).fewer (outside_abreast (held case) no_more)).only
     aim := fun case own i => ((frees.aim case own i).fewer (outside_abreast (held case) no_more)).only
     target := fun case i => ((frees.target case i).fewer (held case)).only }
 #print axioms opening_said
 /-- And its fields of opened parameters are too. -/
 theorem opening_placed {E : Env ζ} (right : text.Right E) : text.opening_said.Placed E where
+  flat := rfl
   right _ _ := .input fun j => j.elim0
   below case j := by
     have rank := (text.opening_free _).symm.trans (freed_frees.rank (Parted.right _) (text.opening_value case j))

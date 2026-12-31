@@ -242,6 +242,12 @@ theorem own_taken_is : taken (itself o text η) levels ps into motive shown s is
 
 /-! ### What an environment that declares them says of these -/
 
+/-- The environment declares them so, and where a field is a container of the types themselves it names these. -/
+structure Opening.Said.At (said : o.Said text) (E : Env ζ) (η : Head ζ (.inductive o.sig)) : Prop where
+  block : (E.get η).block = said.block
+  told : o.deep = false ∨ ∀ s, said.itself s = own_kind η Metalean.Level.param (fun p => .var (p.castAdd _)) s fun i => .var (i.natAdd _)
+theorem Opening.Said.At.flat {said : o.Said text} (flat : o.deep = false) (block : (E.get η).block = said.block) : said.At E η := ⟨block, .inl flat⟩
+
 /-- The type of what is given for each positive field. -/
 def Text.owed (text : t.Text ζ) (o : t.Opening) (type : t.Kinds ζ ℓ) (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ ℓ t.params n) {case : t.Case} (xs : Subst ζ ℓ (t.fields case) n) : o.Positive case → Expr ζ ℓ n
   | .inl given => text.lies levels ps xs (o.value given)
@@ -252,9 +258,9 @@ include said
 theorem kept_param {p : Fin o.kept} : ((text.params{levels}).get (o.param p)).subst ps = ((said.params{levels}).get p).subst fun p => ps (o.param p) := by
   rw [← Ctx.get_instL, ← Ctx.get_instL, said.param_is, Expr.instL_subst, Expr.subst_subst]; rfl
 theorem free_param {i : Fin o.opened} : ((text.params{levels}).get (o.free i)).subst ps = .sort (o.low i){levels} := by rw [← Ctx.get_instL, said.free_is]; rfl
-theorem params_are (at_ : (E.get η).block = said.block) : ((∀ p, E[Γ] ⊢ ps (o.param p) ≡ ps' (o.param p) : (E.get η).block.paramType levels (fun p => ps (o.param p)) p) ∧ ∀ i, E[Γ] ⊢ ps (o.free i) ≡ ps' (o.free i) : .sort (o.low i){levels}) ↔ E[Γ] ⊢ ps ≡ ps' ⊣ text.params{levels} := by
+theorem params_are (at_ : said.At E η) : ((∀ p, E[Γ] ⊢ ps (o.param p) ≡ ps' (o.param p) : (E.get η).block.paramType levels (fun p => ps (o.param p)) p) ∧ ∀ i, E[Γ] ⊢ ps (o.free i) ≡ ps' (o.free i) : .sort (o.low i){levels}) ↔ E[Γ] ⊢ ps ≡ ps' ⊣ text.params{levels} := by
   have kept : (∀ p, E[Γ] ⊢ ps (o.param p) ≡ ps' (o.param p) : said.block.paramType levels (fun p => ps (o.param p)) p) ↔ E[Γ] ⊢ (fun p => ps (o.param p)) ≡ (fun p => ps' (o.param p)) ⊣ said.params{levels} := (Inductive.forall_paramSubst said.block levels (Defeq E Γ)).symm
-  rw [at_, kept]
+  rw [at_.block, kept]
   constructor
   · rintro ⟨kept, free⟩ v
     rw [← o.params.symm_apply_apply v]
@@ -262,9 +268,9 @@ theorem params_are (at_ : (E.get η).block = said.block) : ((∀ p, E[Γ] ⊢ ps
     | inl p => exact (congrArg (Defeq E Γ _ _) (kept_param said)).mpr (kept p)
     | inr i => exact (congrArg (Defeq E Γ _ _) (free_param said)).mpr (free i)
   · exact fun all => ⟨fun p => (congrArg (Defeq E Γ _ _) (kept_param said)).mp (all (o.param p)), fun i => (congrArg (Defeq E Γ _ _) (free_param said)).mp (all (o.free i))⟩
-theorem args_same (at_ : (E.get η).block = said.block) (same : E[Γ] ⊢ ps ≡ ps' ⊣ text.params{levels}) : E[Γ] ⊢ (args η levels ps) ≡ (args η levels ps') args :=
+theorem args_same (at_ : said.At E η) (same : E[Γ] ⊢ ps ≡ ps' ⊣ text.params{levels}) : E[Γ] ⊢ (args η levels ps) ≡ (args η levels ps') args :=
   ⟨rfl, rfl, ((params_are said at_).mpr same).1, fun i => by
-    rw [show (args η levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, at_]; exact ((params_are said at_).mpr same).2 i⟩
+    rw [show (args η levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, at_.block]; exact ((params_are said at_).mpr same).2 i⟩
 /-- Parameters and the indices kept beside them fit where all do. -/
 theorem spots_are : (∀ i, E[Γ] ⊢ is i ≡ is' i : said.block.indexType levels s (fun p => ps (o.param p)) is i) ↔ ∀ i, E[Γ] ⊢ is i ≡ is' i : text.block.indexType levels s ps is i :=
   forall_congr' fun i => iff_of_eq (congrArg (Defeq E Γ _ _) (by
@@ -273,11 +279,11 @@ theorem spots_are : (∀ i, E[Γ] ⊢ is i ≡ is' i : said.block.indexType leve
       induction v using Fin.addCases with
       | left p => rw [abreast_left, Fin.append_left, Fin.append_left]
       | right i => rw [abreast_right, Fin.append_right, Fin.append_right]; rfl))
-theorem kind_same (at_ : (E.get η).block = said.block) (same : E[Γ] ⊢ Fin.append ps is ≡ Fin.append ps' is' ⊣ (text.all s){levels}) : E[Γ] ⊢ kind (itself o text η) levels ps s is ≡ kind (itself o text η) levels ps' s is' : .sort t.level{levels} := by
+theorem kind_same (at_ : said.At E η) (same : E[Γ] ⊢ Fin.append ps is ≡ Fin.append ps' is' ⊣ (text.all s){levels}) : E[Γ] ⊢ kind (itself o text η) levels ps s is ≡ kind (itself o text η) levels ps' s is' : .sort t.level{levels} := by
   obtain ⟨params, spots⟩ := all_are.mp same
   have args_ := args_same (η := η) said at_ params
-  have := Defeq.indDF (E := E) (Γ := Γ) (a₁ := args η levels ps) (a₂ := args η levels ps') (s := s) (is₁ := is) (is₂ := is') rfl rfl args_.params args_.inputs (by rw [show (args η levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, at_]; exact (spots_are said).mpr spots)
-  rwa [show (args η levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, at_] at this
+  have := Defeq.indDF (E := E) (Γ := Γ) (a₁ := args η levels ps) (a₂ := args η levels ps') (s := s) (is₁ := is) (is₂ := is') rfl rfl args_.params args_.inputs (by rw [show (args η levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, at_.block]; exact (spots_are said).mpr spots)
+  rwa [show (args η levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, at_.block] at this
 omit said in
 /-- What is given to the kept parameters and fields is what is given to them among all, whatever binders are gone into. -/
 theorem kept_given {xs : Subst ζ ℓ (t.fields case) n} (v : Fin (o.kept + o.keeps case)) : Fin.append (fun p => ps (o.param p)) (fun f => xs (o.field f)) v = Fin.append ps xs (o.held case v) := by
@@ -290,31 +296,43 @@ theorem kept_seen {xs : Subst ζ ℓ (t.fields case) n} {k : Nat} {e : Expr ζ t
   induction v using Fin.addCases with
   | left v => rw [abreast_left]; exact (Subst.liftN_castAdd ..).trans ((congrArg (Expr.wkN · k) (kept_given v)).trans (Subst.liftN_castAdd ..).symm)
   | right v => rw [abreast_right]; exact (Subst.liftN_var ..).trans (Subst.liftN_var ..).symm
-theorem lies_is (at_ : (E.get η).block = said.block) (xs : Subst ζ ℓ (t.fields case) n) (f : Fin (o.keeps case)) : ((E.get η).block.ctors case.1 case.2).ordinaryFieldExpr levels (fun p => ps (o.param p)) (fun f => xs (o.field f)) f = text.lies levels ps xs (o.field f) := by
-  rw [at_]
+theorem lies_is (at_ : said.At E η) (xs : Subst ζ ℓ (t.fields case) n) (f : Fin (o.keeps case)) : ((E.get η).block.ctors case.1 case.2).ordinaryFieldExpr levels (fun p => ps (o.param p)) (fun f => xs (o.field f)) f = text.lies levels ps xs (o.field f) := by
+  rw [at_.block]
   refine (said.field case f).given fun v => ?_
   induction v using Fin.addCases with
   | left p => rw [abreast_left, given, Fin.append_left, Fin.append_left]
   | right w => rw [abreast_right, given, Fin.append_right, Fin.append_right]; rfl
 omit said in
 theorem into_given {xs : Subst ζ ℓ (t.fields case) n} : Subst.comp (Kernel.into (o.held case)) (Fin.append ps xs) = Fin.append (fun p => ps (o.param p)) fun f => xs (o.field f) := funext fun v => (kept_given v).symm
-/-- The type of a field of an opened parameter, wherever it is said. -/
-theorem value_lies {xs : Subst ζ ℓ (t.fields case) n} {j : Fin (o.gives case)} : text.lies levels ps xs (o.value j) = given_over (((said.given case j){levels}).subst (Fin.append (fun p => ps (o.param p)) fun f => xs (o.field f))) fun i => ps (o.free i) := by
+/-- The type of a field of an opened parameter, or of a container of the types themselves, wherever it is said. -/
+theorem value_lies (at_ : said.At E η) {xs : Subst ζ ℓ (t.fields case) n} {j : Fin (o.gives case)} : text.lies levels ps xs (o.value j) = (((said.given case j){levels}).subst (Fin.append (fun p => ps (o.param p)) fun f => xs (o.field f))).type (args η levels ps) := by
   have whole := congrArg (fun e => Expr.subst (Fin.append ps xs) (e{levels})) (said.value case j)
   simp only [given_over_instL, given_over_subst, Expr.instL_subst, PosField.instL_subst (ι := o.sig), Expr.subst_subst, PosField.subst_subst] at whole
-  refine Eq.trans ?_ (whole.trans (congrArg₂ given_over (congrArg (PosField.subst · _) into_given) (funext fun i => Fin.append_left ps xs (o.free i))))
-  rw [Text.lies]; refine congrArg (Expr.subst · _) (funext fun v => ?_)
-  change _ = ((given _ _ _ v : Expr ζ t.levels _){levels}).subst (Fin.append ps xs)
-  induction v using Fin.addCases with
-  | left p => rw [given, given, Fin.append_left, Fin.append_left]; exact (Fin.append_left ps xs p).symm
-  | right f => rw [given, given, Fin.append_right, Fin.append_right]; exact (Fin.append_right ps xs _).symm
-theorem owned_is (at_ : (E.get η).block = said.block) {xs : Subst ζ ℓ (t.fields case) n} {j : Fin (o.gives case + t.holds case)} : ((E.get η).block.ctors case.1 case.2).positiveFieldExpr (args η levels ps) (fun f => xs (o.field f)) j = text.owed o (kinds (itself o text η) levels) levels ps xs (o.positive j) := by
-  rw [at_]
+  refine Eq.trans ?_ (whole.trans ?_)
+  · rw [Text.lies]; refine congrArg (Expr.subst · _) (funext fun v => ?_)
+    change _ = ((given _ _ _ v : Expr ζ t.levels _){levels}).subst (Fin.append ps xs)
+    induction v using Fin.addCases with
+    | left p => rw [given, given, Fin.append_left, Fin.append_left]; exact (Fin.append_left ps xs p).symm
+    | right f => rw [given, given, Fin.append_right, Fin.append_right]; exact (Fin.append_right ps xs _).symm
+  rw [given_over_type (ι := o.sig)]
+  have frees : (fun i => ((Expr.var ((o.free i).castAdd (t.fields case)) : Expr ζ t.levels _){levels}).subst (Subst.liftN (Fin.append ps xs) 0)) = fun i => ps (o.free i) := funext fun i => Fin.append_left ps xs (o.free i)
+  refine (congrArg₂ (fun field frees => given_over field frees _) (congrArg (PosField.subst · _) into_given) frees).trans ?_
+  rcases at_.told with flat | told
+  · exact given_over_apart (o.apart flat case j)
+  · refine congrArg (given_over _ _) (funext fun s => ?_)
+    rw [told, own_kind_instL, own_kind_subst, at_spots, args_subst]
+    refine congrArg₂ (own_kind η levels · s ·) (funext fun p => ?_) (funext fun i => ?_)
+    · change ((Subst.liftN (fun p => (.var (p.castAdd (t.fields case)) : Expr ζ t.levels _)) (t.indices s) (p.castAdd _)){levels}).subst (Subst.liftN (Fin.append ps xs) _) = (ps p).subst (Subst.wkN _)
+      rw [Subst.liftN_castAdd, Expr.wkN_instL, away, wkN_out]; exact congrArg (Expr.wkN · _) (Fin.append_left ps xs p)
+    · change ((Subst.liftN (fun p => (.var (p.castAdd (t.fields case)) : Expr ζ t.levels _)) (t.indices s) (i.natAdd _)){levels}).subst (Subst.liftN (Fin.append ps xs) _) = _
+      rw [Subst.liftN_var]; exact Subst.liftN_var _ i
+theorem owned_is (at_ : said.At E η) {xs : Subst ζ ℓ (t.fields case) n} {j : Fin (o.gives case + t.holds case)} : ((E.get η).block.ctors case.1 case.2).positiveFieldExpr (args η levels ps) (fun f => xs (o.field f)) j = text.owed o (kinds (itself o text η) levels) levels ps xs (o.positive j) := by
+  rw [at_.block]
   change (PosField.subst (Fin.append (fun p => ps (o.param p)) fun f => xs (o.field f)) ((said.positive (o.positive j)){levels})).type (args η levels ps) = _
   generalize o.positive j = one
   cases one with
   | inl value =>
-    rw [Text.owed, value_lies said]; exact given_over_type (ι := o.sig) (o.apart case value)
+    exact (value_lies said at_).symm
   | inr own =>
     change (PosField.subst (Fin.append (fun p => ps (o.param p)) fun f => xs (o.field f)) ((field_after (α := o.sig.toIndArity) _ _ _ (.leaf _)){levels})).type (args η levels ps) = _
     rw [field_after_instL, field_after_subst, field_after_type, Text.owed, Text.branch, arms_are]
@@ -323,8 +341,8 @@ theorem owned_is (at_ : (E.get η).block = said.block) {xs : Subst ζ ℓ (t.fie
     rw [args_subst]
     refine congrArg₂ (kind (itself o text η) levels · _ ·) (funext fun p => (Expr.wkN_eq_subst _ _).symm) (funext fun i => (kept_seen (said.aim case own i)).trans ?_)
     rw [Text.seen_aim, Fin.append_right]; exact front_seen
-theorem target_is (at_ : (E.get η).block = said.block) {xs : Subst ζ ℓ (t.fields case) n} : ((E.get η).block.ctors case.1 case.2).targetIndex levels (fun p => ps (o.param p)) (fun f => xs (o.field f)) = text.targets levels ps case xs := by
-  rw [at_]; exact funext fun i => (said.target case i).given kept_given
+theorem target_is (at_ : said.At E η) {xs : Subst ζ ℓ (t.fields case) n} : ((E.get η).block.ctors case.1 case.2).targetIndex levels (fun p => ps (o.param p)) (fun f => xs (o.field f)) = text.targets levels ps case xs := by
+  rw [at_.block]; exact funext fun i => (said.target case i).given kept_given
 omit said in
 /-- Two that a case may be given are the same where the kept fields and the positive ones are. -/
 theorem fits_are {type : t.Kinds ζ ℓ} : Fits E Γ text type levels ps case held held' ↔ (∀ f, E[Γ] ⊢ held (at_field (o.field f)) ≡ held' (at_field (o.field f)) : text.lies levels ps (others held) (o.field f)) ∧ ∀ one, E[Γ] ⊢ posed o held one ≡ posed o held' one : text.owed o type levels ps (others held) one := by
@@ -338,7 +356,7 @@ theorem fits_are {type : t.Kinds ζ ℓ} : Fits E Γ text type levels ps case he
     cases o.fields case field with
     | inl f => exact fields f
     | inr value => exact owned (.inl value)
-theorem made_same (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (same : E[Γ] ⊢ ps ≡ ps' ⊣ text.params{levels}) (each : Fits E Γ text (kinds (itself o text η) levels) levels ps case held held') :
+theorem made_same (at_ : said.At E η) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (same : E[Γ] ⊢ ps ≡ ps' ⊣ text.params{levels}) (each : Fits E Γ text (kinds (itself o text η) levels) levels ps case held held') :
     E[Γ] ⊢ made (itself o text η) levels ps case held ≡ made (itself o text η) levels ps' case held' : kind (itself o text η) levels ps case.1 (text.targets levels ps case (others held)) := by
   obtain ⟨fields, owned⟩ := (fits_are (o := o)).mp each
   have := Defeq.ctor_congr (s := case.1) (c := case.2) (posFds₁ := fun j => posed o held (o.positive j)) (posFds₂ := fun j => posed o held' (o.positive j)) sane (.id good) (args_same (η := η) said at_ same) (fds₁ := fun f => others held (o.field f)) (fds₂ := fun f => others held' (o.field f)) (fun f => by
@@ -346,26 +364,27 @@ theorem made_same (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good 
     rw [show (args η levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, owned_is said at_]; exact owned _)
   rwa [show (args η levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, show (((E.get η).block.ctors case.1 case.2).targetIndex (args η levels ps).levels (args η levels ps).params fun f => others held (o.field f)) = _ from target_is said at_] at this
 /-- What a case is given, where the whole has a type, is what it holds. -/
-theorem made_inverted (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {A : Expr ζ ℓ n} (typed : E[Γ] ⊢ made (itself o text η) levels ps case held : A) : E[Γ] ⊢ ps ⊣ text.params{levels} ∧ Fits E Γ text (kinds (itself o text η) levels) levels ps case held held := by
+theorem made_inverted (at_ : said.At E η) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {A : Expr ζ ℓ n} (typed : E[Γ] ⊢ made (itself o text η) levels ps case held : A) : E[Γ] ⊢ ps ⊣ text.params{levels} ∧ Fits E Γ text (kinds (itself o text η) levels) levels ps case held held := by
   obtain ⟨params, inputs, fields, positive⟩ := Defeq.ctor_typed (a := args η levels ps) sane good typed
-  rw [show (args η levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, at_] at inputs
+  rw [show (args η levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, at_.block] at inputs
   refine ⟨(params_are said at_).mp ⟨params, inputs⟩, fits_are.mpr ⟨fun f => lies_is said at_ (others held) f ▸ fields f, fun one => ?_⟩⟩
   have := positive (finSumFinEquiv one)
   rw [show (args η levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl] at this
   have := owned_is (η := η) (xs := others held) (levels := levels) (ps := ps) said at_ ▸ this
   rwa [show o.positive (finSumFinEquiv one) = one from finSumFinEquiv.symm_apply_apply one] at this
 /-- These are its types and cases there. -/
-theorem itself_made (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) : (itself o text η).Made E text where
+theorem itself_made (at_ : said.At E η) (sane : E ⊢ ok) : (itself o text η).Made E text where
   kind_same := kind_same said at_
-  made_same := made_same said at_ sane
-  made_inverted good typed := made_inverted said at_ sane good typed
-  kind_inj {ℓ n _ levels _ ps _ _ _ _} good same := by
-    obtain ⟨rfl, params, inputs, spots⟩ := same.ind_inj sane good
-    rw [show (args (η.map (Preorder.le_refl ζ)) levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, at_] at spots inputs
-    exact ⟨rfl, all_are.mpr ⟨(params_are said at_).mp ⟨params, inputs⟩, (spots_are said).mp spots⟩⟩
-  kind_never good same := by
-    have e := congrArg unpack (typeValue_eq sane good same)
-    simp [value, kind, itself, own_kind, IndArgs.ind, eval_eq _ _ (.ind ..), eval_pi, pi, evaluate, inductiveCode] at e
+  each s := {
+    made_same := made_same said at_ sane
+    made_inverted := fun good typed => made_inverted said at_ sane good typed
+    kind_inj := fun {ℓ n _ levels _ ps _ _ _} good same => by
+      obtain ⟨rfl, params, inputs, spots⟩ := same.ind_inj sane good
+      rw [show (args (η.map (Preorder.le_refl ζ)) levels ps : IndArgs ζ ℓ n o.sig).head = η from rfl, at_.block] at spots inputs
+      exact ⟨rfl, all_are.mpr ⟨(params_are said at_).mp ⟨params, inputs⟩, (spots_are said).mp spots⟩⟩
+    kind_never := fun good same => by
+      have e := congrArg unpack (typeValue_eq sane good same)
+      simp [value, kind, itself, own_kind, IndArgs.ind, eval_eq _ _ (.ind ..), eval_pi, pi, evaluate, inductiveCode] at e }
 end
 section
 variable (said : o.Said text)
@@ -384,9 +403,9 @@ include said
 omit said in
 theorem kept_lifted : Subst.liftN (fun p => ps (o.param p)) (o.keeps case) = Fin.append (fun p => (ps (o.param p)).wkN _) fun f => vars o n case (o.field f) := by
   rw [liftN_append]; exact congrArg (Fin.append _) (funext fun f => vars_field.symm)
-theorem field_is (at_ : (E.get η).block = said.block) : Eliminator.field E (elimination η levels ps into motive minors) case.1 case.2 = fun j => read_field E said η levels ps into motive minors case (o.positive j) := by
+theorem field_is (at_ : said.At E η) : Eliminator.field E (elimination η levels ps into motive minors) case.1 case.2 = fun j => read_field E said η levels ps into motive minors case (o.positive j) := by
   funext j
-  rw [Eliminator.field, IndArgs.posField, show (elimination η levels ps into motive minors).args.head = η from rfl, at_]
+  rw [Eliminator.field, IndArgs.posField, show (elimination η levels ps into motive minors).args.head = η from rfl, at_.block]
   change PosField.interpret E ((elimination η levels ps into motive minors).subst (Subst.wkN _)) (PosField.subst (Subst.liftN (fun p => ps (o.param p)) (o.keeps case)) ((said.positive (o.positive j)){levels})) (chosen o (o.positive j)) = _
   generalize o.positive j = one
   rw [kept_lifted]
@@ -395,19 +414,19 @@ theorem field_is (at_ : (E.get η).block = said.block) : Eliminator.field E (eli
     change PosField.interpret E _ _ .skip = _
     rw [PosField.interpret_skip, PosField.skip]
     refine congrArg₂ Lifting.const ?_ ?_
-    · refine (given_over_type (ι := o.sig) (o.apart case value)).trans (Eq.trans ?_ (value_lies said).symm)
-      exact congrArg (given_over _) (funext fun i => (Expr.wkN_eq_subst _ _).symm)
+    · refine Eq.trans ?_ (value_lies (ps := fun p => (ps p).wkN _) (xs := vars o n case) said at_).symm
+      exact congrArg (fun a : IndArgs ζ ℓ _ o.sig => PosField.type a _) (args_subst.trans (congrArg (args η levels) (funext fun p => (Expr.wkN_eq_subst _ _).symm)))
     · change PosField.level E (E.get η).block levels _ = _
-      rw [at_, PosField.level_subst, PosField.level_instL]; rfl
+      rw [at_.block, PosField.level_subst, PosField.level_instL]; rfl
   | inr own =>
     change PosField.interpret E _ (PosField.subst (Fin.append (fun p => (ps (o.param p)).wkN _) fun f => vars o n case (o.field f)) ((field_after (α := o.sig.toIndArity) (t.arms case own) _ _ (.leaf _)){levels})) (choice_after (t.arms case own) .leaf) = _
     rw [field_after_instL, field_after_subst, interpret_after]
     refine congrArg₂ (fun types lifting => lifting_after (t.arms case own) types _ lifting) (funext fun place => (kept_seen (ps := fun p => (ps p).wkN _) (xs := vars o n case) (said.arm case own place)).trans front_seen) ?_
     exact congrArg (Lifting.ofEliminator _ _) (funext fun i => (kept_seen (ps := fun p => (ps p).wkN _) (xs := vars o n case) (said.aim case own i)).trans (by rw [Text.seen_aim, Fin.append_right]; exact front_seen))
-theorem gives_is (at_ : (E.get η).block = said.block) : (elimination η levels ps into motive minors).caseTele E case.1 case.2 = text.gives η levels ps motive case := by
+theorem gives_is (at_ : said.At E η) : (elimination η levels ps into motive minors).caseTele E case.1 case.2 = text.gives η levels ps motive case := by
   rw [Eliminator.caseTele, field_is said at_, Text.gives]
   refine congrArg₂ (fun Δ Ξ => Tele.append Δ Ξ) ?_ (tele_alike fun j => ?_)
-  · rw [show (elimination η levels ps into motive minors).args.head = η from rfl, at_]; rfl
+  · rw [show (elimination η levels ps into motive minors).args.head = η from rfl, at_.block]; rfl
   generalize o.positive j = one
   cases one with
   | inl => exact ⟨rfl, rfl⟩
@@ -423,15 +442,15 @@ omit said in
 theorem positive_is : (CtorSig.casePositive (n := n) ⟨o.keeps case, o.gives case + t.holds case⟩ : Fin (o.gives case + t.holds case) → Expr ζ ℓ _) = fun j => posed o (given_held o n case) (o.positive j) := funext fun j => by
   rw [given_posed]; simp only [CtorSig.casePositive, given_at, seat_is]
 /-- What is to be shown of the case, there. -/
-theorem goal_is (at_ : (E.get η).block = said.block) : (elimination η levels ps into motive minors).caseType E case.1 case.2 = text.due levels (fun p => ((ps p).wkN _).wkN _) (fun s => ((motive s).wkN _).wkN _) case (given_held o n case) (made (itself o text η) levels (fun p => ((ps p).wkN _).wkN _) case (given_held o n case)) := by
+theorem goal_is (at_ : said.At E η) : (elimination η levels ps into motive minors).caseType E case.1 case.2 = text.due levels (fun p => ((ps p).wkN _).wkN _) (fun s => ((motive s).wkN _).wkN _) case (given_held o n case) (made (itself o text η) levels (fun p => ((ps p).wkN _).wkN _) case (given_held o n case)) := by
   have ps_ : ps.comp ((Subst.wkN (o.keeps case)).comp (Subst.wkN (2 * (o.gives case + t.holds case)))) = fun p => ((ps p).wkN _).wkN _ := funext fun p => wkN_twice
   simp only [Eliminator.caseType, Eliminator.iotaType, Inductive.motiveResult, elimination, Eliminator.targetIndices]
   rw [args_subst, wkN_twice, Text.due, ps_]
   change Expr.app (Expr.apps _ (((E.get η).block.ctors case.1 case.2).targetIndex levels (Subst.comp (fun p => ps (o.param p)) _) (CtorSig.caseOrdinary ⟨o.keeps case, o.gives case + t.holds case⟩))) ((args η levels _).ctor case.1 case.2 (CtorSig.caseOrdinary ⟨o.keeps case, o.gives case + t.holds case⟩) (CtorSig.casePositive ⟨o.keeps case, o.gives case + t.holds case⟩)) = _
   rw [show Subst.comp (fun p => ps (o.param p)) ((Subst.wkN (o.keeps case)).comp (Subst.wkN (2 * (o.gives case + t.holds case)))) = fun p => ((ps (o.param p)).wkN _).wkN _ from funext fun p => wkN_twice, ordinary_is, positive_is]
   exact congrArg₂ Expr.app (congrArg (Expr.apps _) (target_is (ps := fun p => ((ps p).wkN _).wkN _) said at_)) rfl
-theorem motive_is (at_ : (E.get η).block = said.block) {s} : (elimination η levels ps into motive minors).motiveType s E = text.claims levels ps into s (kind (itself o text η) levels) := by
-  rw [Eliminator.motiveType, show (elimination η levels ps into motive minors).args.head = η from rfl, at_]
+theorem motive_is (at_ : said.At E η) {s} : (elimination η levels ps into motive minors).motiveType s E = text.claims levels ps into s (kind (itself o text η) levels) := by
+  rw [Eliminator.motiveType, show (elimination η levels ps into motive minors).args.head = η from rfl, at_.block]
   change Ctx.pi (Expr.forallE (((args η levels ps).subst (Subst.wkN _)).ind s _) _) _ = _
   rw [args_subst]
   refine congrArg₂ Ctx.pi ?_ ?_
@@ -451,27 +470,27 @@ theorem chosen_same {k : Nat} {Δ : Ctx ζ ℓ 0 k} {σ : Subst ζ ℓ (o.kept +
     change ChoiceEq E _ _ _ (PosField.subst _ ((field_after (α := o.sig.toIndArity) (t.arms case own) _ _ (.leaf _)){levels})) (PosField.subst _ ((field_after (α := o.sig.toIndArity) (t.arms case own) _ _ (.leaf _)){levels})) (choice_after (t.arms case own) .leaf) (choice_after (t.arms case own) .leaf)
     rw [field_after_instL, field_after_subst]
     exact choice_after_same .leaf
-theorem choices_same (at_ : (E.get η).block = said.block) (s c j) :
+theorem choices_same (at_ : said.At E η) (s c j) :
     E[Γ ++ ((E.get (elimination η levels ps into motive minors).args.head).block.ctors s c).ordinaryFieldTele (elimination η levels ps into motive minors).args.levels (elimination η levels ps into motive minors).args.params] ⊢
       [(elimination η levels ps into motive minors).subst (Subst.wkN _); (elimination η levels ps into motive minors).args.posField E s c j] (elimination η levels ps into motive minors).choices s c j ≡
       [(elimination η levels ps into motive minors).subst (Subst.wkN _); (elimination η levels ps into motive minors).args.posField E s c j] (elimination η levels ps into motive minors).choices s c j := by
-  rw [IndArgs.posField, show (elimination η levels ps into motive minors).args.head = η from rfl, at_]
+  rw [IndArgs.posField, show (elimination η levels ps into motive minors).args.head = η from rfl, at_.block]
   exact chosen_same said (o.positive (case := ⟨s, c⟩) j)
 /-- What MetaLean asks of what is shown for an opened parameter holds: a value of it is itself what is shown of it. -/
-theorem shown_free (at_ : (E.get η).block = said.block) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (good : E[Γ] ⊢ ok) (i : Fin o.opened) :
+theorem shown_free (at_ : said.At E η) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (good : E[Γ] ⊢ ok) (i : Fin o.opened) :
     E[Γ.snoc (ps (o.free i))] ⊢ (ps (o.free i)).wk : .sort (o.low i){levels} ∧ E[Γ.snoc (ps (o.free i))] ⊢ .var (Fin.last n) : (ps (o.free i)).wk := by
   have lies := ((params_are said at_).mpr params).2 i
   exact ⟨lies.wk _, CtxWF.varLast (good.snoc ⟨_, lies⟩)⟩
-theorem predicates_same (at_ : (E.get η).block = said.block) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (good : E[Γ] ⊢ ok) (i : Fin o.opened) :
+theorem predicates_same (at_ : said.At E η) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (good : E[Γ] ⊢ ok) (i : Fin o.opened) :
     PredicateEq E (Γ ++ (E.get (elimination η levels ps into motive minors).args.head).block.inputTele (elimination η levels ps into motive minors).args.levels (elimination η levels ps into motive minors).args.params i) ((E.get (elimination η levels ps into motive minors).args.head).block.inputLevels i){(elimination η levels ps into motive minors).args.levels} (inputLifting (elimination η levels ps into motive minors) i) (inputLifting (elimination η levels ps into motive minors) i) := by
-  rw [show (elimination η levels ps into motive minors).args.head = η from rfl, at_]
+  rw [show (elimination η levels ps into motive minors).args.head = η from rfl, at_.block]
   exact ⟨((params_are said at_).mpr params).2 i, rfl, (shown_free said at_ params good i).1⟩
-theorem predicates_right (at_ : (E.get η).block = said.block) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (good : E[Γ] ⊢ ok) (i : Fin o.opened) :
+theorem predicates_right (at_ : said.At E η) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (good : E[Γ] ⊢ ok) (i : Fin o.opened) :
     E[(Γ ++ (E.get (elimination η levels ps into motive minors).args.head).block.inputTele (elimination η levels ps into motive minors).args.levels (elimination η levels ps into motive minors).args.params i).snoc ((elimination η levels ps into motive minors).args.inputs i)] ⊢ (elimination η levels ps into motive minors).predicates i : .sort ((elimination η levels ps into motive minors).predLevels i) := by
-  rw [show (elimination η levels ps into motive minors).args.head = η from rfl, at_]; exact (shown_free said at_ params good i).1
-theorem sections_right (at_ : (E.get η).block = said.block) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (good : E[Γ] ⊢ ok) (i : Fin o.opened) :
+  rw [show (elimination η levels ps into motive minors).args.head = η from rfl, at_.block]; exact (shown_free said at_ params good i).1
+theorem sections_right (at_ : said.At E η) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (good : E[Γ] ⊢ ok) (i : Fin o.opened) :
     E[(Γ ++ (E.get (elimination η levels ps into motive minors).args.head).block.inputTele (elimination η levels ps into motive minors).args.levels (elimination η levels ps into motive minors).args.params i).snoc ((elimination η levels ps into motive minors).args.inputs i)] ⊢ (elimination η levels ps into motive minors).sections i : (elimination η levels ps into motive minors).predicates i := by
-  rw [show (elimination η levels ps into motive minors).args.head = η from rfl, at_]; exact (shown_free said at_ params good i).2
+  rw [show (elimination η levels ps into motive minors).args.head = η from rfl, at_.block]; exact (shown_free said at_ params good i).2
 omit said in
 /-- The place among MetaLean's positive fields of a value of the type itself. -/
 def own_seat (o : t.Opening) {case : t.Case} (own : Fin (t.holds case)) : Fin (o.gives case + t.holds case) := finSumFinEquiv (.inr own : o.Positive case)
@@ -484,7 +503,7 @@ theorem aims_kept {xs ys : Subst ζ ℓ (t.fields case) n} (same : ∀ f, xs (o.
   have only := said.aim case own i
   rw [Text.seen_aim, Fin.append_right] at only
   exact front_seen.symm.trans ((kept_seen only).symm.trans ((congrArg (fun fs => Expr.subst (Subst.liftN (Fin.append (fun p => ps (o.param p)) fs) _) _) (funext same)).trans ((kept_seen only).trans front_seen)))
-theorem gives_right (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (what : ∀ s, E[Γ] ⊢ motive s : text.claims levels ps into s (kind (itself o text η) levels)) (case : t.Case) : E[Γ] ⊢ (text.gives η levels ps motive case) ctx := by
+theorem gives_right (at_ : said.At E η) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (what : ∀ s, E[Γ] ⊢ motive s : text.claims levels ps into s (kind (itself o text η) levels)) (case : t.Case) : E[Γ] ⊢ (text.gives η levels ps motive case) ctx := by
   let F := elimination η levels ps into motive fun _ => .prop
   have hp := (args_same (η := η) said at_ params).params
   have := InductiveWF.caseTele_congr (F₁ := F) (F₂ := F) (s := case.1) (c := case.2) (Γ := Γ) (sane.entryWF F.args.head).block rfl rfl hp fun j =>
@@ -492,7 +511,7 @@ theorem gives_right (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (goo
   rw [gives_is said at_] at this
   exact this.left
 /-- What MetaLean gives a premise is what the case holds, and what is shown of its own values. -/
-theorem gives_fit (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (what : ∀ s, E[Γ] ⊢ motive s : text.claims levels ps into s (kind (itself o text η) levels)) (case : t.Case) :
+theorem gives_fit (at_ : said.At E η) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (what : ∀ s, E[Γ] ⊢ motive s : text.claims levels ps into s (kind (itself o text η) levels)) (case : t.Case) :
     E[Γ ++ text.gives η levels ps motive case] ⊢ ok ∧ E[Γ ++ text.gives η levels ps motive case] ⊢ (fun p => ((ps p).wkN _).wkN _) ⊣ text.params{levels} ∧
       Fits E (Γ ++ text.gives η levels ps motive case) text (kinds (itself o text η) levels) levels (fun p => ((ps p).wkN _).wkN _) case (given_held o n case) (given_held o n case) ∧
       ∀ own, E[Γ ++ text.gives η levels ps motive case] ⊢ given_hopes o n case own : text.hoped levels (fun p => ((ps p).wkN _).wkN _) (fun s => ((motive s).wkN _).wkN _) case (given_held o n case) own := by
@@ -537,14 +556,14 @@ theorem gives_fit (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good 
     · rw [Expr.subst_subst, Subst.liftN_comp, given_subst, lead_]; exact arm_kept said others_ place
 /-- It is taken apart into every level where it lies in no Prop, or is one type that has no case, or one that holds nothing but proofs, or is a proposition and holds nothing. -/
 theorem Text.Opens.recursed (placed : said.Placed E) (opens : text.Opens into) : said.block.RecAllowed E into := by
-  refine opens.symm.imp_left fun ⟨apart, below, is⟩ => ⟨by simp only [apart, Bool.not_false, Bool.true_and, Bool.or_eq_true, decide_eq_true_eq]; tauto, ?_⟩
+  refine opens.symm.imp_left fun ⟨apart, below, is⟩ => ⟨by simp only [apart, placed.flat, Bool.not_false, Bool.and_true, Bool.true_and, Bool.or_eq_true, decide_eq_true_eq]; tauto, ?_⟩
   have low : ∀ s c (one : o.Positive ⟨s, c⟩), t.holds ⟨s, c⟩ = 0 → (said.positive one).level E said.block Metalean.Level.param ≤ t.level := fun s c one none_ => by
     cases one with
     | inl value => exact (placed.below ⟨s, c⟩ value).resolve_right (by simp [apart])
     | inr own => exact absurd own.isLt (by omega)
   have never : ∀ s c (one : o.Positive ⟨s, c⟩), t.holds ⟨s, c⟩ = 0 → (o.shape one).Nonrecursive := fun s c one none_ => by
     cases one with
-    | inl value => exact o.apart ⟨s, c⟩ value
+    | inl value => exact o.apart placed.flat ⟨s, c⟩ value
     | inr own => exact absurd own.isLt (by omega)
   have single : (∀ s, t.cases s = 1) → ∀ (s : Fin t.sorts) (a b : Fin (t.cases s)), a = b := fun one s a b => Fin.ext (by have := one s; have := a.isLt; have := b.isLt; omega)
   rcases is with is | ⟨one, is⟩ | is | is
@@ -552,14 +571,14 @@ theorem Text.Opens.recursed (placed : said.Placed E) (opens : text.Opens into) :
   · have never : ∀ {s} (c : Fin (t.cases s)) {Any : Prop}, Any := fun {s} c _ => by have := is s; have := c.isLt; omega
     exact .inl ⟨one, fun _ c => never c, fun _ c => never c, fun _ c => never c, fun _ c => never c, fun _ c => never c⟩
   · have alone := of_decide_eq_true is
-    exact .inl ⟨alone.1, single alone.2.1, fun s c j => never s c _ (alone.2.2.1 _), fun s c => .inl ⟨by simpa [Vector.get] using is, alone.2.2.2.2 s⟩, fun s c f => below ⟨s, c⟩ _, fun s c j => low s c _ (alone.2.2.1 _)⟩
+    exact .inl ⟨alone.1, single alone.2.1, fun s c j => never s c _ (alone.2.2.1 _), fun s c => .inl ⟨by simpa [Vector.get, placed.flat] using is, alone.2.2.2.2 s⟩, fun s c f => below ⟨s, c⟩ _, fun s c j => low s c _ (alone.2.2.1 _)⟩
   · have alone := of_decide_eq_true is
     exact .inl ⟨alone.1, single alone.2.1, fun s c j => never s c _ (alone.2.2.1 _).2, fun s c => .inr ⟨alone.2.2.2, by
       obtain ⟨fields_, holds_⟩ := alone.2.2.1 ⟨s, c⟩
       have all_ : t.fields ⟨s, c⟩ = o.keeps ⟨s, c⟩ + o.gives ⟨s, c⟩ := by simpa using Fintype.card_congr (o.fields ⟨s, c⟩)
       exact ⟨by change o.keeps _ = 0; omega, by change o.gives _ + t.holds _ = 0; omega⟩⟩, fun s c f => below ⟨s, c⟩ _, fun s c j => low s c _ (alone.2.2.1 _).2⟩
 /-- So turned a premise is what MetaLean asks for. -/
-theorem turned_typed (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (right : text.Right E) (good : E[Γ] ⊢ ok) (takes : Takes E Γ text (itself o text η) levels ps into motive shown) (case : t.Case) :
+theorem turned_typed (at_ : said.At E η) (sane : E ⊢ ok) (right : text.Right E) (good : E[Γ] ⊢ ok) (takes : Takes E Γ text (itself o text η) levels ps into motive shown) (case : t.Case) :
     E[Γ] ⊢ turned text η levels ps motive case (shown case) : (elimination η levels ps into motive minors).caseFnType E case.1 case.2 ∧
       E[Γ ++ text.gives η levels ps motive case] ⊢ ((((shown case).wkN _).wkN _).apps (given_held o n case)).apps (given_hopes o n case) : (elimination η levels ps into motive minors).caseType E case.1 case.2 := by
   obtain ⟨good_, params_, fits, hopes⟩ := gives_fit (η := η) said at_ sane good takes.params takes.what case
@@ -571,13 +590,13 @@ theorem turned_typed (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (ri
   have body := Defeq.defeqDF (claims_given (type := fun {_} => kind (itself o text η) levels) kind_subst what (targets_fit right params_ fits.others) (cased_is (itself_made said at_ sane) right good_ params_ fits)) given_
   rw [Eliminator.caseFnType, gives_is said at_, goal_is said at_]
   exact ⟨Ctx.lam_congr (gives_right said at_ sane good takes.params takes.what case) body, body⟩
-theorem taken_same (placed : said.Placed E) (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (right : text.Right E) (good : E[Γ] ⊢ ok) (takes : Takes E Γ text (itself o text η) levels ps into motive shown) (spots : E[Γ] ⊢ Fin.append ps is ≡ Fin.append ps is' ⊣ (text.all s){levels}) {of' : Expr ζ ℓ n} (of_ : E[Γ] ⊢ of ≡ of' : kind (itself o text η) levels ps s is) : E[Γ] ⊢ taken (itself o text η) levels ps into motive shown s is of ≡ taken (itself o text η) levels ps into motive shown s is' of' : .app ((motive s).apps is) of := by
+theorem taken_same (placed : said.Placed E) (at_ : said.At E η) (sane : E ⊢ ok) (right : text.Right E) (good : E[Γ] ⊢ ok) (takes : Takes E Γ text (itself o text η) levels ps into motive shown) (spots : E[Γ] ⊢ Fin.append ps is ≡ Fin.append ps is' ⊣ (text.all s){levels}) {of' : Expr ζ ℓ n} (of_ : E[Γ] ⊢ of ≡ of' : kind (itself o text η) levels ps s is) : E[Γ] ⊢ taken (itself o text η) levels ps into motive shown s is of ≡ taken (itself o text η) levels ps into motive shown s is' of' : .app ((motive s).apps is) of := by
   rw [own_taken_is, own_taken_is]
   let F := elimination η levels ps into motive fun case => turned text η levels ps motive case (shown case)
-  exact Defeq.recr (F₁ := F) (F₂ := F) (s := s) (is₁ := is) (is₂ := is') (args_same said at_ takes.params) rfl (predicates_right said at_ takes.params good) (sections_right said at_ takes.params good) rfl (by rw [show F.args.head = η from rfl, at_]; exact takes.allowed.recursed said placed)
-    (fun s => by rw [motive_is said at_]; exact takes.what s) (fun s c => (turned_typed said at_ sane right good takes ⟨s, c⟩).1) (choices_same said at_) (by rw [show F.args.head = η from rfl, at_]; exact (spots_are said).mpr (all_are.mp spots).2) of_
+  exact Defeq.recr (F₁ := F) (F₂ := F) (s := s) (is₁ := is) (is₂ := is') (args_same said at_ takes.params) rfl (predicates_right said at_ takes.params good) (sections_right said at_ takes.params good) rfl (by rw [show F.args.head = η from rfl, at_.block]; exact takes.allowed.recursed said placed)
+    (fun s => by rw [motive_is said at_]; exact takes.what s) (fun s c => (turned_typed said at_ sane right good takes ⟨s, c⟩).1) (choices_same said at_) (by rw [show F.args.head = η from rfl, at_.block]; exact (spots_are said).mpr (all_are.mp spots).2) of_
 /-- It computes at each case to what shows it there, given all the case holds and each of its own values taken apart. -/
-theorem taken_computes (placed : said.Placed E) (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (right : text.Right E) (good : E[Γ] ⊢ ok) (takes : Takes E Γ text (itself o text η) levels ps into motive shown) (fits : Fits E Γ text (kinds (itself o text η) levels) levels ps case held held) :
+theorem taken_computes (placed : said.Placed E) (at_ : said.At E η) (sane : E ⊢ ok) (right : text.Right E) (good : E[Γ] ⊢ ok) (takes : Takes E Γ text (itself o text η) levels ps into motive shown) (fits : Fits E Γ text (kinds (itself o text η) levels) levels ps case held held) :
     E[Γ] ⊢ taken (itself o text η) levels ps into motive shown case.1 (text.targets levels ps case (others held)) (made (itself o text η) levels ps case held) ≡ ((shown case).apps held).apps (onward text (itself o text η) levels ps into motive shown held) : text.due levels ps motive case held (made (itself o text η) levels ps case held) := by
   let F := elimination η levels ps into motive fun case => turned text η levels ps motive case (shown case)
   have head : F.args.head = η := rfl
@@ -590,7 +609,7 @@ theorem taken_computes (placed : said.Placed E) (at_ : (E.get η).block = said.b
   have a := fun s => (motive_is said at_ (s := s) (into := into) (motive := motive) (minors := fun case => turned text η levels ps motive case (shown case))) ▸ takes.what s
   have b : ∀ s c, E[Γ] ⊢ F.minor s c : F.caseFnType E s c := fun s c => (turned_typed said at_ sane right good takes ⟨s, c⟩).1
   have c : ∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors case.1 case.2).positiveFieldExpr F.args fs j := fun j => (owned_is (ps := ps) (xs := others held) (j := j) said at_).symm ▸ owned_ _
-  have allowed : (E.get F.args.head).block.RecAllowed E into := by rw [head, at_]; exact takes.allowed.recursed said placed
+  have allowed : (E.get F.args.head).block.RecAllowed E into := by rw [head, at_.block]; exact takes.allowed.recursed said placed
   have left := Eliminator.iotaLhs_hasType (F := F) (s := case.1) (c := case.2) sane (.id good) params args_.inputs (predicates_right said at_ takes.params good) (sections_right said at_ takes.params good) allowed a b (choices_same said at_) fields c
   have right_ := Eliminator.iotaRhs_hasType (F := F) (s := case.1) (c := case.2) sane good params args_.inputs (predicates_right said at_ takes.params good) (sections_right said at_ takes.params good) allowed a b (choices_same said at_) fields c
   have targets_ : F.targetIndices E case.1 case.2 fs = text.targets levels ps case (others held) := target_is (η := η) said at_
@@ -635,7 +654,7 @@ theorem taken_computes (placed : said.Placed E) (at_ : (E.get η).block = said.b
   rw [left_is] at left
   have whole_ := claims_given (type := fun {_} => kind (itself o text η) levels) kind_subst (takes.what case.1) (targets_fit right takes.params fits.others) (made_same said at_ sane good takes.params fits)
   rcases takes.allowed.recursed said placed (E := E) with large | rfl
-  · have := Defeq.iota (F := F) (s := case.1) (c := case.2) (by rw [head, at_]; exact large) params args_.inputs (predicates_right said at_ takes.params good) (sections_right said at_ takes.params good) a b (choices_same said at_) fields c (by rw [type_is]; exact whole_) (by rw [type_is, left_is]; exact left) (by rw [type_is]; exact right_)
+  · have := Defeq.iota (F := F) (s := case.1) (c := case.2) (by rw [head, at_.block]; exact large) params args_.inputs (predicates_right said at_ takes.params good) (sections_right said at_ takes.params good) a b (choices_same said at_) fields c (by rw [type_is]; exact whole_) (by rw [type_is, left_is]; exact left) (by rw [type_is]; exact right_)
     rw [type_is, left_is] at this
     exact this.trans opened
   · exact .proofIrrel whole_ left opened.right
@@ -665,7 +684,7 @@ theorem parts_posed (one : o.Positive case) : posed o (parts (itself o text η) 
 omit said in
 theorem parts_kept : (fun f => others (parts (itself o text η) case of) (o.field f)) = fun f : Fin (o.keeps case) => .proj f of := funext parts_field
 /-- What is taken of equal values is equal, and fits the case. -/
-theorem parts_fit (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (single : t.single case.1 = true) {is : Subst ζ ℓ (t.indices case.1) n} {of of' : Expr ζ ℓ n} (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (same : E[Γ] ⊢ of ≡ of' : kind (itself o text η) levels ps case.1 is) :
+theorem parts_fit (at_ : said.At E η) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (single : t.single case.1 = true) {is : Subst ζ ℓ (t.indices case.1) n} {of of' : Expr ζ ℓ n} (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (same : E[Γ] ⊢ of ≡ of' : kind (itself o text η) levels ps case.1 is) :
     Fits E Γ text (kinds (itself o text η) levels) levels ps case (parts (itself o text η) case of) (parts (itself o text η) case of') := by
   have same : E[Γ] ⊢ of ≡ of' : (args η levels ps).ind case.1 (projectible (o := o) single).indices := by rw [show (projectible (o := o) single).indices = is from no_spots single]; exact same
   have args_ := args_same (η := η) said at_ params
@@ -676,7 +695,7 @@ theorem parts_fit (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good 
     rw [show o.positive (finSumFinEquiv one) = one from finSumFinEquiv.symm_apply_apply one, parts_kept] at type
     rw [parts_posed, parts_posed, ← type]; exact this
 /-- What is taken of a case is what it was given there. -/
-theorem parts_compute (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (single : t.single case.1 = true) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (fits : Fits E Γ text (kinds (itself o text η) levels) levels ps case held held) (place : Fin (t.size case)) :
+theorem parts_compute (at_ : said.At E η) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (single : t.single case.1 = true) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (fits : Fits E Γ text (kinds (itself o text η) levels) levels ps case held held) (place : Fin (t.size case)) :
     ∃ T, E[Γ] ⊢ parts (itself o text η) case (made (itself o text η) levels ps case held) place ≡ held place : T := by
   obtain ⟨kept, owned⟩ := (fits_are (o := o)).mp fits
   have args_ := args_same (η := η) said at_ params
@@ -689,7 +708,7 @@ theorem parts_compute (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (g
   refine places_opened o (motive := fun place => ∃ T, E[Γ] ⊢ parts (itself o text η) case (made (itself o text η) levels ps case held) place ≡ held place : T) (fun f => ?_) (fun value => posed_ (.inl value)) (fun own => posed_ (.inr own)) place
   rw [parts_field]; exact ⟨_, whole (.inl f)⟩
 /-- A value of a type of one case that holds none of these types is the case, given what is taken of it. -/
-theorem parts_make (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (lone : t.lone = true) (case : t.Case) {is : Subst ζ ℓ (t.indices case.1) n} (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (of_ : E[Γ] ⊢ of : kind (itself o text η) levels ps case.1 is) :
+theorem parts_make (flat : o.deep = false) (at_ : said.At E η) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (lone : t.lone = true) (case : t.Case) {is : Subst ζ ℓ (t.indices case.1) n} (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (of_ : E[Γ] ⊢ of : kind (itself o text η) levels ps case.1 is) :
     E[Γ] ⊢ of ≡ made (itself o text η) levels ps case (parts (itself o text η) case of) : kind (itself o text η) levels ps case.1 is := by
   have single := Text.lone_single lone case.1
   have h : IsStructure o.sig case.1 case.2 := { projectible (o := o) single with
@@ -697,9 +716,9 @@ theorem parts_make (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good
       change (o.shape (o.positive j)).Nonrecursive
       generalize o.positive j = one
       cases one with
-      | inl j => exact o.apart case j
+      | inl j => exact o.apart flat case j
       | inr own => exact (Text.lone_empty lone case).elim own
-    eta := by simpa using lone }
+    eta := by simpa [flat] using lone }
   have fits := parts_fit said at_ sane good single params of_
   have made_ := made_same said at_ sane good params fits
   have args_ := args_same (η := η) said at_ params
@@ -711,14 +730,14 @@ theorem parts_make (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good
   rw [rebuilt, spots] at this
   exact this.symm
 /-- What an environment declares as such types stands for them there. -/
-theorem itself_stands (placed : said.Placed E) (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (right : text.Right E) : (itself o text η).Stands E text where
+theorem itself_stands (placed : said.Placed E) (at_ : said.At E η) (sane : E ⊢ ok) (right : text.Right E) : (itself o text η).Stands E text where
   toMade := itself_made said at_ sane
   right := right
   taken_same good takes spots same := taken_same said placed at_ sane right good takes spots same
   taken_computes good takes := taken_computes said placed at_ sane right good takes
   parts_fit good single params same := parts_fit said at_ sane good single params same
   parts_compute := parts_compute said at_ sane
-  parts_make {_ _ _ _ _ case _ _} good lone := parts_make said at_ sane good lone case
+  parts_make {_ _ _ _ _ case _ _} good lone := parts_make said placed.flat at_ sane good lone case
 end
 
 /-! ### In a larger environment -/
@@ -763,11 +782,14 @@ def Opening.Said.map {ζ' : Sigs} (said : o.Said text) (within : ζ ≤ ζ') : o
   free_is i := by change (text.params.map within).get _ = _; rw [Ctx.get_map, said.free_is]; rfl
   indices s i := by change Only _ (((text.indices s).map within).proj i); rw [← Ctx.map_proj]; exact (said.indices s i).map within
   field case f := (said.field case f).map within
+  itself s := (said.itself s).map within
   given case j := (said.given case j).map within
   value case j := by
     have := congrArg (Expr.map within) (said.value case j)
     rw [Expr.map_subst, given_over_map, PosField.map_subst (ι := o.sig)] at this
-    refine Eq.trans (congrArg (Expr.subst · _) (funext fun v => ?_)) this
+    refine Eq.trans (congrArg (Expr.subst · _) (funext fun v => ?_)) (this.trans (congrArg (given_over _ _) (funext fun s => ?_)))
+    rotate_left
+    · rw [Expr.map_subst, Subst.map_liftN]; rfl
     induction v using Fin.addCases <;> simp [Branching.given]
   arm case own place := by rw [seen_arm_map]; exact (said.arm case own place).map within
   aim case own i := by rw [seen_aim_map]; exact (said.aim case own i).map within
@@ -789,6 +811,7 @@ theorem Opening.Said.block_map {ζ' : Sigs} (said : o.Said text) (within : ζ �
         · refine (Expr.map_subst ..).trans ?_; rw [out_map, seen_aim_map]
     · funext i; rw [Expr.map_subst, out_map]; rfl
 theorem Opening.Said.Placed.map {ζ' : Sigs} {E' : Env ζ'} {said : o.Said text} (placed : said.Placed E) (pre : Env.Prefix E E') : (said.map pre.sigs).Placed E' where
+  flat := placed.flat
   right case j := by
     have := (placed.right case j).map pre
     rw [said.block_map] at this
@@ -798,10 +821,13 @@ theorem Opening.Said.Placed.map {ζ' : Sigs} {E' : Env ζ'} {said : o.Said text}
       rw [Expr.map_subst, out_map]; rfl]
     exact this
   below case j := by rw [← said.block_map]; exact (PosField.level_map pre _ _ _).symm ▸ placed.below case j
+theorem Opening.Said.At.map {ζ' : Sigs} {E' : Env ζ'} {said : o.Said text} (at_ : said.At E η) (pre : Env.Prefix E E') : (said.map pre.sigs).At E' (η.map pre.sigs) where
+  block := by rw [Env.get_map pre, Entry.block_map, at_.block]; exact said.block_map _
+  told := at_.told.imp_right fun told s => (congrArg (Expr.map pre.sigs) (told s)).trans (own_kind_map pre.sigs)
 /-- What an environment declares as such types, well said there, stands for them there and in each larger one. -/
-theorem itself_stays (said : o.Said text) (placed : said.Placed E) (at_ : (E.get η).block = said.block) (right : text.Right E) : (itself o text η).Stays E text where
+theorem itself_stays (said : o.Said text) (placed : said.Placed E) (at_ : said.At E η) (right : text.Right E) : (itself o text η).Stays E text where
   there {ζ' _} pre sane := by
-    have there := itself_stands (η := η.map pre.sigs) (said.map pre.sigs) (placed.map pre) (by rw [Env.get_map pre, Entry.block_map, at_]; exact said.block_map _) sane (right.map pre)
+    have there := itself_stands (η := η.map pre.sigs) (said.map pre.sigs) (placed.map pre) (at_.map pre) sane (right.map pre)
     have is : (itself o text η).map pre.sigs = itself o (text.map pre.sigs) (η.map pre.sigs) := by
       have : (fun {ζ'' : Sigs} (more : ζ' ≤ ζ'') {ℓ n : Nat} => own_taken (ℓ := ℓ) (n := n) (text.map (pre.sigs.trans more)) (η.map (pre.sigs.trans more))) = fun {ζ''} more {_ _} => own_taken ((text.map pre.sigs).map more) ((η.map pre.sigs).map more) := by
         funext _ more _ _; rw [Text.map_map]; rfl

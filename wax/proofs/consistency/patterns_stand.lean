@@ -215,7 +215,7 @@ theorem type_given (s : Fin pattern.kinds.length) (good : E[Γ] ⊢ ok) {levels 
     levels.length = pattern.names.length ∧ arguments.length = pattern.params + (pattern.kin s).indices ∧ (∃ is, M.call (pattern.kin s).type levels arguments = Branching.called (pattern.text M) η (by_place _ levels) (listed arguments) s is ∧ E[Γ] ⊢ Fin.append (listed arguments) is ⊣ ((pattern.text M).all s){by_place pattern.template.levels levels}) ∧ l = pattern.level.meant (by_name pattern.names levels) := by
   obtain ⟨_, head⟩ := appList_head typed
   obtain ⟨long, is⟩ := reads_long (read.type s) sane good head
-  have function_ := closed_anywhere (Γ := Γ) (Branching.type_typed (s := s) (levels := by_place pattern.template.levels levels) at_.toMade at_.right)
+  have function_ := closed_anywhere (Γ := Γ) (Branching.type_typed (s := s) (levels := by_place pattern.template.levels levels) at_.toKinded at_.right)
   rw [Meanings.call, is] at typed ⊢
   obtain ⟨all, listed_, fit, type⟩ := closed_given sane good function_ (fun _ _ => Chain.sort_no_function sane good) (fun _ _ _ _ => Chain.sort_no_function sane good) typed
   have split : (listed arguments : Subst ζ ℓ (0 + pattern.params + (pattern.kin s).indices) n) = Fin.append (listed arguments) fun i => listed arguments (i.natAdd (0 + pattern.params)) := (Fin.append_castAdd_natAdd (f := listed arguments)).symm

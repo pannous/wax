@@ -71,6 +71,69 @@ theorem Eliminates.added (right : Eliminates E Γ F) (sane : E ⊢ ok) (good : E
     rw [levels_ i, Metalean.Level.inst_inst] at this
     exact this
   exact ⟨params, inputs, allowed_, motive_, minor_, choices_⟩
+
+/-! ### Without the environment -/
+
+variable {d : FieldSig ι.toIndArity} {ζ' : Sigs} {ℓ' : Nat}
+/-- What is chosen for a field shows something of each value in it, and nothing only of what holds none. -/
+inductive Shows : {n : Nat} → {d : FieldSig ι.toIndArity} → FieldElim ζ ℓ n d → Prop
+  | const {n : Nat} : Shows (.skip : FieldElim ζ ℓ n (.const : FieldSig ι.toIndArity))
+  | pi {n : Nat} {d : FieldSig ι.toIndArity} {choice : FieldElim ζ ℓ (n + 1) d} (body : Shows choice) : Shows (.pi choice)
+  | leaf {n : Nat} {s : Fin ι.nsorts} : Shows (.leaf : FieldElim ζ ℓ n (.leaf s : FieldSig ι.toIndArity))
+  | input {n : Nat} {i : Fin ι.nnestables} : Shows (.input : FieldElim ζ ℓ n (.input i : FieldSig ι.toIndArity))
+  | nested {n : Nat} {κ : IndArity} {fields : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → Fin (κ.ctors s c).nposFields → FieldSig κ} {t : Fin κ.nsorts} {ds : Fin κ.nnestables → FieldSig ι.toIndArity} {b : BlockElim ζ ℓ n ⟨κ, fields⟩} {es : (i : Fin κ.nnestables) → FieldElim ζ ℓ (n + κ.arity i) (ds i)} (each : ∀ i, Shows (es i)) : Shows (.nested (t := t) b es)
+/-- What MetaLean reads a field as, with such a choice: no environment is asked for a level. -/
+def shown : {n : Nat} → {d : FieldSig ι.toIndArity} → Eliminator ζ ℓ n ι → PosField ζ ℓ n d → FieldElim ζ ℓ n d → Lifting ζ ℓ n
+  | _, _, _, .const type level, _ => .const type level
+  | _, _, F, .pi type level body, .pi choice => .pi type level (shown (F.subst Subst.wk) body choice)
+  | _, _, F, .leaf (t := s) is, .leaf => .ofEliminator F s is
+  | _, _, F, .input (i := i) spots, .input => (inputLifting F i).subst (Fin.append Subst.id spots)
+  | _, _, F, .nested (t := s) η levels ps args is, .nested b es => .ofEliminator (.ofLiftings η levels ps (fun i => shown (F.subst (Subst.wkN _)) (args i) (es i)) b) s is
+  | _, _, F, field, .skip => .const (field.type F.args) .zero
+theorem Shows.read {choice : FieldElim ζ ℓ n d} (shows_ : Shows choice) {F : Eliminator ζ ℓ n ι} {field : PosField ζ ℓ n d} : field.interpret E F choice = shown F field choice := by
+  induction shows_ with
+  | const => cases field; rfl
+  | pi _ ih => cases field; exact congrArg (Lifting.pi _ _) ih
+  | leaf => cases field; rfl
+  | input => cases field; rfl
+  | nested _ ih =>
+    cases field
+    rw [PosField.interpret, shown]
+    exact congrArg (fun as => Lifting.ofEliminator (.ofLiftings _ _ _ as _) _ _) (funext fun i => ih i)
+theorem shown_subst {σ : Subst ζ ℓ n m} {F : Eliminator ζ ℓ n ι} {field : PosField ζ ℓ n d} {choice : FieldElim ζ ℓ n d} : (shown F field choice).subst σ = shown (F.subst σ) (field.subst σ) (choice.subst σ) := by
+  fun_induction shown F field choice generalizing m with
+  | case6 _ _ F field other => cases field with
+    | const => exact absurd HEq.rfl (other _ _ _ rfl HEq.rfl)
+    | _ => simp [shown, PosField.subst, FieldElim.subst]
+  | _ => simp_all! [shown]
+theorem shown_instL (put_ : Param ℓ → Metalean.Level ℓ') {F : Eliminator ζ ℓ n ι} {field : PosField ζ ℓ n d} {choice : FieldElim ζ ℓ n d} : (shown F field choice){put_} = shown F{put_} field{put_} (choice.instL put_) := by
+  fun_induction shown F field choice with
+  | case6 _ _ F field other => cases field with
+    | const => exact absurd HEq.rfl (other _ _ _ rfl HEq.rfl)
+    | _ => simp [PosField.instL, FieldElim.instL, shown, PosField.inst_eq]
+  | _ => simp [PosField.instL, FieldElim.instL, shown, PosField.inst_eq, *]
+theorem shown_map (within : ζ ≤ ζ') {F : Eliminator ζ ℓ n ι} {field : PosField ζ ℓ n d} {choice : FieldElim ζ ℓ n d} : (shown F field choice).map within = shown (F.map within) (field.map within) (choice.map within) := by
+  fun_induction shown F field choice with
+  | case6 _ _ F field other => cases field with
+    | const => exact absurd HEq.rfl (other _ _ _ rfl HEq.rfl)
+    | _ => simp [shown, PosField.map, FieldElim.map]
+  | _ => simp [PosField.map, FieldElim.map, shown, *]
+/-- What takes the values of an added type apart, with no environment asked: the container's recursor, with what is shown of each opened parameter's argument. -/
+def tied (F : Eliminator ζ ℓ n ι) (η : Head ζ (.inductive ⟨κ, fields⟩)) (ls : Fin κ.nlevels → Metalean.Level ℓ) (ps : Subst ζ ℓ κ.nparams n) (args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)) (b : BlockElim ζ ℓ n ⟨κ, fields⟩) (es : (i : Fin κ.nnestables) → FieldElim ζ ℓ (n + κ.arity i) (ds i)) : Eliminator ζ ℓ n ⟨κ, fields⟩ :=
+  .ofLiftings η ls ps (fun i => shown (F.subst (Subst.wkN _)) (args i) (es i)) b
+/-- It is the one MetaLean makes, in whatever environment, where the choice for each argument shows something of each value in it. -/
+theorem tied_is (each : ∀ i, Shows (es i)) : added E F η ls ps args b es = tied F η ls ps args b es :=
+  congrArg (fun as => Eliminator.ofLiftings η ls ps as b) (funext fun i => (each i).read)
+theorem tied_subst {σ : Subst ζ ℓ n m} : (tied F η ls ps args b es).subst σ = tied (F.subst σ) η ls (ps.comp σ) (fun i => (args i).subst (σ.liftN _)) (b.subst σ) fun i => (es i).subst (σ.liftN _) := by
+  simp only [tied, Eliminator.ofLiftings_subst, shown_subst, Eliminator.wkN_subst]
+theorem tied_instL (put_ : Param ℓ → Metalean.Level ℓ') : (tied F η ls ps args b es){put_} = tied F{put_} η ls{put_} ps{put_} (fun i => (args i){put_}) (b.instL put_) fun i => (es i).instL put_ := by
+  simp only [tied, Eliminator.ofLiftings_instL, shown_instL]; simp
+theorem tied_map (within : ζ ≤ ζ') : (tied F η ls ps args b es).map within = tied (F.map within) (η.map within) ls (ps.map within) (fun i => (args i).map within) (b.map within) fun i => (es i).map within := by
+  simp only [tied, Eliminator.ofLiftings_map, shown_map]; simp
 #print axioms Eliminates.added
 #print axioms Eliminates.computes
+#print axioms tied_is
+#print axioms tied_subst
+#print axioms tied_instL
+#print axioms tied_map
 end Language.Kernel

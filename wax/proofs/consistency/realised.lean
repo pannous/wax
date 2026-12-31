@@ -54,15 +54,27 @@ variable {η : Realised t ζ} {levels : Fin t.levels → Metalean.Level ℓ} {ps
 @[simp] theorem kind_subst : (kind η levels ps s is).subst σ = kind η levels (ps.comp σ) s (is.comp σ) := η.kind_given
 @[simp] theorem made_subst : (made η levels ps case held).subst σ = made η levels (ps.comp σ) case fun place => (held place).subst σ := η.made_given
 @[simp] theorem taken_subst {motive : Fin t.sorts → Expr ζ ℓ n} {shown : t.Case → Expr ζ ℓ n} : (taken η levels ps into motive shown s is of).subst σ = taken η levels (ps.comp σ) into (fun s => (motive s).subst σ) (fun case => (shown case).subst σ) s (is.comp σ) (of.subst σ) := η.taken_given
-/-- Its types and cases are such there: each is one where it is given the same, and what a case is given is what it holds. -/
-structure Realised.Made (η : Realised t ζ) (E : Env ζ) (text : t.Text ζ) : Prop where
+/-- Each of its types is one there where it is given the same. -/
+structure Realised.Kinded (η : Realised t ζ) (E : Env ζ) (text : t.Text ζ) : Prop where
   kind_same {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {levels : Fin t.levels → Metalean.Level ℓ} {ps ps' : Subst ζ ℓ t.params n} {s : Fin t.sorts} {is is' : Subst ζ ℓ (t.indices s) n} : E[Γ] ⊢ Fin.append ps is ≡ Fin.append ps' is' ⊣ (text.all s){levels} → E[Γ] ⊢ kind η levels ps s is ≡ kind η levels ps' s is' : .sort t.level{levels}
-  made_same {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {levels : Fin t.levels → Metalean.Level ℓ} {ps ps' : Subst ζ ℓ t.params n} {case : t.Case} {held held' : Fin (t.size case) → Expr ζ ℓ n} : E[Γ] ⊢ ok → E[Γ] ⊢ ps ≡ ps' ⊣ text.params{levels} → Fits E Γ text (kinds η levels) levels ps case held held' →
-    E[Γ] ⊢ made η levels ps case held ≡ made η levels ps' case held' : kind η levels ps case.1 (text.targets levels ps case (others held))
-  made_inverted {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {case : t.Case} {held : Fin (t.size case) → Expr ζ ℓ n} {A : Expr ζ ℓ n} : E[Γ] ⊢ ok → E[Γ] ⊢ made η levels ps case held : A → E[Γ] ⊢ ps ⊣ text.params{levels} ∧ Fits E Γ text (kinds η levels) levels ps case held held
+/-- One of its types and the cases of that are such there: each case is one where it is given the same, and what it is given is what it holds. -/
+structure Realised.MadeAt (η : Realised t ζ) (E : Env ζ) (text : t.Text ζ) (s : Fin t.sorts) : Prop where
+  made_same {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {levels : Fin t.levels → Metalean.Level ℓ} {ps ps' : Subst ζ ℓ t.params n} {one : Fin (t.cases s)} {held held' : Fin (t.size ⟨s, one⟩) → Expr ζ ℓ n} : E[Γ] ⊢ ok → E[Γ] ⊢ ps ≡ ps' ⊣ text.params{levels} → Fits E Γ text (kinds η levels) levels ps ⟨s, one⟩ held held' →
+    E[Γ] ⊢ made η levels ps ⟨s, one⟩ held ≡ made η levels ps' ⟨s, one⟩ held' : kind η levels ps s (text.targets levels ps ⟨s, one⟩ (others held))
+  made_inverted {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {one : Fin (t.cases s)} {held : Fin (t.size ⟨s, one⟩) → Expr ζ ℓ n} {A : Expr ζ ℓ n} : E[Γ] ⊢ ok → E[Γ] ⊢ made η levels ps ⟨s, one⟩ held : A → E[Γ] ⊢ ps ⊣ text.params{levels} ∧ Fits E Γ text (kinds η levels) levels ps ⟨s, one⟩ held held
   /-- Where two of the types are one, so is what each is given; and none is a function type. -/
-  kind_inj {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {levels levels' : Fin t.levels → Metalean.Level ℓ} {ps ps' : Subst ζ ℓ t.params n} {s : Fin t.sorts} {is is' : Subst ζ ℓ (t.indices s) n} : E[Γ] ⊢ ok → E[Γ] ⊢ kind η levels ps s is ≡ kind η levels' ps' s is' typ → levels = levels' ∧ E[Γ] ⊢ Fin.append ps is ≡ Fin.append ps' is' ⊣ (text.all s){levels}
-  kind_never {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {s : Fin t.sorts} {is : Subst ζ ℓ (t.indices s) n} {domain : Expr ζ ℓ n} {body : Expr ζ ℓ (n + 1)} : E[Γ] ⊢ ok → ¬ E[Γ] ⊢ kind η levels ps s is ≡ .forallE domain body typ
+  kind_inj {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {levels levels' : Fin t.levels → Metalean.Level ℓ} {ps ps' : Subst ζ ℓ t.params n} {is is' : Subst ζ ℓ (t.indices s) n} : E[Γ] ⊢ ok → E[Γ] ⊢ kind η levels ps s is ≡ kind η levels' ps' s is' typ → levels = levels' ∧ E[Γ] ⊢ Fin.append ps is ≡ Fin.append ps' is' ⊣ (text.all s){levels}
+  kind_never {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {is : Subst ζ ℓ (t.indices s) n} {domain : Expr ζ ℓ n} {body : Expr ζ ℓ (n + 1)} : E[Γ] ⊢ ok → ¬ E[Γ] ⊢ kind η levels ps s is ≡ .forallE domain body typ
+/-- All of them are. -/
+structure Realised.Made (η : Realised t ζ) (E : Env ζ) (text : t.Text ζ) : Prop extends η.Kinded E text where
+  each : ∀ s, η.MadeAt E text s
+namespace Realised.Made
+instance : CoeOut (η.Made E text) (η.Kinded E text) := ⟨toKinded⟩
+theorem made_same (at_ : η.Made E text) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ≡ ps' ⊣ text.params{levels}) (fits : Fits E Γ text (kinds η levels) levels ps case held held') : E[Γ] ⊢ made η levels ps case held ≡ made η levels ps' case held' : kind η levels ps case.1 (text.targets levels ps case (others held)) := (at_.each case.1).made_same good params fits
+theorem made_inverted (at_ : η.Made E text) {A : Expr ζ ℓ n} (good : E[Γ] ⊢ ok) (typed : E[Γ] ⊢ made η levels ps case held : A) : E[Γ] ⊢ ps ⊣ text.params{levels} ∧ Fits E Γ text (kinds η levels) levels ps case held held := (at_.each case.1).made_inverted good typed
+theorem kind_inj (at_ : η.Made E text) {levels' : Fin t.levels → Metalean.Level ℓ} (good : E[Γ] ⊢ ok) (same : E[Γ] ⊢ kind η levels ps s is ≡ kind η levels' ps' s is' typ) : levels = levels' ∧ E[Γ] ⊢ Fin.append ps is ≡ Fin.append ps' is' ⊣ (text.all s){levels} := (at_.each s).kind_inj good same
+theorem kind_never (at_ : η.Made E text) {domain : Expr ζ ℓ n} {body : Expr ζ ℓ (n + 1)} (good : E[Γ] ⊢ ok) : ¬ E[Γ] ⊢ kind η levels ps s is ≡ .forallE domain body typ := (at_.each s).kind_never good
+end Realised.Made
 
 /-! ### As closed functions of all they take, in the order they stand -/
 
@@ -84,10 +96,10 @@ def type_word (s : Fin t.sorts) : Expr ζ ℓ 0 := (text.all s){levels}.lam (kin
 def called (text : t.Text ζ) (η : Realised t ζ) (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ ℓ t.params n) (s : Fin t.sorts) (is : Subst ζ ℓ (t.indices s) n) : Expr ζ ℓ n := (type_word text η levels s).wkClosed.apps (Fin.append ps is)
 def calls (text : t.Text ζ) (η : Realised t ζ) (levels : Fin t.levels → Metalean.Level ℓ) : t.Kinds ζ ℓ := fun _ => called text η levels
 @[simp] theorem called_subst : (called text η levels ps s is).subst σ = called text η levels (ps.comp σ) s (is.comp σ) := by rw [called, Expr.subst_apps, Expr.wkClosed_subst, called]; congr 1; exact Subst.append_comp ..
-theorem kind_own (at_ : η.Made E text) (right : text.Right E) : E[(text.all s){levels}] ⊢ kind η levels (text.own s).1 s (text.own s).2 : .sort t.level{levels} := at_.kind_same (by
+theorem kind_own (at_ : η.Kinded E text) (right : text.Right E) : E[(text.all s){levels}] ⊢ kind η levels (text.own s).1 s (text.own s).2 : .sort t.level{levels} := at_.kind_same (by
   rw [show Fin.append (text.own s).1 (text.own s).2 = Expr.var from Fin.append_castAdd_natAdd (f := Expr.var)]; exact var_fits (all_right right))
-theorem type_typed (at_ : η.Made E text) (right : text.Right E) : E[.nil] ⊢ type_word text η levels s : (text.all s){levels}.pi (.sort t.level{levels}) := closed_typed (all_right right) (kind_own at_ right)
-theorem called_is (at_ : η.Made E text) (right : text.Right E) (fit : E[Γ] ⊢ Fin.append ps is ⊣ (text.all s){levels}) : E[Γ] ⊢ called text η levels ps s is ≡ kind η levels ps s is : .sort t.level{levels} := by
+theorem type_typed (at_ : η.Kinded E text) (right : text.Right E) : E[.nil] ⊢ type_word text η levels s : (text.all s){levels}.pi (.sort t.level{levels}) := closed_typed (all_right right) (kind_own at_ right)
+theorem called_is (at_ : η.Kinded E text) (right : text.Right E) (fit : E[Γ] ⊢ Fin.append ps is ⊣ (text.all s){levels}) : E[Γ] ⊢ called text η levels ps s is ≡ kind η levels ps s is : .sort t.level{levels} := by
   have := closed_applied (all_right right) (kind_own (η := η) at_ right) fit
   rwa [kind_subst, show Subst.comp (text.own s).1 (Fin.append ps is) = ps from funext fun p => Fin.append_left _ _ p, show Subst.comp (text.own s).2 (Fin.append ps is) = is from funext fun i => Fin.append_right _ _ i] at this
 /-- The values of other types that stand before a place, seen from there. -/
@@ -196,18 +208,18 @@ theorem aims_fit (right : text.Right E) (good : E[Γ] ⊢ ok) (fit : E[Γ] ⊢ p
 theorem targets_fit (right : text.Right E) (fit : E[Γ] ⊢ ps ⊣ text.params{levels}) {xs : Subst ζ ℓ (t.fields case) n} (each : ∀ field, E[Γ] ⊢ xs field : text.lies levels ps xs field) : E[Γ] ⊢ Fin.append ps (text.targets levels ps case xs) ⊣ (text.all case.1){levels} :=
   (congrArg (fun ps => SubstWF E _ _ (Fin.append ps _)) (funext fun p => Fin.append_left ps xs p)).mp (spots_fit (right.targets case) (fields_fit fit (Nat.le_refl _) fun before _ => each before))
 /-- A value of the type itself has the same type by its word. -/
-theorem branch_same (at_ : η.Made E text) (right : text.Right E) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) {xs : Subst ζ ℓ (t.fields case) n} (own : Fin (t.holds case)) (early : ∀ before : Fin (t.fields case), before.val < t.ahead case own → E[Γ] ⊢ xs before : text.lies levels ps xs before) : E[Γ] ⊢ text.branch (calls text η levels) levels ps xs own ≡ text.branch (kinds η levels) levels ps xs own typ :=
+theorem branch_same (at_ : η.Kinded E text) (right : text.Right E) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) {xs : Subst ζ ℓ (t.fields case) n} (own : Fin (t.holds case)) (early : ∀ before : Fin (t.fields case), before.val < t.ahead case own → E[Γ] ⊢ xs before : text.lies levels ps xs before) : E[Γ] ⊢ text.branch (calls text η levels) levels ps xs own ≡ text.branch (kinds η levels) levels ps xs own typ :=
   have ⟨good_, fit⟩ := aims_fit right good params own early
   .ofDefEq (pi_same good_ (called_is at_ right fit)).choose_spec
 /-- What is given at the type as a word is given at the type, and back. -/
-theorem Fits.kind (at_ : η.Made E text) (right : text.Right E) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (fits : Fits E Γ text (calls text η levels) levels ps case held held) : Fits E Γ text (Branching.kinds η levels) levels ps case held held := fits.retyped fun own => branch_same at_ right good params own fun before _ => fits.others before
-theorem Fits.called (at_ : η.Made E text) (right : text.Right E) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (fits : Fits E Γ text (Branching.kinds η levels) levels ps case held held) : Fits E Γ text (Branching.calls text η levels) levels ps case held held := fits.retyped fun own => (branch_same at_ right good params own fun before _ => fits.others before).symm
+theorem Fits.kind (at_ : η.Kinded E text) (right : text.Right E) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (fits : Fits E Γ text (calls text η levels) levels ps case held held') : Fits E Γ text (Branching.kinds η levels) levels ps case held held' := fits.retyped fun own => branch_same at_ right good params own fun before _ => (fits.others before).left
+theorem Fits.called (at_ : η.Kinded E text) (right : text.Right E) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (fits : Fits E Γ text (Branching.kinds η levels) levels ps case held held') : Fits E Γ text (Branching.calls text η levels) levels ps case held held' := fits.retyped fun own => (branch_same at_ right good params own fun before _ => (fits.others before).left).symm
 /-- Each of them has the type of its place. -/
 theorem Fits.lying (fits : Fits E Γ text (Branching.calls text η levels) levels ps case held held') (place : Fin (t.size case)) : E[Γ] ⊢ held place ≡ held' place : text.lying η levels ps (Branching.others held) place :=
   places (motive := fun place => E[Γ] ⊢ held place ≡ held' place : text.lying η levels ps (Branching.others held) place) (fun field => lying_field (η := η) field ▸ fits.others field) (fun own => lying_own (η := η) own ▸ fits.owns own) place
 /-- All a case holds, wherever its parameters are. -/
 def Text.held_at (text : t.Text ζ) (η : Realised t ζ) (levels : Fin t.levels → Metalean.Level ℓ) (case : t.Case) {k : Nat} (lead : Subst ζ ℓ t.params k) : Ctx ζ ℓ k (k + t.size case) := Ctx.substN lead _ (text.entries η levels case)
-theorem held_at_right (at_ : η.Made E text) (right : text.Right E) {k : Nat} {Δ : Ctx ζ ℓ 0 k} {lead : Subst ζ ℓ t.params k} (good : E[Δ] ⊢ ok) (fit : E[Δ] ⊢ lead ⊣ text.params{levels}) : E[Δ ++ text.held_at η levels case lead] ⊢ ok := by
+theorem held_at_right (at_ : η.Kinded E text) (right : text.Right E) {k : Nat} {Δ : Ctx ζ ℓ 0 k} {lead : Subst ζ ℓ t.params k} (good : E[Δ] ⊢ ok) (fit : E[Δ] ⊢ lead ⊣ text.params{levels}) : E[Δ ++ text.held_at η levels case lead] ⊢ ok := by
   let entries : (place : Fin (t.size case)) → Expr ζ ℓ (k + place) := fun place => (text.entry η levels case place).subst (lead.liftN place)
   have is : text.held_at η levels case lead = .ofEntries entries := by rw [Text.held_at, Text.entries, Ctx.ofEntries_substN]
   rw [is]
@@ -387,7 +399,7 @@ theorem fits_vars {k : Nat} {Δ : Ctx ζ ℓ 0 (n + k)} (good : E[Δ] ⊢ ok) : 
 theorem comp_wkN {k : Nat} : ps.comp (fun p => (.var (p.castAdd k) : Expr ζ ℓ (n + k))) = fun p => (ps p).wkN _ := funext fun _ => (Expr.wkN_eq_subst _ _).symm
 /-- What shows it at a case is a proposition or a type. -/
 theorem asked_right (at_ : η.Made E text) (right : text.Right E) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (what : ∀ s, E[Γ] ⊢ motive s : text.claims levels ps into s (kind η levels)) (case : t.Case) : ∃ u, E[Γ] ⊢ asked text η levels ps motive case : .sort u := by
-  have good_ := held_at_right (levels := levels) (case := case) at_ right good params
+  have good_ := held_at_right (levels := levels) (case := case) at_.toKinded right good params
   obtain ⟨_, fits⟩ := entries_fit.mp (fits_vars good_)
   rw [comp_wkN] at fits
   have params_ := fits_wkN (Ξ := text.held_at η levels case ps) params

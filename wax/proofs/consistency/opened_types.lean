@@ -10,34 +10,50 @@ open Chain (none_is)
 
 section
 variable {ζ ζ' : Sigs} {ℓ ℓ' n m : Nat} {α : IndArity} {d : FieldSig α}
-/-- The type of a field that holds no value of the types themselves, where these stand for the opened parameters: one of such a parameter, a function to one, or a container of such. -/
-def given_over : {n : Nat} → {d : FieldSig α} → PosField ζ ℓ n d → ((i : Fin α.nnestables) → Expr ζ ℓ (n + α.arity i)) → Expr ζ ℓ n
-  | _, _, .const type _, _ => type
-  | _, _, .pi type _ body, frees => .forallE type (given_over body fun i => (frees i).subst (Subst.wk.liftN _))
-  | _, _, .leaf _, _ => .prop
-  | _, _, .input (i := i) spots, frees => (frees i).subst (Fin.append Subst.id spots)
-  | _, _, .nested (t := t) η levels ps args is, frees => .ind η t levels ps (fun i => given_over (args i) fun j => (frees j).subst ((Subst.wkN _).liftN _)) is
-theorem given_over_type {ι : IndSig} {d : FieldSig ι.toIndArity} (apart : d.Nonrecursive) {field : PosField ζ ℓ n d} {a : IndArgs ζ ℓ n ι} : field.type a = given_over field a.inputs := by
+/-- The type of a positive field, where these stand for the opened parameters and those for the types themselves: one of such a parameter or of the types, a function to one, or a container of such. -/
+def given_over : {n : Nat} → {d : FieldSig α} → PosField ζ ℓ n d → ((i : Fin α.nnestables) → Expr ζ ℓ (n + α.arity i)) → ((s : Fin α.nsorts) → Expr ζ ℓ (n + α.nindices s)) → Expr ζ ℓ n
+  | _, _, .const type _, _, _ => type
+  | _, _, .pi type _ body, frees, owns => .forallE type (given_over body (fun i => (frees i).subst (Subst.wk.liftN _)) fun s => (owns s).subst (Subst.wk.liftN _))
+  | _, _, .leaf (t := s) is, _, owns => (owns s).subst (Fin.append Subst.id is)
+  | _, _, .input (i := i) spots, frees, _ => (frees i).subst (Fin.append Subst.id spots)
+  | _, _, .nested (t := t) η levels ps args is, frees, owns => .ind η t levels ps (fun i => given_over (args i) (fun j => (frees j).subst ((Subst.wkN _).liftN _)) fun s => (owns s).subst ((Subst.wkN _).liftN _)) is
+/-- The types themselves at these, at whatever indices. -/
+def at_spots {ι : IndSig} (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) : Expr ζ ℓ (n + ι.nindices s) := (a.subst (Subst.wkN _)).ind s fun i => .var (i.natAdd n)
+theorem at_spots_subst {ι : IndSig} {a : IndArgs ζ ℓ n ι} {σ : Subst ζ ℓ n m} : (fun s => (at_spots a s).subst (σ.liftN _)) = at_spots (a.subst σ) := funext fun s => by
+  rw [at_spots, at_spots, IndArgs.ind_subst, IndArgs.subst_subst, IndArgs.subst_subst]
+  exact congrArg₂ (fun σ is => (a.subst σ).ind s is) (funext fun v => (Subst.liftN_castAdd ..).trans (Expr.wkN_eq_subst ..)) (funext fun i => Subst.liftN_var σ i)
+theorem given_over_type {ι : IndSig} {d : FieldSig ι.toIndArity} {field : PosField ζ ℓ n d} {a : IndArgs ζ ℓ n ι} : field.type a = given_over field a.inputs (at_spots a) := by
+  induction field with
+  | const => rfl
+  | pi _ _ _ ih => exact congrArg (Expr.forallE _) (ih.trans (congrArg (given_over _ _) at_spots_subst.symm))
+  | leaf is =>
+    change a.ind _ is = (at_spots a _).subst (Fin.append Subst.id is)
+    rw [at_spots, IndArgs.ind_subst, IndArgs.subst_subst, show (Subst.wkN _).comp (Fin.append Subst.id is) = Subst.id from funext fun v => Fin.append_left _ _ v, IndArgs.subst_id]
+    exact congrArg (IndArgs.ind a _) (funext fun i => (Fin.append_right _ _ i).symm)
+  | input => rfl
+  | nested _ _ _ _ _ ih => exact congrArg (Expr.ind _ _ _ _ · _) (funext fun i => (ih i).trans (congrArg (given_over _ _) at_spots_subst.symm))
+/-- Where it holds no value of the types themselves, whatever stands for these. -/
+theorem given_over_apart (apart : d.Nonrecursive) {field : PosField ζ ℓ n d} {frees : (i : Fin α.nnestables) → Expr ζ ℓ (n + α.arity i)} {owns owns' : (s : Fin α.nsorts) → Expr ζ ℓ (n + α.nindices s)} : given_over field frees owns = given_over field frees owns' := by
   induction field with
   | const => rfl
   | pi _ _ _ ih => cases apart with | pi apart => exact congrArg (Expr.forallE _) (ih apart)
   | leaf => cases apart
   | input => rfl
   | nested _ _ _ _ _ ih => cases apart with | nested apart => exact congrArg (Expr.ind _ _ _ _ · _) (funext fun i => ih i (apart i))
-theorem given_over_input {i : Fin α.nnestables} {spots : Subst ζ ℓ (α.arity i) m} {frees : (i : Fin α.nnestables) → Expr ζ ℓ (n + α.arity i)} {σ : Subst ζ ℓ m n} : given_over ((PosField.input spots).subst σ) frees = (frees i).subst (Fin.append Subst.id (spots.comp σ)) := rfl
-theorem given_over_subst {field : PosField ζ ℓ n d} {frees : (i : Fin α.nnestables) → Expr ζ ℓ (n + α.arity i)} {σ : Subst ζ ℓ n m} : (given_over field frees).subst σ = given_over (field.subst σ) fun i => (frees i).subst (σ.liftN _) := by
+theorem given_over_input {i : Fin α.nnestables} {spots : Subst ζ ℓ (α.arity i) m} {frees : (i : Fin α.nnestables) → Expr ζ ℓ (n + α.arity i)} {owns : (s : Fin α.nsorts) → Expr ζ ℓ (n + α.nindices s)} {σ : Subst ζ ℓ m n} : given_over ((PosField.input spots).subst σ) frees owns = (frees i).subst (Fin.append Subst.id (spots.comp σ)) := rfl
+theorem given_over_subst {field : PosField ζ ℓ n d} {frees : (i : Fin α.nnestables) → Expr ζ ℓ (n + α.arity i)} {owns : (s : Fin α.nsorts) → Expr ζ ℓ (n + α.nindices s)} {σ : Subst ζ ℓ n m} : (given_over field frees owns).subst σ = given_over (field.subst σ) (fun i => (frees i).subst (σ.liftN _)) fun s => (owns s).subst (σ.liftN _) := by
   induction field generalizing m <;> simp [given_over, PosField.subst, *]
-theorem given_over_instL {field : PosField ζ ℓ n d} {frees : (i : Fin α.nnestables) → Expr ζ ℓ (n + α.arity i)} {put_ : Param ℓ → Metalean.Level ℓ'} : (given_over field frees){put_} = given_over (field{put_}) fun i => (frees i){put_} := by
-  change _ = given_over (field.instL put_) _
+theorem given_over_instL {field : PosField ζ ℓ n d} {frees : (i : Fin α.nnestables) → Expr ζ ℓ (n + α.arity i)} {owns : (s : Fin α.nsorts) → Expr ζ ℓ (n + α.nindices s)} {put_ : Param ℓ → Metalean.Level ℓ'} : (given_over field frees owns){put_} = given_over (field{put_}) (fun i => (frees i){put_}) fun s => (owns s){put_} := by
+  change _ = given_over (field.instL put_) _ _
   induction field <;> simp [given_over, PosField.instL, *]
-theorem given_over_map {field : PosField ζ ℓ n d} {frees : (i : Fin α.nnestables) → Expr ζ ℓ (n + α.arity i)} {within : ζ ≤ ζ'} : (given_over field frees).map within = given_over (field.map within) fun i => (frees i).map within := by
+theorem given_over_map {field : PosField ζ ℓ n d} {frees : (i : Fin α.nnestables) → Expr ζ ℓ (n + α.arity i)} {owns : (s : Fin α.nsorts) → Expr ζ ℓ (n + α.nindices s)} {within : ζ ≤ ζ'} : (given_over field frees owns).map within = given_over (field.map within) (fun i => (frees i).map within) fun s => (owns s).map within := by
   induction field <;> simp [given_over, PosField.map, *]
 end
 namespace Branching
 variable {t : Branching} {ζ : Sigs}
 
 /-- What MetaLean counts of such types: the parameters kept and those opened, and of each case the fields kept and those that are of an opened one. -/
-@[reducible] def opened_arity (t : Branching) (kept opened : Nat) (keeps gives : t.Case → Nat) : IndArity where
+@[reducible] def opened_arity (t : Branching) (kept opened : Nat) (keeps gives : t.Case → Nat) (deep : Bool) : IndArity where
   nlevels := t.levels
   nparams := kept
   nnestables := opened
@@ -49,9 +65,9 @@ variable {t : Branching} {ζ : Sigs}
   isImpredicative := t.above
   isK := t.bare
   hasProjections := .ofFn t.single
-  hasEta := .ofFn fun _ => t.lone
-  hasLargeElim := !t.above && (decide (Metalean.Level.one ≤ t.level) || decide (t.sorts = 1 ∧ ∀ s, t.cases s = 0) || t.lone || t.bare)
-/-- Which parameters are so opened, which fields are of one of these and in what shape, both apart from the others, which stand in their own order; and the level each such parameter lies in. -/
+  hasEta := .ofFn fun _ => t.lone && !deep
+  hasLargeElim := !t.above && (decide (Metalean.Level.one ≤ t.level) || decide (t.sorts = 1 ∧ ∀ s, t.cases s = 0) || (t.lone && !deep) || t.bare)
+/-- Which parameters are so opened, which fields are of one of these and in what shape, both apart from the others, which stand in their own order; and the level each such parameter lies in. A field may also be a container of the types themselves, as a list of trees in a tree is. -/
 structure Opening (t : Branching) where
   kept : Nat
   opened : Nat
@@ -60,9 +76,10 @@ structure Opening (t : Branching) where
   gives : t.Case → Nat
   fields (case : t.Case) : Fin (t.fields case) ≃ Fin (keeps case) ⊕ Fin (gives case)
   early : ∀ case (one other : Fin (keeps case)), one < other → (fields case).symm (.inl one) < (fields case).symm (.inl other)
-  shapes (case : t.Case) : Fin (gives case) → FieldSig (t.opened_arity kept opened keeps gives)
-  /-- such a field holds no value of the types themselves -/
-  apart : ∀ case (j : Fin (gives case)), (shapes case j).Nonrecursive
+  /-- whether a field is a container of the types themselves -/
+  deep : Bool := false
+  shapes (case : t.Case) : Fin (gives case) → FieldSig (t.opened_arity kept opened keeps gives deep)
+  apart : deep = false → ∀ case (j : Fin (gives case)), (shapes case j).Nonrecursive
   low : Fin opened → Metalean.Level t.levels
 namespace Opening
 variable (o : t.Opening) {case : t.Case}
@@ -78,7 +95,7 @@ abbrev held (case : t.Case) : Fin (o.kept + o.keeps case) → Fin (t.params + t.
 /-- What MetaLean numbers as one of the positive fields: one of an opened parameter, or a value of the type itself. -/
 abbrev Positive (case : t.Case) := Fin (o.gives case) ⊕ Fin (t.holds case)
 def positive (j : Fin (o.gives case + t.holds case)) : o.Positive case := finSumFinEquiv.symm j
-@[reducible] def arity : IndArity := t.opened_arity o.kept o.opened o.keeps o.gives
+@[reducible] def arity : IndArity := t.opened_arity o.kept o.opened o.keeps o.gives o.deep
 /-- Its shape. -/
 @[reducible] def shape : o.Positive case → FieldSig o.arity
   | .inl given => o.shapes case given
@@ -93,8 +110,10 @@ structure Said (text : t.Text ζ) where
   free_is : ∀ i, text.params.get (o.free i) = .sort (o.low i)
   indices : ∀ s i, Only (abreast o.param id) ((text.indices s).proj i)
   field : ∀ case (f : Fin (o.keeps case)), Only (abreast o.param (o.before f)) (text.field case (o.field f))
+  /-- each of the types themselves, as a field names it that is a container of such -/
+  itself (s : Fin t.sorts) : Expr ζ t.levels (t.params + t.indices s) := .prop
   given (case : t.Case) (j : Fin (o.gives case)) : PosField ζ t.levels (o.kept + o.keeps case) (o.shapes case j)
-  value : ∀ case (j : Fin (o.gives case)), (text.field case (o.value j)).subst (Branching.given (fun p => .var (p.castAdd (t.fields case))) (fun f => .var (f.natAdd t.params)) (o.value j).isLt.le) = given_over ((given case j).subst (into (o.held case))) fun i => .var ((o.free i).castAdd (t.fields case))
+  value : ∀ case (j : Fin (o.gives case)), (text.field case (o.value j)).subst (Branching.given (fun p => .var (p.castAdd (t.fields case))) (fun f => .var (f.natAdd t.params)) (o.value j).isLt.le) = given_over ((given case j).subst (into (o.held case))) (fun i => .var ((o.free i).castAdd (t.fields case))) fun s => (itself s).subst (Subst.liftN (fun p => .var (p.castAdd (t.fields case))) _)
   arm : ∀ case own place, Only (abreast (o.held case) id) (Text.seen_arm text case own _ (t.ahead_low case own) place)
   aim : ∀ case own (i : Fin (t.indices (t.of case own))), Only (abreast (o.held case) id) (Text.seen_aim text case own _ (t.ahead_low case own) (i.natAdd _))
   target : ∀ case i, Only (o.held case) (text.target case i)
@@ -145,11 +164,14 @@ theorem fit_kept {n m : Nat} {f : Fin n → Fin m} {Γ : Ctx ζ t.levels 0 n} {�
   rw [Expr.subst_subst]
   exact (congrArg (fun σ => Defeq E Δ _ _ (Expr.subst σ _)) (funext fun w => each w)).mp there
 /-- Each field of an opened parameter is well said where the containers it names are, and lies no higher than it may. -/
-structure Placed (E : Env ζ) (said : o.Said text) : Prop where
+structure Allowed (E : Env ζ) (said : o.Said text) : Prop where
   right : ∀ case (j : Fin (o.gives case)), PosFieldWF E said.block (said.params ++ said.seen_fields case _ (Nat.le_refl _)) (Subst.wkN _) (said.given case j)
   below : ∀ case (j : Fin (o.gives case)), (said.given case j).level E said.block Metalean.Level.param ≤ t.level ∨ t.above = true
-/-- So said it is well said for MetaLean, where the whole is. -/
-theorem block_right (sane : E ⊢ ok) (right : text.Right E) (placed : said.Placed E) : InductiveWF E said.block := by
+/-- And none is a container of the types themselves. -/
+structure Placed (E : Env ζ) (said : o.Said text) : Prop extends said.Allowed E where
+  flat : o.deep = false
+/-- So said it is well said for MetaLean, where the whole is, whatever type of theirs stands for the types themselves where a field is a container of such. -/
+theorem block_right (sane : E ⊢ ok) (right : text.Right E) (placed : said.Allowed E) : InductiveWF E said.block := by
   have params := said.params_among.right sane right.params
   have all : ∀ s, E[text.all s] ⊢ ok := fun s => (right.indices s).appendCtxWF right.params
   have good : ∀ case count (low : count ≤ t.fields case), E[text.params ++ text.fields case count low] ⊢ ok := fun case => Text.fields_right right.params (right.field case)
@@ -166,12 +188,12 @@ theorem block_right (sane : E ⊢ ok) (right : text.Right E) (placed : said.Plac
         have single := of_decide_eq_true (show t.single s = true by simpa using is)
         exact ⟨by simp [single.2.1], single.1, single.2.2⟩
       eta := fun s is => by
-        have lone : t.lone = true := by simpa using is
+        have ⟨lone, flat⟩ : t.lone = true ∧ o.deep = false := by simpa using is
         exact ⟨by simpa using Text.lone_single lone s, fun s c j => by
           change (o.shape (o.positive (case := ⟨s, c⟩) j)).Nonrecursive
           generalize o.positive (case := ⟨s, c⟩) j = one
           cases one with
-          | inl j => exact o.apart ⟨s, c⟩ j
+          | inl j => exact o.apart flat ⟨s, c⟩ j
           | inr own => exact (Text.lone_empty lone ⟨s, c⟩).elim own⟩
       largeElim := fun is => by
         simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at is
@@ -179,7 +201,7 @@ theorem block_right (sane : E ⊢ ok) (right : text.Right E) (placed : said.Plac
         rcases is.2 with ((is | is) | is) | is
         · exact .inl is
         · exact .inr ⟨is.1, fun s => .inl (is.2 s)⟩
-        · exact .inr ⟨(of_decide_eq_true is).1, fun s => .inr (.inl (by simpa using is))⟩
+        · exact .inr ⟨(of_decide_eq_true is.1).1, fun s => .inr (.inl (by simpa using is))⟩
         · exact .inr ⟨(of_decide_eq_true is).1, fun s => .inr (.inr is)⟩ }
     params := params.teleWF
     inputs := fun _ => .nil
