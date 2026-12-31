@@ -825,7 +825,8 @@ chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Te
 	if #fitting > 1 { fitting = preferred(fitting, definition => definition.result == INT_TERM) }
 	if fitting is empty {
 		lacking = words_missing(candidates, types, s, written)
-		why = if lacking is empty then "no ${called} takes (${types_text(types)}); the nearest:${candidates_text(nearest(candidates, given, s), s)}\ndefine ${called}(${parameters_proposed(types)}) to take them" else lacks_text(lacking, "${called}")
+		missing = written_span(given.find(argument => path_key(argument) != ø and base_of_optional(value_type(argument)) != ø) ?? Empty)
+		why = if lacking is empty then "no ${called} takes (${types_text(types)}); the nearest:${candidates_text(nearest(candidates, given, s), s)}\n" + (if missing == ø then "define ${called}(${parameters_proposed(types)}) to take them" else "${missing!} may be missing here: test it first, `if ${missing!} != ø { … }`, or keep it in a local") else lacks_text(lacking, "${called}")
 		if given is not empty { items_widened(given#1, candidates.map(definition => item_given(definition, types, has_fact(n, COMPOUND))).find(item => item != ø) ?? ø, n, s) }
 		said = rule_text(ARGUMENT_TYPE, why)
 		s.lacked = Lacked(warning_of(n, said), lacking)
