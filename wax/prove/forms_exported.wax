@@ -91,7 +91,7 @@ sieves_lean(patterns: list<Node>) as text? := {
 case_sieve(case: Node, parts: list<Node>) as text? := {
 	read = sieves_lean(parts_asked(case, parts)) ?? return ø
 	record = enum_declaring(records, case)
-	through = if sees_through(case) then "(some ${quoted(place_key(case_name(node_case(record, META_CASE))))})" else "none"
+	through = if sees_through(case) then "(some ${quoted(place_key(case_name(meta_case(record))))})" else "none"
 	".case ${word(case)} ${through} ${read}"
 }
 # the items before the rest, the name that holds the rest, and the items after it
