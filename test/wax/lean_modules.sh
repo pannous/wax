@@ -35,10 +35,13 @@ forms_module() {
 	{ echo 'import forms'; cat "$folder/$1.forms.lean"; } >"$modules/${2:-$1_forms}.lean"
 }
 # a program's emitted module, <program>.mod.wasm; the kernel files it uses are the ones beside the compiler, so the types module and
-# the program share one copy of them, as in the export
+# the program share one copy of them, as in the export. The copy stands in a wax folder where the program does in the tree's, so its
+# classes have one number in both (wax/core/stage.wax class_tag)
 module_emitted() {
-	sed "s|\"\.\./\.\./|\"$(dirname "$wax")/wax-seed/|" "$language/$1.wax" >"$modules/$1.wax"
-	(cd "$modules" && "$wax" build --wasm --whole-library "$1.wax") >"$modules/$1.said" 2>&1
+	local place="$modules/wax/proofs/language"
+	mkdir -p "$place" "$modules/wax/types"; : >"$modules/wax/types/rules.wax"
+	sed "s|\"\.\./\.\./|\"$(dirname "$wax")/wax-seed/|" "$language/$1.wax" >"$place/$1.wax"
+	"$wax" build --wasm --whole-library "$place/$1.wax" >"$modules/$1.said" 2>&1 && mv "$place/$1.mod.wasm" "$modules/"
 }
 # the program that program_read.lean reads whole: its forms as terms_forms, its emitted module as program.mod.wasm, its
 # functions read by modules program_part_<n>, one after the other
