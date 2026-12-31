@@ -82,8 +82,22 @@ lowered_block(language: Language, statements: list) as Node := {
 	named = statements.filter(statement => statement is Variable)
 	code = statements.filter(statement => not statement is Variable and not is_use(statement)).flat_map(statement => taken_apart(language, statement) ?? [made_declared(statement)])
 	if code is empty and named is not empty { refused(named#1, "this body only names a variable: write what it does after it in braces, `{ ${if global_named(named#1) is empty then "let" else "global"} ${declared_name(variable_named(named#1))}; … }`") }
-	block = Block(all_lowered(language, code))
+	block = Block(all_lowered(language, code).flat_map(shorter_defined))
 	if named is empty then block else with_fact(block, VARIABLES, data_list(named.map(variable_named)))
+}
+/* a default that reads the parameters before it is a shorter definition that gives it: `f(x, y = x + 1) := y` defines
+   `f(x, y) := y` and `f(x) := f(x, x + 1)` */
+shorter_defined(n: Node) as list<Node> := match n {
+	Define(name, parameters, body) => {
+		items = items_of(parameters)
+		reading = (2 to #items).filter(at => has_fact(items#at, DEFAULT) and names_used(fact_of(items#at, DEFAULT)!).any(used => items.take(at - 1).map(name_text).contains(used)))
+		if reading is empty { return [n] }
+		given = (1 to #items).map(at => if reading.contains(at) then without_attribute(items#at, DEFAULT) else items#at)
+		taking = (named: Node, count: int, code: Node) => refitted(Define(named, with_items(parameters, given.take(count)), code), n)
+		shorter = without_attribute(declared_name(name), DEFINER) # a definition of its own
+		[taking(name, #items, body)] + reading.map(at => taking(shorter, at - 1, placed_like(Call(shorter, items.take(at - 1).map(declared_name) + [fact_of(items#at, DEFAULT)!]), n)))
+	}
+	_ => [n]
 }
 # a name declared with a type applied and no value starts as that type made of nothing: `xs: 3 * int` is `xs: 3 * int = (3 * int)()`, as is `xs: int[3]` (wiki/array.md)
 made_declared(statement: Node) as Node := match statement {
