@@ -50,9 +50,12 @@ speeds: list<float> = [0.5, 1.5]   // floats
 
 A root is exact too: `√2 * √2 == 2` is yes and `print √2` shows √2. It becomes a float where one is asked for or met.  
 
+Divisions of integers stay exact: `1/3 + 1/3` is `2/3`, `1/10 + 2/10 == 3/10` is true.  
+Unless explicitly lossfully assigned to a float. `float f=1/3`  
+
 The compiler turns such a decimal into its float once, so a loop over pixels or samples is as fast as with floats alone.  
 
-Floats come from `sin` and the other transcendental functions, `sqrt`, fractional powers, π and ℯ, host values (mouse,  
+Floats come from `sin` and the other transcendental functions, `sqrt`, fractional powers, host values (mouse,  
 time, audio), `as float` and e-notation (`1.5e-7`). An exact number meeting a float gives a float; compare floats with `≈`.  
 
 An exact number never rounds, so its digits can grow: `x *= 0.99` a thousand times has two thousand digits. A loop  
@@ -61,7 +64,17 @@ that multiplies for long starts from a float: `x: float = 1.0`.
 A decimal literal is a call of `decimal(digits, places)`: `0.301` is `decimal(301, 3)`. A module that defines `decimal`  
 decides what decimals are in the files that use it.  
 
-`use exact` also makes `/` of two ints exact, `1/3 + 1/3` is `2/3`; `use reals` keeps π and ℯ exact as well.  
+`use exact` (also `use reals`) switches the whole program to exact numbers, everywhere, inside functions and loops  
+too. A decimal literal is then exact, π, ℯ and roots of non-squares are exact [[real]]s that print as written, and  
+only host values, `as float` and e-notation give floats:  
+
+```wax
+use exact
+.1 + .2 == .3        // yes
+type(π)              // real
+π + ℯ                // π + ℯ
+1 / (3 + π)          // 1/(3 + π)
+```
 
 `1.0 / 0.0` raises `divide by zero`; with floats, `(1.0 as float) / 0.0`, it is ∞.  
 A name that starts at a decimal and is given a float later holds floats from the start: `sum = 0.0`, then `sum += mouse_x`.  
