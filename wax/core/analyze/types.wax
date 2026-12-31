@@ -775,8 +775,10 @@ reads_seen(s: TypingState) := {
 }
 # a read is seen in its file and the files using it; the library's, which no program module declares, everywhere
 read_seen(read: Read, s: TypingState) as bool := module_seen(read.module, s)
+# the program's modules, its own file and those it uses, each with the modules it uses
+own_modules(s: TypingState) as map<text, list<text>> := if s.kind_rules == ø then {} else (s.kind_rules!).uses
 module_seen(module: text, s: TypingState) as bool := {
-	uses = if s.kind_rules == ø then {} else (s.kind_rules!).uses
+	uses = own_modules(s)
 	module == s.reading or not uses.has(module) or module in uses.get(s.reading) ?? []
 }
 record_shaped(record: Node, s: TypingState) as Node := match record {
