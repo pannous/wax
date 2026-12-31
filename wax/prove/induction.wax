@@ -172,7 +172,8 @@ decided_by_fact(goal: Goal, truth: Term) as bool := goal.parameters.any(fact => 
 is_truth_case(c: Checker, t: Term) as bool := is_constant(t, (c.environment.literals!).yes_case) or is_constant(t, (c.environment.literals!).no_case)
 /* the first choice by a truth that a closed term makes: in the term itself, in the value it reads a field of, an int of
    a nat, then in its arguments as written, then in what its head's definition unfolds to; around gives the whole
-   statement of a part, the definitions above unfolded; a proof chooses nothing: its type reads the choice as written */
+   statement of a part, the definitions above unfolded; a proof chooses nothing: its type reads the choice as written, so
+   an argument that a proof after it is about makes no choice either */
 branch_in(c: Checker, t: Term, around: (Term) -> Term, unfolds: int) as Branch? := {
 	if t.loose > 0 or is_proposition(c, type_of(c, t)) { return ø }
 	choice = any_choice(c, t)
@@ -184,10 +185,15 @@ branch_in(c: Checker, t: Term, around: (Term) -> Term, unfolds: int) as Branch? 
 	given = arguments(t)
 	for at in (1) .. #given + 1 {
 		found = branch_in(c, given#at, part => around(apply_all(head(t), given.take(at - 1) + [part] + given.drop(at))), unfolds)
-		if found is not ø { return found }
+		if found is not ø and not given.drop(at).any(later => proves_about(c, later, given#at)) { return found }
 	}
 	if unfolds >= BRANCH_UNFOLDS { return ø }
 	branch_in(c, computed_folded(c, unfolded(c, computed_folded(c, t)) ?? return ø), around, unfolds + 1)
+}
+# whether an argument is a proof of a statement about this value
+proves_about(c: Checker, argument: Term, value: Term) as bool := {
+	stated = type_of(c, argument)
+	is_proposition(c, stated) and occurs(value, stated)
 }
 /* a case's proof, a function of the fact that the truth is the case; at no the fact that its negation is yes is given
    too, as the comparisons read a truth (`not (x < 0)`, so `0 <= x`), at yes the branch's own given fact, if any
