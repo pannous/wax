@@ -62,3 +62,8 @@ check("a sum of ints too big for a word raises under as, a sum of words wraps", 
 half_written: exact = 0.5
 tenth_written: Exact = 0.1
 check("a decimal's type is exact, also written Exact", "${type of 0.1} ${half_written * 2} ${tenth_written + 0.2 == 0.3}", "exact 1 yes")
+# exact holds every exact number, a root and π among them, without a use (wiki/number.md)
+exact third_turn = π / 3
+exact diagonal = √2
+exact plain_decimal = 3.3
+check("exact holds π, a root and a decimal", "${third_turn} ${third_turn * 3 == π} ${diagonal * diagonal} ${plain_decimal}", "π/3 yes 2 3.3")
