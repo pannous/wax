@@ -192,7 +192,7 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	function_lines = items.map(item => (reads.get(item.header) ?? "") + foreign_definition(LINKED_MARK, item.header, claims.get(item.header) ?? raise "an export's effects are not found: ${item.header}"))
 	# the statements the module runs itself when it starts: the first is its link, the others go; one whose value the module shows runs too
 	code = top_level_statements(module.code)
-	last_shown = if typed.last is Prim and not runs_at_start(typed.last) then [placed(code.last)] else []
+	last_shown = if typed.last is Prim and not runs_at_start(typed.last) then [placed(code.filter(statement => not is_use(statement)).last)] else []
 	ran = (typed.filter(runs_at_start).map(placed) + last_shown).filter(place => code.any(statement => declaration_of(statement) == ø and placed(statement) == place))
 	places = values.map(item => placed(value_defined(module.code, item.header))) + compiled.map(define => line_place(defined_name(define))) + ran.take(1)
 	lines_read = (lines: list<text>) => operated_lines(language, file, lines)
