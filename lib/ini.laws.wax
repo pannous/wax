@@ -1,0 +1,6 @@
+# The laws of the ini module (ini.wax), read by `wax verify`.
+use ini
+
+# what is written reads back as it was, at the top level and in a section
+law value_read_back(value: text): not value.contains("\n") implies parse_ini(to_ini({"key": value}))["key"] == value
+law section_read_back(value: text): not value.contains("\n") implies parse_ini(to_ini({"part": {"key": value}}))["part"]["key"] == value
