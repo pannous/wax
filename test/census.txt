@@ -877,60 +877,60 @@ type	as wax/core/bindings.wax, which it holds: wax/core/type_notation.wax line 1
 ok	35 statements, 16 lowered, 16 bound, typed: no, emitted: no
 type	loop_ends: wax/prove/loops.wax line 42:1: this calls loop_ends (line 42 of loops.wax), which wax refuses: loop_ends(loop: Node, joining: Joining, key: text) as bool := match loop {
 functions	typed 15 of 16 functions (0 typed by their calls), 0 places typed any
-closure	99904 ms	wax/prove/courses.wax and the 19 modules it reaches, typed: yes
-closure	90226 ms	wax/core/parse/lexemes.wax and the 25 modules it reaches, typed: no
-closure	50115 ms	wax/kernel/typing.wax and the 18 modules it reaches, typed: yes
-closure	43941 ms	wax/extensions/native/driver.wax and the 19 modules it reaches, typed: yes
-closure	34276 ms	wax/extensions/native/raised.wax and the 14 modules it reaches, typed: yes
-closure	24566 ms	wax/extensions/native/programs.wax and the 13 modules it reaches, typed: yes
-closure	21871 ms	wax/extensions/native/console.wax and the 14 modules it reaches, typed: yes
-closure	19258 ms	wax/extensions/term_bytes.wax and the 5 modules it reaches, typed: yes
-closure	18045 ms	wax/extensions/native/host_words.wax and the 12 modules it reaches, typed: yes
-closure	17427 ms	wax/extensions/native/editing.wax and the 13 modules it reaches, typed: yes
-closure	17376 ms	wax/extensions/native/commands.wax and the 13 modules it reaches, typed: yes
-closure	16620 ms	lib/hash.wax and the 4 modules it reaches, typed: yes
-closure	12089 ms	wax/extensions/debug/dwarf.wax and the 4 modules it reaches, typed: yes
-closure	11296 ms	wax/core/emit/wasm.wax and the 2 modules it reaches, typed: yes
-closure	10786 ms	wax/extensions/rules.wax and the 2 modules it reaches, typed: yes
-closure	9235 ms	lib/math.wax and the 0 modules it reaches, typed: yes
-closure	8706 ms	wax/extensions/c/functions.wax and the 3 modules it reaches, typed: yes
-closure	7983 ms	lib/encoding.wax and the 1 modules it reaches, typed: yes
-closure	7113 ms	wax/kernel/forms.wax and the 0 modules it reaches, typed: yes
-closure	5600 ms	lib/text.wax and the 0 modules it reaches, typed: yes
-closure	5392 ms	wax/core/paths.wax and the 0 modules it reaches, typed: yes
-closure	4910 ms	lib/bits.wax and the 0 modules it reaches, typed: yes
-closure	4617 ms	wax/core/analyze/groups.wax and the 0 modules it reaches, typed: yes
-closure	4411 ms	wax/kernel/primitives.wax and the 1 modules it reaches, typed: yes
-closure	4297 ms	wax/kernel/terms.wax and the 0 modules it reaches, typed: yes
-closure	4207 ms	wax/types/operators.wax and the 0 modules it reaches, typed: yes
-closure	4066 ms	wax/kernel/levels.wax and the 1 modules it reaches, typed: yes
-closure	4062 ms	lib/foreign.wax and the 0 modules it reaches, typed: yes
-closure	4005 ms	wax/extensions/type_keys.wax and the 0 modules it reaches, typed: yes
-closure	3880 ms	wax/extensions/options.wax and the 0 modules it reaches, typed: yes
-closure	3668 ms	wax/kernel/opcodes.wax and the 0 modules it reaches, typed: yes
-closure	3641 ms	wax/laws/types/prelude.wax and the 0 modules it reaches, typed: yes
-closure	3509 ms	wax/core/emit/memory.wax and the 0 modules it reaches, typed: yes
-closure	3405 ms	wax/extensions/markup.wax and the 1 modules it reaches, typed: yes
-closure	3215 ms	wax/extensions/laws.wax and the 0 modules it reaches, typed: yes
-closure	1637 ms	wax/extensions/wasm/sections.wax and the 1 modules it reaches, typed: yes
-closure	616 ms	wax/extensions/native/c.wax and the 1 modules it reaches, typed: yes
-closure	454 ms	wax/extensions/c/foreign.wax and the 0 modules it reaches, typed: yes
-closure	421 ms	wax/extensions/verify_rules.wax and the 3 modules it reaches, typed: yes
-closure	240 ms	wax/extensions/all.wax and the 0 modules it reaches, typed: yes
-closure	209 ms	wax/types/questions.wax and the 0 modules it reaches, typed: yes
-closure	188 ms	wax/core/sections.wax and the 0 modules it reaches, typed: yes
-closure	187 ms	wax/extensions/schemas.wax and the 0 modules it reaches, typed: yes
+closure	104523 ms	wax/core/parse/lexemes.wax and the 25 modules it reaches, typed: no
+closure	102991 ms	wax/prove/courses.wax and the 19 modules it reaches, typed: yes
+closure	57582 ms	wax/kernel/typing.wax and the 18 modules it reaches, typed: yes
+closure	44888 ms	wax/extensions/native/driver.wax and the 19 modules it reaches, typed: yes
+closure	28180 ms	wax/extensions/native/raised.wax and the 14 modules it reaches, typed: yes
+closure	23511 ms	wax/extensions/native/programs.wax and the 13 modules it reaches, typed: yes
+closure	22967 ms	wax/extensions/native/console.wax and the 14 modules it reaches, typed: yes
+closure	21817 ms	wax/extensions/native/commands.wax and the 13 modules it reaches, typed: yes
+closure	21313 ms	wax/extensions/term_bytes.wax and the 5 modules it reaches, typed: yes
+closure	20053 ms	wax/extensions/native/host_words.wax and the 12 modules it reaches, typed: yes
+closure	19818 ms	wax/extensions/native/editing.wax and the 13 modules it reaches, typed: yes
+closure	15033 ms	lib/hash.wax and the 4 modules it reaches, typed: yes
+closure	13805 ms	wax/extensions/debug/dwarf.wax and the 4 modules it reaches, typed: yes
+closure	11977 ms	wax/extensions/rules.wax and the 2 modules it reaches, typed: yes
+closure	10653 ms	wax/core/emit/wasm.wax and the 2 modules it reaches, typed: yes
+closure	9367 ms	wax/extensions/c/functions.wax and the 3 modules it reaches, typed: yes
+closure	9178 ms	lib/math.wax and the 0 modules it reaches, typed: yes
+closure	8680 ms	lib/encoding.wax and the 1 modules it reaches, typed: yes
+closure	6896 ms	wax/kernel/levels.wax and the 1 modules it reaches, typed: yes
+closure	6330 ms	wax/kernel/terms.wax and the 0 modules it reaches, typed: yes
+closure	6259 ms	wax/kernel/forms.wax and the 0 modules it reaches, typed: yes
+closure	5450 ms	wax/core/analyze/groups.wax and the 0 modules it reaches, typed: yes
+closure	5424 ms	lib/text.wax and the 0 modules it reaches, typed: yes
+closure	5090 ms	wax/core/paths.wax and the 0 modules it reaches, typed: yes
+closure	4870 ms	wax/kernel/primitives.wax and the 1 modules it reaches, typed: yes
+closure	4511 ms	lib/bits.wax and the 0 modules it reaches, typed: yes
+closure	4364 ms	wax/types/operators.wax and the 0 modules it reaches, typed: yes
+closure	4307 ms	wax/extensions/markup.wax and the 1 modules it reaches, typed: yes
+closure	4294 ms	wax/extensions/options.wax and the 0 modules it reaches, typed: yes
+closure	4226 ms	wax/kernel/opcodes.wax and the 0 modules it reaches, typed: yes
+closure	4117 ms	wax/core/emit/memory.wax and the 0 modules it reaches, typed: yes
+closure	4086 ms	lib/foreign.wax and the 0 modules it reaches, typed: yes
+closure	4076 ms	wax/extensions/type_keys.wax and the 0 modules it reaches, typed: yes
+closure	3774 ms	wax/laws/types/prelude.wax and the 0 modules it reaches, typed: yes
+closure	3372 ms	wax/extensions/laws.wax and the 0 modules it reaches, typed: yes
+closure	881 ms	wax/extensions/wasm/sections.wax and the 1 modules it reaches, typed: yes
+closure	780 ms	wax/extensions/native/c.wax and the 1 modules it reaches, typed: yes
+closure	447 ms	wax/extensions/verify_rules.wax and the 3 modules it reaches, typed: yes
+closure	419 ms	wax/extensions/c/foreign.wax and the 0 modules it reaches, typed: yes
+closure	289 ms	wax/extensions/all.wax and the 0 modules it reaches, typed: yes
+closure	230 ms	wax/prove/verdicts.wax and the 0 modules it reaches, typed: yes
+closure	202 ms	wax/types/questions.wax and the 0 modules it reaches, typed: yes
+closure	190 ms	wax/kernel/surface.wax and the 0 modules it reaches, typed: yes
+closure	183 ms	wax/extensions/law_statements.wax and the 0 modules it reaches, typed: yes
+closure	180 ms	wax/sugar/conditions.wax and the 0 modules it reaches, typed: yes
+closure	180 ms	wax/extensions/static.wax and the 0 modules it reaches, typed: yes
+closure	180 ms	wax/extensions/text_pieces.wax and the 0 modules it reaches, typed: yes
+closure	177 ms	wax/laws/types/algebra.wax and the 0 modules it reaches, typed: yes
 closure	176 ms	wax/extensions/schedule.wax and the 0 modules it reaches, typed: yes
-closure	171 ms	wax/extensions/static.wax and the 0 modules it reaches, typed: yes
-closure	170 ms	wax/kernel/surface.wax and the 0 modules it reaches, typed: yes
-closure	168 ms	wax/laws/types/algebra.wax and the 0 modules it reaches, typed: yes
-closure	162 ms	wax/sugar/conditions.wax and the 0 modules it reaches, typed: yes
-closure	161 ms	wax/extensions/fallbacks.wax and the 0 modules it reaches, typed: yes
-closure	157 ms	wax/prove/verdicts.wax and the 0 modules it reaches, typed: yes
-closure	155 ms	wax/extensions/law_runs.wax and the 0 modules it reaches, typed: yes
-closure	151 ms	wax/extensions/text_pieces.wax and the 0 modules it reaches, typed: yes
-closure	148 ms	wax/extensions/narrowed.wax and the 0 modules it reaches, typed: yes
-closure	144 ms	wax/extensions/law_statements.wax and the 0 modules it reaches, typed: yes
+closure	175 ms	wax/extensions/law_runs.wax and the 0 modules it reaches, typed: yes
+closure	174 ms	wax/extensions/fallbacks.wax and the 0 modules it reaches, typed: yes
+closure	173 ms	wax/extensions/schemas.wax and the 0 modules it reaches, typed: yes
+closure	166 ms	wax/extensions/narrowed.wax and the 0 modules it reaches, typed: yes
+closure	165 ms	wax/core/sections.wax and the 0 modules it reaches, typed: yes
 family	46 blocked by operands (line 107 of statements.wax)	no owner in notes/agents/wax-owner.md	wax/prove/statements.wax line 112:22: body_of is defined in effects, which this file does not use: add use "wax/core/analyze/effects.wax": match single_value(body_of(word) ?? return []) ?? return [] {
 family	1 blocked by year (line 109 of time.wax)	no owner in notes/agents/wax-owner.md	lib/time.wax line 109:41: year is defined in time, which this file does not use: add use time: year(t: DateTime | Zoned): int := t.wall.year
 family	1 blocked by hour (line 110 of time.wax)	no owner in notes/agents/wax-owner.md	lib/time.wax line 110:41: hour is defined in time, which this file does not use: add use time: hour(t: DateTime | Zoned): int := t.wall.hour
@@ -8580,7 +8580,7 @@ front	6 refusals of reading, lowering or binding wax's own source
 wax cannot compile what it is written in: 6 refusals of reading, lowering or binding its own source
 ratchet:
 ✓ the census runs to its total line
-the census took 3193.442 CPU seconds, its cap 5400 s
+the census took 3346.938 CPU seconds, its cap 5400 s
 measured: theory files typed whole 48, instances defined 6163, enums defined 322
 meters: walked 5, rejected 849, empty roots 5, by effect 2
 ✗ every node the term maker reads holds its term: got walked 5, rejected 849, empty roots 5, by effect 2, expected walked 0, rejected 0, empty roots 0, by effect 0
