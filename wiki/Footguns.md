@@ -204,6 +204,7 @@ Wax: `1/4+1/4 → 0.5`: type inference knows `/` never yields an Int (`analyzer:
 ### Decimal fractions  
 **Python, JS, Java, C, …**: `0.1 + 0.2 == 0.3` → *false* (`0.30000000000000004`), `1/3*3 == 1` → *false* in some cases  
 Wax: a decimal is exact: `0.1 + 0.2 == 0.3 → yes`, `1.0 / 3 * 3 == 1 → yes`.  
+Divisions of integers are exact: `1/10 + 2/10 == 3/10 → yes`, `1/3 + 1/3 → 2/3`, `1/3*3==1 → yes`, `2^-2 → 1/4`.  
 A float is rounded, and only where one is asked for or met (`x: float = 0.1`, `mouse_x * 0.5`, `sin(0.5)`).  
 Footgun kept small: exact numbers are slower than floats and their digits grow in long loops of `*`; write  
 `x: float = 1.0` there.  
@@ -821,6 +822,7 @@ Under floats this stays false forever; the choice is exact numbers (slower) or f
 Alleviation: Have simple, memorable names for both: float (f64) and real  
 Alleviation: Pick either fast or lawful float `fast x=3.3` or `x=3.3 as float` vs  `real x=3.3`  `x=3.3 as real` `exact x=3.3` `x=3.3:exact`  
 `x = 3.3` fast or real, which should be the default??  
+Fractions of integers stay exact: `(1/10+2/10)+3/10 == 1/10+(2/10+3/10) → yes`.  
 A decimal is exact: `(0.1+0.2)+0.3 == 0.1+(0.2+0.3) → yes`. A float is asked for: `x: float = 3.3`, `3.3 as float`.  
 Names: `exact` (alias `real`, strictly ℚ plus π, ℯ and roots, not all of ℝ) and `float` (aliases `fast`, `f64`, `double`).  
 Spellings: `exact x=3.3`, `x:exact=3.3`, `x=3.3 as exact`; `fast x=3.3`, `x:float=3.3`, `x=3.3 as float`.  
