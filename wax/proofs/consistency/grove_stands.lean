@@ -63,8 +63,7 @@ noncomputable def grove_places : ∀ s : Fin 2, (grove_nest rows trees).Place s
 noncomputable def grove_whole : Realised grove ζ := ((grove_nest rows trees).frames (grove_places rows trees)).stand
 section
 variable {rows trees}
-theorem whole_is : grove_whole rows trees = groves rows trees ((grove_nest rows trees).frames (grove_places rows trees)).apart :=
-  congrArg (gathered · _) (funext fun | (0 : Fin 2) => rfl | (1 : Fin 2) => rfl)
+theorem tree_kind {levels : Fin 0 → Metalean.Level ℓ} {ps : Fin 1 → Expr ζ ℓ n} {is : Fin 0 → Expr ζ ℓ n} : kind (grove_whole rows trees) levels ps (0 : Fin 2) is = trees_of trees (ps 0) := gathered_kind.trans (trees_any trees)
 /-- A list of trees, as a field of a tree. -/
 theorem list_is {levels : Fin 0 → Metalean.Level ℓ} {ps : Fin 1 → Expr ζ ℓ n} {us : Fin 0 → Metalean.Level ℓ} {qs is : Fin 0 → Expr ζ ℓ n} {of : Fin 1 → PosField ζ ℓ n (.leaf (0 : Fin 1) : FieldSig tree_opening.arity)} {is' : Fin 0 → Expr ζ ℓ n} :
     (⟨.nested (fields := row_opening.sig.fields) (t := (0 : Fin 1)) rows us qs of is, .nested (list_block rows trees).sort (fun s => ((list_block rows trees).case s).symm) (list_block rows trees).inner fun _ => .leaf⟩ : Branching.Held grove tree_opening.arity ζ ℓ n) =
@@ -93,12 +92,25 @@ theorem grove_typed : (grove_nest rows trees).Typed (grove_places rows trees) (f
   only at_ := by cases at_ with
     | own s => obtain rfl := Fin.eq_zero s; rfl
     | added b s => obtain rfl := Fin.eq_zero b; obtain rfl := Fin.eq_zero s; rfl
-  contained s := by
-    have := right (apart := ((grove_nest rows trees).frames (grove_places rows trees)).apart) sane row_at tree_at s
-    rw [← whole_is] at this
-    match s with
-    | 0 => exact this
-    | 1 => exact this
+  written
+    | (0 : Fin 2) => {
+      right := tree_right sane row_at (own_typed tree_at)
+      level := by change Metalean.Level.one{_} = Metalean.Level.one; simp
+      args := one_fits (CtxWF.var (0 : Fin 1) grove_params)
+      spots := one_fits (CtxWF.var (0 : Fin 1) grove_params)
+      spots_back := one_here (Δ := .snoc .nil (.sort .one)) (CtxWF.var (0 : Fin 1) grove_params)
+      field := fun one field => by
+        obtain rfl := Fin.eq_zero one; obtain rfl := Fin.eq_zero field
+        exact ⟨(0 : Fin 2), rfl, fun _ _ _ => (lies_param (text := grove_text) (case := ⟨0, 0⟩) (p := (0 : Fin 1)) rfl).trans (lies_param (text := tree_text rows (own_tree trees)) (case := ⟨0, 0⟩) (p := (0 : Fin 1)) rfl).symm⟩
+      target := fun _ _ _ _ _ _ => none_same }
+    | (1 : Fin 2) => {
+      right := row_right
+      level := by change Metalean.Level.one{_} = Metalean.Level.one; simp
+      args := one_fits (own_typed tree_at)
+      spots := one_fits (own_typed tree_at)
+      spots_back := one_here (Δ := .snoc .nil (.sort .one)) (CtxWF.var (0 : Fin 1) grove_params)
+      field := fun _ field => field.elim0
+      target := fun _ _ _ _ _ _ => none_same }
   words := grove_right
   base_params := tree_params
   base_args := one_fits (CtxWF.var (0 : Fin 1) grove_params)
@@ -113,12 +125,11 @@ theorem grove_typed : (grove_nest rows trees).Typed (grove_places rows trees) (f
 /-- A tree with a list of trees, and that list, stand together with the recursors wax gives the two. -/
 theorem grove_stands : (grove_whole rows trees).Stands E grove_text :=
   (grove_typed sane row_at tree_at).stands sane (fun s : Fin 2 => s.val)
-    (fun s => by
-      have := grove_tells (E := E) (rows := rows) (trees := trees) (apart := ((grove_nest rows trees).frames (grove_places rows trees)).apart) s
-      rw [← whole_is] at this
-      match s with
-      | 0 => exact this
-      | 1 => exact this)
+    (fun
+      | 0 => .inl fun _ _ same => ⟨none_same, one_same.mpr (one_same.mp same)⟩
+      | 1 => .inr ⟨(0 : Fin 1), .one, rfl, by
+        have := Contained.Names.type (η := grove_whole rows trees) (known := fun other : Fin 2 => other.val < 1) (k := 0) (0 : Fin 2) (by simp) (fun i => i.elim0)
+        rwa [tree_kind] at this⟩)
     (fun
       | 0 => ⟨fun _ _ => rfl, fun _ => show tree.single 0 = true by decide, fun is => absurd is (show ¬ grove.lone = true by decide)⟩
       | 1 => ⟨fun _ _ => rfl, fun is => absurd is (show ¬ grove.single 1 = true by decide), fun is => absurd is (show ¬ grove.lone = true by decide)⟩)

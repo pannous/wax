@@ -218,11 +218,15 @@ structure Stated (nest : Nest t ζ) (places : ∀ s, nest.Place s) (E : Env ζ) 
 theorem own_args {block : Block t ζ} : (block.own_frame le_rfl levels ps asks).args = Branching.args block.head (block.at_levels levels) (block.given le_rfl levels ps) := by
   rw [Block.own_frame, Block.framed_here]; rfl
 theorem own_aims {block : Block t ζ} {into : Metalean.Level ℓ} {motive : Fin t.sorts → Expr ζ ℓ n} {premises premises' : t.Case → Expr ζ ℓ n} : SameAim (block.own_frame le_rfl levels ps ⟨into, motive, premises⟩) (block.own_frame le_rfl levels ps ⟨into, motive, premises'⟩) := ⟨rfl, rfl, rfl⟩
+/-- A field given for an opened parameter is of the type that is the container's argument there. -/
+theorem Stated.given_type {places : ∀ s, nest.Place s} (stated : nest.Stated places E text) {b i} : (nest.given b le_rfl levels ps i).type (Branching.args nest.base.head (nest.base.at_levels levels) (nest.base.given le_rfl levels ps)) = (nest.added b).free le_rfl levels ps i := by
+  rw [Block.free, Block.given, Expr.map_refl, ← stated.opens b i, PosField.type_instL, PosField.type_subst, args_instL, args_subst, Nest.given, PosField.map_refl, PosField.instL_subst (ι := nest.base.opening.sig), PosField.instL_instL (ι := nest.base.opening.sig), PosField.subst_subst]
+  have same : nest.base.given le_rfl levels ps = Subst.comp nest.base.args{levels} ps := funext fun p => by rw [Block.given, Expr.map_refl]; rfl
+  rw [same]; rfl
 theorem Stated.added_args {places : ∀ s, nest.Place s} (stated : nest.Stated places E text) {b} : (nest.added_frame b le_rfl levels ps asks).args = Branching.args (nest.added b).head ((nest.added b).at_levels levels) ((nest.added b).given le_rfl levels ps) := by
   have inputs : ∀ i, (shown ((nest.base.own_frame le_rfl levels ps asks).subst (Subst.wkN 0)) (nest.given b le_rfl levels ps i) ((nest.arguments b i).choice (asks.subst (Subst.wkN 0)))).type = (nest.added b).free le_rfl levels ps i := fun i => by
-    rw [← ((nest.arguments b i).shows nest.base.opening.sig.fields).read (E := E), PosField.interpret_type, show (nest.base.own_frame le_rfl levels ps asks).subst (Subst.wkN 0) = _ from Eliminator.subst_id _, own_args, Block.free, Block.given, Expr.map_refl, ← stated.opens b i, PosField.type_instL, PosField.type_subst, args_instL, args_subst, Nest.given, PosField.map_refl, PosField.instL_subst (ι := nest.base.opening.sig), PosField.instL_instL (ι := nest.base.opening.sig), PosField.subst_subst]
-    have same : nest.base.given le_rfl levels ps = Subst.comp nest.base.args{levels} ps := funext fun p => by rw [Block.given, Expr.map_refl]; rfl
-    rw [same]; rfl
+    rw [← ((nest.arguments b i).shows nest.base.opening.sig.fields).read (E := E), PosField.interpret_type, show (nest.base.own_frame le_rfl levels ps asks).subst (Subst.wkN 0) = _ from Eliminator.subst_id _, own_args]
+    exact stated.given_type
   change (⟨(nest.added b).head.map le_rfl, _, (nest.added b).kept le_rfl levels ps, fun i => (shown _ _ _).type⟩ : IndArgs ζ ℓ n (nest.added b).opening.sig) = ⟨_, _, _, _⟩
   rw [Head.map_refl]
   exact congrArg _ (funext inputs)

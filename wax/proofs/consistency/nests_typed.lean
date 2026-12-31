@@ -1,5 +1,5 @@
 /- The frames of a block with containers in its fields are well said, so such a block stands with the recursors wax gives all its types. What is to be shown of a type is said of the same things in the block it is of there; what is chosen for a field is well said once that is so of each container in it, those of lower rank first; and a container's frame is where the own types' is. -/
-import nests
+import nests_written
 namespace Language.Kernel
 open Metalean
 /-! ### Rows of binders that are the same -/
@@ -220,10 +220,10 @@ theorem motiveType_same {ι : IndSig} {F G : Eliminator ζ ℓ n ι} (args : F.a
 def Place.order (rank : Fin nest.count → Nat) (top : Nat) : {s : Fin t.sorts} → nest.Place s → Nat
   | _, .own _ => top
   | _, .added b _ => rank b
-/-- What the block and its containers are to be, so that the frames are well said: each type is the other block's at the arguments; the containers' arguments are well said as fields of the own types, and so are the containers' levels and parameters over the own types'; and every container in a field of the own types, in an argument or in a field of a container is one of those added, of a rank below that whose field it is. -/
+/-- What the block and its containers are to be, so that the frames are well said: each type is written as the other block's at the arguments; the containers' arguments are well said as fields of the own types, and so are the containers' levels and parameters over the own types'; and every container in a field of the own types, in an argument or in a field of a container is one of those added, of a rank below that whose field it is. -/
 structure Typed (nest : Nest t ζ) (places : ∀ s, nest.Place s) (rank : Fin nest.count → Nat) (top : Nat) (E : Env ζ) (text : t.Text ζ) : Prop extends nest.Stated places E text where
   only : ∀ {s} (at_ : nest.Place s), at_ = places s
-  contained : ∀ s, (places s).part.contained.Right E text (nest.frames places).stand
+  written : ∀ s, (places s).part.Written E text
   words : text.Right E
   base_params : E[nest.base.words.params] ⊢ ok
   base_args : E[text.params] ⊢ nest.base.args ⊣ nest.base.words.params{nest.base.levels}
@@ -244,7 +244,7 @@ variable {places : ∀ s, nest.Place s} {top : Nat} (typed : nest.Typed places r
 include typed sane good params
 /-- What is to be shown of each type is of the type MetaLean asks of its frame. -/
 theorem motive (what : ∀ s, E[Γ] ⊢ asks.motive s : text.claims levels ps asks.into s (kind (nest.frames places).stand levels)) {s : Fin t.sorts} (at_ : nest.Place s) : E[Γ] ⊢ asks.motive s : (at_.frame le_rfl levels ps asks).motiveType at_.part.contained.sort E := by
-  have right := typed.only at_ ▸ typed.contained s
+  have right := typed.only at_ ▸ typed.toStated.right typed.written typed.words sane s
   have here := typed.toStated.at_ at_
   have same := right.toStated.claims_same (into := asks.into) at_.part.seats.index_is typed.words sane good params
   have args_ : (at_.frame le_rfl levels ps asks).args = Branching.args at_.part.head (at_.part.contained.at_levels levels) (at_.part.contained.given levels ps) := by
@@ -357,7 +357,7 @@ theorem right : (nest.frames places).Right E text fun s => (places s).order rank
 omit good params in
 /-- A block with containers of its types in its fields, one within another too, stands with the recursors wax gives all of its types, those added for the containers among them. -/
 theorem stands (order : Fin t.sorts → Nat) (tells : ∀ s, (places s).part.contained.Tells E text ∨ (places s).part.contained.Named (nest.frames places).stand fun other => order other < order s) (parted : ∀ s, (places s).part.contained.Parted (places s).part.opening (nest.frames places).stand) : (nest.frames places).stand.Stands E text :=
-  (typed.right sane).stands order typed.contained tells (fun s => typed.toStated.at_ (places s)) (fun s => by cases places s <;> rfl) parted typed.words sane
+  (typed.right sane).stands order (typed.toStated.right typed.written typed.words sane) tells (fun s => typed.toStated.at_ (places s)) (fun s => by cases places s <;> rfl) parted typed.words sane
 #print axioms stands
 end Typed
 end Nest
