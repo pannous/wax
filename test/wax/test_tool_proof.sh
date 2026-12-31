@@ -5,7 +5,7 @@
 # seconds: 7200
 proof=tool_proof
 source "$(dirname "$0")/lean_modules.sh"
-LEAN_JOBS=2 READ_AT_ONCE=2  # each part takes 4 GB
+LEAN_JOBS=2 READ_AT_ONCE=8  # two of the eight at a time: what one holds grows with each part it reads
 wasm_needed
 forms_module ../../prove/verify terms_forms
 shipped_read 384 || check "the shipped tool's module and forms" "missing" "read"
