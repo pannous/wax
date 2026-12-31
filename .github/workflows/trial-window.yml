@@ -1,0 +1,146 @@
+# a trial: a program opening a window with the archive's ready modules and with its sources alone, on a Mac.
+# It ends green, mailing nobody, though a step fails: read RESULT in the window job's log
+name: trial-window
+on:
+  push:
+    branches: [trial-window-3]
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  # the oldest macOS and glibc the binaries run on
+  MACOSX_DEPLOYMENT_TARGET: "13.0"
+  GLIBC_FLOOR: "2.35"
+  NFPM: https://github.com/goreleaser/nfpm/releases/download/v2.47.0/nfpm_2.47.0_Linux_x86_64.tar.gz
+  # the folder a wax with its seed and libraries lies in while one is built, and the job slots' folder (scripts/lib/platform.sh)
+  NATIVE: native
+  SLOTS: .cache/wax/compilers/job-slots
+
+permissions:
+  contents: read
+
+jobs:
+  compiler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    continue-on-error: true
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+    - uses: actions/checkout@v4
+    - name: the version, which a release's tag names
+      id: version
+      run: |
+        version=$(sed -n 's/^WAX_VERSION := "\([^"]*\)".*/\1/p' wax/extensions/native/commands.wax)
+        [ -n "$version" ] && [ -f "notes/releases/v$version.md" ]
+        [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::the tag $GITHUB_REF_NAME is not the version v$version"; exit 1; }
+        echo "version=$version" >>"$GITHUB_OUTPUT"
+    - name: the toolchain and the seed
+      run: sudo -E bash scripts/cloud-toolchain.sh "$PWD"
+    - name: the compiler and its tools say hello
+      run: |
+        . /etc/profile.d/wax-toolchain.sh
+        bash test/wax/test_hello.sh
+        bash -c 'source test/wax/compile.sh && tools_built'
+        mkdir "$NATIVE" && cp -R "$(dirname "$(readlink -f "$(command -v wax)")")/wax-seed" "$NATIVE/" && find "$NATIVE" -name '*.cwasm' -delete
+        scripts/compiler-build.sh pack "$PWD" compiler.tar.xz
+        tar -cf compiler.tar compiler.tar.xz "$NATIVE"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: compiler
+        path: compiler.tar
+        retention-days: 3
+
+  archive:
+    needs: compiler
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { os: macos-15, wasmtime: aarch64-macos }
+        # the runner's glibc is the oldest the binaries run on
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    continue-on-error: true
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: compiler
+    - name: the versions the cloud's toolchain pins
+      run: |
+        sed -nE 's/^  (WARP_LIBRARY|WASMTIME): (.*)/\1=\2/p' .github/workflows/cloud-toolchain.yml | tee -a "$GITHUB_ENV"
+    - name: bash and coreutils of today
+      if: runner.os == 'macOS'
+      run: brew install bash coreutils
+    - uses: actions/cache@v4
+      id: libraries
+      with:
+        path: libraries
+        key: libraries-${{ matrix.os }}-${{ env.WARP_LIBRARY }}-${{ env.MACOSX_DEPLOYMENT_TARGET }}
+    - uses: actions/checkout@v4
+      if: steps.libraries.outputs.cache-hit != 'true'
+      with:
+        repository: pannous/warp
+        ref: ${{ env.WARP_LIBRARY }}
+        path: data/warp
+    - name: wasmtime's library and wgpu's, with their licences
+      if: steps.libraries.outputs.cache-hit != 'true'
+      run: |
+        rustup toolchain install stable --profile minimal && rustup default stable
+        mkdir libraries
+        WARP_WASMTIME_TARGET="$RUNNER_TEMP/warp-wasmtime" WARP_GPU_TARGET="$RUNNER_TEMP/warp-gpu" data/warp/scripts/wasmtime-c-api.sh "$PWD/libraries"
+        cp data/warp/crates/wasmtime-capi/patched/wasmtime/LICENSE libraries/LICENSE-wasmtime
+        wgpu=$(sed -n 's/^WGPU_VERSION=//p' data/warp/scripts/wasmtime-c-api.sh)
+        bash scripts/cloud-toolchain.sh --fetch "https://raw.githubusercontent.com/gfx-rs/wgpu-native/v$wgpu/LICENSE.MIT" libraries/LICENSE-wgpu
+        # the static library is as large as all the rest, and the release links the shared one
+        rm -f libraries/*.a
+    - name: a wax that runs modules on wasmtime, with the seed and the compiler built
+      run: |
+        tar -xf compiler.tar && rm compiler.tar && cp -R libraries "$NATIVE/lib"
+        bash scripts/cloud-toolchain.sh --fetch "https://github.com/bytecodealliance/wasmtime/releases/download/$WASMTIME/wasmtime-$WASMTIME-${{ matrix.wasmtime }}.tar.xz" "$RUNNER_TEMP/wasmtime-$WASMTIME-${{ matrix.wasmtime }}.tar.xz"
+        mkdir "$RUNNER_TEMP/tools" && tar -xJf "$RUNNER_TEMP/wasmtime-$WASMTIME-${{ matrix.wasmtime }}.tar.xz" -C "$RUNNER_TEMP/tools" --strip-components 1
+        # one job at a time, though the runner has less memory than the slots reserve
+        mkdir -p "$HOME/$SLOTS" && echo 1 >"$HOME/$SLOTS/count" && echo 99999999999 >"$HOME/$SLOTS/memory-free"
+        # the wasm2c wax build uses writes the native wax's C too
+        source wax/extensions/native/wabt.sh && wabt_fetched "$(wabt_system)" "$RUNNER_TEMP/wabt"
+        source scripts/lib/wax-host.sh && wasmtime_wax_written "$PWD/$NATIVE/wax"
+        printf '%s\n' "$RUNNER_TEMP/tools" "$RUNNER_TEMP/wabt/bin" "$PWD/$NATIVE" >>"$GITHUB_PATH"
+    - run: scripts/compiler-build.sh place "$PWD" compiler.tar.xz
+    - name: the archive
+      run: mkdir dist && packaging/release.sh dist
+    - name: no binary asks for a newer glibc than the floor
+      if: runner.os == 'Linux'
+      run: |
+        mkdir unpacked && tar -xJf dist/*.tar.xz -C unpacked
+        find unpacked -type f \( -perm -u+x -o -name '*.so' \) -exec sh -c 'file -b "$1" | grep -q ELF && echo "$1"' _ {} \; | while read -r binary; do
+          newest=$(objdump -T "$binary" 2>/dev/null | grep -v ' w ' | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
+          echo "$binary: glibc ${newest:-none}"
+          [ "$(printf '%s\n%s\n' "$newest" "$GLIBC_FLOOR" | sort -V | tail -1)" = "$GLIBC_FLOOR" ]
+        done
+    - uses: actions/upload-artifact@v4
+      with:
+        name: archive-${{ matrix.wasmtime }}
+        path: dist/*.tar.xz
+        compression-level: 0
+
+
+  window:
+    needs: archive
+    runs-on: macos-15
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+    - uses: actions/download-artifact@v4
+      with: { name: archive-aarch64-macos, path: packed }
+    - run: |
+        mkdir ready && tar -xJf packed/*.tar.xz -C ready
+        echo "RESULT ready modules: $(find ready/wax/wax-seed/lib -name '*.wasm' | wc -l)"
+        cp -c -R ready sources
+        find sources/wax/wax-seed/lib -name '*.wasm' | while read -r f; do [ ! -f "${f%.wasm}.wax" ] || mv "$f" "$f.off"; done
+    - run: brew install sdl3
+    - run: |
+        mkdir away && cd away
+        printf 'use wgsl\nuse frames\nf(x, y) := [x / 100, 0.2, y / 10]\npaint(f, 40, 40)\nprint "painted"\n' > p.wax
+        printf 'print "hello"\n' > h.wax
+        for w in sources ready; do for p in p h; do echo "RESULT --- $w $p"; perl -e 'alarm 90; exec @ARGV' ../$w/wax/wax $p.wax 2>&1 | grep -v '^  *[0-9]*: \|^  *at ' | head -12 | sed 's/^/RESULT /'; done; done
+        echo "RESULT end"
