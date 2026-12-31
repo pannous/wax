@@ -211,11 +211,16 @@ proof_by(statement: Term, laws: list<Node>, x: Entering, quiet: bool = no) as Te
 	read = anew(given) ?? return ø
 	# each function the statement or what is known names computes in the proof, no longer typing's promise of it
 	waited = x.s.waiting
-	for named in [statement] + read.variables.filter(variable => variable_id(variable) != 0).map(variable => type_of(x.c, variable)) { callees_kept(named, x) }
+	for named in [statement] + read.variables.filter(variable => variable_id(variable) != 0).map(variable => type_of(x.c, variable)) { callees_kept(x.lets_unfolded(named), x) }
 	x.s.waiting = waited
 	values = laws.map(law => match law { Get(subject, _) => { t = term_of(subject, given) ?? return ø; renamed(t, given.variables, read.variables) }; _ => ø })
-	found = prover(ByHole(x.c, scope_closed(x.c, read.variables.filter(variable => variable_id(variable) != 0)), renamed(statement, given.variables, read.variables), laws, name => function_named(name, x), quiet, values)) ?? return ø
-	renamed(found, read.variables, given.variables)
+	# a let's name stands for its value, in the statement and in what is known, unless a call may have changed what the value reads
+	unfolded = if #given.variables == #x.variables then read.lets_unfolded else (t: Term) => t
+	variables = read.variables.filter(variable => variable_id(variable) != 0)
+	named = variables.filter(variable => { type = type_of(x.c, variable); unfolded(type) != type and is_proposition(x.c, type) })
+	known = named.map(variable => hypothesis(x.c, NO_BINDER, unfolded(type_of(x.c, variable))))
+	found = prover(ByHole(x.c, scope_closed(x.c, variables + known), unfolded(renamed(statement, given.variables, read.variables)), laws, name => function_named(name, x), quiet, values)) ?? return ø
+	renamed(renamed(found, known, named), read.variables, given.variables)
 }
 /* the same reading as a proof reads it, no function's Γ any more (one that is none is as it is): a variable entered
    again (terms.wax again) that a binder before speaks of, in its type or the value it is taken for, is a new one of its
@@ -279,8 +284,6 @@ chain_term(called: Node, steps: list<Node>, x: Entering) as Term? := {
    the binding the name holds, so an assignment to a name bound before binds it again (statements.wax); a statement
    read inside unfolds the name to its value */
 let_read(x: Entering, name: Node, type: Term, given: Term, body: TermUnder) as Term? := let_keyed(x, text(name), binding_key(name), type, given, body, name)
-# a let's name read as its value where the code after it asks for a proof, which speaks of the value; a proof's name stays one, a fact the provers know
-let_seen(inside: Entering, given: Term, after: list) as Entering := if after.any(holds_proof) and not is_proposition(inside.c, type_of(inside.c, last(inside.variables))) then valued(inside, last(inside.variables), given) else inside
 let_keyed(x: Entering, binder: text, key: text, type: Term, given: Term, body: TermUnder, made: Node? = ø) as Term? := {
 	local = entered(x.c, binder, type)
 	inside = x.under([local], [key], standing: [made_standing(local, made)])

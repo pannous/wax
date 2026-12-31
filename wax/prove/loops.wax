@@ -49,19 +49,13 @@ loop_ends(loop: Node, joining: Joining, key: text) as bool := match loop {
 		if free_variables(measure).any(id => not values.any(value => variable_id(value) == id)) { return no }
 		e = TYPES.environment
 		round = x.under([entered(x.c, ROUND_FACT, truth_stated(e, held))], [ROUND_FACT])
-		proved = (goal: Term, at: Entering) => if TYPES.prove == ø or measure_proved(truth_stated(e, at.lets_unfolded(goal)), premises_unfolded(at)) != ø then named_constant(TRUE_INTRO) else ø
+		proved = (goal: Term, at: Entering) => if TYPES.prove == ø or measure_proved(truth_stated(e, goal), at) != ø then named_constant(TRUE_INTRO) else ø
 		# the measure with each name at its value where the round ends, below the measure at its start
 		falls: TermUnder = (at: Entering) => proved(apply_all(named_constant(BELOW), [x.binders.fold(measure, (t, key) => replaced_by(t, variable_id(x.variables#binder_place(x, key)), at.variables#binder_place(at, key))), measure]), at)
 		ends: TermUnder = (at: Entering) => named_constant(TRUE_INTRO)
 		proved(apply_all(named_constant(NOT_ABOVE), [int_numeral(e, 0), measure]), round) != ø and block_term([body], round, Flow(named_constant(TRUE), no, ends, falls, [], yes), falls) != ø
 	}
 	_ => no
-}
-/* the reading with each premise stated again with its lets unfolded, as the goal is: a guard on a name given a call's
-   value (`if moved <= 0 { … }`) then speaks of the call the measure reads; only the provers' yes is kept, never the proof */
-premises_unfolded(at: Entering) as Entering := {
-	unfolded = at.variables.filter(variable => variable_id(variable) != 0).map(variable => hypothesis_of(at.c, variable_id(variable)).type).filter(type => at.lets_unfolded(type) != type)
-	at.under(unfolded.map(type => entered(at.c, NO_BINDER, at.lets_unfolded(type))), unfolded.map(type => NO_BINDER))
 }
 /* Read the loop of the function of this instance key, or of the top level, under Γ where typing read it, so the terms
    typing wrote are read as they are, as the provers read, so a comparison unfolds to the kernel's. Keep subtypes so the

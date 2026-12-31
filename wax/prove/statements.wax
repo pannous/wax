@@ -180,7 +180,7 @@ block_term(statements: list, x: Entering, flow: Flow, ending: TermUnder?) as Ter
 				local = entered(x.c, text(place), type)
 				return block_term(rest, x.under([local], [binding_key(place)], standing: [made_standing(local, place)]), flow, ending)
 			}
-			let_read(x, place, type, given ?? return ø, inside => block_term(rest, let_seen(inside, given!, rest), flow, ending))
+			let_read(x, place, type, given ?? return ø, inside => block_term(rest, inside, flow, ending))
 		}
 		# the rest after a part that never finishes is the other part's: `if c { return 0 }; rest` is `if c { return 0 } else { rest }`; after a choice binding a name anew, each part's
 		If(condition, then_part, else_part) => if rest is not empty and (jumps(then_part) or jumps(else_part) or names_new(statement, rest, x)) or rest is empty and flow.returns and holds_return(statement) then chosen(condition, followed_by(then_part, rest), followed_by(else_part, rest), x, flow, ending) else (if rest is empty and ending == ø then valued(written, x, flow) else ø) ?? joined(statement, rest, x, flow, ending, (inside, after) => chosen(condition, then_part, else_part, inside, flow, after))
