@@ -1,0 +1,16 @@
+# The laws of the sorted module (sorted.wax), read by `wax verify`.
+use sorted
+
+# the items are the list's, sorted, each once
+law items_sorted(ns: list<int>): sorted_set(ns).items == ns.sorted.unique
+
+# an item added is there, one removed is not
+law added_there(ns: list<int>, n: int): sorted_set(ns).add(n).has(n)
+law removed_gone(ns: list<int>, n: int): not sorted_set(ns).remove(n).has(n)
+
+# the item at the rank of an item is that item
+law ranked(ns: list<int>, n: int): sorted_set(ns).add(n).at(sorted_set(ns).add(n).rank(n)) == n
+
+# a map gives the value last set for a key, and none for a key removed
+law last_value(k: int, a: int, b: int): sorted_map([[k, a], [k, b]]).get(k) == b
+law key_removed(k: int, a: int): sorted_map([[k, a]]).remove(k).get(k) == ø

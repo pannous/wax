@@ -1,0 +1,13 @@
+# The laws of the semver module (semver.wax), read by `wax verify`.
+use semver
+
+# a version written is read back
+law version_read(a: int, b: int, c: int): a >= 0 and b >= 0 and c >= 0 implies semver("${a}.${b}.${c}-rc.${a}+b${c}").text() == "${a}.${b}.${c}-rc.${a}+b${c}"
+
+# the build counts for nothing, a prerelease goes before its release
+law build_ignored(a: int, b: int, c: int): a >= 0 and b >= 0 and c >= 0 implies semver_compare("${a}.${b}.${c}+b1", "${a}.${b}.${c}") == 0
+law prerelease_before(a: int, b: int, c: int): a >= 0 and b >= 0 and c >= 0 implies semver_compare("${a}.${b}.${c}-rc.1", "${a}.${b}.${c}") == -1
+
+# a caret range holds its own version and not the next major one
+law caret_from(a: int, b: int, c: int): a >= 0 and b >= 0 and c >= 0 implies satisfies("${a}.${b}.${c}", "^${a}.${b}.${c}")
+law caret_below(a: int, b: int, c: int): a >= 0 and b >= 0 and c >= 0 implies not satisfies("${a + 1}.0.0", "^${a}.${b}.${c}")
