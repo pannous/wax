@@ -318,6 +318,7 @@ function newWorker(restarts = 0) {
 	const starting = serveTaskWorkers(new Worker(ofPage(options.size ? `worker.js?${options}` : "worker.js"))); // task-workers.js
 	starting.postMessage({ loaded: loadedCompiler });
 	keptInDatabase().then(kept => starting.postMessage({ kept })); // kept-database.js
+	if (document.hidden) starting.postMessage({ hidden: true });
 	starting.memory = new Map(); // what its Workers hold for the run, by Worker (host-memory.js), and what the browser measured
 	starting.liveLoops = new Map(); // its run's live loops: name → {start, period} of their last cycle (liveCycled)
 	starting.ready = new Promise((resolve, reject) => {
