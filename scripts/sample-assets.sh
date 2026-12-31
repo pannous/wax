@@ -26,7 +26,7 @@ fetched() {
 	name=$(archive_name "$folder")
 	[ -n "$(ignored_files "$folder")" ] && { echo "$folder: has its assets"; return; }
 	echo "$folder: fetching $RELEASE_URL/$name"
-	curl -fsSL "$RELEASE_URL/$name" | tar -xzf - -C "$folder"
+	curl -fsSL "$RELEASE_URL/$name" | tar --exclude '._*' -xzf - -C "$folder"
 }
 
 published() {
@@ -37,7 +37,7 @@ published() {
 	gh release view "$RELEASE" --repo "$REPOSITORY" >/dev/null 2>&1 ||
 		gh release create "$RELEASE" --repo "$REPOSITORY" --prerelease --title "$RELEASE" \
 			--notes "The samples' generated assets, which git ignores: scripts/sample-assets.sh fetch"
-	sed "s|^$folder/||" <<<"$files" | tar -czf "$name" -C "$folder" -T -
+	sed "s|^$folder/||" <<<"$files" | COPYFILE_DISABLE=1 tar -czf "$name" -C "$folder" -T -
 	gh release upload "$RELEASE" "$name" --repo "$REPOSITORY" --clobber && rm "$name"
 	echo "$folder: published $RELEASE_URL/$name"
 }
