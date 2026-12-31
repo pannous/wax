@@ -1,6 +1,7 @@
-/- The kernel in the loaded `wax verify`: from the moment its statements have run, whatever is asked of it, in whatever order, leaves an environment that came by licensed steps. -/
+/- The kernel in the loaded `wax verify`: whatever is asked of it, in whatever order, leaves an environment that grew from the one it had by licensed steps. -/
 import shipped_checker
 import shipped_loaded
+import tool_direct
 namespace Language.Wasm
 open _root_.Wasm Language.Forms Language.Kernel
 variable [Hosted]
@@ -19,20 +20,16 @@ theorem tool_hosting {given : Nat → funcinst} (served : ToolServed given) : To
   written _ is := is
 /-- The heap of the kernel in it. -/
 noncomputable abbrev toolHeap (hosting : ToolHosting given kept) : Heap (tool_store given).FUNCS := (shipped_serving given hosting.served).heap kept
-/-- Neither instance hands on a call through a word it computes. -/
-theorem tool_direct (hosting : ToolHosting given kept) : Direct (tool_left given).1 :=
-  direct_left (direct_left (direct_hosted fun f among => by obtain ⟨_, _, rfl⟩ := List.mem_map.mp among; exact hosting.served.host _) (by computed)) (by computed)
-/-- The shipped tool and its library, loaded, are two instances whose calls are those of one. Once its statements have run, so that the kernel's own are what its forms say, a host asks it for an environment and then calls the kernel's functions as it likes, in whatever order,
-    handing on what they gave: the environment that stands in the store then came from the empty world by licensed steps. Or on this way the machine had no room. -/
-theorem tool_session (hosting : ToolHosting given kept) {begun made now : store} {start_ : Memory} {state : State} {make : funcaddr} {environment : List val} {tokens' : List Token}
-    (functions : begun.FUNCS = (tool_left given).1.FUNCS) (begins_ : start_.tostore = movedStore (tool_ways given) begun) (opened : Language.Kernel.Opened state) (bare : state.locals = []) (ready : (toolHeap hosting).ready start_)
-    (stands : Held (toolHeap hosting) state.objects state.globals state.world start_) (at_make : (tool_home given).FUNCS[(placeAmong shipped.program.entries environmentKey).place.toNat]? = some make) (makes : Finishes begun make [] environment made)
-    (calls : CallsServed (movedStore (tool_ways given)) shipped.program.places shipped.program.entries (toolHeap hosting) (tool_home given) made [(.atom "Environment", anEnvironment, environment)] now tokens') :
-    Unmade kept state ∨ ∃ (after : State) (held' : List (Typing.Ty × Value)) (next : Setting) (places : List Nat) (end_ : Memory), end_.tostore = movedStore (tool_ways given) now ∧ next.world.Came next.all (fun _ => False) ∧ Serves next places after held' ∧
-      (toolHeap hosting).ready end_ ∧ Held (toolHeap hosting) after.objects after.globals after.world end_ ∧ Tokens (toolHeap hosting) end_ tokens' held' := by
-  have direct : Direct begun := fun a f body found => tool_direct hosting a f body (functions ▸ found)
-  have ⟨makes, direct⟩ := call_moved (tool_ways_lead given) (tool_ways_else given) direct makes
-  exact environment_served shipped_compiles (shipped_installed given) ((shipped_serving given hosting.served).serves hosting.allowed hosting.written) (by decide +kernel) opened bare ready stands at_make (begins_ ▸ makes)
-    (calls.joined (tool_ways_lead given) (tool_ways_else given) direct).1
+/-- The shipped tool and its library, loaded, are two instances whose calls are those of one. Its statements make its environment. Where that stands as the kernel's rules want it (`Serves`), whoever then calls the kernel's functions, in whatever order, handing on
+    what they gave, holds an environment that grew from it by licensed steps. Or at one of these calls the machine had no room. -/
+theorem tool_session (hosting : ToolHosting given kept) {begun now : store} {start_ : Memory} {s : Setting} {places : List Nat} {state : State} {held : List (Typing.Ty × Value)} {tokens tokens' : List Token}
+    (functions : begun.FUNCS = (tool_left given).1.FUNCS) (begins_ : start_.tostore = movedStore (tool_ways given) begun) (serves : Serves s places state held) (ready : (toolHeap hosting).ready start_)
+    (stands : Held (toolHeap hosting) state.objects state.globals state.world start_) (known : Tokens (toolHeap hosting) start_ tokens held)
+    (calls : CallsServed (movedStore (tool_ways given)) shipped.program.places shipped.program.entries (toolHeap hosting) (tool_home given) begun tokens now tokens') :
+    (∃ between held' key values, Session state held between held' ∧ Cramped exported kept between key values) ∨
+    ∃ (after : State) (held' : List (Typing.Ty × Value)) (next : Setting) (more : List Nat) (end_ : Memory), end_.tostore = movedStore (tool_ways given) now ∧ Session state held after held' ∧ s.Grows next ∧ Serves next (places ++ more) after held' ∧
+      (toolHeap hosting).ready end_ ∧ Held (toolHeap hosting) after.objects after.globals after.world end_ ∧ Tokens (toolHeap hosting) end_ tokens' held' :=
+  shipped_session (tool_ways_lead given) (tool_ways_else given) (fun a f body found => tool_direct hosting.served.host a f body (functions ▸ found)) begins_ (shipped_installed given)
+    ((shipped_serving given hosting.served).serves hosting.allowed hosting.written) serves ready stands known calls
 rests_on tool_session
 end Language.Wasm

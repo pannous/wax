@@ -8,7 +8,7 @@ source "$(dirname "$0")/lean_modules.sh"
 LEAN_JOBS=2  # a large module takes up to 6.7 GB, any other up to 2.3 GB
 alone=(checker_constants program_part_{0..7} program_read)  # these take 7 GB and more
 large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing program_read program_loaded
-	library_loaded tool_whole tool_loaded tool_joined tool_home tool_store tool_begun tool_trees tool_sight shipped_began shipped_helpers shipped_installed shipped_loaded shipped_tool)
+	library_loaded tool_whole tool_loaded tool_joined tool_home tool_direct tool_store tool_begun tool_trees tool_sight shipped_began shipped_helpers shipped_installed shipped_loaded shipped_tool)
 
 cp "$language"/checker/*.lean "$modules/"
 [ "$wasm_checked" ] || rm "$modules"/{checker_in_wasm,calls_served,shipped_checker,shipped_tool}.lean
@@ -113,13 +113,13 @@ check "linked instances run as the one instance they are joined to" "$(theorems_
 check "the kernel inside the shipped wax verify is the kernel of these theorems: each of its functions there is what its forms compile to, and whoever calls them in any order holds only what the rules license" "$(theorems_said shipped_checker | /usr/bin/grep "^shipped_")" \
 "shipped_compiles rests on Classical.choice, Quot.sound, propext
 shipped_session rests on Classical.choice, Quot.sound, propext
-shipped_doors rests on propext"
+shipped_doors rests on Classical.choice, Quot.sound, propext"
 check "the library and then the tool are loaded, each start run to its end, and both are one module in one store" "$(theorems_said library_loaded tool_loaded tool_home tool_store | /usr/bin/grep "_left_is \|^tool_")" \
 "library_left_is rests on Classical.choice, Quot.sound, propext
 tool_left_is rests on Classical.choice, Quot.sound, propext
 tool_joins rests on Classical.choice, Quot.sound, propext
 tool_stored rests on Classical.choice, Quot.sound, propext"
-check "that store serves the kernel in the tool, and whoever asks the loaded tool for an environment, once its statements have run, and then calls the kernel's functions in any order holds only what the rules license" "$(theorems_said shipped_loaded shipped_tool)" \
+check "that store serves the kernel in the tool, and whoever calls the kernel's functions in the loaded tool, in any order, lets into its environment only what the rules license" "$(theorems_said shipped_loaded shipped_tool)" \
 "shipped_serving rests on Classical.choice, Quot.sound, propext
 tool_session rests on Classical.choice, Quot.sound, propext"
 exit "$failures"

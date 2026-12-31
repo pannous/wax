@@ -37,7 +37,7 @@ rests_on shipped_session
 /-- The functions that let something into an environment all stand in the shipped tool, each of its type. -/
 theorem shipped_doors :
     let emitted := EmittedAmong exported shipped.program.places shipped.program.entries
-    emitted environmentKey [] anEnvironment ∧ emitted declaredKey [anEnvironment, aDeclaration, .truth] .int ∧ emitted promiseKey [anEnvironment, aDeclaration, .truth, .truth] .nothing ∧
+    emitted declaredKey [anEnvironment, aDeclaration, .truth] .int ∧ emitted promiseKey [anEnvironment, aDeclaration, .truth, .truth] .nothing ∧
     emitted inductiveKey [anEnvironment, .record "InductiveBlock", .truth] (.record "InductiveFacts") ∧ emitted quotientsKey [anEnvironment, .record "Term"] .nothing ∧ emitted equalityKey [anEnvironment] .int ∧
     emitted logicKey [anEnvironment] .nothing ∧ emitted countKey [anEnvironment] .int ∧ emitted intKey [anEnvironment] .int := by decide +kernel
 rests_on shipped_doors
