@@ -8,6 +8,7 @@
 # - write_bytes(path, bytes): a file's bytes as a list of ints 0 to 255 (a .wasm a wax-written emitter writes)
 # - delete(path): the file removed; a missing file is refused, naming the path
 use foreign
+use types.host
 use path
 use time
 use c
@@ -19,9 +20,8 @@ DEFAULT_TEMP_FOLDER := "/tmp"
 TEMP_NAME := "warp-XXXXXX"
 # a folder made for the Trash is the owner's alone (0700)
 OWNER_ONLY := 448
-# WASI's flag to make a missing file, its right to write, and its flag to put whatever is written at the file's end
+# WASI's flag to make a missing file, and its flag to put whatever is written at the file's end
 CREATED := 1
-WRITE_RIGHT := 64
 AT_THE_END := 1
 TRASH_DATE := Pattern("yyyy-MM-dd'T'HH:mm:ss")
 
