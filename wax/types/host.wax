@@ -41,6 +41,9 @@ ENTRIES_READ := 65536
 STANDARD_INPUT := 0
 STANDARD_OUTPUT := 1
 STANDARD_ERROR := 2
+# the bytes WASI tells of an open file, and the kind of file a terminal is
+FILE_STAT_BYTES := 24
+CHARACTER_DEVICE := 2
 # WASI's wall clock gives nanoseconds since 1970 to a millisecond. Two words hold one int; this is a word's range.
 WALL_CLOCK := 0
 NANOS_PER_MILLI := 1000000
@@ -124,6 +127,15 @@ fd_prestat_get(folder: int, prestat_at: int) as int := {
 fd_prestat_dir_name(folder: int, name_at: int, length: int) as int := {
 	answer: i32 = prim foreign("wasi_snapshot_preview1", "fd_prestat_dir_name", i32(folder), i32(name_at), i32(length))
 	int(answer)
+}
+fd_fdstat_get(file: int, stat_at: int) as int := {
+	answer: i32 = prim foreign("wasi_snapshot_preview1", "fd_fdstat_get", i32(file), i32(stat_at))
+	int(answer)
+}
+# whether an open file is a terminal: the first byte WASI tells of it is its kind
+is_terminal(file: int) as bool := {
+	stat = scratch(FILE_STAT_BYTES)
+	fd_fdstat_get(file, stat) == 0 and memory_byte(stat) == CHARACTER_DEVICE
 }
 # Read a clock's time in nanoseconds at a given precision; WASI's clock_time_get puts it at 0 as two words.
 clock_nanos(clock: int, precision: int) as int := {

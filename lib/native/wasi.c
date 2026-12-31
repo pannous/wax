@@ -17,6 +17,8 @@ enum { INSTRUCTIONS_CLOCK = 4 };
 enum { ENTROPY_BYTES = 256 };
 // a clock subscription of poll_oneoff: its timeout in nanoseconds at 24, relative; the event it gives, its bytes
 enum { TIMEOUT_AT = 24, EVENT_BYTES = 32, NANOS_PER_SECOND = 1000000000 };
+// what fd_fdstat_get tells of a descriptor, its bytes, the kind in the first; the kind a terminal is
+enum { FDSTAT_BYTES = 24, CHARACTER_DEVICE = 2 };
 
 struct w2c_wasi__snapshot__preview1 {
 	w2c_program* program;
@@ -71,6 +73,12 @@ uint32_t w2c_wasi__snapshot__preview1_fd_seek(struct w2c_wasi__snapshot__preview
 uint32_t w2c_wasi__snapshot__preview1_fd_close(struct w2c_wasi__snapshot__preview1* wasi, uint32_t fd) {
 	(void)wasi;
 	return close((int)fd) == 0 ? 0 : WASI_FAILED;
+}
+// what a descriptor is: a terminal is a character device, anything else of no kind known
+uint32_t w2c_wasi__snapshot__preview1_fd_fdstat_get(struct w2c_wasi__snapshot__preview1* wasi, uint32_t fd, uint32_t given) {
+	memset(at(wasi, given), 0, FDSTAT_BYTES);
+	*at(wasi, given) = isatty((int)fd) ? CHARACTER_DEVICE : 0;
+	return 0;
 }
 // the path is the program's folder's, as the first folder a WASI host opens for it
 uint32_t w2c_wasi__snapshot__preview1_path_open(struct w2c_wasi__snapshot__preview1* wasi, uint32_t folder, uint32_t lookup, uint32_t path, uint32_t length,

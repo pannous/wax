@@ -354,6 +354,35 @@ while os.waitpid(child, os.WNOHANG)[0] == 0:
             pass
 EOF
 }
+# what a command says on a terminal where nobody types; "waited" when it reads until it is stopped
+said_untyped() {
+	python3 - "$@" <<'EOF'
+import os, pty, select, signal, sys, time
+WAIT_SECONDS = 60
+child, terminal = pty.fork()
+if child == 0:
+    os.execv(sys.argv[1], sys.argv[1:])
+said, end = b"", time.time() + WAIT_SECONDS
+while time.time() < end:
+    if select.select([terminal], [], [], 0.2)[0]:
+        try:
+            part = os.read(terminal, 4096)
+        except OSError:
+            break
+        if not part:
+            break
+        said += part
+else:
+    os.kill(child, signal.SIGKILL)
+    said += b"waited"
+print(said.decode(errors="replace").replace("\r", "").strip())
+EOF
+}
+printf 'sqrt\n' >"$stage/rooted.wax"
+check "a program that is a function says so at once on a terminal, run and built, and still takes what is piped in" "$(said_untyped "$native_wax" "$stage/rooted.wax"
+	"$native_wax" build "$stage/rooted.wax" >/dev/null 2>&1; said_untyped "$stage/rooted"; echo 9 | "$stage/rooted" 2>&1)" "(float) -> float
+(float) -> float
+3"
 LEFT=$'\e[D' RIGHT=$'\e[C' UP=$'\e[A' HOME_KEY=$'\e[H' END_KEY=$'\e[F' DELETE=$'\e[3~' BACKSPACE=$'\x7f' CTRL_A=$'\x01' CTRL_E=$'\x05'
 ALT_LEFT=$'\e[1;3D' ALT_DELETE=$'\e[3;3~' ALT_BACKSPACE=$'\e\x7f'
 check "the console edits its line: arrows, Home/End, Ctrl+A/E, deletes, word moves, the lines before" "$(console_typed \
