@@ -1,0 +1,682 @@
+✓ a case named number leaves the library's number its type
+— took 1 s
+— ran to its end
+✓ the list module's words need no use
+✓ the text module's words need no use
+✓ the map module's words need no use
+✓ a relative path made absolute starts at the root and ends with the path, an absolute one stays
+— took 2 s
+— ran to its end
+✓ import is another spelling of use
+✓ version is a plain name where no version follows
+✓ a definition with another number of arguments adds to the module's word
+✓ a standard module's word works without its use
+✓ a module's word named without its use brings the names its blocks read, event of on
+✓ a module's function read as a word after a dot needs no use either
+✓ a class's field and a map's key of that name win
+✓ so does one in a file the program uses
+✓ so does a library's word where the built-in word of its name takes other values
+✓ first of a list and of a text need no use
+✓ a file whose only statement is an include gives the words it includes
+✓ an included file's operator, alias and rule are read below its include, as if written there
+✓ and they reach the program using the including file
+— took 18 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 5 s
+— ran to its end
+✓ lib/PHP.wax compiles alone
+✓ lib/R.wax compiles alone
+✓ lib/agent.wax compiles alone
+✓ lib/app/command.wax compiles alone
+✓ lib/app/serve.wax compiles alone
+✓ lib/app/steps.wax compiles alone
+✓ lib/app/window.wax compiles alone
+✓ lib/audio.wax compiles alone
+✓ lib/bits.wax compiles alone
+✓ lib/c.wax compiles alone
+✓ lib/callbacks.wax compiles alone
+✓ lib/channels.wax compiles alone
+✓ lib/cli.wax compiles alone
+✓ lib/clustering.wax compiles alone
+✓ lib/code.wax compiles alone
+✓ lib/collections.wax compiles alone
+✓ lib/collector.wax compiles alone
+✓ lib/color.wax compiles alone
+✓ lib/complex.wax compiles alone
+✓ lib/compress.wax compiles alone
+✓ lib/constructive.wax compiles alone
+✓ lib/cron.wax compiles alone
+✓ lib/crypto.wax compiles alone
+✓ lib/csv.wax compiles alone
+✓ lib/dev/server.wax compiles alone
+✓ lib/diff.wax compiles alone
+✓ lib/display.wax compiles alone
+✓ lib/draw.wax compiles alone
+✓ lib/earthquakes.wax compiles alone
+✓ lib/encoding.wax compiles alone
+✓ lib/english.wax compiles alone
+✓ lib/events.wax compiles alone
+✓ lib/exact.wax compiles alone
+✓ lib/exact_reals.wax compiles alone
+✓ lib/extra/cpp.wax compiles alone
+✓ lib/extra/fast_decimals.wax compiles alone
+✓ lib/extra/haskell.wax compiles alone
+✓ lib/extra/julia.wax compiles alone
+✓ lib/extra/kotlin.wax compiles alone
+✓ lib/extra/netbase.wax compiles alone
+✓ lib/extra/real_field.wax compiles alone
+✓ lib/extra/ruby.wax compiles alone
+✓ lib/extra/spoken.wax compiles alone
+✓ lib/extra/tex.wax compiles alone
+✓ lib/fast.wax compiles alone
+✓ lib/fast_math.wax compiles alone
+✓ lib/feeds.wax compiles alone
+✓ lib/file.wax compiles alone
+✓ lib/foreign.wax compiles alone
+✓ lib/forest.wax compiles alone
+✓ lib/fractions.wax compiles alone
+✓ lib/frames.wax compiles alone
+✓ lib/functions.wax compiles alone
+✓ lib/geometry.wax compiles alone
+✓ lib/gpu_passes.wax compiles alone
+✓ lib/graphs.wax compiles alone
+✓ lib/hash.wax compiles alone
+✓ lib/host/native.wax compiles alone
+✓ lib/host/native/curl.wax compiles alone
+✓ lib/host/native/gpu.wax compiles alone
+✓ lib/host/native/javascript.wax compiles alone
+✓ lib/host/native/page.wax compiles alone
+✓ lib/host/native/paint.wax compiles alone
+✓ lib/host/native/platform.wax compiles alone
+✓ lib/host/native/requests.wax compiles alone
+✓ lib/host/native/sound.wax compiles alone
+✓ lib/host/native/webview.wax compiles alone
+✓ lib/host/native/window.wax compiles alone
+✓ lib/host/window_state.wax compiles alone
+✓ lib/html.wax compiles alone
+✓ lib/hyperreal.wax compiles alone
+✓ lib/i18n.wax compiles alone
+✓ lib/idna.wax compiles alone
+✓ lib/image.wax compiles alone
+✓ lib/ini.wax compiles alone
+✓ lib/intervals.wax compiles alone
+✓ lib/jpeg.wax compiles alone
+✓ lib/json.wax compiles alone
+✓ lib/json_tools.wax compiles alone
+✓ lib/keys.wax compiles alone
+✓ lib/lambda/answers.wax compiles alone
+✓ lib/lambda/command.wax compiles alone
+✓ lib/laws.wax compiles alone
+✓ lib/list.wax compiles alone
+✓ lib/lsp/lsp.wax compiles alone
+✓ lib/machine_math.wax compiles alone
+✓ lib/map.wax compiles alone
+✓ lib/markdown.wax compiles alone
+✓ lib/markup.wax compiles alone
+✓ lib/math.wax compiles alone
+✓ lib/math/group.wax compiles alone
+✓ lib/matrix.wax compiles alone
+✓ lib/memory.wax compiles alone
+✓ lib/meshlets.wax compiles alone
+✓ lib/money.wax compiles alone
+✓ lib/mouse.wax compiles alone
+✓ lib/music.wax compiles alone
+✓ lib/native/SDL2.wax compiles alone
+✓ lib/native/SDL3.wax compiles alone
+✓ lib/native/js.wax compiles alone
+✓ lib/native/m.wax compiles alone
+✓ lib/native/python.wax compiles alone
+✓ lib/native/raylib.wax compiles alone
+✓ lib/native/sqlite3.wax compiles alone
+✓ lib/native/uniscript_c.wax compiles alone
+✓ lib/native/wasm.wax compiles alone
+✓ lib/native/z.wax compiles alone
+✓ lib/net.wax compiles alone
+✓ lib/numerals.wax compiles alone
+✓ lib/numeric.wax compiles alone
+✓ lib/ordering.wax compiles alone
+✓ lib/os.wax compiles alone
+✓ lib/path.wax compiles alone
+✓ lib/pga.wax compiles alone
+✓ lib/pga_draw.wax compiles alone
+✓ lib/png.wax compiles alone
+✓ lib/polymarket.wax compiles alone
+✓ lib/polynomials.wax compiles alone
+✓ lib/powershell.wax compiles alone
+✓ lib/primitive.wax compiles alone
+✓ lib/process.wax compiles alone
+✓ lib/random.wax compiles alone
+✓ lib/reals.wax compiles alone
+✓ lib/regex.wax compiles alone
+✓ lib/roots.wax compiles alone
+✓ lib/router.wax compiles alone
+✓ lib/scene.wax compiles alone
+✓ lib/script.wax compiles alone
+✓ lib/semver.wax compiles alone
+✓ lib/shaders.wax compiles alone
+✓ lib/shell.wax compiles alone
+✓ lib/shown_frames.wax compiles alone
+✓ lib/signals.wax compiles alone
+✓ lib/site/command.wax compiles alone
+✓ lib/site/native/gpu.wax compiles alone
+✓ lib/site/native/javascript.wax compiles alone
+✓ lib/site/native/page.wax compiles alone
+✓ lib/site/native/paint.wax compiles alone
+✓ lib/site/native/requests.wax compiles alone
+✓ lib/site/native/sound.wax compiles alone
+✓ lib/site/native/window.wax compiles alone
+✓ lib/slugs.wax compiles alone
+✓ lib/sorted.wax compiles alone
+✓ lib/sound.wax compiles alone
+✓ lib/splats.wax compiles alone
+✓ lib/storage.wax compiles alone
+✓ lib/strsim.wax compiles alone
+✓ lib/symbolic.wax compiles alone
+✓ lib/tables.wax compiles alone
+✓ lib/tasks.wax compiles alone
+✓ lib/template.wax compiles alone
+✓ lib/terminal.wax compiles alone
+✓ lib/tests.wax compiles alone
+✓ lib/text.wax compiles alone
+✓ lib/time.wax compiles alone
+✓ lib/timers.wax compiles alone
+✓ lib/toml.wax compiles alone
+✓ lib/ui.wax compiles alone
+✓ lib/uncertain.wax compiles alone
+✓ lib/unicode.wax compiles alone
+✓ lib/unicode_data.wax compiles alone
+✓ lib/uniscript.wax compiles alone
+✓ lib/units.wax compiles alone
+✓ lib/url.wax compiles alone
+✓ lib/uuid.wax compiles alone
+✓ lib/version.wax compiles alone
+✓ lib/wagi.wax compiles alone
+✓ lib/web.wax compiles alone
+✓ lib/wgsl.wax compiles alone
+✓ lib/wgsl_translation.wax compiles alone
+✓ lib/wikipedia.wax compiles alone
+✓ lib/window.wax compiles alone
+✓ lib/xml.wax compiles alone
+✓ lib/yaml.wax compiles alone
+✓ lib/bits.laws.wax verifies
+✓ lib/classical.wax verifies
+✓ lib/collections.laws.wax verifies
+✓ lib/color.laws.wax verifies
+✓ lib/complex.laws.wax verifies
+✓ lib/csv.laws.wax verifies
+✓ lib/encoding.laws.wax verifies
+✓ lib/exact.laws.wax verifies
+✓ lib/fractions.laws.wax verifies
+✓ lib/geometry.laws.wax verifies
+✓ lib/hash.laws.wax verifies
+✓ lib/html.laws.wax verifies
+✓ lib/json.laws.wax verifies
+✓ lib/list.laws.wax verifies
+✓ lib/logic.laws.wax verifies
+✓ lib/logic.proof.wax verifies
+✓ lib/logic.wax verifies
+✓ lib/map.laws.wax verifies
+✓ lib/markup.laws.wax verifies
+✓ lib/math.laws.wax verifies
+✓ lib/matrix.laws.wax verifies
+✓ lib/path.laws.wax verifies
+✓ lib/pga.laws.wax verifies
+✓ lib/random.laws.wax verifies
+✓ lib/regex.laws.wax verifies
+✓ lib/router.laws.wax verifies
+✓ lib/tables.laws.wax verifies
+✓ lib/text.laws.wax verifies
+✓ lib/time.laws.wax verifies
+✓ lib/time.proof.wax verifies
+✓ lib/units.laws.wax verifies
+✓ lib/url.laws.wax verifies
+✓ lib/yaml.laws.wax verifies
+— took 1451 s
+— ran to its end
+✓ the page holds the header of each module, in either comment form, and no laws or proofs
+✓ the page written again stays the same
+— took 0 s
+— ran to its end
+✓ a used module's function, its statements run first
+✓ a module uses its own modules and variables
+✓ a module used twice runs once
+✓ a used module's class that extends another is made, named as a type and extended
+✓ a class sharing its name with another module's is named by its place
+✓ a call passing over a used module's function names both and how to call it
+✓ a file's own @read holds after a used module's function was tried on a list and then on its items
+✓ a library file of another folder than the compiler's own is compiled as the library's
+✓ a used module's function for other types is passed over silently
+✓ modules may use each other
+✓ a missing file is refused at its include
+✓ a missing file is refused at its embedded
+✓ a module of rules only
+✓ a used module's rule
+✓ a rule reaches the files using a module that uses it
+✓ a rule does not fire in a file that does not use its module
+✓ a used module's case with fields
+✓ a used module's class and bare case
+✓ a program's own case hides the module's
+✓ a used module's case matched with its field
+✓ a used module's pattern builds its shape
+✓ a pattern builds its shape, a rest hole taking a list
+✓ a pattern held in a map is a Node wherever one is wanted
+✓ a pattern's rest hole read as its part
+✓ a used module's pattern takes its shape apart in an arm
+✓ a pattern's rest hole takes the rest of its shape in an arm
+✓ a module in a folder uses one beside its folder, loaded once
+✓ a used module's word hides the types module's of the same parameters
+✓ a.twice is the used module a's word, beside the program's own twice
+✓ two used modules defining one name are refused naming both, even where nothing calls it
+✓ two used modules defining one word identically are no clash
+✓ two used modules taking one C function identically are no clash
+✓ a variable named like a used module is the variable: a.twice() is twice(a)
+✓ a used module's code keeps its own class where the program declares another of that name
+✓ two used modules each keep their own class of one name
+✓ a class name two used modules share is refused where the program writes it, naming both
+✓ a class named by its module is that module's, made and as a type
+✓ a module's variable is named by the module
+✓ a variable named like a used module keeps its own fields
+✓ the program's own class of that name hides both
+✓ a function value whose body is refused names the body's fault
+✓ a call of a case name picks the case taking its values: Key(a, op, b) is Node's beside a used module's fieldless Key
+✓ a module is one module however often a program names it
+✓ an included file's definitions are the program's own; its use is found beside it
+✓ a host calls an exported overload by its header line
+✓ a program uses a compiled module as it uses its source
+✓ a compiled module that exports no function declares nothing
+✓ a compiled module's classes, generic functions and values work in the program using it
+✓ a value a compiled module assigns twice is one value in the program using it
+✓ a program changes a used module's variable
+✓ a program's own variable is read back where one used module has a function of its name and another a variable
+✓ a host calls a word's one function by its plain word
+✓ a program uses a compiled module whose one function is exported by its plain word too
+✓ a module exports a word's overloads under their plain word, as the dispatcher
+✓ a program calls a list and a text function of a module declaring a recursive record
+✓ a raise in a used compiled module is caught by the program
+✓ a value a used compiled module computes at its top level is set for the program
+✓ a used compiled module's statements run once where the program calls it
+✓ a used compiled module's statements run once where the program calls nothing of it
+✓ a compiled module two others use starts once
+✓ use folder brings in a word of a file beside it
+✓ use name brings in the module of that name beside the program
+✓ use name brings in a standard module from the library beside the compiler
+✓ use name finds the library's own module before its folders'
+✓ import name brings in a module from a folder of the library
+✓ ini keeps the keys before any section
+✓ the list module's words take typed lists
+✓ path globs a class of letters, machine_math raises two
+✓ a library word takes an any holding its type
+✓ a module's alias reads in the module and the file using it
+✓ an alias of a rule's word starts its phrase
+✓ a module's alias stays out of a file not using it
+✓ a used file's raw word takes its block verbatim
+✓ a global declared with its type is written and read
+✓ a used module's global declared with its type is written and read
+✓ a used module's global reads in the modules using it
+✓ a standard word without its use runs without a hint
+✓ a module runs whose used module's module has a global, beside a C binding of its own
+✓ a word of a module every program has runs without its use and without a hint
+✓ an operator a used module places binds by its place
+✓ an operator reads as before in a file that does not use the module placing it
+✓ a case word as a type means its own module's enum beside another module's case of that name
+✓ a module's word the file does not use names the use that reaches it
+✓ a word no use of the file reaches offers no use
+✓ a word no use of the file reaches is refused after a dot as in a call
+✓ a program uses a compiled module whose source is gone, its rule among its words
+✓ a library replacing a word every program has compiles as a module, and its word serves the program
+✓ a library with an enum of plain cases may replace a word every program has
+✓ a module's function taking a text by a type's own word is refused, naming both places
+✓ a module's function taking more than a word every program has is refused, naming both places
+✓ a type's own equals from another module is what == and != compare by
+✓ a constant a compiled module defines is a value in the program using it
+✓ a constant of a function type a compiled module defines is a value the program using it calls
+✓ use with dots brings in the module its folders name, the first one found above the program
+✓ an operator of a module used by its dotted name reads in the lines below the use
+✗ a compiled module and the program using it share the values of a file both use: got "0", expected "2"
+✓ a case a compiled module makes is matched by the program using it
+✓ p.describe takes its type's own word, as describe(p) does
+✓ a program's class fraction beside the library's makes the program's fractions
+✓ a compiled module's decision is called as its source's is
+✓ a program named json.wax that uses json reaches the library's json
+✓ a nearer folder named as a dotted use's first word, holding no such module, hides none
+✓ a file used by its path and by its dotted name is one module, the program named from its folder
+✓ a program and the module it uses run after their folder is moved
+✓ a dotted use no folder above holds reads the compiler's own file
+✓ an unknown uniscript entity is refused, naming it
+✓ a program writing \:world is the program writing 🌍
+✓ a saved consumer reads replacement callback state across modules
+✓ a library's inner file uses its own library's module
+✓ a word of a module's rule runs without its use and without a hint
+✓ an operator of two modules is refused, naming both
+✓ the program's own rule wins over a module's
+✓ the program's own event is heard beside signals, keys and markup
+✓ its fields are read as the event's beside frames
+✓ an any tells a program's own class from a module's of its name
+✓ a program's own class Real stands beside the module reals
+✓ a compiled module's class is known beside the program's own of its name
+— took 199 s
+— ran to its end
+✓ a pattern's rest part is matched by a list pattern
+✓ a compiled module's match on a case the program makes prints only its result
+— took 3 s
+— ran to its end
+✓ a big int, a list of them and a raise cross to and from a module of wax build --wasm
+✓ a big int, a list of them and a raise cross to and from a module of wax verify
+✓ two built modules share big ints through the program
+✓ a program linked with such a module runs alone
+✓ a node a built module shows is written as code, as use code says
+✓ wax verify proves a law of a function of a built module
+✓ wax verify names the compiled library its verdicts trust
+✓ an exported function that shows an any is the host's to call
+✓ a program using such a module shows its own types' values
+✓ exported overloads that show an any are each the module's
+✓ the module wax verify writes holds what the program exports, and no trial of its laws
+— took 70 s
+— ran to its end
+✓ a law with its proof is Proved
+✓ an unproven law shows as Unproven, and so does a law resting on it
+✓ an axiom is taken as true
+✓ axioms of lists the unproven law a law rests on
+✓ a wrong proof is refused
+✓ a law the provers can prove is Proved
+✗ a broken law shows its counterexample: got "wrong_add: Untested", expected "wrong_add: FAILED, counterexample n = nat.successor(nat.zero)"
+✓ a law the values cannot decide is Untested
+✗ a proof that uses an axiom is Proved and names what it rests on: got "fact: Axiom\ngiven: Axiom\nuses_given: Proved, rests on given", expected "fact: Axiom\ngiven: Axiom\nuses_given: Proved, rests on fact, given"
+✗ a law whose two sides compute to the same is Proved without a proof: got "four: Untested", expected "four: Proved"
+✓ a law whose sides compute to the same for every value of its parameters is Proved
+✗ a law the provers proved proves the laws after it: got "add_zero_right: Proved\ntwice_zero: /home/user/wax/data/wax-tests/29273/prover_used.wax line 2:53: nothing defines add_zero_right, neither as a function nor as a field of int: law twice_zero(m: nat): Equal(nat, m + 0 + 0, m) := add_zero_right(m + 0)", expected "add_zero_right: Proved\ntwice_zero: Proved"
+✓ a law that is one of its hypotheses is proved
+✓ a law over a parameter whose condition names an earlier one is proved by that condition
+✓ a law the prelude's symmetry concludes from a hypothesis is proved
+✗ a law is proved by rewriting both sides with earlier laws that shrink them: got "/home/user/wax/data/wax-tests/29273/by_rewriting.wax line 1:110: refused by unknown name: nothing defines equal_congruent, neither the program nor the library: law multiply_one_left(n: nat): Equal(nat, 1 * n, n) := match n { zero => Equal.r …", expected "multiply_one_left: Proved\nboth: Proved"
+✓ a theorem is proved by the law its `by` names
+✓ a theorem is proved by the laws its `by` names, one after the other
+✗ laws `by` names that rewrite without end are refused: got "refused by proof", expected "refused by endless rewriting"
+✓ a theorem is proved by the laws `by` names in parentheses
+✓ a program using a compiled module gets its laws' verdicts
+✓ a law over a subtype is proved through its condition
+✓ a law of negative whole numbers computes to its verdict
+✓ a law of whole numbers that computes to no fails
+✓ a law over a subtype is proved by linear arithmetic over its condition
+✓ a law is proved from a hypothesis parameter
+✓ a law from a hypothesis parameter, as the wiki shows it
+✓ a theorem proved by computing its two sides is Proved
+✓ a function named raised, as the compiler names what it exports for a raise, is a program's like any other
+✓ refl of two sides that compute apart is refused
+✓ by hands the statement to the provers with the laws it names
+✓ a law := unproven is Unproven
+✓ a law proved by an unproven law is Unproven
+✓ a law proved by an unproven law of a module it uses is Unproven
+✓ a law for every type rests on no axiom
+✓ a proof by an axiom of the library, which nothing else calls, rests on it
+✓ a law proved by a law whose proof is refused is refused
+✓ an axiom is reported, and a proof using it rests on it
+✓ a proof by recursion at n - 1 is not Proved
+✓ a function that counts down while its number is above zero computes in a proof
+✓ a function that returns early at zero computes in a proof
+✓ a hypothesis is a proof of its statement
+✓ a law proved by refl is Proved
+✓ a proof by an if proves the statement in each case
+✓ a proof's words leave other unknown names refused, in a function nobody calls too
+✓ a law name by misspells is refused, not assumed
+✓ a by that names no laws proves nothing
+✓ a proposition implies itself by the function giving its proof
+✓ a proof of an implication is called with a proof of its premise
+✓ an implication is given back, or by a function that ignores its premise
+✓ an implication called with another proof is refused
+✓ a law over a program's enum cases computes to Proved
+✓ a law over a class's field computes to Proved
+✓ a law over a class with text and class fields computes to Proved
+✓ a law equating any two values of a subtype is not proved
+✓ a law rebuilding a class that another extends is not proved
+✓ a law whose typing is refused takes its place with the reason and fails the run
+✓ an ill-typed axiom shows its refusal
+✓ an axiom with a level parameter is taken as true
+✓ a law proved after an axiom with a level parameter
+✗ a dividend is its truncated quotient times the divisor plus its remainder: got "rebuilt: /home/user/wax/data/wax-tests/29273/truncated_by.wax line 1:53: truncated_quotient is defined in floats, which this file does not use: add use \"/home/user/wax/wax/types/floats.wax\": theorem rebuilt(a: int, b: int where it != 0): a == truncated_quotient(a, b) * b …", expected "rebuilt: Proved"
+✓ no value is proved of a quotient by zero
+✓ no value is proved of a remainder by zero
+✓ a caught division by zero is not proved to be its quotient
+✓ a quotient is proved where its divisor is not zero
+✓ a quotient by a divisor that is not zero is proved to be the function's value
+✓ a half and its rest are proved to make the whole
+✓ a law over a choice is proved at each of its cases
+✓ a dividend is its Euclidean quotient times the divisor plus its remainder
+✓ the Euclidean remainder is never negative
+✗ the Euclidean remainder is below the divisor's distance from zero: got "under_divisor: refused by proof: by remainder_below: nothing defines remainder_below, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "under_divisor: Proved"
+✓ a law proved by refl is Proved
+✓ a proof's words leave other unknown names refused, in a function nobody calls too
+✓ refl is no proof of an equation whose sides differ
+✓ a wrong proof fails the run
+✓ a law with a refused hypothesis has one verdict, under its own name
+✓ a refused function is said once a run
+✓ each law resting on a refused function names it
+✓ a program's own Equal is the core's, so the prelude's symmetry proves a law it states
+✓ a program names the library's Equal and Equal.refl
+✓ a law proved after an axiom over a type parameter
+✓ a law of a function whose callee grows its list is run, never proved from the list as it was given
+✓ a law of a function calling a function value it is given is run, never proved from the list as it was given
+✓ a law of a function claiming to be the kernel's count is not Proved
+✓ a law of a used module's function claiming to be the kernel's count is not Proved
+✓ a law of a recursion through a function claiming to call it on a list's items is not Proved
+✓ a law is never proved of the value a name had before a value gave it a new one
+✓ a law is never proved of a round a value may leave as if it never did
+✓ a law is never proved of the value a name had before a held value gave it a new one
+✓ a law is never proved of a round a held value may leave as if it never did
+✓ a law of a function whose held value acts on nothing is proved
+✓ a law of a function a let's value may return from is proved
+✓ a law of a name a value gave a new value holds as the function runs
+✓ a law of a name a choice gives a new value as its statement is proved
+✓ a function whose nat result the provers prove from its nat parameter computes
+✓ a nat result the provers prove from a callee's nat result computes
+✓ a nat result the provers prove through a let's value computes
+✓ a match on a nat by zero and successor computes, each arm's result a nat
+✓ a law over a function matching a nat by zero and successor is proved at each arm
+✓ a type whose value calls a types-library function computes
+✓ a law handing a function value to a function computes
+✓ a function whose block holds a function over a plain list verifies as it runs
+✓ a proof matches an Equal proof by refl: the equation turned
+✓ a proof matches an Equal proof by refl: two equations chained
+✓ refl given its type and its value proves a law of any value
+✓ a proof by refl of another equation than the one matched is refused, its law named
+✓ refl proves an equation over a parameter whose sides are the same
+✓ a law proved from an assumed function's subtype result rests on that function
+✓ sorry leaves a proof open: Unproven
+✓ pending leaves a proof open: Unproven
+✓ a lemma is a theorem
+✓ a corollary is a theorem
+✓ a postulate is an axiom
+✓ a conjecture is a law
+✓ a claim is a law
+✗ assume a: p, then assume the opposite, proves p implies not not p: got "doubly_negated: /home/user/wax/data/wax-tests/29273/doubly_negated.wax line 1:36: -> writes a function type; a function value is written with =>: `(a, b) => a + b`: theorem doubly_negated(p: Prop): p implies not not p :=", expected "doubly_negated: Proved"
+✓ a constructive proof stands under use constructive
+✗ a bool implies itself by the function giving its proof: got "bool_self_implies: /home/user/wax/data/wax-tests/29273/bool_self_implies.wax line 1:1: refused by value type: this gives function, the function says it gives (Case a (Arm yes a) (Arm no yes)): law bool_self_implies(a: bool): a implies a := h => h", expected "bool_self_implies: Proved"
+✓ a proof of a family at a computed value proves it at the value as written
+✓ a law computes a function that gives its parameter a new value
+✓ a law that an enum's value equals itself is Proved
+✓ a law that two cases of an enum differ is Proved
+✓ a law that two cases of an enum are one is FAILED
+✓ an enum whose cases hold values compares them by their parts
+✓ a law that a recursive enum's value equals itself is Proved
+✓ an Equal over nat of a call of a function taking a nat is proved by computing
+✓ a law that equal values of an enum are equal the other way round is Proved
+✓ a law that equality of an enum's values carries over a third is Proved
+✓ a law that a function gives equal values of equal values of an enum is Proved
+✓ a law of a function matching on an enum's cases is Proved
+✓ a law of a function branching on an enum's test is Proved
+✓ equal values of an enum whose cases hold values are equal the other way round
+✓ a law that ø is missing is Proved
+✓ a law of a value wrapped into an optional is Proved
+✓ a law of an optional's value read with ! is Proved
+✓ a law of ?? on an optional holding a value is Proved
+✓ a law that ø tests as missing through != ø is Proved
+✓ a law over a field of a class that holds its own type computes to Proved
+✓ a law over a field of a class that holds a map of itself computes to Proved
+✓ a refusal shows a family's values by their case names
+✓ a parameter's family type names the parameter before it
+✓ a case finds its letter from a parameter's value
+✓ a parameter's family type at a case's value takes it
+✓ an argument of another member of the family is refused
+✓ a law whose by is refused is no axiom another law rests on
+✓ a by step outside a chain is refused, in a plain build and a verified one
+✓ a by step's fix-it names the step's own value and laws
+✓ a law states equality of lists of a subtype, the list type as it is written
+✓ a law states equality of a function's values of a subtype, proved by refl
+✓ a law states equality of optional values, the optional type written as an argument
+✓ a law states equality of optional values, a plain value given where the optional is wanted
+✓ a law over a text is Proved, resting on no word core declares
+✓ a match on a text by its literals computes
+✓ a match on a node by a text inside its case computes
+✓ a law computes a generic function called at an optional type
+✓ a bool match with a catch-all arm computes at each case
+✓ a nat is matched by zero and successor beside an enum's case named zero
+✓ a by names a law of a module the program uses
+✓ two fallbacks of one raise are not proved equal
+✓ two handlers of one raise are not proved equal
+✓ two fallbacks of a given list's missing item are not proved equal
+✓ two fallbacks of a missing key are not proved equal
+✓ a law about every function is not proved by an item of a list that may be empty
+✓ a law about every function is not proved by a function reading such an item
+✓ a law about every function is not proved by the last item of a list that may be empty
+✓ a law about every function is not proved by what pop takes off an empty list
+✓ a law about a call given an empty list is not refused
+✓ a law about every function is not proved by the value of an optional that may be missing
+✓ a law of a value a condition found present is Proved
+✓ a law of a function written by a used file's rule is Proved
+✓ a proof proves the law a used file states
+✓ a used file's proof proves the law of the file using it
+✓ a used file's proof proves the law another used file states
+✓ a proof naming no law of the program or of a used file is refused
+✓ a false law over an exists is said and not Proved
+✓ a law over the values a predicate holds of is Proved by its hypothesis
+✓ a law giving another predicate than its hypothesis is not Proved
+✓ a law over a hypothesis at computed values is Proved by it
+✓ a law giving other values than its hypothesis is not Proved
+✓ a function proves an arrow between propositions
+✓ a function giving another proof than the arrow's end is not Proved
+✓ a refusal writes a proposition as the program does
+✓ a law without a name is said and not Proved
+✓ a law's function typing leaves out is said and not Proved
+✓ a word of a law as a variable states none
+✓ a law without a name holds for every value of its names
+✓ a law of two names says the type of each
+✓ a name has the type of the parameter it is passed to
+✓ a name passed to a nat is a nat
+✓ a false short law is not Proved
+✓ a misspelled word of a law is seen in its verdict
+✓ a value the program defines stands for itself
+✓ a binder without a type is shown with the type it got
+✓ a misspelled word of a law is hinted at
+✓ a value a library defines keeps its meaning in a law
+✓ a tree mirrored twice is the tree
+✓ a tree mirrored once is not every tree
+✓ a proof by a used module's theorem that has a hypothesis is Proved and rests on nothing
+✓ a proof that needs a value of a type without any names Fail
+✓ a law about a remainder rests on nothing
+✓ a law is proved with its remainder and its quotient in either order
+✓ an arm that uses its condition is taken apart by arithmetic
+✓ a nat a function chooses is taken apart by arithmetic
+✓ Fail proves no law by itself
+✓ a parameter's proof that fails is the one thing said
+✓ a proof fits its statement at an equal value
+✓ the equality a proof was fitted by is named
+✓ a premise's equality fits a proof
+✓ a proof at another value is refused naming the equality missing
+✓ a law by induction on a number, its cases zero and successor
+✓ a law resting on one by induction
+✓ a false law by induction is refused
+✓ a proof missing a case is refused
+✓ a law at a number leaves no check to the run
+✓ a call given any int is checked when it runs
+✓ a law at a number below 0 is refused
+✓ a refused law with a proof says its refusal and nothing more
+✓ a recursion ending in returns computes in a law
+✓ a law by induction about a recursion ending in returns
+✓ a false law about a recursion ending in returns is refused
+✓ a choice of nats is split by auto
+✓ a case proves its part of a choice
+✓ a proof is made of its parts' proofs
+✓ a match takes a choice and a pair apart
+✓ a proof of the other part is refused
+✓ a proof read out of an assumed value rests on it
+✓ a proof read out of an axiom's value rests on it
+✓ a proof read out of an assumed function's value rests on it
+✓ a proof read out of an assumed value of any type rests on it
+✓ a proof read out of an assumed enum's case rests on it
+✓ propositions naming each other with other letters are refused
+✓ an assumed function giving an enum the kernel cannot make is named
+✓ an assumed function giving an int states nothing
+✓ a number where a type is asked is refused
+✓ a match takes apart a proposition whose part is an arrow or a not
+✓ a law about propositions is used by another at its own
+✓ a law used at other propositions than wanted is not Proved
+✓ a law resting on an axiom about every proposition names it
+✓ a law reads through a proof in an arm
+✓ a law reads through a proof in an if
+✓ a law computes a function calling itself beside a proof
+✓ a proof knows what an early return leaves
+✓ a proof an early return speaks against is refused
+✓ a proof knows the case of its arm
+✓ a proof is refused in the arm of all other cases
+✓ a proof of a name given a new value after its condition is refused
+✓ a proof is refused in the arm of every other value
+✓ a proof of another value is refused in its arm
+✓ a proof whose value a loop drops is refused
+✓ an arm of a type with an equality of its own proves nothing false
+✓ a statement takes a sum of nats as a nat
+✓ an equality names a sum taken as a nat as written
+✓ a statement takes a number a premise makes a nat
+✓ a statement leaves no check to the run
+✓ a statement taking any number as a nat is refused
+✓ a law of a nat is used at a number
+✓ a law of a nat is used at a sum
+✓ a product of two nats is at least 0
+✓ a law of a nat is not used at any int
+✓ a proof of another value is refused in a function's body
+✓ a proof of another value is refused as a function's result
+✓ a proof of another value is refused in a statement of the program
+✓ a function nothing calls is checked where a parameter is a proof of one before it
+✓ a function the kernel refuses is said where nothing calls it
+✓ a function the kernel refuses is said beside a law that is Proved
+✓ a function calling itself on a list from inside a function value is not refused
+✓ refl of a false equation is refused in a statement of the program
+✓ refl of a false equation is refused in a function that prints
+✓ refl of a false equation is refused where its value is dropped
+✓ refl of a name's earlier value is refused
+✓ refl of a value a loop changes is refused
+✓ refl is taken where both sides are one value
+✓ a proof is taken in a function's body where a condition or the provers make the values equal
+✓ a program stating a sum as a nat builds
+✓ a law beside a function matching deep patterns gets its verdict
+— took 865 s
+— ran to its end
+✗ an implication in unicode proves a bound widened by one, as the named hypothesis does: got "widened, for every (Call in a ℕ): int, (Call in b ℕ): int: /home/user/wax/data/wax-tests/2422/widened.wax line 1:26: refused by argument type: no < takes (function, function); the nearest:\n  <(a: int, b: int) as bool, line 115 of prelude.wax\n  <(a: float, b: float) as bool, line 136 of prelude.wax\n  <(a: text, b: text) as bool, line 429 of texts.wax\ndefine <(a: function, b: function) to take them: law widened(a∈ℕ, b∈ℕ): a < b ⇒ a < b + 1", expected "widened: Proved"
+✓ a by that names no laws proves nothing
+✓ a parameter of a family over a computed index reads its index with the program's functions
+✓ by runs the laws it names as steps, one after the other
+✓ a law's step rewrites, and what it leaves unproved refuses the proof
+✓ auto tries every step until the statement is proved
+✓ grind is another name of auto
+✓ a step of wax's own is named like a law
+✓ a bare by's fix-it writes by auto
+✓ a case whose result names its enum's value parameter proves that member
+✓ a case whose field is a value proves its enum
+✓ a refused proof shows its statement as written
+✗ a case's field may name the fields before it: got "/home/user/wax/data/wax-tests/2422/field_names_field.wax line 1:49: refused by unknown name: nothing defines n, neither the program nor the library: enum Some: Prop { witness(n: nat, e: Equal(nat, n + n, 4)): Some }", expected "s: Proved"
+✗ a proof that two types are equal casts a value of one to the other: got "this list has no item at this place\nthis list has no item at this place\n/home/user/wax/data/wax-tests/2422/cast_kept.wax line 1:6: this calls cast (line 1 of cast_kept.wax), which wax refuses: cast(e: A == B, x: A): B := match e { refl => x }", expected "kept: Proved"
+✗ a level may be one above a named level: got "/home/user/wax/data/wax-tests/2422/level_above.wax line 1:32: a universe's level is a whole number from 0, `max(u, v)` or a one-letter name: (Call + u 1) is none: raised(T: Type(u + 1)): Type(u + 1) := T", expected "Type(1)"
+— took 67 s
+— ran to its end
