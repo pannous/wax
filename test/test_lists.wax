@@ -106,6 +106,11 @@ second_bag = Bag()
 first_bag.items += [1]
 check("a field's [] is each instance's own list: second_bag.items after first_bag.items += [1]", second_bag.items, [])
 check("a list's items without their repeats, each where it first appears", text([3, 1, 3, 2, 1].unique), "[3, 1, 2]")
+check("a long list's ints without their repeats, each where it first appears", (0 upto 3000).map(i => (i * 7) % 100 - 50).unique, (0 upto 100).map(i => (i * 7) % 100 - 50))
+check("a long list's texts without their repeats, each where it first appears", (0 upto 3000).map(i => "n\(i % 100)").unique, (0 upto 100).map(i => "n\(i)"))
+check("fifty thousand different texts all stay", (0 upto 50000).map(i => "n\(i)").unique.count, 50000)
+check("an empty list has no repeats", "abc".words.filter(word => word == "").unique.count, 0)
+check("a list's floats and lists without their repeats", text([[1.5, 2.5, 1.5].unique.count, [[1], [2], [1]].unique.count]), "[2, 2]")
 found(n: int) as int? := if n > 0 then n else ø
 check("an optional value is in a list when it is there, a missing one in none: found(2) in [1, 2]", found(2) in [1, 2], yes)
 check("an optional value is in a list when it is there, a missing one in none: found(3) in [1, 2]", found(3) in [1, 2], no)
