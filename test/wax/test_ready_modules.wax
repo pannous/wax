@@ -46,3 +46,9 @@ check("C calls back what a ready module exports", ran("ready_called_back", "use 
 written("ready_lamp", "class Lamp {lit: bool}\nshow(lamp: Lamp) as text := \"a lamp\"\nlamp_on() as Lamp := Lamp(yes)")
 check("a module with a class of its own and its show is made ready", made_ready("ready_lamp"), "")
 check("a ready module's own show takes its class where a standard word brings another module in", ran("ready_lit", "use \"ready_lamp.wax\"\nbegin = now()\nprint begin > begin\nlamp_on()"), "no\na lamp")
+# a module's values: a program names one anew with a value of another type, and a number beside its unit is a quantity
+written("ready_values", "NAMES_UNITS := yes\nclass Ell {n: float}\nell = Ell(1.0)\n*(n: float, e: Ell) as Ell := Ell(n * e.n)\ntext(e: Ell) as text := \"\${e.n}ell\"\nbox = Ell(3)")
+VALUES_USED := "use \"ready_values.wax\"\nbox = 4\nprint box\nprint 3 ell"
+check("a used module's value is named anew, and its units measure", ran("ready_measuring", VALUES_USED), "4\n3ell")
+check("a module of values and units is made ready", made_ready("ready_values"), "")
+check("a ready module's value is named anew, and its units measure", ran("ready_measuring", VALUES_USED), "4\n3ell")

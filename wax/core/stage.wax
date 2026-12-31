@@ -250,6 +250,8 @@ SETS := "sets"
 CODE_HASH := "code_hash"
 # STARTS on the statement that links a compiled module's start
 STARTS := "starts"
+# INFERRED on a compiled module's value whose type its source leaves out: a value of another type is a binding of its own
+INFERRED := "inferred"
 
 /* Facts a stage learns about a node (wax/compiler.wax, the stages): a name's binding, a type, the overload a
    call chose. Each is a named entry in the node's metadata, never a hole of its shape, so a form keeps the same holes

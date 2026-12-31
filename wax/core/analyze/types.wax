@@ -352,7 +352,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	reads_seen(s)
 	givers_held(library + statements_in(program), s)
 	s.reads_proofs = TERMS.defines != ø or nodes_in(program).any(n => question_word(n, AXIOMS_OF_WORD))
-	s.changed_globals = (library + statements_in(program)).flat_map(statement => global_changes(statement, no).map(change => change.key) + fact_items(statement, SETS).map(text))
+	s.changed_globals = (library + statements_in(program)).flat_map(statement => global_changes(statement, no).map(change => change.key) + fact_items(statement, SETS).map(text)).unique
 	runtime_typed(defines, s, TEXT_WORDS)
 	# the declared subtypes' conditions enter before the code, so a function entered while typing reads them (terms.wax obligation_statement);
 	# they may call the program's own records and definitions, held first
@@ -935,7 +935,7 @@ name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, 
 	declared = if written != ø and shaped(written, s) == ANY_TERM and not is_changed(name, s) then ø else written
 	key = variable_key(name)
 	if is_bound(name, Global) and f.typed_function != ø and not key in f.sets { f.sets += [key] }
-	if declared != ø or is_kind_word(fact_of(n, Fact.Assigns), DefinitionKind.Local) { s.fixed.add(key) }
+	if declared != ø and not has_fact(n, INFERRED) or is_kind_word(fact_of(n, Fact.Assigns), DefinitionKind.Local) { s.fixed.add(key) }
 	wanted = if declared != ø then shaped(declared, s) else variable_type(name, s, f) ?? widened_type(name, s)
 	# a type written where the name holds another is a binding of its own, as a value of another type is
 	if declared != ø and not is_definer(name) and not key in s.unset and (variable_type(name, s, f) ?? wanted!) != wanted! { rebound(name, s, f) }

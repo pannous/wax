@@ -4,6 +4,7 @@
    function and value m exports under its header line, `add(a: int, b: int = 1) → int`, a foreign primitive the host
    links by m's path (core/emit/host.wax foreign_imported). No source is read, so m needs none beside it. */
 use kernel.forms
+use kernel.surface
 use kernel.terms
 use kernel.environment
 use kernel.typing
@@ -253,10 +254,15 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	code = top_level_statements(module.code)
 	last_shown = if typed.last is Prim and not runs_at_start(typed.last) then [placed(code.last)] else []
 	ran = (typed.filter(runs_at_start).map(placed) + last_shown).filter(place => code.any(statement => declaration_of(statement) == ø and placed(statement) == place))
-	places = values.map(item => placed(value_defined(module.code, item.header))) + compiled.map(define => line_place(defined_name(define))) + ran.take(1)
+	assigned = values.map(item => value_defined(module.code, item.header))
+	places = assigned.map(placed) + compiled.map(define => line_place(defined_name(define))) + ran.take(1)
 	lines_read = (lines: list<text>) => operated_lines(language, file, lines)
 	functions = lines_read(function_lines)
-	stubs = lines_read(values.map(item => declared_global(value_defined(module.code, item.header)) + foreign_value(LINKED_MARK, item.header))) + (1 to #functions).map(at => match fact_of(compiled#at, SETS) { ø => functions#at; sets => with_fact(functions#at, SETS, sets) }) + lines_read(ran.take(1).map(place => MODULE_LINK)).map(link => with_fact(link, STARTS, True))
+	linked = lines_read((1 to #values).map(at => declared_global(assigned#at) + foreign_value(LINKED_MARK, values#at.header)))
+	givens = (1 to #linked).map(at => if type_written(assigned#at) then linked#at else with_fact(linked#at, INFERRED, True))
+	# each function with the globals it gives values; the types module's give none that a program reads
+	changing = if carried is not empty then functions else (1 to #functions).map(at => match fact_of(compiled#at, SETS) { ø => functions#at; sets => with_fact(functions#at, SETS, sets) })
+	stubs = givens + changing + lines_read(ran.take(1).map(place => MODULE_LINK)).map(link => with_fact(link, STARTS, True))
 	# the module computes its values: an assignment of one after the first is its own, the stub stands for them all
 	value_names = values.map(item => value_name(item.header))
 	stub_at = (statement: Node) => (1 to #places).find(at => places#at == placed(statement))
@@ -318,6 +324,11 @@ runs_at_start(statement: Node) as bool := match statement {
 value_defined(program: Node, header: text) as Node := top_level_statements(program).find(statement => assigns(statement, [value_name(header)]))!
 # `global ` before a value the module declares `global x = 1`, which every function of its file may change
 declared_global(assigned: Node) as text := if global_named(assigned) then "${kind_word(Global)} " else ""
+# whether a value's source writes its type, `held: int? = 5`
+type_written(assigned: Node) as bool := match assigned {
+	Call(called, parts) => declared_type(match parts#1 { Variable(name, kind) => name; place => place }) != ø
+	_ => no
+}
 value_name(header: text) as text := header.split(": ")#1
 assigns(statement: Node, names: list<text>) as bool := declaration_of(statement) != ø and names.contains(text(declaration_name(declaration_of(statement)!)))
 /* the kernel's declarations of the functions compiled once, the bodies their wasm erases, and of each constant they
