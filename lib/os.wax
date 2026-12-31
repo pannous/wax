@@ -32,6 +32,10 @@ run_option(name: text) as text? := {
 	}
 	ø
 }
+/* a program that waits for people, its window shown or its server listening, runs until they end it: the time cap every
+   run has ends it no more, one given, `wax --seconds 60 serve app.wax`, still does */
+time_cap_lifted(): void from "c"
+waits_for_people() := { if run_option("seconds") == ø { time_cap_lifted() } }
 # no window opens (`--no-window`): a program that paints runs headless
 windowless() as bool := run_option("no-window") != ø
 # no sound plays (`--mute`)

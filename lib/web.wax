@@ -7,6 +7,7 @@ use foreign
 use router
 use url
 use c
+use os
 use lib.host.native.page
 
 DEFAULT_PORT := 8080
@@ -111,6 +112,7 @@ listening(port: int, address: text = EVERY_ADDRESS): int := {
 	setsockopt(fd, socket_level(system), reuse_address(system), YES_OPTION)
 	if bind(fd, internet_address(system, port, address)) != 0 { raise "web: port ${port} of ${address} is taken or not allowed" }
 	if listen(fd, BACKLOG) != 0 { raise "web: cannot listen on port ${port}" }
+	waits_for_people()
 	fd
 }
 # the port a socket is bound to (one the system chose for port 0), read back from its address: a C stream over the

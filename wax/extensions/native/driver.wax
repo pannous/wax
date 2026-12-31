@@ -644,7 +644,7 @@ script_ran(command: text) := exit(system(command) ÷ STATUS_UNIT)
 
 /* the command line with the run's options taken off it, each before the program: its caps, `--memory-gb <n>`,
    `--seconds <n>`, and its heap, `--heap-mb <n>` (run.wax memory_cap_gb, time_cap_seconds, heap_mb); the options told
-   to the programs it runs, `--no-window` as a line `no-window=yes` (main.c run_options), which also stops a window or
+   to the programs it runs, `--no-window` as a line `no-window=yes` and `--seconds` with its number (main.c run_options), which also stops a window or
    sound device opened (run.wax windowless), `--sandbox` (sandbox_begun), `--no-gc`, which also runs them without a
    collector (run.wax collector), `--backtrace`, which has their machine code ask the clock (run.wax interruption), and
    `--portable` (run.wax portable); and the options handed to the
@@ -667,11 +667,15 @@ options_taken(given: list<text>) as list<text> := {
 		option = canonical_option(words#2)
 		if option != words#2 { eprint("got it: ${words#2} is ${option}") }
 		if MemoryGb == option { memory_cap_gb = cap_given(words) }
-		else if Seconds == option { time_cap_seconds = cap_given(words); trial_cap_seconds = time_cap_seconds }
+		else if Seconds == option {
+			time_cap_seconds = cap_given(words)
+			trial_cap_seconds = time_cap_seconds
+			told = "${told}${option_name(option)}=${time_cap_seconds}\n"
+		}
 		else if HeapMb == option { heap_mb = cap_given(words) }
 		else if is_compile_option(option) { compile_options = compile_options + [option] }
 		else {
-			told = told + bytes_between(option, 2, byte_count(option)) + "=yes\n"
+			told = "${told}${option_name(option)}=yes\n"
 			windowless = windowless or NoWindow == option
 			sandbox_given = sandbox_given or Sandbox == option
 			if NoGc == option { collector = NO_COLLECTOR }
@@ -683,6 +687,8 @@ options_taken(given: list<text>) as list<text> := {
 	wax_run_options_set(told)
 	words
 }
+# an option as the programs are told it, `no-window` of `--no-window`
+option_name(option: text) as text := bytes_between(option, 2, byte_count(option))
 # the whole number a cap option is given, a value of any other form refused: `--seconds 1x` stops the run
 cap_given(words: list<text>) as int := {
 	if not is_digits(words#3) { eprint("wax: ${words#2} takes a whole number, not ${words#3}"); exit(2) }

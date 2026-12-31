@@ -353,6 +353,7 @@ window_answered(called: text, member: text, arguments: any): any? := {
 			web.app_window_open = yes
 			menu_bar_made(web.app_window)
 			window_shown(web.app_window, shown_view)
+			waits_for_people()
 		}
 		title = if arguments is list and #arguments > 0 then "${arguments#1}" else ""
 		sent(web.app_window, "setTitle:", [ns_string(if title is empty then run_option("program") ?? "wax" else title)])

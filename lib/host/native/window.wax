@@ -117,6 +117,7 @@ window_opened() := {
 	if on_screen.sdl_window == 0 { raise "window: " + SDL_GetError() }
 	on_screen.view = window_view()
 	window.open_now = yes
+	waits_for_people()
 	on_screen.title_ns = SDL_GetTicksNS()
 }
 # the system a window shows on, which a GPU surface is made for by the window's handles there (window_addresses)

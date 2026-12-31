@@ -23,4 +23,9 @@ check "--seconds after the command is told its place" "$("$native_wax" verify --
 seed_folder=$(dirname "$native_wax")/wax-seed/
 check "the proof search past its cap says so and names no option" "$("$native_wax" --seconds 1 "${seed_folder}verify.wasm" --seed "$seed_folder" laws.wax 2>&1 </dev/null | grep '^wax: ')" "wax: the proof search ended after 1 s: a law it had not decided is not proved"
 check "--heap-mb reaches the proof search of wax verify" "$("$native_wax" --heap-mb 64 verify laws.wax 2>&1 | grep -o -m1 'verify.wasm.s live data outgrew half its GC heap of 64 MB')" "verify.wasm's live data outgrew half its GC heap of 64 MB"
+# (a program sets itself a cap of 1 s, as the native wax sets one every run has, and sleeps past it)
+printf '%s\n' 'use web' 'use c' 'time_cap_set(seconds: i64, said: text, file: text): void from "c"' 'if args.contains("capped") { time_cap_set(1, "capped", "none") }' 'if args.contains("serving") { listening(0) }' 'sleep_ms(3000)' 'print "still here"' >waiting.wax
+check "a program that serves outlives the cap every run has" "$("$native_wax" waiting.wax capped serving 2>&1)" "still here"
+check "one that serves nothing does not" "$("$native_wax" waiting.wax capped 2>&1)" "capped"
+check "--seconds given ends a server too" "$("$native_wax" --seconds 1 waiting.wax serving 2>&1 | grep -o 'ran past the time cap of 1 s')" "ran past the time cap of 1 s"
 exit $failures
