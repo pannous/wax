@@ -482,7 +482,7 @@ function tellSystemValues() {
 }
 darkMode.addEventListener("change", tellSystemValues);
 document.addEventListener("visibilitychange", () => worker && tellSystemValues());
-document.addEventListener("visibilitychange", () => document.hidden && [worker, standby].forEach(one => one?.postMessage({ hidden: true }))); // the waiting compilers' memory
+document.addEventListener("visibilitychange", () => [worker, standby].forEach(one => one?.postMessage({ hidden: document.hidden }))); // worker.js pageHidden
 ["pointerdown", "keydown"].forEach(type => addEventListener(type, () => { if (!worker) return; tellSystemValues(); tellEnvironment(); }, { once: true, capture: true }));
 new ResizeObserver(() => worker && tellSystemValues()).observe($("output"));
 document.addEventListener("fullscreenchange", () => worker && tellSystemValues());

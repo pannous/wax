@@ -1,13 +1,14 @@
 // One edit of a sample split into its steps, on a site patched by patch.py: `node split.mjs <site> <sample> <from> <to> …`
-// env SAID: the sample prints, its report is the end of an edit, not a picture; env SOON: each edit comes right after the
-// report of the one before, while the page may prepare its next compiler
+// --said: the sample prints, its report is the end of an edit, not a picture; --soon: each edit comes right after the
+// report of the one before; --inside: so too, and it runs at once, without the editor's wait, inside the preparing
 import * as playwright from "playwright";
 import { spawn } from "node:child_process";
 
-const [site, sample, from, ...edits] = process.argv.slice(2);
-const PAUSE_MS = Number(process.env.SOON ? 0 : process.env.PAUSE_MS ?? 6000), LIMIT_MS = 120_000, REPEATS = 10;
+const words = process.argv.slice(2), said = words.includes("--said"), inside = words.includes("--inside"), soon = inside || words.includes("--soon");
+const [site, sample, from, ...edits] = words.filter(word => !word.startsWith("--"));
+const PAUSE_MS = soon ? 0 : 6000, LIMIT_MS = 120_000, REPEATS = 10;
 const browser = await playwright.chromium.launch({ channel: "chromium", args: ["--enable-unsafe-webgpu"] });
-console.log(`split: chromium ${browser.version()} ${sample}${process.env.SOON ? " soon" : ""}`);
+console.log(`split: chromium ${browser.version()} ${sample}${inside ? " inside" : soon ? " soon" : ""}`);
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
 let events = [];
 page.on("console", message => { if (message.text().startsWith("split-watch ")) events.push(JSON.parse(message.text().slice(12))); });
@@ -33,7 +34,7 @@ const until = async (what, limit = LIMIT_MS) => {
 	return what();
 };
 const named = name => events.find(event => event.name === name);
-const shown = () => process.env.SAID ? named("page hears report") : (named("gpu canvas") ?? named("page hears gpu canvas") ?? named("page hears paint"));
+const shown = () => said ? named("page hears report") : (named("gpu canvas") ?? named("page hears gpu canvas") ?? named("page hears paint"));
 const first3 = all => all.filter((event, at) => !event.name.startsWith("page hears paint") || all.slice(0, at).filter(({ name }) => name === event.name).length < 2).sort((one, other) => one.at - other.at);
 const line = (began, all) => first3(all).map(({ name, at, worker, took, type, ...more }) => `${Math.round(at - began)} w${worker} ${name}${took === undefined ? "" : ` (${took.toFixed(0)} ms)`}${Object.keys(more).length ? " " + JSON.stringify(more) : ""}`).join("\n   ");
 let began = Date.now();
@@ -43,11 +44,12 @@ await page.waitForTimeout(PAUSE_MS);
 console.log(`split: opened\n   ${line(began, events)}`);
 const source = await page.evaluate(sample => playground.exampleSource(sample), sample);
 for (const edit of edits) {
+	if (soon) await until(() => !named("page hears gpu canvas") || named("page hears report"), 3000); // the edit before leaves no event to this one
 	events = [];
-	began = await page.evaluate(code => { const at = performance.timeOrigin + performance.now(); playground.setCode(code); return at; }, source.replace(from, edit));
+	began = await page.evaluate(([code, inside]) => { const at = performance.timeOrigin + performance.now(); inside ? void playground.runCode(code) : playground.setCode(code); return at; }, [source.replace(from, edit), inside]);
 	await until(shown);
-	if (!process.env.SAID) await until(() => named("gpu done 1"), 3000);
-	if (process.env.SOON) await until(() => named("page hears report"), 3000);
+	if (!said) await until(() => named("gpu done 1"), 3000);
+	if (soon) await until(() => named("page hears report"), 3000);
 	else await page.waitForTimeout(1500);
 	console.log(`split: edited to ${edit}\n   ${line(began, events)}`);
 	await page.waitForTimeout(PAUSE_MS);

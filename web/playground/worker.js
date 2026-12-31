@@ -146,10 +146,11 @@ async function compileFirstProgram() {
 	compileAhead(firstProgram);
 }
 const warmedUp = () => compilerWarm || live || compileAhead(WARM_UP_PROGRAM);
+let pageHidden = false; // a page nobody sees holds no waiting compiler
 // the next edit of the file finds a compiler that waits for it (driver.js), none beside a run that goes on
 const prepareCompiler = (file = TYPED_FILE) => compilerLoading.then(() => inTurn(() => {
 	warmedUp();
-	if (!live) compilerPrepared(file);
+	if (!live && !pageHidden) compilerPrepared(file);
 }), () => {});
 
 function compileAhead({ code, file }) {
@@ -274,7 +275,7 @@ self.onmessage = async ({ data }) => {
 	if (data.loaded) return takeKeptLoaded(data.loaded);
 	if (data.firstProgram) return named(firstProgram = data.firstProgram);
 	if (data.pageCompiled) return pageCompiled(data.pageCompiled);
-	if (data.hidden) return waitingCompilerDropped();
+	if ("hidden" in data) return (pageHidden = data.hidden) && waitingCompilerDropped();
 	if ("nextFile" in data) return ready.then(() => prepareCompiler(data.nextFile));
 	await waitedFor("waiting for the compiler", ready);
 	return inTurn(() => handleMessage(data));

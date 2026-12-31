@@ -68,15 +68,17 @@ jobs:
         done
         sleep 3
         cd probes/prepared
-        edits() { # <page> <sample> <from> <to>…: with a pause after each edit, then each right after the one before
+        edits() { # <page> <sample> <from> <to>…: with a pause after each edit, then each right after the one before, then inside the preparing
           node split.mjs "$@" || echo "no measure"
-          SOON=1 node split.mjs "$@" || echo "no measure"
+          node split.mjs --soon "$@" || echo "no measure"
+          node split.mjs --inside "$@" || echo "no measure"
         }
         for _ in 1 2; do for site in before:8701 after:8702; do
           echo "split-site ${site%:*}"
           page=http://127.0.0.1:${site#*:}
-          SAID=1 edits "$page" hello "2000 +" "2001 +" "2002 +" "2003 +" "2004 +"
+          edits "$page" --said hello world one two three four
           edits "$page" julia "-.8 +" "-.79 +" "-.78 +" "-.77 +" "-.76 +"
           edits "$page" lava_lamp "(0.13 +" "(0.14 +" "(0.15 +" "(0.16 +" "(0.17 +"
         done; done 2>&1 | tee measured.log
         python3 sum.py measured.log
+        python3 per_edit.py measured.log
