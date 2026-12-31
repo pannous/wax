@@ -103,7 +103,7 @@ theorem linked_installs {n₁ n₂ : Nat} (library_is : Installation s one libra
       exact program_is.moved_to way₂ leads₂ (x := n₂ + (x - imported - library.funcs.length)) (by omega) (by rw [Nat.add_sub_cancel_left]; exact there) same
 rests_on linked_installs
 /-- A module whose code names each function it hands on to adds only such functions. -/
-theorem direct_left {s : store} {module : module_} {eas : List externaddr} {left : Leavings} (before : Direct s) (check : module.funcs.all (direct ·.body) = true) : Direct ((unseen_of s module eas).store s module left) := by
+theorem direct_left {s other : store} {module : module_} {eas : List externaddr} {left : Leavings} (before : Direct s) (check : module.funcs.all (direct ·.body) = true) : Direct ((unseen_of s module eas).store other module left) := by
   intro a f body found code
   simp only [Unseen.store, unseen_of, Array.getElem?_append] at found
   split at found
