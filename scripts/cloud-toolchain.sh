@@ -5,7 +5,7 @@
 # gcc lacks), PATH set for login shells, then the seed wax-seed.lock of the checkout names, beside the native wax, where
 # the tests find it (scripts/refresh-seed.sh), and the samples' assets (scripts/sample-assets.sh). Each part is installed once: a second run checks them in a second.
 # usage: scripts/cloud-toolchain.sh [<checkout>]   (no checkout: the toolchain only, the seed on a later run)
-#        scripts/cloud-toolchain.sh --fetch <address> <file>   (one download, as the workflows make theirs)
+#        scripts/cloud-toolchain.sh --fetch <address> <file> [<seconds before the second try>]   (one download)
 # then, in a shell started before it: . /etc/profile.d/wax-toolchain.sh
 set -euo pipefail
 REPOSITORY=pannous/wax
@@ -37,7 +37,7 @@ APT_ERROR_LINES='^(E|W|Err):'
 APT_REASONS=3
 # how often a download is tried, and the seconds before the second try, twice as many before each later one
 FETCH_TRIES=4
-FETCH_PAUSE=${FETCH_PAUSE:-5}
+FETCH_PAUSE=5
 LOCK=wax-seed.lock
 SEED_ASSETS=(wax.wasm wax-seed-beside.tar.gz)
 # the folders on PATH, first first: bin/ holds cc, so clang wins over gcc
@@ -58,9 +58,9 @@ fetched_once() {
 		gh release download "${BASH_REMATCH[2]}" --repo "${BASH_REMATCH[1]}" --pattern "${BASH_REMATCH[3]}" --output "$2" --clobber
 	else curl -fsSL "$1" -o "$2"; fi
 }
-# fetched <address> <file>: tried FETCH_TRIES times, each failed try said; a part of a file is never left
+# fetched <address> <file> [<pause>]: tried FETCH_TRIES times, each failed try said; a part of a file is never left
 fetched() {
-	local try pause=$FETCH_PAUSE
+	local try pause=${3-$FETCH_PAUSE}
 	for ((try = 1; try <= FETCH_TRIES; try++)); do
 		if fetched_once "$1" "$2"; then return; fi
 		echo "cloud-toolchain: try $try of $FETCH_TRIES to download $1 failed, $(($(cat "$2" 2>/dev/null | wc -c))) bytes received" >&2
@@ -141,7 +141,7 @@ seed_installed() {
 
 case ${1-} in
 	-h | --help) usage; exit 0 ;;
-	--fetch) [ $# -eq 3 ] || { usage >&2; fail "--fetch takes an address and a file"; }; fetched "$2" "$3"; exit ;;
+	--fetch) [ $# -eq 3 ] || [ $# -eq 4 ] || { usage >&2; fail "--fetch takes an address, a file and at most a pause"; }; fetched "${@:2}"; exit ;;
 	-*) usage >&2; fail "unknown option $1" ;;
 esac
 [ $# -le 1 ] || { usage >&2; fail "at most one argument: the wax checkout whose $LOCK names the seed"; }

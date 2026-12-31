@@ -12,7 +12,7 @@ for ((waited = 0; waited < SERVER_WAIT_SECONDS * 10; waited++)); do [ -s port ] 
 address=http://127.0.0.1:$(cat port)
 # fetching <times cut off>: what --fetch says on stderr, its exit status, then the file
 fetching() {
-	FETCH_PAUSE=0 bash "$script" --fetch "$address/$1/file" file 2>&1 | grep '^cloud-toolchain'
+	bash "$script" --fetch "$address/$1/file" file 0 2>&1 | grep '^cloud-toolchain'
 	echo "exit ${PIPESTATUS[0]}"
 	[ ! -f file ] || cat file
 }
