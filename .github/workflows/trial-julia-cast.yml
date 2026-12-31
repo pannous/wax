@@ -1,0 +1,73 @@
+# a trial: an edited sample's time to its picture (probes/frames/start.mjs), on the live page and on the page this branch builds.
+# It ends green, mailing nobody, though a step fails: read which in the jobs' logs
+name: trial-julia-cast
+on:
+  push:
+    branches: [trial-julia-cast]
+permissions:
+  contents: read
+  actions: read
+env:
+  WASMTIME: v49.0.2
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix: { page: [fixed, before] }
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@v7
+      with: { fetch-depth: 3 }
+    - name: The numbers counted as before the fix
+      if: matrix.page == 'before'
+      run: git apply --index probes/frames/before.patch
+    - name: wasmtime, the seed and a wax that runs modules on wasmtime
+      run: |
+        native="$RUNNER_TEMP/native" && mkdir -p "$native/wax-seed" && cd "$RUNNER_TEMP"
+        gh release download "$WASMTIME" --repo bytecodealliance/wasmtime --pattern "wasmtime-$WASMTIME-x86_64-linux.tar.xz"
+        tar -xJf "wasmtime-$WASMTIME-x86_64-linux.tar.xz" && echo "$RUNNER_TEMP/wasmtime-$WASMTIME-x86_64-linux" >>"$GITHUB_PATH"
+        cd "$native/wax-seed"
+        gh release download "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/wax-seed.lock")" --repo pannous/wax --pattern wax.wasm --pattern wax-seed-beside.tar.gz
+        tar -xzf wax-seed-beside.tar.gz && rm wax-seed-beside.tar.gz
+        source "$GITHUB_WORKSPACE/scripts/lib/wax-host.sh" && wasmtime_wax_written "$native/wax"
+        echo "$native" >>"$GITHUB_PATH"
+    - run: scripts/sample-assets.sh fetch
+    - name: The page of this branch
+      run: time web/playground/build.sh && web/playground/build.sh site _site
+    - uses: actions/upload-artifact@v7
+      with: { name: "site-${{ matrix.page }}", path: _site, retention-days: 3 }
+  measure:
+    needs: build
+    runs-on: macos-26
+    continue-on-error: true
+    timeout-minutes: 50
+    env:
+      ROUNDS: "1"
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with: { path: sites }
+    - name: Playwright
+      working-directory: probes/frames
+      run: npm install --no-save playwright@1.66.0 && npx playwright install --with-deps chromium
+    - name: An edited value's time to the picture
+      run: |
+        port=8702
+        for page in fixed before; do
+          python3 -c "import sys, time; sys.path.insert(0, 'web/playground'); import test_in_browser as t; t.PORT = $port; t.serve(sys.argv[1]); time.sleep(3600)" "$PWD/sites/site-$page" &
+          port=$((port + 1))
+        done
+        sleep 3
+        cd probes/frames
+        for site in http://127.0.0.1:8703 http://127.0.0.1:8702; do
+          echo "=== $site"
+          for sample in julia gpu_visualizer lava_lamp shader paint_function function_fields shader_fields shader_trails gpu_arrays color_swatches kaleidoscope; do
+            EDITED="$sample|"$'\n'"|"$'\n\n' node start.mjs chromium "$site" || echo "no measure of $sample on $site"
+          done
+        done
+    - uses: actions/upload-artifact@v7
+      with: { name: pictures, path: probes/frames/pictures, retention-days: 3 }

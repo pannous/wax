@@ -17,6 +17,7 @@ if gpu_paints() {
 	check("a shader renders its pixels", rendered(blue, 2, 1), [0xFF0000FF, 0xFF0000FF])
 	level = shader { return vec4f($levels.y / 255.0, 0.0, 0.0, 1.0); }
 	check("a shader reads a list among its values", rendered(level, 1, 1, { levels: [1, 16] }), [0xFF100000])
+	check("a shader reads a list of float32 among its values", rendered(level, 1, 1, { levels: [float32(1), float32(16)] }), [0xFF100000])
 	spots = shader { return vec4f($spots[1].y / 255.0, 0.0, 0.0, 1.0); }
 	check("a shader reads a list of vectors among its values", rendered(spots, 1, 1, { spots: [[1, 2], [3, 16]] }), [0xFF100000])
 	red = 16

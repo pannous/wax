@@ -1,0 +1,129 @@
+diff --git a/wax/core/emit/patterns.wax b/wax/core/emit/patterns.wax
+index d4c48005..40fb378e 100644
+--- a/wax/core/emit/patterns.wax
++++ b/wax/core/emit/patterns.wax
+@@ -198,8 +198,8 @@ node_record(p: Emission) as Record := {
+ meta_case(node: Record) as Node := {
+ 	cases_of(node).find(case => text(case_name(case)) == META_CASE) ?? refused(Text(META_CASE), "the Node enum has no case of this name")
+ }
+-/* A bound case's tag follows its enum's by its place among the cases (core/stage.wax class_tag), so cases of two enums
+-   never share a tag, even when they have the same name and shape. */
++/* A bound case's tag is its place among the cases of every enum the program declares, found by the declaration's
++   place, so cases of two enums never share a tag, even when they have the same name and shape. */
+ tag_of(case: Node, p: Emission) as int := case_place(p.records, case).tag
+ declared_tag(declared: Node, p: Emission) as int := p.records.cases[place_key(case_name(declared))].tag
+ is_case(name: Node) as bool := is_bound(name, DefinitionKind.Case)
+diff --git a/wax/core/emit/values.wax b/wax/core/emit/values.wax
+index dc3bc6bb..692115f2 100644
+--- a/wax/core/emit/values.wax
++++ b/wax/core/emit/values.wax
+@@ -30,8 +30,11 @@ class Code {
+ layout_bytes(layout: list<int>) as int := item_access(layout).bytes
+ # the row of a value's layout in the memory, at its own width: a reference's an address, an i64
+ item_access(type: list<int>) as NumberLayout := number_layout(type) ?? number_layout(I64)!
+-# a case's tag, the first field of an enum's struct
++# a case's tag, the first field of an enum's struct: its place among the cases, from 0
+ TAG_FIELD = field_type(I32, IMMUTABLE)
++# a class tag's hash: its base and the largest i32 prime, so every tag is a positive i32
++TAG_BASE := 31
++TAG_RANGE := 2147483647
+ 
+ /* A text is a view of UTF-8 bytes (wasp's String): the array holding them, where it starts in that array, its byte
+    count, how many texts share the array, so a write copies first. A slice is another view of the same array. */
+@@ -283,7 +286,7 @@ first_class(type: Term, records: Records) as Term := {
+ }
+ /* The GC type of a record: its tag first, then a struct of its fields' layouts, in the order the class writes them.
+    An enum's is open to its cases, a case with fields extending it with them; a class is as an enum of one case, its
+-   tag its name's (core/stage.wax class_tag), so two classes of one shape stay apart, in every module. Records that refer to each
++   tag its name's (class_tag), so two classes of one shape stay apart, in every module. Records that refer to each
+    other are one recursion group. The base, the enum base or the struct of the class it extends, is built before the
+    record's own index is asked for, and the fields whose types name no record before the other fields, whose types may
+    reserve the record's index: a supertype comes before its subtypes, and the group holds only the
+@@ -310,6 +313,12 @@ struct_of(record: Record, m: WasmModule, records: Records) as int := {
+ names_record(type: Term?, records: Records) as bool := {
+ 	record_named(records, type) != ø or (type_parts(type) ?? []).any(part => names_record(part, records))
+ }
++/* A class's tag is the hash of its name as shown, by its place too where two classes share it; a compiled module's has
++   its name's, as the module built alone tags it */
++class_tag(record: Record) as int := {
++	name = record_declared(record)
++	(if (file_of(name) ?? "").contains(MODULE_ENDING) then text(name) else type_text(record_term(record))).bytes.fold(0, (hash, byte) => (hash * TAG_BASE + byte) % TAG_RANGE)
++}
+ /* the GC type every enum's extends: its case's tag, which the instructions of `tagged` read. In the memory (a native
+    build) a case of no fields is its tag alone, an i32, as a class's instance is its address */
+ enum_base(m: WasmModule) as int := {
+diff --git a/wax/core/stage.wax b/wax/core/stage.wax
+index 527459ce..98df5b68 100644
+--- a/wax/core/stage.wax
++++ b/wax/core/stage.wax
+@@ -11,13 +11,11 @@
+                                  print and 3 were reused: their own columns */
+ 
+ use core.errors
+-use core.paths
+ use kernel.forms
+ use kernel.terms
+ use core.type_notation
+ use types.questions
+ use types.host
+-use hash
+ 
+ # wax's own WASI clock id, past WASI's four: the instructions the process retired, which the native wax and its programs answer (lib/native/wasi.c)
+ INSTRUCTIONS_CLOCK := 4
+@@ -632,10 +630,8 @@ class Records {
+ 	reads: list<Read> = []
+ 	# each record found by its own word's id (type_notation.wax declared_word), the first time it is asked for
+ 	by_word: map<int, Node> = {}
+-	# each case by its definition's key: its record's place, its own among the record's cases, and its tag, which follow its record's
++	# each case by its definition's key: its record's place, its own among the record's cases, and its tag, its number among all cases from 0
+ 	cases: map<text, CasePlace> = {}
+-	# the class or enum each tag is of
+-	tagged: map<int, Node> = {}
+ 	# each list and map type a module lays out, by its wasm type, and that by the type's hash (emit/values.wax collection_index)
+ 	collections: map<int, Term> = {}
+ 	placed: map<int, int> = {}
+@@ -647,16 +643,10 @@ added_records(records: Records, added: list<Node>) as Records := {
+ 	reads = added.filter(statement => annotation(statement, Annotation.Reading) != ø).map(read_declared).filter(read => not records.reads.any(held => held.key == read.key))
+ 	# with nothing new they are the records as they were, which what is found of them is kept for (fits.wax Ways)
+ 	if kept is empty and reads is empty { return records }
+-	grown = Records(records.items + kept, records.names, records.extending + kept.filter(record => class_extended(record) != ø).map(record_name), records.reads + reads, records.by_word, records.cases, records.tagged)
++	grown = Records(records.items + kept, records.names, records.extending + kept.filter(record => class_extended(record) != ø).map(record_name), records.reads + reads, records.by_word, records.cases)
+ 	for record in #records.items + 1 to #grown.items {
+ 		cases = cases_of(grown.items#record)
+-		declared = grown.items#record
+-		tag = class_tag(declared)
+-		for at in 0 to #cases {
+-			other = grown.tagged.setdefault(tag + at, declared)
+-			if not same_object(other, declared) and part_names(other) != part_names(declared) { refused(record_declared(declared), "no value would tell ${record_name(declared)} from ${record_name(other)} (${place_said(record_declared(other), record_file(other))}): rename one of the two") }
+-			if at > 0 { grown.cases[place_key(case_name(cases#at))] = CasePlace(record, at, tag + at) }
+-		}
++		for at in 1 to #cases { grown.cases[place_key(case_name(cases#at))] = CasePlace(record, at, #grown.cases) }
+ 	}
+ 	# Mark each read again because a record it reads from may come after it.
+ 	for read in grown.reads { read.passes = declared_below(read, grown) }
+@@ -693,13 +683,6 @@ record_named(records: Records, type: Term?) as Node? := {
+ }
+ record_name(record: Record) as text := text(record_declared(record))
+ record_declared(record: Record) as Node := match record { Record(name, fields, variants) => name }
+-/* A class's tag, which an enum's cases count on from: the hash of its name and of its file as every machine names it,
+-   a package's from the package's name on, so every module gives a class one tag, and two files' classes of one name have two */
+-class_tag(record: Record) as int := crc32("${record_name(record)} ${file_home(record_file(record))}") % TAG_RANGE
+-part_names(record: Record) as list<text> := (fields_of(record) + cases_of(record).map(case_name)).map(name_text)
+-record_file(record: Record) as text := file_of(record_declared(record)) ?? STANDARD_INPUT_PATH
+-file_home(file: text) as int := TYPES.homes.get(file) ?? crc32(steady_path(file.split("/${PACKAGES_FOLDER}/").last))
+-TAG_RANGE := 1 << 30  # every tag is a positive i32
+ # the class a class extends, `@extends(A)` on its name (wax/sugar/records.wax), ø for one extending none
+ class_extended(record: Node) as Node? := annotated(record_declared(record), Extends)
+ # the sort an enum's header names, `@inductive(Prop)` on its name (wax/sugar/records.wax), ø for an enum naming none
+diff --git a/wax/extensions/warm.wax b/wax/extensions/warm.wax
+index e95b04ae..198b154d 100644
+--- a/wax/extensions/warm.wax
++++ b/wax/extensions/warm.wax
+@@ -205,3 +205,7 @@ unmarking(wax_folder: text) as ((text) -> text) := {
+ 
+ # Rules built from warm files have already been checked, so their termination is not checked again.
+ rules_checked(language: Language) := { for stage in RULE_STAGES { rules_of_stage(language, stage).unchecked = [] } }
++
++# a control: the numbers are counted as before
++file_home(file: text) as int := 0
++record_file(record: Record) as text := file_of(record_declared(record)) ?? STANDARD_INPUT_PATH

@@ -9,6 +9,7 @@
 # descriptors are C structs laid out below at their offsets in wgpu-native's webgpu.h (v29, any 64-bit machine); a
 # callback is a wax function (lib/callbacks.wax)
 use foreign
+use shader_values
 use c
 use bits
 use callbacks
@@ -560,11 +561,12 @@ declares(shader: text, name: text): bool := ["fn ", "var ", "let ", "const "].an
 # --- the values: `{name: number, name: [numbers], name: [[numbers], …]}`, laid out as WGSL aligns them (host-gpu.js
 # valuesLayout): numbers and short vectors a uniform struct's members, each list of more (of vectors, one vec4f an
 # item, or of more than 4 numbers) a read-only storage array of its own, as long as it is
-# a storage array or a picture among the values: its name and the value given
-class Named { name: text, value: any }
-class Layout { floats: list<float>, declarations: list<text>, instances: int, arrays: list<Named>, depth: bool, indices: list<int>, indirect: list<int>, compute: text, workgroups: list<int>, pictures: list<Named> = [] }
+# a storage array among the values, its numbers or the file they are read from, and a picture
+class Named { name: text, value: ShaderValue }
+class NamedPicture { name: text, picture: Picture }
+class Layout { floats: list<float>, declarations: list<text>, instances: int, arrays: list<Named>, depth: bool, indices: list<int>, indirect: list<int>, compute: text, workgroups: list<int>, pictures: list<NamedPicture> = [] }
 # the values laid out; ø and gpu.failure where one does not fit
-values_laid_out(values: map<text, any>): Layout? := {
+values_laid_out(values: ShaderValues): Layout? := {
 	layout = Layout([], [], 1, [], no, [], [], "", [1, 1, 1])
 	for name in values.keys {
 		why = member_laid_out(layout, name, values[name])
@@ -576,93 +578,65 @@ values_laid_out(values: map<text, any>): Layout? := {
 	padded(layout.floats, VECTOR_FLOATS)
 	layout
 }
-number_list(value: list): text := {
-	for x in value { if not (x is number) { return "needs numbers" } }
-	""
-}
 # numbers as the 32 bit words of an index or indirect buffer
-buffer_words(numbers: any): list<int> := {
-	words: list<int> = []
-	if numbers is list { for x in numbers { words.add(low_bits(int(x), 32)) } }
-	words
-}
-array_room(layout: Layout): text := if #layout.arrays == MOST_STORAGE_ARRAYS then "is one list too many: paint's values hold at most 12" else ""
-member_laid_out(layout: Layout, name: text, value: any): text := {
+buffer_words(numbers: list<float>): list<int> := numbers.map(number => low_bits(int(number), 32))
+member_laid_out(layout: Layout, name: text, value: ShaderValue): text := {
+	flat = flat_numbers(value) ?? []
 	if name == INDICES_NAME {
-		if not (value is list) or value.any(item => item is list) { return "is a flat list of index numbers" }
-		if #value == 0 { return "is empty" }
-		why = number_list(value)
-		if why != "" { return why }
-		layout.indices = buffer_words(value)
+		if flat is empty { return "is a flat list of index numbers" }
+		layout.indices = buffer_words(flat)
 		return ""
 	}
 	if name == INDIRECT_NAME {
-		if not (value is list) or value.any(item => item is list) { return "is a flat list of indirect numbers" }
-		if #value != 4 and #value != 5 { return "is four numbers, or five for an indexed draw" }
-		why = number_list(value)
-		if why != "" { return why }
-		layout.indirect = buffer_words(value)
+		if #flat != 4 and #flat != 5 { return "is four numbers, or five for an indexed draw" }
+		layout.indirect = buffer_words(flat)
 		return ""
 	}
 	if name == WORKGROUPS_NAME {
-		# a count alone is one count, as the page reads it (host-gpu.js [asked].flat())
-		counts = if value is list then value else [value]
-		if counts.any(item => item is list) or #counts < 1 or #counts > 3 { return "is one to three counts" }
-		groups: list<int> = []
-		for x in counts {
-			if x is int and x >= 1 { groups.add(x) } else { return "needs positive ints" }
+		if #flat < 1 or #flat > 3 { return "is one to three counts" }
+		if flat.any(count => count < 1 or count != floor(count)) { return "needs positive ints" }
+		layout.workgroups = flat.map(count => int(count)) + [1 for missing in #flat ..< 3]
+		return ""
+	}
+	match value {
+		Image(picture) => {
+			if #layout.pictures == MOST_PICTURES { return "is one picture too many: paint's values hold at most 8" }
+			layout.pictures.add(NamedPicture(name, picture))
+			""
 		}
-		while #groups < 3 { groups.add(1) }
-		layout.workgroups = groups
-		return ""
-	}
-	if value is Picture {
-		if #layout.pictures == MOST_PICTURES { return "is one picture too many: paint's values hold at most 8" }
-		layout.pictures.add(Named(name, value))
-		return ""
-	}
-	# a text other than the compute shader is a file the host reads into the
-	# storage buffer in one go (samples/graphics/ez_trees/atlas.bin)
-	if value is text and name != COMPUTE_NAME {
-		why = array_room(layout)
-		if why != "" { return why }
-		layout.arrays.add(Named(name, value))
-		return ""
-	}
-	if value is list {
+		# a text other than the compute shader is a file the host reads into the
+		# storage buffer in one go (samples/graphics/ez_trees/atlas.bin)
+		Words(words) => {
+			if name != COMPUTE_NAME { return array_laid(layout, name, value) }
+			if words == "" { return "is empty" }
+			layout.compute = words
+			""
+		}
 		# more numbers than a vec4f holds, or vectors, are a storage array<vec4f>, its tail padded to a whole vec4f
-		vectors = value.any(item => item is list)
-		numbers: list<float> = []
-		for item in value {
-			if item is list { for x in item { numbers.add(float(x)) }; padded(numbers, VECTOR_FLOATS) }
-			else { numbers.add(float(item)) }
+		Vectors(rows) => rows_laid(layout, name, rows)
+		_ => {
+			if flat is empty { return "is a number or a list of numbers" }
+			if #flat > VECTOR_FLOATS { return rows_laid(layout, name, [flat]) }
+			if name == INSTANCES_NAME { layout.instances = int(flat[0]) }
+			if name == DEPTH_NAME {
+				layout.depth = flat[0] != 0
+				return ""
+			}
+			uniform_member(layout, name, flat)
 		}
-		if vectors or #value > VECTOR_FLOATS {
-			padded(numbers, VECTOR_FLOATS)
-			if #numbers == 0 { numbers = [0.0, 0.0, 0.0, 0.0] }
-			return array_laid(layout, name, numbers)
-		}
-		if #value < 1 { return "is one number or a list of two to four" }
-		return uniform_member(layout, name, numbers)
 	}
-	if name == COMPUTE_NAME {
-		if not value is text { return "is the text of a compute shader" }
-		if value == "" { return "is empty" }
-		layout.compute = value
-		return ""
-	}
-	if not (value is number) { return "is a number or a list of numbers" }
-	if name == INSTANCES_NAME { layout.instances = int(value) }
-	if name == DEPTH_NAME {
-		layout.depth = value != 0
-		return ""
-	}
-	uniform_member(layout, name, [float(value)])
 }
-array_laid(layout: Layout, name: text, numbers: list<float>): text := {
-	why = array_room(layout)
-	if why != "" { return why }
-	layout.arrays.add(Named(name, numbers))
+rows_laid(layout: Layout, name: text, rows: list<list<float>>): text := {
+	numbers: list<float> = []
+	for row in rows {
+		for x in row { numbers.add(x) }
+		padded(numbers, VECTOR_FLOATS)
+	}
+	array_laid(layout, name, Items(numbers))
+}
+array_laid(layout: Layout, name: text, value: ShaderValue): text := {
+	if #layout.arrays == MOST_STORAGE_ARRAYS { return "is one list too many: paint's values hold at most 12" }
+	layout.arrays.add(Named(name, value))
 	""
 }
 uniform_member(layout: Layout, name: text, numbers: list<float>): text := {
@@ -676,9 +650,9 @@ uniform_member(layout: Layout, name: text, numbers: list<float>): text := {
 padded(numbers: list<float>, alignment: int) := { while #numbers % alignment != 0 { numbers.add(0.0) } }
 # the program's values with the built-in holes its shader reads and it gave none
 # scale: the pixels a point of the painting spans, more than 1 only while a window shades it fitted
-values_copied(shader: text, given: any, width: int, height: int, scale: float = 1.0): map<text, any> := {
-	values: map<text, any> = {}
-	if given is map<text, any> { for name in given.keys { values[name] = given[name] } }
+values_copied(shader: text, given: ShaderValues, width: int, height: int, scale: float = 1.0): ShaderValues := {
+	values: ShaderValues = {}
+	for name in given.keys { values[name] = given[name] }
 	if gpu.first_painting_ms == 0 { gpu.first_painting_ms = wall_clock_ms() }
 	for hole in BUILTIN_HOLES {
 		if not names(shader, VALUES_NAME + "." + hole) or values.has(hole) { continue }
@@ -686,27 +660,27 @@ values_copied(shader: text, given: any, width: int, height: int, scale: float = 
 	}
 	values
 }
-values_filled(shader: text, given: any, width: int, height: int, scale: float = 1.0): map<text, any> := {
+values_filled(shader: text, given: ShaderValues, width: int, height: int, scale: float = 1.0): ShaderValues := {
 	filled = values_copied(shader, given, width, height, scale)
 	gpu.paintings += 1
 	filled
 }
-hole_value(hole: text, width: int, height: int, scale: float): any := {
-	if hole == "width" { return width }
-	if hole == "height" { return height }
-	if hole == "size" { return [width, height] }
-	if hole == "pixel_scale" { return scale }
-	if hole == "time" { return (wall_clock_ms() - gpu.first_painting_ms) / 1000.0 }
-	if hole == "frame" { return gpu.paintings }
+hole_value(hole: text, width: int, height: int, scale: float): ShaderValue := {
 	# the pointer, told in the painting's points, in the pixels shaded (shade_fitted shades more of them)
-	if hole == "mouse" {
-		shaded_per_point = if window.painted_width > 0 then width / window.painted_width else 1
-		return [mouse_x() * shaded_per_point, mouse_y() * shaded_per_point]
+	shaded_per_point = if window.painted_width > 0 then width / window.painted_width else 1.0
+	match hole {
+		"width" => Scalar(float(width))
+		"height" => Scalar(float(height))
+		"size" => Items([float(width), float(height)])
+		"pixel_scale" => Scalar(scale)
+		"time" => Scalar((wall_clock_ms() - gpu.first_painting_ms) / 1000.0)
+		"frame" => Scalar(float(gpu.paintings))
+		"mouse" => Items([mouse_x() * shaded_per_point, mouse_y() * shaded_per_point])
+		"mouse_down" => Switch(mouse_down())
+		"mouse_wheel" => Scalar(float(mouse_wheel()))
+		"key" => Scalar(float(key_code_held()))
+		_ => raise "no built-in value " + hole
 	}
-	if hole == "mouse_down" { return if mouse_down() then 1 else 0 }
-	if hole == "mouse_wheel" { return mouse_wheel() }
-	if hole == "key" { return key_code_held() }
-	raise "no built-in value " + hole
 }
 
 # --- the shader's text: whole names in it, renamed
@@ -936,20 +910,19 @@ atlas_refused(file: int, head: int, why: text): int := {
 	0
 }
 # the storage buffer kept for the array's name (kept_buffer) and its bytes: a baked atlas, else a list of numbers
-stored_array(array: Named): StoredBuffer? := {
-	name = array.name
-	value = array.value
-	usage = BUFFER_STORAGE
-	if value is text {
-		pixels = atlas_pixels(value)
+stored_array(array: Named): StoredBuffer? := match array.value {
+	Words(file) => {
+		pixels = atlas_pixels(file)
 		if pixels == 0 { return ø }
 		bytes = vec4f_rounded(gpu.atlas_span)
-		buffer = kept_buffer(name, bytes, usage)
+		buffer = kept_buffer(array.name, bytes, BUFFER_STORAGE)
 		wgpuQueueWriteBuffer(gpu.queue, buffer, 0, pixels, gpu.atlas_span)
-		return StoredBuffer(buffer, bytes)
+		StoredBuffer(buffer, bytes)
 	}
-	cells = f32_cells(value as list<float>)
-	StoredBuffer(cells_kept(name, cells, usage), #cells * WORD_BYTES)
+	numbers => {
+		cells = f32_cells(flat_numbers(numbers) ?? [])
+		StoredBuffer(cells_kept(array.name, cells, BUFFER_STORAGE), #cells * WORD_BYTES)
+	}
 }
 # a bind group entry: a buffer and its size, a texture view or a sampler at a binding
 class Binding { binding: int, buffer: int = 0, size: int = 0, view: int = 0, sampler: int = 0 }
@@ -1039,7 +1012,7 @@ class Drawing {
 	compute_bindings: int = 0
 	views: list<int> = []
 }
-drawing_made(written: text, values: map<text, any>, width: int, height: int): Drawing? := {
+drawing_made(written: text, values: ShaderValues, width: int, height: int): Drawing? := {
 	shader = uncommented(written)
 	gpu.failure = ""
 	if not device_ready() { return ø }
@@ -1101,7 +1074,7 @@ drawing_made(written: text, values: map<text, any>, width: int, height: int): Dr
 		entries.add(Binding(PREVIOUS_FRAME_BINDING, view: drawing.previous))
 	}
 	for i in 0 .. #read_pictures {
-		texture = picture_texture(read_pictures[i].name, read_pictures[i].value)
+		texture = picture_texture(read_pictures[i].name, read_pictures[i].picture)
 		if texture == 0 {
 			drawing_released(drawing)
 			return ø
@@ -1196,7 +1169,7 @@ pipeline_layout_of(group: int): int := {
 }
 class Field { name: text, type: text, buffer: int, bytes: int }
 # the compute shader's fields, each its kept buffer; ø where one holds what a field cannot (said through failed)
-compute_fields(compute: text, values: map<text, any>): list<Field>? := {
+compute_fields(compute: text, values: ShaderValues): list<Field>? := {
 	fields: list<Field> = []
 	for array in storage_arrays(compute) {
 		length = field_length(array.type)
@@ -1421,7 +1394,7 @@ image_drawn(encoder: int, drawing: Drawing, width: int, height: int): int := {
 	}
 	image
 }
-drawing_of(shader: text, values: any, width: int, height: int, scale: float = 1.0): Drawing? := drawing_made(shader, values_filled(shader, values, width, height, scale), width, height)
+drawing_of(shader: text, values: ShaderValues, width: int, height: int, scale: float = 1.0): Drawing? := drawing_made(shader, values_filled(shader, values, width, height, scale), width, height)
 # the image kept as the drawing's previous frame, else let go
 image_done(drawing: Drawing, image: int) := if drawing.reads_previous then previous_kept(image) else wgpuTextureRelease(image)
 extent_of(width: int, height: int): int := {
@@ -1446,11 +1419,11 @@ buffer_mapped(buffer: int, size: int): int := {
 
 # host_shader_painted(shader, width, height, values, pixels): the shader painted on the GPU, its pixels RGBA, a byte
 # each, row by row into `pixels` (the driver's, width × height × 4 bytes); 0, else -1 and why on standard error
-host_shader_painted(shader: text, width: int, height: int, values: any, pixels: int): int :=
+host_shader_painted(shader: text, width: int, height: int, values: ShaderValues, pixels: int): int :=
 	if shader_painted(shader, width, height, values, pixels) then 0 else said_failed("paint of a shader")
 # gpu_render(shader, width, height, values): the shader's pixels, each a color word as `red` is one (alpha, red, green,
 # blue from the highest byte, as the page gives them); a shader that fails raises with why
-host_gpu_render(shader: text, width: int, height: int, values: any): list<int> := {
+host_gpu_render(shader: text, width: int, height: int, values: ShaderValues): list<int> := {
 	gpu.failure = ""
 	size = width * height * PIXEL_BYTES
 	pixels = struct_of(size)
@@ -1486,7 +1459,7 @@ pixels_mapped(encoder: int, image: int, width: int, height: int): Readback := {
 # upload and draw, in milliseconds, when the program asked (--times)
 paint_frame_noted(upload: int, draw: int) := { if window.paint_timing { eprint("splat-frame upload " + upload + " draw " + draw) } }
 # the shader painted into `pixels` as host_shader_painted says; no and gpu.failure where it fails
-shader_painted(shader: text, width: int, height: int, values: any, pixels: int): bool := {
+shader_painted(shader: text, width: int, height: int, values: ShaderValues, pixels: int): bool := {
 	t0 = wall_clock_ms()
 	drawing = drawing_of(shader, values, width, height)
 	t1 = wall_clock_ms()
@@ -1640,7 +1613,7 @@ WINDOW_PAINT := "paint into the window"
 # host_shader_shown(shader, width, height, values): the shader shown in the window: 1, 0 with no window open (the
 # driver paints its PNG), -1 failed, why on standard error. It draws into an image of the painting's size first (kept
 # for the next frame by a shader reading its previous one), then shown scaled
-host_shader_shown(shader: text, width: int, height: int, values: any): int := {
+host_shader_shown(shader: text, width: int, height: int, values: ShaderValues): int := {
 	layer = painting_layer(width, height)
 	if layer == 0 { return 0 }
 	sides = window_sides(layer, width, height)
@@ -1992,7 +1965,7 @@ frame_closed() := {
 	gpu.paintings += 1
 	gpu.pass_frame_open = no
 }
-pass_drawn(shader: text, given: any, width: int, height: int, reads: list<FluidField>, target: int, format: int, scale: float = 1.0): bool := {
+pass_drawn(shader: text, given: ShaderValues, width: int, height: int, reads: list<FluidField>, target: int, format: int, scale: float = 1.0): bool := {
 	frame_opened()
 	values = values_copied(shader, given, width, height, scale)
 	layout = values_laid_out(values)
@@ -2067,7 +2040,7 @@ field_texture(width: int, height: int): int := {
 	texture
 }
 # -1 where `name` names no field: the library word raises that, so a program can catch it
-host_gpu_pass_recorded(shader: text, id: int, name: text, given: any): int := {
+host_gpu_pass_recorded(shader: text, id: int, name: text, given: ShaderValues): int := {
 	started = wall_clock_ms()
 	set = fields_set(id)
 	found = set.fields.filter(field => field.name == name)
@@ -2080,7 +2053,7 @@ host_gpu_pass_recorded(shader: text, id: int, name: text, given: any): int := {
 }
 # the shading pass into an RGBA8 image of width × height, after the passes already encoded. 0 where it fails.
 # The fields stay at their own size: the shader samples them in 0..1, so the picture can be larger than the grid
-shade_image(shader: text, set: FieldSet, given: any, width: int, height: int, scale: float = 1.0): int := {
+shade_image(shader: text, set: FieldSet, given: ShaderValues, width: int, height: int, scale: float = 1.0): int := {
 	reads = fields_read(shader, set)
 	image = rgba_target(width, height)
 	if not pass_drawn(shader, given, width, height, reads, image, FORMAT_RGBA8, scale) {
@@ -2111,17 +2084,17 @@ fitted_timed(scale: float) := {
 	gpu.slow_fitted = 0
 	eprint("hint: frames come slower than 30 a second, so the window shades " + text(gpu.shade_ceiling) + " pixels a point")
 }
-host_gpu_show(shader: text, id: int, given: any): int := {
+host_gpu_show(shader: text, id: int, given: ShaderValues): int := {
 	set = fields_set(id)
 	fields_shown(shader, set, given, set.width, set.height, no)
 }
-host_gpu_show_sized(shader: text, id: int, width: int, height: int, given: any): int := {
+host_gpu_show_sized(shader: text, id: int, width: int, height: int, given: ShaderValues): int := {
 	if width < 1 or height < 1 { raise "gpu_show needs a positive width and height" }
 	fields_shown(shader, fields_set(id), given, width, height, yes)
 }
 # the fields' shading pass shown in the window as a painting of width × height, after the passes already encoded: 1,
 # 0 with no window open. fitted: shaded at the window's own pixels (shade_fitted)
-fields_shown(shader: text, set: FieldSet, given: any, width: int, height: int, fitted: bool): int := {
+fields_shown(shader: text, set: FieldSet, given: ShaderValues, width: int, height: int, fitted: bool): int := {
 	layer = painting_layer(width, height)
 	upload = gpu.pass_ms
 	gpu.pass_ms = 0
@@ -2148,11 +2121,11 @@ fields_shown(shader: text, set: FieldSet, given: any, width: int, height: int, f
 	if not shown { raise gpu.failure }
 	1
 }
-host_gpu_picture(shader: text, id: int, given: any): list<int> := {
+host_gpu_picture(shader: text, id: int, given: ShaderValues): list<int> := {
 	set = fields_set(id)
 	host_gpu_picture_sized(shader, id, set.width, set.height, given)
 }
-host_gpu_picture_sized(shader: text, id: int, width: int, height: int, given: any): list<int> := {
+host_gpu_picture_sized(shader: text, id: int, width: int, height: int, given: ShaderValues): list<int> := {
 	if width < 1 or height < 1 { raise "gpu_picture needs a positive width and height" }
 	set = fields_set(id)
 	image = shade_image(shader, set, given, width, height)

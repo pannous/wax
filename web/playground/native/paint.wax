@@ -1,9 +1,11 @@
 /* Painting in the page: what lib/host/native/paint.wax does over the window and image's files, on the canvas, which is
    always there */
 use color
+use shader_values
 use lib.host.native.gpu
 
-paint(shader: text, width: int, height: int, values: map<text, any> = {}): ø := {
+paint(shader: text, width: int, height: int, values: map<text, any> = {}): ø := shader_shown(shader, width, height, shader_values(values))
+shader_shown(shader: text, width: int, height: int, values: ShaderValues): ø := {
 	host_shader_shown(shader, width, height, values)
 }
 # pixels, 0xAARRGGBB row by row, shown as a picture is

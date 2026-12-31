@@ -271,7 +271,7 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	last_shown = if typed.last is Prim and not runs_at_start(typed.last) then [placed(code.filter(statement => not is_use(statement)).last)] else []
 	ran = (typed.filter(runs_at_start).map(placed) + last_shown).filter(place => code.any(statement => declaration_of(statement) == ø and placed(statement) == place))
 	assigned = values.map(item => value_defined(module.code, item.header))
-	places = assigned.map(placed) + compiled.map(define => place_of_code(defined_name(define))) + ran.take(1)
+	places = (assigned + compiled).map(placed) + ran.take(1)
 	lines_read = (lines: list<text>) => operated_lines(language, file, lines)
 	functions = lines_read(function_lines)
 	linked = lines_read((1 to #values).map(at => declared_global(assigned#at) + foreign_value(LINKED_MARK, values#at.header)))
@@ -451,8 +451,8 @@ declared_section(module: Module) as list<int> := {
 	custom_section(DECLARED_SECTION, (declared + used).join("\n").bytes)
 }
 declared_line(signature: Signature) as text := if is_function(signature) then "${signature.name}(${signature.parameters.map(type => if type == ø then ANY_TYPE else type_text(type)).join(", ")})" else signature.name
-# A top-level statement uses its own place, a declaration the place of its name.
-statement_place(statement: Node) as Node := if declaration_of(statement) != ø then declaration_name(declaration_of(statement)!) else statement
+# A top-level statement uses its own place; a class uses the place of its name.
+statement_place(statement: Node) as Node := if line_of(statement) == ø and declaration_of(statement) != ø then declaration_name(declaration_of(statement)!) else statement
 
 # Each typed definition has a value under its header line; definitions without a value are left out.
 by_header(typed: list, value: (Node) -> text?) as map<text, text> := {

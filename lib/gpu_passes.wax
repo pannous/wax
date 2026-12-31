@@ -6,20 +6,11 @@
 # shares these, made at their size, which its functions read at a cell, `ink(x, y)`; a list whose last function draws
 # a field too shows nothing
 include "extra/fast_decimals.wax"
+use shader_values
 use lib.host.native.gpu
 use lib.host.native.window
 use lib.host.native.paint
 
-# what the passes last drew into a field, by its name in the set of fields; its numbers copied from the GPU once one is read
-class DrawnField { name: text, fields: int, numbers: list<float>? = ø }
-# a field's size: `width` numbers at each of its columns × rows cells
-class FieldSize { width: int, columns: int, rows: int, drawn: DrawnField? = ø }
-/* a field the passes draw and read on the GPU, `ink(x, y)` or `ink(p)` its value at a cell, for the program too: a number
-   where the field holds one, else a vector */
-class GpuField<T> {
-	start: T    # what each cell holds before a pass draws it
-	size: FieldSize
-}
 call(field: GpuField<float>, x: float, y: float) as float := numbers_between(field.size, x, y)#1
 call(field: GpuField<float>, cell: list<float>) as float := numbers_between(field.size, cell#1, cell#2)#1
 call(field: GpuField<list<float>>, x: float, y: float) as list<float> := numbers_between(field.size, x, y)
@@ -75,13 +66,13 @@ float_of_word(bits: int) as float := {
 
 # a pass: the field it draws (none for the last), its WGSL shader, the values it reads now, and for a pass of a program
 # function the fields the program declares by name
-class Pass { name: text, shader: text, values: map<text, any> = {}, declared: map<text, FieldSize>? = ø }
+class Pass { name: text, shader: text, values: ShaderValues = {}, declared: map<text, FieldSize>? = ø }
 
 # the fields of a pass list, made once for each list of names and size
 global painted_fields: map<text, int> = {}
 
 # the pass drawn into its field, or a "no field" where `into` is not one of the fields
-gpu_pass(shader: text, fields: int, into: text, values: map<text, any>): int := {
+gpu_pass(shader: text, fields: int, into: text, values: ShaderValues): int := {
 	recorded = host_gpu_pass_recorded(shader, fields, into, values)
 	if recorded < 0 { raise "no field " + into }
 	recorded
@@ -97,7 +88,7 @@ rendered(passes: list<Pass>, width: int, height: int) as list<int> := picture_of
 picture_of(shown: ShownPass, width: int, height: int) as list<int> := host_gpu_picture_sized(shown.shader, shown.fields, width, height, shown.values)
 
 # the last pass, ready to show: its shader, the fields it reads and its values
-class ShownPass { shader: text, fields: int, values: map<text, any> }
+class ShownPass { shader: text, fields: int, values: ShaderValues }
 # the passes drawn, all but the last, which is given back; ø where the last draws a field too
 passes_drawn(passes: list<Pass>, width: int, height: int) as ShownPass? := {
 	names = passes.map(pass => pass.name)

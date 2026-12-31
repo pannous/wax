@@ -5,7 +5,7 @@
    lowers it, `f.kernel` (wiki/reflection.md), so every spelling a program writes reaches it as one of the forms of
    Code. A form WGSL has none of is an error naming the function and the form. */
 use code
-use gpu_passes
+use shader_values
 use color
 use complex
 use math
@@ -112,18 +112,14 @@ said(shape: Shape) as text := match shape {
 	ComplexNumber => "a complex number"
 	Row(count) => "a list"
 }
-# a program's value as the shader reads it: a color its channels, a complex number [re, im], yes and no 1 and 0
-given_to_shader(value: any) as any := if value is bool then (if value == yes then 1.0 else 0.0) else if value is Color then channels(value) else if value is Complex then [value.re, value.im] else value
-shape_of(value: any) as Shape? := {
-	if value is Color { return COLOR }
-	if value is Complex { return ComplexNumber }
-	if value is bool { return Flag }
-	if value is number { return NUMBER }
-	if not value is list { return ø }
-	items = value as list<any>
-	if items is empty { return ø }
-	if #items in 2 to MOST_NUMBERS and items.all(item => item is number) { return Numbers(#items) }
-	match shape_of(items[0]) { Numbers(count) => Row(count); _ => ø }
+# a value's shape, none where a function of a shader cannot read it
+shape_of(value: ShaderValue) as Shape? := match value {
+	Scalar(number) => NUMBER
+	Switch(on) => Flag
+	ComplexPair(re, im) => ComplexNumber
+	Items(numbers) => if numbers is empty then ø else if #numbers in 2 to MOST_NUMBERS then Numbers(#numbers) else Row(1)
+	Vectors(rows) => if #rows#1 in 2 to MOST_NUMBERS then Row(#rows#1) else ø
+	_ => ø
 }
 
 # --- the names of the shader ---
@@ -437,8 +433,6 @@ named(name: text, scope: Scope) as Wgsl := {
 	Wgsl(if shape == Flag then "(${read} > 0.5)" else read, shape)
 }
 
-# a field's size, none where the value is no field
-field_size(value: any) as FieldSize? := if value is GpuField then value.size else ø
 # a field at a cell, `ink(x, y)` or `ink(p)`: its first numbers, filtered between the cells' centers
 VECTOR_PARTS := "xyzw"
 field_read(name: text, field: FieldSize, at: list<Wgsl>, scope: Scope) as Wgsl := {
@@ -584,14 +578,14 @@ class Translated { wgsl: text, reads: list<text> }
 PIXEL := ["position.x / values.pixel_scale - 0.5", "position.y / values.pixel_scale - 0.5"]
 CELL := ["position.x - 0.5", "position.y - 0.5"]
 # a painted function gives a color, one that draws a field the 1 to 4 numbers of a cell
-translated(kernel: text, values: map<text, any>, into_field: bool = no) as Translated := {
+translated(kernel: text, values: ShaderValues, into_field: bool = no) as Translated := {
 	definitions = definitions_read(kernel)
 	painted = definitions#1.name
 	shapes: map<text, Shape?> = {}
 	fields: map<text, FieldSize?> = {}
 	for name in values.keys() {
 		shapes[name] = shape_of(values[name])
-		fields[name] = field_size(values[name])
+		fields[name] = match values[name] { Cells(size) => size; _ => ø }
 	}
 	program = Program(definitions, shapes, fields)
 	color = called(painted, (if into_field then CELL else PIXEL).map(at => Wgsl(at, NUMBER)), Scope(program, painted, {}, []))
@@ -606,6 +600,6 @@ filled_up(value: Wgsl, program: Program, painted: text) as text := {
 # the values the shader reads, as they are now
 values_read(shader: Translated, values: map<text, any>) as map<text, any> := {
 	read: map<text, any> = {}
-	for name in shader.reads { read[wgsl_name(name)] = given_to_shader(values[name]) }
+	for name in shader.reads { read[wgsl_name(name)] = values[name] }
 	read
 }
