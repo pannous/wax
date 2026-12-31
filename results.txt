@@ -1,0 +1,327 @@
+✓ a case named number leaves the library's number its type
+— took 0 s
+— ran to its end
+✓ wax verify proves a law
+✓ wax verify writes the certificates of the proofs it found beside the program
+✓ a law proved with the certificates of an earlier run is proved
+✓ wax verify --again trusts no certificate and writes them afresh
+✓ a second wax verify of a law found by searching turns no certificate down
+✓ a law by a law of an earlier run turns no certificate down in the next
+✓ a proof by a module's axioms turns no certificate down in the next run
+✓ a changed definition gets the changed program's verdicts
+✓ a missing certificate file is said in a line, the law proved by searching
+✓ a certificate file wax's key did not sign is refused by name
+✓ the types module's certificates leave every verdict as it is without them
+✓ wax verify of a library file leaves wax's own certificates as they are
+✓ certified runs say what runs without certificates say, the axioms too
+✓ the certificates of a program named with letters beyond ASCII bear its name
+✓ a law proved by an assumed value rests on it, with its certificate too
+✓ wax verify --all checks the laws of the modules the program uses
+✓ only wax build --certificates writes certificates
+✓ every law program has the verdicts of a search whether it reads the certificates its own first run wrote
+✓ the certificate check gives no verdict on a program whose runs end at a limit
+✓ the certificate check names the certificates left beside a program and reads none
+✓ kept declarations the key did not sign turn their certificates off in a line, the law proved by searching
+✓ a run with verify's warm state says what the run without it said
+✓ a program with laws is not certified until wax verify certifies it
+✓ wax verify --stage-costs says each stage's cost
+✓ wax verify without a program says how it is called
+✓ wax verify refuses an option it has not
+✓ a certificate one build signed is taken by another build of the same kernel
+✓ a class's own text keeps the certificates of what calls it
+✓ the first wax verify in a fresh build folder proves a law
+— took 2658 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✓ a law without binders that holds is Proved by computing it
+✓ a law without binders that breaks is FAILED
+✓ a law whose name takes no parameters is a law without binders, and the laws beside it run
+✓ a law over whole numbers is tried on them
+✓ a law the kernel proves of ints holds when run past 64 bits
+✓ a law the kernel proves of two negative factors holds when run
+✓ a law over whole numbers shows the number that breaks it
+✓ a false law of a nat a function chooses shows the number that breaks it
+✓ a law over truths shows the truth that breaks it by its word
+✓ a law the theory refuses leaves the other laws their verdicts
+✓ a module wax build --wasm made shows its laws' verdicts in a program that uses it
+✓ a module compiled without its laws checked shows them Untested
+✓ a module's proved law shows its verdict alone in a program that uses it
+✓ a law over a compiled module's function is proved by computing its body
+✓ a law of a recursive function of an enum is proved by computing
+✓ a law of a function matching an enum's cases is proved by computing
+✓ a law is tried on the numbers it names and those beside them
+✓ a law with a hypothesis is tried on the numbers the hypothesis names
+✓ a false law over a quotient and its remainder shows the numbers that break it
+✓ a law with a proof is tried as it is written, its brackets kept
+✓ a law with a hypothesis is tried where it holds
+✓ a hypothesis guards the statement it is given for
+✓ a parameter whose condition names an earlier one is tried where it holds
+✓ wax verify exits 1 when a law fails
+✓ a law over natural numbers shows the natural number that breaks it
+✓ a law over floats is tested, its == only assumed by the kernel
+✓ axioms of names the axiom a law rests on, and an axiom itself
+✓ a function resting on no axiom has none
+✓ axioms of a law over any proposition
+✓ a function resting on a value the program computes names it
+✓ a law without a proof beside a proved one keeps its verdict
+✓ a law over an interpolated text constant is Proved by computing the join
+✓ a law that raises is FAILED beside a law that holds
+✓ a law that never ends is Untested, past the time cap
+✓ a law after a law that raised keeps its one verdict
+✓ a law whose recursion runs out of stack is Untested, and wax verify ends
+✓ a law typing refuses leaves the other laws to run
+✓ a law past 2^63 is Proved by computing it: numbers and powers have any size
+✓ a plain run prints no verdict, even for a law that breaks
+✓ a law computing past a raise is Proved
+✓ a law reaching a raise is not Proved
+✓ a raise proves nothing
+✓ a law over a record no values are tried of is Untested
+✓ a law over a subtype of whole numbers shows the value that breaks it
+✓ a proof the kernel refuses leaves the other laws their verdicts
+✓ a law over a function changing a global is never proved
+✓ a law over a function reading a global number is proved by computing
+✓ a law over a function reading a global list is not proved
+✓ a law about a name the program sets a second time is tested, never proved
+✓ a law about a name set twice on one line is tested, never proved
+✓ a law written with = fails as the one written with == does
+✓ a law holds beside a function that raises where its result's condition reads a parameter
+✓ a law and a theorem written with = hold as with ==
+✓ laws of a recursion are proved by induction from its smaller calls
+✓ laws proved by induction stay proved in a later run
+✓ a law's call may leave its parentheses out
+✓ a false law whose proof fails shows its counterexample
+✓ a law that raises at a value shows the value
+✓ laws over an any's value and its text are tried
+✓ a program's own function named as a law's trial is no trial
+— took 483 s
+— ran to its end
+✓ lib/PHP.wax compiles alone
+✓ lib/R.wax compiles alone
+✓ lib/agent.wax compiles alone
+✓ lib/app/command.wax compiles alone
+✓ lib/app/serve.wax compiles alone
+✓ lib/app/steps.wax compiles alone
+✓ lib/app/window.wax compiles alone
+✓ lib/audio.wax compiles alone
+✓ lib/bits.wax compiles alone
+✓ lib/c.wax compiles alone
+✓ lib/callbacks.wax compiles alone
+✓ lib/channels.wax compiles alone
+✓ lib/cli.wax compiles alone
+✓ lib/clustering.wax compiles alone
+✓ lib/code.wax compiles alone
+✓ lib/collections.wax compiles alone
+✓ lib/collector.wax compiles alone
+✓ lib/color.wax compiles alone
+✓ lib/complex.wax compiles alone
+✓ lib/compress.wax compiles alone
+✓ lib/constructive.wax compiles alone
+✓ lib/cron.wax compiles alone
+✓ lib/crypto.wax compiles alone
+✓ lib/csv.wax compiles alone
+✓ lib/dev/server.wax compiles alone
+✓ lib/diff.wax compiles alone
+✓ lib/display.wax compiles alone
+✓ lib/draw.wax compiles alone
+✓ lib/earthquakes.wax compiles alone
+✓ lib/encoding.wax compiles alone
+✓ lib/english.wax compiles alone
+✓ lib/events.wax compiles alone
+✓ lib/exact.wax compiles alone
+✓ lib/exact_reals.wax compiles alone
+✓ lib/extra/cpp.wax compiles alone
+✓ lib/extra/fast_decimals.wax compiles alone
+✓ lib/extra/haskell.wax compiles alone
+✓ lib/extra/julia.wax compiles alone
+✓ lib/extra/kotlin.wax compiles alone
+✓ lib/extra/netbase.wax compiles alone
+✓ lib/extra/real_field.wax compiles alone
+✓ lib/extra/ruby.wax compiles alone
+✓ lib/extra/spoken.wax compiles alone
+✓ lib/extra/tex.wax compiles alone
+✓ lib/fast.wax compiles alone
+✓ lib/fast_math.wax compiles alone
+✓ lib/feeds.wax compiles alone
+✓ lib/file.wax compiles alone
+✓ lib/foreign.wax compiles alone
+✓ lib/forest.wax compiles alone
+✓ lib/fractions.wax compiles alone
+✓ lib/frames.wax compiles alone
+✓ lib/functions.wax compiles alone
+✓ lib/geometry.wax compiles alone
+✓ lib/gpu_passes.wax compiles alone
+✓ lib/graphs.wax compiles alone
+✓ lib/hash.wax compiles alone
+✓ lib/host/native.wax compiles alone
+✓ lib/host/native/curl.wax compiles alone
+✓ lib/host/native/gpu.wax compiles alone
+✓ lib/host/native/javascript.wax compiles alone
+✓ lib/host/native/page.wax compiles alone
+✓ lib/host/native/paint.wax compiles alone
+✓ lib/host/native/platform.wax compiles alone
+✓ lib/host/native/requests.wax compiles alone
+✓ lib/host/native/sound.wax compiles alone
+✓ lib/host/native/webview.wax compiles alone
+✓ lib/host/native/window.wax compiles alone
+✓ lib/host/window_state.wax compiles alone
+✓ lib/html.wax compiles alone
+✓ lib/hyperreal.wax compiles alone
+✓ lib/i18n.wax compiles alone
+✓ lib/idna.wax compiles alone
+✓ lib/image.wax compiles alone
+✓ lib/ini.wax compiles alone
+✓ lib/intervals.wax compiles alone
+✓ lib/jpeg.wax compiles alone
+✓ lib/json.wax compiles alone
+✓ lib/json_tools.wax compiles alone
+✓ lib/keys.wax compiles alone
+✓ lib/lambda/answers.wax compiles alone
+✓ lib/lambda/command.wax compiles alone
+✓ lib/laws.wax compiles alone
+✓ lib/list.wax compiles alone
+✓ lib/lsp/lsp.wax compiles alone
+✓ lib/machine_math.wax compiles alone
+✓ lib/map.wax compiles alone
+✓ lib/markdown.wax compiles alone
+✓ lib/markup.wax compiles alone
+✓ lib/math.wax compiles alone
+✓ lib/math/group.wax compiles alone
+✓ lib/matrix.wax compiles alone
+✓ lib/memory.wax compiles alone
+✓ lib/meshlets.wax compiles alone
+✓ lib/money.wax compiles alone
+✓ lib/mouse.wax compiles alone
+✓ lib/music.wax compiles alone
+✓ lib/native/SDL2.wax compiles alone
+✓ lib/native/SDL3.wax compiles alone
+✓ lib/native/js.wax compiles alone
+✓ lib/native/m.wax compiles alone
+✓ lib/native/python.wax compiles alone
+✓ lib/native/raylib.wax compiles alone
+✓ lib/native/sqlite3.wax compiles alone
+✓ lib/native/uniscript_c.wax compiles alone
+✓ lib/native/wasm.wax compiles alone
+✓ lib/native/z.wax compiles alone
+✓ lib/net.wax compiles alone
+✓ lib/numerals.wax compiles alone
+✓ lib/numeric.wax compiles alone
+✓ lib/ordering.wax compiles alone
+✓ lib/os.wax compiles alone
+✓ lib/path.wax compiles alone
+✓ lib/pga.wax compiles alone
+✓ lib/pga_draw.wax compiles alone
+✓ lib/png.wax compiles alone
+✓ lib/polymarket.wax compiles alone
+✓ lib/polynomials.wax compiles alone
+✓ lib/powershell.wax compiles alone
+✓ lib/primitive.wax compiles alone
+✓ lib/process.wax compiles alone
+✓ lib/random.wax compiles alone
+✓ lib/reals.wax compiles alone
+✓ lib/regex.wax compiles alone
+✓ lib/roots.wax compiles alone
+✓ lib/router.wax compiles alone
+✓ lib/scene.wax compiles alone
+✓ lib/script.wax compiles alone
+✓ lib/semver.wax compiles alone
+✓ lib/shaders.wax compiles alone
+✓ lib/shell.wax compiles alone
+✓ lib/shown_frames.wax compiles alone
+✓ lib/signals.wax compiles alone
+✓ lib/site/command.wax compiles alone
+✓ lib/site/native/gpu.wax compiles alone
+✓ lib/site/native/javascript.wax compiles alone
+✓ lib/site/native/page.wax compiles alone
+✓ lib/site/native/paint.wax compiles alone
+✓ lib/site/native/requests.wax compiles alone
+✓ lib/site/native/sound.wax compiles alone
+✓ lib/site/native/window.wax compiles alone
+✓ lib/slugs.wax compiles alone
+✓ lib/sorted.wax compiles alone
+✓ lib/sound.wax compiles alone
+✓ lib/splats.wax compiles alone
+✓ lib/storage.wax compiles alone
+✓ lib/strsim.wax compiles alone
+✓ lib/symbolic.wax compiles alone
+✓ lib/tables.wax compiles alone
+✓ lib/tasks.wax compiles alone
+✓ lib/template.wax compiles alone
+✓ lib/terminal.wax compiles alone
+✓ lib/tests.wax compiles alone
+✓ lib/text.wax compiles alone
+✓ lib/time.wax compiles alone
+✓ lib/timers.wax compiles alone
+✓ lib/toml.wax compiles alone
+✓ lib/ui.wax compiles alone
+✓ lib/uncertain.wax compiles alone
+✓ lib/unicode.wax compiles alone
+✓ lib/unicode_data.wax compiles alone
+✓ lib/uniscript.wax compiles alone
+✓ lib/units.wax compiles alone
+✓ lib/url.wax compiles alone
+✓ lib/uuid.wax compiles alone
+✓ lib/version.wax compiles alone
+✓ lib/wagi.wax compiles alone
+✓ lib/web.wax compiles alone
+✓ lib/wgsl.wax compiles alone
+✓ lib/wgsl_translation.wax compiles alone
+✓ lib/wikipedia.wax compiles alone
+✓ lib/window.wax compiles alone
+✓ lib/xml.wax compiles alone
+✓ lib/yaml.wax compiles alone
+✓ lib/bits.laws.wax verifies
+✓ lib/classical.wax verifies
+✓ lib/collections.laws.wax verifies
+✓ lib/color.laws.wax verifies
+✓ lib/complex.laws.wax verifies
+✓ lib/csv.laws.wax verifies
+✓ lib/encoding.laws.wax verifies
+✓ lib/exact.laws.wax verifies
+✓ lib/fractions.laws.wax verifies
+✓ lib/geometry.laws.wax verifies
+✓ lib/hash.laws.wax verifies
+✓ lib/html.laws.wax verifies
+✓ lib/intervals.laws.wax verifies
+✓ lib/json.laws.wax verifies
+✓ lib/list.laws.wax verifies
+✓ lib/logic.laws.wax verifies
+✓ lib/logic.proof.wax verifies
+✓ lib/logic.wax verifies
+✓ lib/map.laws.wax verifies
+✓ lib/markup.laws.wax verifies
+✓ lib/math.laws.wax verifies
+✓ lib/matrix.laws.wax verifies
+✓ lib/money.laws.wax verifies
+✓ lib/path.laws.wax verifies
+✓ lib/pga.laws.wax verifies
+✓ lib/random.laws.wax verifies
+✓ lib/regex.laws.wax verifies
+✓ lib/router.laws.wax verifies
+✓ lib/semver.laws.wax verifies
+✓ lib/sorted.laws.wax verifies
+✓ lib/tables.laws.wax verifies
+✓ lib/text.laws.wax verifies
+✓ lib/time.laws.wax verifies
+✓ lib/units.laws.wax verifies
+✓ lib/url.laws.wax verifies
+✓ lib/yaml.laws.wax verifies
+— took 1081 s
+— ran to its end
+✓ the page holds the header of each module, in either comment form, and no laws or proofs
+✓ the page written again stays the same
+— took 0 s
+— ran to its end
