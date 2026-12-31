@@ -103,6 +103,22 @@ check("an arm's condition joins what a parameter's type knows", refused_by(stric
 check("the rest after a return is proved from the return's condition's negation", refused_by(strictly("return_premise", POSITIVE + "h(n: int): positive := {\n\tif n <= 0 { return 1 }\n\tn\n}")), "")
 check("an arm's condition proves no more than it says", refused_by(strictly("arm_premise_short", POSITIVE + "h(n: int): positive := if n <= 4 then n else 1")), "refused by unproved condition")
 
+# a function given may act, so two calls of it may give different values (wiki/effect.md "A function has the effects of everything it calls")
+SAME := "same_as(n: int, m: int where it == n): int := m\nclass Source { next: () -> int }\n"
+given_checked(name: text, code: text): text := refused_by(strictly(name, POSITIVE + SAME + code))
+GIVEN_KEEPS := "refused by unproved condition"
+check("two calls of a function given are not the same value", given_checked("given_twice", "g(f: () -> int): int := same_as(f(), f())"), GIVEN_KEEPS)
+check("a name given one call is not the next call's value", given_checked("given_named_once", "g(f: () -> int): int := { a = f(); same_as(a, f()) }"), GIVEN_KEEPS)
+check("two calls of a function in a field are not the same value", given_checked("given_field", "g(s: Source): int := same_as(s.next(), s.next())"), GIVEN_KEEPS)
+check("a test of one call of a function given knows nothing of the next", given_checked("given_tested", "g(f: () -> int): positive := if f() > 0 then f() else 1"), GIVEN_KEEPS)
+check("a function given and handed on proves nothing of what it gives", given_checked("given_handed_on", "less(f: () -> int): int := f() - f()\ng(f: () -> int): int := same_as(0, less(f))"), GIVEN_KEEPS)
+check("refl is no proof that two calls of a function given are equal", given_checked("given_refl", "same(a: int, b: int, p: a == b): int := a\ng(f: () -> int): int := same(f(), f(), refl)"), GIVEN_KEEPS)
+check("a law of a function that computes is no proof where a function given may act", given_checked("given_law", "same(a: int, b: int, p: a == b): int := a\nlaw twice(f: () -> int): f() == f() := refl\ng(f: () -> int): int := same(f(), f(), twice(f))"), GIVEN_KEEPS)
+check("a name given a call's value is one value, tested once", given_checked("given_named", "g(f: () -> int): positive := { a = f(); if a > 0 then a else 1 }"), "")
+check("a field that holds no function is known beside one that does", given_checked("given_plain_field", "class Counted { next: () -> int; count: int }\ng(s: Counted): positive := if s.count > 0 then s.count else 1"), "")
+check("a field of what a function given gives is not the same value twice", given_checked("given_call_field", "class Counted { count: int }\ng(f: () -> Counted): int := same_as(f().count, f().count)"), GIVEN_KEEPS)
+check("a function given leaves what is known of other values", given_checked("given_beside", "taken(p: positive): int := p\ng(f: () -> int, k: int): int := if k > 0 then f() + taken(k) else 0"), "")
+
 # a new type's values are its base's, so laws compute with them. Source: wiki/subtype.md "A new type from an old one"
 AGES := "type Age < int\nolder(a: Age) as Age := int(a) + 1\nyears(a: Age) as int := int(a)\n"
 check("laws over a new type of int are proved as over int", verified("age_laws", AGES + "law one_older: years(older(Age(3))) == 4\nlaw any_older(n: int): years(older(Age(n))) == n + 1\n"), "one_older: Proved\nany_older: Proved")

@@ -566,6 +566,7 @@ statement_at(statement: Term, typed: TypedFunction, given: list, s: TypingState,
 	locals = parameters_locals(typed, s)
 	needed = scope_closed(reading.c, free_variables(statement).map(free))
 	read = (1 to #given).filter(at => needed.contains(locals#at.variable))
+	if TERMS.acts != ø and (TERMS.acts!)(read.map(at => given#at), f.typed_function, s) { return ø }
 	over = read.map(at => locals#at)
 	fitted = terms_applied(lambdas(over, BOOL_TERM), read.map(at => stated_value(given#at, reading)), reading) ?? return ø
 	restated(TYPES.environment, beta(lambdas(over, statement), arguments(fitted)))

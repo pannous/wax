@@ -283,6 +283,8 @@ class TermMaker {
 	proves: ((Term, Entering) -> Term?)? = ø
 	carries: ((Term, Term, Term, Entering) -> Term?)? = ø
 	meets: ((Obligation, Term, Entering) -> bool)? = ø
+	# whether values a function's code gives read a function given, which may act: two calls of it may give different values
+	acts: ((list<Node>, TypedFunction?, TypingState) -> bool)? = ø
 	renews: ((Entering) -> Entering?)? = ø
 	ends: ((Node, Joining, text) -> bool)? = ø
 }

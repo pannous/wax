@@ -63,6 +63,7 @@ terms_made() := {
 	TERMS.proves = (goal: Term, reading: Entering) => stated_proof(goal, reading)
 	TERMS.carries = (term: Term, given: Term, wanted: Term, reading: Entering) => carried(term, given, wanted, reading)
 	TERMS.meets = open_met
+	TERMS.acts = (values: list<Node>, within: TypedFunction?, s: TypingState) => runs(within, s) and names_of_functions(values, s) is not empty
 	TERMS.renews = (x: Entering) => anew(after_changes(x))
 	TERMS.ends = loop_ends
 }
@@ -335,13 +336,72 @@ value_checked(given: list<Term>) as Term? := if #given != 5 then ø else match g
 class Carried { equation: text; whose: text }
 class CarriedProofs { found: list<Carried> = [] }
 CARRIED: CarriedProofs = CarriedProofs()
-# the proof of an obligation's statement, that it gives yes
-obligation_proof(statement: Term, reading: Entering, step: ProofStep = Auto) as Term? := stated_proof(truth_stated(TYPES.environment, statement), reading, step)
+/* the proof of an obligation's statement, that it gives yes. Where code runs, a function given may act: two calls of it
+   may give different values, so nothing is proved of what one gives and nothing a test found of it is known; a name
+   given such a value, `a = f()`, is one value */
+obligation_proof(obligation: Obligation, statement: Term, reading: Entering, step: ProofStep = Auto) as Term? := {
+	goal = truth_stated(TYPES.environment, statement)
+	names = if runs(obligation.within, reading.s) then functions_given(obligation.within, reading.s) else []
+	if names is empty { return stated_proof(goal, reading, step) }
+	places = (1 to #reading.binders).list()
+	held = (names: list<Binding>) => places.filter(at => names.any(name => name.key == reading.binders#at)).flat_map(at => free_variables(reading.variables#at))
+	given = Acting(held(names), held(names.filter(name => is_function_type(name.type))), names.map(name => GLOBAL_NAME + name.key), reading)
+	if reads_given(goal, given) {
+		# no proof over every value of the parameters (check.wax) settles it either
+		obligation.value = ø
+		return ø
+	}
+	known = places.filter(at => not reads_given(type_of(reading.c, reading.variables#at), given))
+	stated_proof(goal, reread(reading, known.map(at => reading.binders#at), known.map(at => reading.variables#at), known.map(at => reading.entered#at)), step)
+}
+# the variables and the globals that hold a function given, and which variables are one, whose term is its call's too, under the reading that binds them
+class Acting { variables: list<int>; functions: list<int>; globals: list<text>; x: Entering }
+# whether the code of a function, or of the top level, runs: a law, or a function giving a proof, only states
+runs(within: TypedFunction?, s: TypingState) as bool := {
+	typed = within ?? return yes
+	annotation(define_of(typed.function, s), Proof) == ø and not is_prop(universe_of(typed.result ?? return yes))
+}
+# whether a term reads one of them, or anything known of one; a field that holds no function, `s.count`, reads none: it calls nothing
+reads_given(t: Term, given: Acting) as bool := match t.shape {
+	Free(id) => given.variables.contains(id) or reads_given(hypothesis_of(given.x.c, id).type, given)
+	Constant(name, levels, id) => given.globals.contains(name)
+	Projection(structure, field, of) => not (fields_only(of, given) and not reaches_function(field_type_at(structure, field, given), given.x.s.records)) and reads_given(of, given)
+	_ => parts(t).any(part => reads_given(part, given))
+}
+# whether a term is a name's value or a field of one, with no call of a function given on the way
+fields_only(t: Term, given: Acting) as bool := match t.shape {
+	Free(id) => not given.functions.contains(id)
+	Projection(structure, field, of) => not is_function_type(field_type_at(structure, field, given)) and fields_only(of, given)
+	_ => no
+}
+# a field's type as its class writes it; for the kernel's own structures, a subtype's value, the function type any is, as nothing says what it holds
+field_type_at(structure: Term, field: int, given: Acting) as Term := written_type(declared_type(fields_of(record_named(given.x.s.records, structure) ?? return RETURNS_TERM)#field)) ?? RETURNS_TERM
+# the names a function's code reads that hold a function, each by its key with its type: its own, those of the code around it and the globals
+functions_given(within: TypedFunction?, s: TypingState) as list<Binding> := {
+	if within == ø { return s.globals.filter(global => reaches_function(global.type, s.records)) }
+	typed = within!
+	parameters = parameter_nodes(typed)
+	taken = (1 to #parameters).filter(at => reaches_function(typed.arguments#at, s.records)).map(at => Binding(place_key(parameters#at), typed.arguments#at))
+	taken + names_of_functions([body_of(typed)], s).map(name => Binding(variable_key(name), value_type(name)!)) + functions_given(s.around_of.get(typed.function.key), s)
+}
+names_of_functions(code: list<Node>, s: TypingState) as list<Node> := code.flat_map(part => match part {
+	Get(Symbol(name), field) => if reaches_function(value_type(part), s.records) then names_of_functions(direct_parts(part), s) else []
+	Symbol(name) => if definer_of(part) != ø and not names_function(part) and reaches_function(value_type(part), s.records) then [part] else []
+	_ => names_of_functions(direct_parts(part), s)
+})
+# whether a value of a type is a function or holds one in a part or a field, at any depth
+reaches_function(type: Term?, records: Records, seen: map<int, bool> = {}) as bool := constants_in(type ?? return no).any(word => {
+	if word == RETURNS_TERM or function_value_key(word) != ø { return yes }
+	if seen.has(constant_id(word)) { return no }
+	seen[constant_id(word)] = yes
+	record = record_named(records, word) ?? return no
+	(fields_of(record) + cases_of(record).flat_map(case_fields)).any(field => reaches_function(written_type(declared_type(field)), records, seen))
+})
 /* an obligation open in the parameters, met where the compile proves (TermMaker meets): its
    statement proved at every value of the parameters under what the code around it makes known (around.wax), or a
    block's value at each value its paths end with
    (statements.wax block_meets) */
-open_met(obligation: Obligation, statement: Term, reading: Entering) as bool := TYPES.proving and (obligation_proof(statement, known_there(obligation, reading)) != ø or block_meets(obligation, reading))
+open_met(obligation: Obligation, statement: Term, reading: Entering) as bool := TYPES.proving and (obligation_proof(obligation, statement, known_there(obligation, reading)) != ø or block_meets(obligation, reading))
 /* once every function is typed (TermMaker judges): the nodes still waiting are read where every unknown is settled,
    then the kernel judges what asks for it: the program's own functions, which its module carries
    (extensions/wasm/modules.wax kernel_entry), its theorems and laws and the obligations where the provers answer; a
