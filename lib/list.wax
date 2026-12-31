@@ -73,6 +73,15 @@ dedupe(xs: list<T>): list<T> := {
 	for x in xs { if out is empty or out.last != x { out.add(x) } }
 	out
 }
+# ints and texts are found by hash, so a long list takes no longer per item; other types' equal items may hash apart,
+# so the types module's unique compares them
+unique(xs: list<int>): list<int> := each_once(xs)
+unique(xs: list<text>): list<text> := each_once(xs)
+each_once(xs: list<K>): list<K> := {
+	seen: map<K, bool> = {}
+	for x in xs { seen[x] = yes }
+	seen.keys
+}
 # n copies of the value: `fill(3, 0)` is [0, 0, 0]
 fill(n: int, value: T): list<T> := (1 to n).map(at => value)
 # JavaScript's concat: a new list of xs, then ys
