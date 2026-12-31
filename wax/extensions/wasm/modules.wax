@@ -192,7 +192,7 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	function_lines = items.map(item => (reads.get(item.header) ?? "") + foreign_definition(LINKED_MARK, item.header, claims.get(item.header) ?? raise "an export's effects are not found: ${item.header}"))
 	# the statements the module runs itself when it starts: the first is its link, the others go
 	ran = typed.filter(runs_at_start).map(placed).filter(place => top_level_statements(module.code).any(statement => declaration_of(statement) == ø and placed(statement) == place))
-	places = values.map(item => placed(value_defined(module.code, item.header))) + compiled.map(define => place_of_code(defined_name(define))) + ran.take(1)
+	places = (values.map(item => value_defined(module.code, item.header)) + compiled).map(placed) + ran.take(1)
 	stubs = operated_lines(language, file, values.map(item => foreign_value(LINKED_MARK, item.header)) + function_lines + ran.take(1).map(place => MODULE_LINK))
 	# the module computes its values: an assignment of one after the first is its own, the stub stands for them all
 	value_names = values.map(item => value_name(item.header))
@@ -308,8 +308,8 @@ declared_section(module: Module) as list<int> := {
 	custom_section(DECLARED_SECTION, (declared + used).join("\n").bytes)
 }
 declared_line(signature: Signature) as text := if is_function(signature) then "${signature.name}(${signature.parameters.map(type => if type == ø then ANY_TYPE else type_text(type)).join(", ")})" else signature.name
-# A top-level statement uses its own place, a declaration the place of its name.
-statement_place(statement: Node) as Node := if declaration_of(statement) != ø then declaration_name(declaration_of(statement)!) else statement
+# A top-level statement uses its own place; a class uses the place of its name.
+statement_place(statement: Node) as Node := if line_of(statement) == ø and declaration_of(statement) != ø then declaration_name(declaration_of(statement)!) else statement
 
 # Each typed definition has a value under its header line; definitions without a value are left out.
 by_header(typed: list, value: (Node) -> text?) as map<text, text> := {
