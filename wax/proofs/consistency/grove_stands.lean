@@ -1,6 +1,6 @@
-/- A tree with a list of trees, and that list, stand as one block with their recursors: what takes a tree apart is given the premises of both types, and shows of the list of trees in it what takes that apart; so each computes as wax's rules of the two do, each asking the other. -/
+/- A tree with a list of trees, and that list, stand as one block with their recursors: a frame for each says what takes its values apart, that of a tree by what is chosen for its list of trees, which is the frame of such a list; so each computes as wax's rules of the two do, each asking the other. -/
 import contained_example
-import contained_taken
+import framed_stand
 namespace Language.Kernel
 namespace Grove
 open Metalean Branching
@@ -73,11 +73,8 @@ theorem row_frame_map : (row_frame rows trees levels ps into what at_tree at_row
   exact tied_any
 end
 end
-/-! ### Their premises -/
+/-! ### The parts and their frames -/
 
-/-- The types as MetaLean declares them. -/
-noncomputable abbrev row_declared : Inductive ζ row_opening.sig := row_said.block
-noncomputable abbrev tree_declared (rows : Head ζ (.inductive row_opening.sig)) : Inductive ζ tree_opening.sig := (tree_said rows .prop).block
 /-- Where in the tree MetaLean declares its list of trees is found, and in a list its first and the others. -/
 def tree_seats : (tree_part rows trees).Seats tree_opening where
   index_is i := i.elim0
@@ -94,63 +91,29 @@ def row_seats : (row_part rows trees).Seats row_opening where
     match one, own with
     | 1, ⟨0, _⟩ => rfl
     | 1, ⟨1, _⟩ => rfl
-/-- Where a premise in wax's order finds what a tree and what a list holds. -/
-noncomputable def tree_laid : Laid (tree_opening.sig.ctors 0 0) 2 1 := (tree_seats rows trees).laid (0 : Fin 1)
-noncomputable def row_laid (c : Fin 2) : Laid (row_opening.sig.ctors 0 c) (c.val + c.val) (c.val + c.val) := (row_seats rows trees).laid c
-section
-variable (levels : Fin 0 → Metalean.Level ℓ) (ps : Fin 1 → Expr ζ ℓ n) (into : Metalean.Level ℓ) (what : Fin 2 → Expr ζ ℓ n) (shown : grove.Case → Expr ζ ℓ n)
-/-- What shows it at a tree, and at a list of trees, in MetaLean's order. -/
-noncomputable def tree_premise : Expr ζ ℓ n := premise (tree_declared rows) (tree_frame trees levels ps into what .prop fun _ => .prop) 0 0 (tree_laid rows trees) (shown ⟨0, (0 : Fin 1)⟩)
-noncomputable def row_premise (c : Fin 2) : Expr ζ ℓ n := premise row_declared (row_frame rows trees levels ps into what .prop fun _ => .prop) 0 c (row_laid rows trees c) (shown ⟨1, c⟩)
-/-- What takes the two apart. -/
-noncomputable def tree_taken : Eliminator ζ ℓ n tree_opening.sig := tree_frame trees levels ps into what (tree_premise rows trees levels ps into what shown) (row_premise rows trees levels ps into what shown)
-noncomputable def row_taken : Eliminator ζ ℓ n row_opening.sig := row_frame rows trees levels ps into what (tree_premise rows trees levels ps into what shown) (row_premise rows trees levels ps into what shown)
-noncomputable def grove_taken : (s : Fin 2) → Expr ζ ℓ n → Expr ζ ℓ n
-  | 0, of => (tree_taken rows trees levels ps into what shown).apply 0 (fun i : Fin 0 => i.elim0) of
-  | 1, of => (row_taken rows trees levels ps into what shown).apply 0 (fun i : Fin 0 => i.elim0) of
-variable {rows trees levels ps into what shown}
-theorem grove_taken_subst {σ : Subst ζ ℓ n m} {s : Fin 2} {of : Expr ζ ℓ n} : (grove_taken rows trees levels ps into what shown s of).subst σ = grove_taken rows trees levels (fun p => (ps p).subst σ) into (fun s => (what s).subst σ) (fun case => (shown case).subst σ) s (of.subst σ) := by
-  have one : (tree_premise rows trees levels ps into what shown).subst σ = tree_premise rows trees levels (fun p => (ps p).subst σ) into (fun s => (what s).subst σ) fun case => (shown case).subst σ := by
-    rw [tree_premise, premise_subst, tree_frame_subst]; rfl
-  have other : ∀ c, (row_premise rows trees levels ps into what shown c).subst σ = row_premise rows trees levels (fun p => (ps p).subst σ) into (fun s => (what s).subst σ) (fun case => (shown case).subst σ) c := fun c => by
-    rw [row_premise, premise_subst, row_frame_subst]; rfl
-  match s with
-  | 0 => rw [grove_taken, Eliminator.apply_subst, tree_taken, tree_frame_subst, one, funext other]; exact congrArg (Eliminator.apply _ _ · _) none_same
-  | 1 => rw [grove_taken, Eliminator.apply_subst, row_taken, row_frame_subst, one, funext other]; exact congrArg (Eliminator.apply _ _ · _) none_same
-theorem grove_taken_instL (put_ : Param ℓ → Metalean.Level ℓ') {s : Fin 2} {of : Expr ζ ℓ n} : (grove_taken rows trees levels ps into what shown s of){put_} = grove_taken rows trees (fun p => (levels p){put_}) (fun p => (ps p){put_}) (into{put_}) (fun s => (what s){put_}) (fun case => (shown case){put_}) s (of{put_}) := by
-  have one : (tree_premise rows trees levels ps into what shown){put_} = tree_premise rows trees (fun p => (levels p){put_}) (fun p => (ps p){put_}) (into{put_}) (fun s => (what s){put_}) fun case => (shown case){put_} := by
-    rw [tree_premise, premise_instL, tree_frame_instL]; rfl
-  have other : ∀ c, (row_premise rows trees levels ps into what shown c){put_} = row_premise rows trees (fun p => (levels p){put_}) (fun p => (ps p){put_}) (into{put_}) (fun s => (what s){put_}) (fun case => (shown case){put_}) c := fun c => by
-    rw [row_premise, premise_instL, row_frame_instL]; rfl
-  match s with
-  | 0 => rw [grove_taken, Eliminator.apply_instL, tree_taken, tree_frame_instL, one, funext other]; exact congrArg (Eliminator.apply _ _ · _) none_same
-  | 1 => rw [grove_taken, Eliminator.apply_instL, row_taken, row_frame_instL, one, funext other]; exact congrArg (Eliminator.apply _ _ · _) none_same
-theorem grove_taken_map (within : ζ ≤ ζ') {s : Fin 2} {of : Expr ζ ℓ n} : (grove_taken rows trees levels ps into what shown s of).map within = grove_taken (rows.map within) (trees.map within) levels (fun p => (ps p).map within) into (fun s => (what s).map within) (fun case => (shown case).map within) s (of.map within) := by
-  have one : (tree_premise rows trees levels ps into what shown).map within = tree_premise (rows.map within) (trees.map within) levels (fun p => (ps p).map within) into (fun s => (what s).map within) fun case => (shown case).map within := by
-    rw [tree_premise, premise_map, tree_frame_map, tree_block]; rfl
-  have other : ∀ c, (row_premise rows trees levels ps into what shown c).map within = row_premise (rows.map within) (trees.map within) levels (fun p => (ps p).map within) into (fun s => (what s).map within) (fun case => (shown case).map within) c := fun c => by
-    rw [row_premise, premise_map, row_frame_map, row_block]; rfl
-  match s with
-  | 0 => rw [grove_taken, Eliminator.apply_map, tree_taken, tree_frame_map, one, funext other]; exact congrArg (Eliminator.apply _ _ · _) none_same
-  | 1 => rw [grove_taken, Eliminator.apply_map, row_taken, row_frame_map, one, funext other]; exact congrArg (Eliminator.apply _ _ · _) none_same
-end
-/-- A way to take values of the two apart, in every larger environment. -/
-noncomputable def grove_apart : Apart grove ζ where
-  takenIn within _ _ levels ps into what shown s _ of := grove_taken (rows.map within) (trees.map within) levels ps into what shown s of
-  taken_given := grove_taken_subst
-  taken_levels put_ := grove_taken_instL put_
-  taken_within more := by intros; rw [grove_taken_map]; simp only [Head.map_map]
+/-- The two as parts of one block. -/
+noncomputable def grove_parts (s : Fin grove.sorts) : Part grove ζ s where
+  contained := parts rows trees s
+  opening := match s with | 0 => tree_opening | 1 => row_opening
+  said := match s with | 0 => tree_said rows (own_tree trees) | 1 => row_said
+  head := match s with | 0 => trees | 1 => rows
+  seats := match s with | 0 => tree_seats rows trees | 1 => row_seats rows trees
+/-- What takes values of the two apart, whatever the premises. -/
+noncomputable def grove_frames : Frames (t := grove) (grove_parts rows trees) where
+  frameIn within _ _ levels ps into what premises
+    | 0 => tree_frame (trees.map within) levels ps into what (premises ⟨0, (0 : Fin 1)⟩) fun c => premises ⟨1, c⟩
+    | 1 => row_frame (rows.map within) (trees.map within) levels ps into what (premises ⟨0, (0 : Fin 1)⟩) fun c => premises ⟨1, c⟩
+  frame_given {_ _ _ _ _ _ _ _ _ _ s _} := match s with | 0 => tree_frame_subst | 1 => row_frame_subst
+  frame_levels {_ _ _ _ _ _ _ _ _ _ s} put_ := match s with | 0 => tree_frame_instL put_ | 1 => row_frame_instL put_
+  frame_within {_ _ _} more {_ _ _ _ _ _ _ s} := match s with
+    | 0 => (tree_frame_map more).trans (by rw [Head.map_map])
+    | 1 => (row_frame_map more).trans (by rw [Head.map_map, Head.map_map])
 /-- What stands for the two, and for a value of each taken apart. -/
-noncomputable def grove_whole : Realised grove ζ := groves rows trees (grove_apart rows trees)
+noncomputable def grove_whole : Realised grove ζ := (grove_frames rows trees).stand
 /-! ### That it stands -/
 
 section
 variable {rows trees} (sane : E ⊢ ok) (row_at : (E.get rows).block = (row_said (ζ := ζ)).block) (tree_at : (tree_said rows (own_tree trees)).At E trees) {levels : Fin 0 → Metalean.Level ℓ} {ps : Fin 1 → Expr ζ ℓ n} {into : Metalean.Level ℓ} {what : Fin 2 → Expr ζ ℓ n} {at_tree : Expr ζ ℓ n} {at_rows : Fin 2 → Expr ζ ℓ n}
-include tree_at in
-theorem tree_block_is : (E.get trees).block = tree_declared rows := by
-  have := tree_block (rows := rows) le_rfl (own := own_tree trees) (own' := .prop)
-  rw [Inductive.map_refl, Head.map_refl] at this
-  exact tree_at.block.trans this
 /-- Each choice shows something of each value. -/
 theorem tree_shows (s c j) : Shows ((tree_frame trees levels ps into what at_tree at_rows).choices s c j) := choosing_shows (o := tree_opening) (case := ⟨s, c⟩) (fun _ => .nested fun _ => .leaf) (tree_opening.positive j)
 theorem row_shows (s c j) : Shows ((row_frame rows trees levels ps into what at_tree at_rows).choices s c j) := choosing_shows (o := row_opening) (case := ⟨s, c⟩) (fun _ => .input) (row_opening.positive j)
@@ -195,9 +158,6 @@ theorem row_motive {s} : (row_frame rows trees levels ps into what at_tree at_ro
   refine congrArg (Expr.forallE · (.sort into)) ?_
   change IndArgs.ind ((args rows _ _).subst (Subst.wkN 0)) 0 _ = _
   rw [show (Subst.wkN 0 : Subst ζ ℓ n n) = Subst.id from rfl, IndArgs.subst_id]; exact rows_any rows
-/-- What is shown of what stands at a field: of a list of trees by what takes these apart, and of a tree by what takes trees apart. -/
-theorem lifting_owes {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n} : (Lifting.ofEliminator F s is).predicate.inst x = .app ((F.motive s).apps is) x := by
-  simp only [Lifting.ofEliminator, Inductive.motiveResult, Expr.inst, Expr.subst, Expr.subst_apps, Expr.wk_subst_extend, Expr.subst_id, Subst.extend_last]
 include tree_at in
 theorem tree_field_is {fs : Fin 1 → Expr ζ ℓ n} (j) : ((tree_frame trees levels ps into what at_tree at_rows).field E 0 0 j).subst (Fin.append Subst.id fs) = .ofEliminator (row_frame rows trees levels ps into what at_tree at_rows) 0 fun i : Fin 0 => i.elim0 := by
   have first : (tree_frame trees levels ps into what at_tree at_rows).field E 0 0 j = .ofEliminator ((row_frame rows trees levels ps into what at_tree at_rows).subst (Subst.wkN 1)) 0 fun i : Fin 0 => i.elim0 := by
@@ -232,9 +192,6 @@ theorem row_field_is {c : Fin 2} {fs : Fin 0 → Expr ζ ℓ n} (one : row_openi
       rw [PosField.interpret]
       exact congrArg (Lifting.ofEliminator (row_frame rows trees levels ps into what at_tree at_rows) (0 : Fin 1)) none_same
   exact (each _ _ (row_opening.positive (finSumFinEquiv one))).trans (by rw [show row_opening.positive (case := ⟨0, c⟩) (finSumFinEquiv one) = one from finSumFinEquiv.symm_apply_apply one])
-/-- A value of one of the two types is a function of nothing, and lies at no index. -/
-theorem grove_hoped {case : grove.Case} {held : Fin (grove.size case) → Expr ζ ℓ n} {own : Fin (grove.holds case)} : (grove_text (ζ := ζ)).hoped levels ps what case held own = .app (what (grove.of case own)) (held (at_own own)) := by
-  rfl
 /-- What the two are taken apart with is well said, but for the premises. -/
 structure Says (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (rows : Head ζ (.inductive row_opening.sig)) (trees : Head ζ (.inductive tree_opening.sig)) (ps : Fin 1 → Expr ζ ℓ n) (into : Metalean.Level ℓ) (what : Fin 2 → Expr ζ ℓ n) : Prop where
   param : E[Γ] ⊢ ps 0 : .sort .one
@@ -277,13 +234,6 @@ theorem tree_framed (of_ : Says E Γ rows trees ps into what) (premises : ∀ c,
       rw [Eliminator.caseFnType_wkN, row_frame_subst] at this
       simp only [wkN_out] at this
       exact this
-/-- What is to be shown of each of the block's own values is a proposition or a type. -/
-theorem hoped_same {case : grove.Case} {held : Fin (grove.size case) → Expr ζ ℓ n} (param : E[Γ] ⊢ ps ⊣ (grove_text (ζ := ζ)).params{levels}) (what_ : ∀ s, E[Γ] ⊢ what s : grove_text.claims levels ps into s (kind (groves rows trees apart) levels)) (fits : Fits E Γ grove_text (kinds (groves rows trees apart) levels) levels ps case held held) (own : Fin (grove.holds case)) :
-    E[Γ] ⊢ .app (what (grove.of case own)) (held (at_own own)) ≡ grove_text.hoped levels ps what case held own typ := by
-  rw [grove_hoped]
-  exact IsType.typeEq ⟨_, claims_given (type := fun {_} => kind (groves rows trees apart) levels) kind_subst (s := grove.of case own) (is := fun i : Fin 0 => i.elim0) (is' := fun i : Fin 0 => i.elim0) (what_ _) (one_same.mpr (show E[Γ] ⊢ ps 0 : .sort .one from one_same.mp param)) (by have := fits.owns own; rw [grove_branch] at this; exact this)⟩
-theorem says_so (takes : Branching.Takes E Γ grove_text (groves rows trees apart) levels ps into what shown) : Says E Γ rows trees ps into what :=
-  ⟨one_same.mp takes.params, claims_tree (apart := apart) ▸ takes.what (0 : Fin 2), claims_rows (apart := apart) ▸ takes.what (1 : Fin 2)⟩
 theorem row_given : (row_part rows trees).given levels ps = fun _ => trees_of trees (ps 0) := funext fun _ => by
   change Expr.subst ps (InstLevel.inst levels (own_tree trees)) = _
   rw [own_tree, trees_of, own_kind_instL, own_kind_subst]; exact trees_any trees
@@ -292,120 +242,85 @@ theorem row_aims {at_tree' : Expr ζ ℓ n} {at_rows' : Fin 2 → Expr ζ ℓ n}
     have one := congrArg Lifting.predicate (row_input (rows := rows) (trees := trees) (levels := levels) (ps := ps) (into := into) (what := what) (at_tree := at_tree) (at_rows := at_rows) (i := i))
     have other := congrArg Lifting.predicate (row_input (rows := rows) (trees := trees) (levels := levels) (ps := ps) (into := into) (what := what) (at_tree := at_tree') (at_rows := at_rows') (i := i))
     exact one.trans other.symm, rfl⟩
-include row_at in
-/-- What MetaLean gives a premise of theirs, whatever the premises. -/
-theorem row_binders (c : Fin 2) {at_tree' : Expr ζ ℓ n} {at_rows' : Fin 2 → Expr ζ ℓ n} : (row_frame rows trees levels ps into what at_tree at_rows).caseTele E 0 c = premise_binders row_declared (row_frame rows trees levels ps into what at_tree' at_rows') 0 c :=
-  have first : (row_frame rows trees levels ps into what at_tree at_rows).caseTele E 0 c = premise_binders row_declared (row_frame rows trees levels ps into what at_tree at_rows) 0 c := premise_binders_are row_at fun j => row_shows 0 c j
-  first.trans (premise_binders_alike row_aims fun j => .itself ((row_frame rows trees levels ps into what at_tree at_rows).choices 0 c j))
+theorem says_so {apart : Apart grove ζ} (params : E[Γ] ⊢ ps ⊣ (grove_text (ζ := ζ)).params{levels}) (what_ : ∀ s, E[Γ] ⊢ what s : grove_text.claims levels ps into s (kind (groves rows trees apart) levels)) : Says E Γ rows trees ps into what :=
+  ⟨one_same.mp params, claims_tree (apart := apart) ▸ what_ (0 : Fin 2), claims_rows (apart := apart) ▸ what_ (1 : Fin 2)⟩
+variable {premises : grove.Case → Expr ζ ℓ n}
+theorem tree_frame_here : (grove_frames rows trees).frame levels ps into what premises (0 : Fin 2) = tree_frame trees levels ps into what (premises ⟨0, (0 : Fin 1)⟩) fun c => premises ⟨1, c⟩ := by
+  change tree_frame (trees.map le_rfl) levels ps into what _ _ = _; rw [Head.map_refl]
+theorem row_frame_here : (grove_frames rows trees).frame levels ps into what premises (1 : Fin 2) = row_frame rows trees levels ps into what (premises ⟨0, (0 : Fin 1)⟩) fun c => premises ⟨1, c⟩ := by
+  change row_frame (rows.map le_rfl) (trees.map le_rfl) levels ps into what (premises ⟨0, (0 : Fin 1)⟩) (fun c => premises ⟨1, c⟩) = _; rw [Head.map_refl, Head.map_refl]
+/-- A premise at a list of trees is what MetaLean asks for where it is as the frame says. -/
+theorem rows_shown (is : ∀ c : Fin 2, (grove_frames rows trees).Shown E Γ levels ps into what premises ⟨1, c⟩) (c : Fin 2) : E[Γ] ⊢ premises ⟨1, c⟩ : (row_frame rows trees levels ps into what (premises ⟨0, (0 : Fin 1)⟩) fun c => premises ⟨1, c⟩).caseFnType E 0 c :=
+  (congrArg (fun F : Eliminator ζ ℓ n row_opening.sig => E[Γ] ⊢ premises ⟨1, c⟩ : F.caseFnType E 0 c) row_frame_here).mp (is c)
+include row_at tree_at in
+/-- What a frame says of a tree or a list of trees that a case holds is what the frame of that says. -/
+theorem frames_field : ∀ (case : grove.Case) (held : Fin (grove.size case) → Expr ζ ℓ n) (own : Fin (grove.holds case)),
+    (((grove_frames rows trees).frame levels ps into what premises case.1).field E (grove_parts rows trees case.1).contained.sort ((grove_parts rows trees case.1).contained.case case.2) (finSumFinEquiv ((grove_parts rows trees case.1).seats.seat case.2 own))).subst (Fin.append Subst.id fun f => (grove_parts rows trees case.1).contained.holding held (at_field ((grove_parts rows trees case.1).opening.field f))) =
+      lifting_after (grove.arms case own) (fun place => ((grove_text.arm case own place){levels}).subst ((given ps (others held) (grove.ahead_low case own)).liftN place)) (fun _ => .zero)
+        (.ofEliminator (((grove_frames rows trees).frame levels ps into what premises (grove.of case own)).subst (Subst.wkN _)) (grove_parts rows trees (grove.of case own)).contained.sort ((grove_parts rows trees (grove.of case own)).contained.spots (grove_text.aims levels ps (others held) own)))
+  | ⟨(0 : Fin 2), one⟩, held, own => by
+    obtain rfl := Fin.eq_zero one
+    refine ((congrArg (fun F : Eliminator ζ ℓ n tree_opening.sig => (F.field E (0 : Fin 1) (0 : Fin 1) _).subst _) tree_frame_here).trans (tree_field_is tree_at _)).trans ?_
+    exact Eq.symm ((congrArg (fun F : Eliminator ζ ℓ n row_opening.sig => Lifting.ofEliminator F (0 : Fin 1) _) ((Eliminator.subst_id _).trans row_frame_here)).trans (congrArg _ none_same))
+  | ⟨(1 : Fin 2), (1 : Fin 2)⟩, held, ⟨0, _⟩ => by
+    refine ((congrArg (fun F : Eliminator ζ ℓ n row_opening.sig => (F.field E (0 : Fin 1) (1 : Fin 2) _).subst _) row_frame_here).trans (row_field_is row_at _)).trans ?_
+    exact Eq.symm ((congrArg (fun F : Eliminator ζ ℓ n tree_opening.sig => Lifting.ofEliminator F (0 : Fin 1) _) ((Eliminator.subst_id _).trans tree_frame_here)).trans (congrArg _ none_same))
+  | ⟨(1 : Fin 2), (1 : Fin 2)⟩, held, ⟨1, _⟩ => by
+    refine ((congrArg (fun F : Eliminator ζ ℓ n row_opening.sig => (F.field E (0 : Fin 1) (1 : Fin 2) _).subst _) row_frame_here).trans (row_field_is row_at _)).trans ?_
+    exact Eq.symm ((congrArg (fun F : Eliminator ζ ℓ n row_opening.sig => Lifting.ofEliminator F (0 : Fin 1) _) ((Eliminator.subst_id _).trans row_frame_here)).trans (congrArg _ none_same))
 include sane row_at tree_at in
-theorem row_premise_typed (good : E[Γ] ⊢ ok) (takes : Branching.Takes E Γ grove_text (groves rows trees apart) levels ps into what shown) (c : Fin 2) :
-    E[Γ] ⊢ row_premise rows trees levels ps into what shown c : (row_frame rows trees levels ps into what at_tree at_rows).caseFnType E 0 c := by
-  have typed := (row_seats rows trees).premise_typed (F := row_frame rows trees levels ps into what at_tree at_rows) (said := row_said) (head := rows) (row_framed row_at tree_at good (says_so (apart := apart) takes)) (right sane row_at tree_at 1) (.flat rfl row_at) rfl grove_right (groves_made sane row_at tree_at) sane good
-    (row_frame_args.trans (congrArg₂ (args rows) none_same row_given.symm)) rfl takes.params takes.what c (takes.shows ⟨1, c⟩) fun {_ _ σ held} good_ params_ what_ fits own => by
-      have same := hoped_same params_ what_ fits own
-      refine (congrArg (TypeEq E _ · _) ?_).mpr same
-      refine (congrArg (fun F : Eliminator ζ ℓ _ row_opening.sig => owing E F (0 : Fin 1) c (fun f => (row_part rows trees).holding held (at_field (row_opening.field f))) (finSumFinEquiv ((row_seats rows trees).seat c own)) (held (at_own own))) (row_frame_subst (rows := rows) (trees := trees) (levels := levels) (ps := ps) (into := into) (what := what) (at_tree := at_tree) (at_rows := at_rows) (σ := σ))).trans ?_
-      refine (congrArg (fun l : Lifting ζ ℓ _ => l.predicate.inst (held (at_own own))) (row_field_is row_at ((row_seats rows trees).seat c own))).trans ?_
-      match c, own with
-      | 1, ⟨0, _⟩ => exact lifting_owes
-      | 1, ⟨1, _⟩ => exact lifting_owes
-  refine (congrArg (fun e : Expr ζ ℓ n => E[Γ] ⊢ e : (row_frame rows trees levels ps into what at_tree at_rows).caseFnType E 0 c) ?_).mp typed
-  change Ctx.lam _ ((row_frame rows trees levels ps into what at_tree at_rows).caseTele E 0 c) = _
-  exact congrArg (Ctx.lam _) (row_binders row_at c)
-include tree_at in
-theorem tree_binders {at_tree' : Expr ζ ℓ n} {at_rows' : Fin 2 → Expr ζ ℓ n} : (tree_frame trees levels ps into what at_tree at_rows).caseTele E 0 0 = premise_binders (tree_declared rows) (tree_frame trees levels ps into what at_tree' at_rows') 0 0 :=
-  have first : (tree_frame trees levels ps into what at_tree at_rows).caseTele E 0 0 = premise_binders (tree_declared rows) (tree_frame trees levels ps into what at_tree at_rows) 0 0 := premise_binders_are (tree_block_is tree_at) fun j => tree_shows 0 0 j
-  first.trans (premise_binders_alike ⟨rfl, funext fun i => i.elim0, rfl⟩ fun j => choosing_alike (o := tree_opening) (case := ⟨0, 0⟩) (fun _ => .nested fun _ => .leaf) (tree_opening.positive j))
-include sane row_at tree_at in
-theorem tree_premise_typed (good : E[Γ] ⊢ ok) (takes : Branching.Takes E Γ grove_text (groves rows trees apart) levels ps into what shown) (premises : ∀ c, E[Γ] ⊢ at_rows c : (row_frame rows trees levels ps into what at_tree at_rows).caseFnType E 0 c) :
-    E[Γ] ⊢ tree_premise rows trees levels ps into what shown : (tree_frame trees levels ps into what at_tree at_rows).caseFnType E 0 0 := by
-  have typed := (tree_seats rows trees).premise_typed (F := tree_frame trees levels ps into what at_tree at_rows) (said := tree_said rows (own_tree trees)) (head := trees) (tree_framed row_at tree_at (says_so (apart := apart) takes) premises) (right sane row_at tree_at 0) tree_at rfl grove_right (groves_made sane row_at tree_at) sane good
-    (congrArg₂ (args trees) none_same (funext fun p => by obtain rfl := Fin.eq_zero p; rfl)) rfl takes.params takes.what (0 : Fin 1) (takes.shows ⟨0, (0 : Fin 1)⟩) fun {_ _ σ held} good_ params_ what_ fits own => by
-      have same := hoped_same params_ what_ fits own
-      refine (congrArg (TypeEq E _ · _) ?_).mpr same
-      refine (congrArg (fun F : Eliminator ζ ℓ _ tree_opening.sig => owing E F (0 : Fin 1) (0 : Fin 1) (fun f => (tree_part rows trees).holding held (at_field (tree_opening.field f))) (finSumFinEquiv ((tree_seats rows trees).seat (0 : Fin 1) own)) (held (at_own own))) (tree_frame_subst (trees := trees) (levels := levels) (ps := ps) (into := into) (what := what) (at_tree := at_tree) (at_rows := at_rows) (σ := σ))).trans ?_
-      refine (congrArg (fun l : Lifting ζ ℓ _ => l.predicate.inst (held (at_own own))) (tree_field_is tree_at (finSumFinEquiv ((tree_seats rows trees).seat (0 : Fin 1) own)))).trans ?_
-      obtain rfl : own = (0 : Fin 1) := Subsingleton.elim (α := Fin 1) _ _
-      exact lifting_owes
-  refine (congrArg (fun e : Expr ζ ℓ n => E[Γ] ⊢ e : (tree_frame trees levels ps into what at_tree at_rows).caseFnType E 0 0) ?_).mp typed
-  exact congrArg (Ctx.lam _) (tree_binders tree_at)
-include sane row_at tree_at in
-/-- What takes a tree apart is well said. -/
-theorem tree_eliminates (good : E[Γ] ⊢ ok) (takes : Branching.Takes E Γ grove_text (groves rows trees apart) levels ps into what shown) : Eliminates E Γ (tree_taken rows trees levels ps into what shown) :=
-  have premises := row_premise_typed (at_tree := tree_premise rows trees levels ps into what shown) (at_rows := row_premise rows trees levels ps into what shown) sane row_at tree_at good takes
-  { toFramed := tree_framed row_at tree_at (says_so (apart := apart) takes) premises
-    values := fun i => i.elim0
-    allowed := .inl (by
-      change (E.get trees).block.LargeElim E
-      rw [tree_at.block]; exact ⟨by change (!false && (decide (Metalean.Level.one ≤ Metalean.Level.one) || _ || _ || _)) = true; simp, .inr le_rfl⟩)
-    minor := fun s c => by
-      obtain rfl := Fin.eq_zero s; obtain rfl := Fin.eq_zero c
-      exact tree_premise_typed sane row_at tree_at good takes premises }
-include sane row_at tree_at in
-/-- And so is what takes a list of them apart. -/
-theorem row_eliminates (good : E[Γ] ⊢ ok) (takes : Branching.Takes E Γ grove_text (groves rows trees apart) levels ps into what shown) : Eliminates E Γ (row_taken rows trees levels ps into what shown) := by
-  have premises := row_premise_typed (at_tree := tree_premise rows trees levels ps into what shown) (at_rows := row_premise rows trees levels ps into what shown) sane row_at tree_at good takes
-  have one := tree_eliminates sane row_at tree_at good takes
-  have := one.added (Δ := (.snoc .nil (.sort .one) : Ctx ζ 0 0 1)) (ps' := fun p : Fin 1 => .var p) (σ := ps) (us := fun p : Fin 0 => p.elim0) (qs := fun p : Fin 0 => p.elim0) (args' := fun _ => .leaf fun i : Fin 0 => i.elim0) (is' := fun i : Fin 0 => i.elim0) (η := rows) (t := 0) (ds := fun _ => .leaf 0) (b := row_elim into (what 1) (row_premise rows trees levels ps into what shown)) (es := fun _ => .leaf) sane good grove_params (funext fun p => by obtain rfl := Fin.eq_zero p; rfl) takes.params
-    (by
-      change PosFieldWF E (E.get trees).block _ _ _
-      exact .nested (fun p : Fin 0 => p.elim0) (fun _ => .leaf fun i : Fin 0 => i.elim0) (fun _ => by rw [row_at, tree_at.block]; rfl) fun i : Fin 0 => i.elim0) (by
-      change ChoiceEq E Γ _ _ (.nested rows _ _ _ _) (.nested rows _ _ _ _) _ _
-      exact rows_chosen row_at (row_motive row_at ▸ (says_so (apart := apart) takes).of_rows) premises)
-  exact (congrArg (Eliminates E Γ) row_frame_is).mp this
-theorem taken_is {s : Fin 2} {is : Fin 0 → Expr ζ ℓ n} {of : Expr ζ ℓ n} : taken (grove_whole rows trees) levels ps into what shown s is of = grove_taken rows trees levels ps into what shown s of := by
-  change grove_taken (rows.map le_rfl) (trees.map le_rfl) levels ps into what shown s of = _
-  rw [Head.map_refl, Head.map_refl]
-include sane row_at tree_at in
-/-- A value of either type taken apart has what is to be shown of it. -/
-theorem grove_shown (good : E[Γ] ⊢ ok) (takes : Branching.Takes E Γ grove_text (groves rows trees apart) levels ps into what shown) : ∀ (s : Fin 2) {of : Expr ζ ℓ n}, E[Γ] ⊢ of : kind (groves rows trees apart) levels ps s (fun i : Fin 0 => i.elim0) → E[Γ] ⊢ grove_taken rows trees levels ps into what shown s of : .app (what s) of
-  | 0, _, lies => (tree_eliminates sane row_at tree_at good takes).taken (s := (0 : Fin 1)) (is := fun i : Fin 0 => i.elim0) (is' := fun i : Fin 0 => i.elim0) (fun i : Fin 0 => i.elim0) (by
-      rw [tree_kind] at lies
-      have : (tree_taken rows trees levels ps into what shown).args.ind (0 : Fin 1) (fun i : Fin 0 => i.elim0) = trees_of trees (ps 0) := trees_any trees
-      rw [this]; exact lies)
-  | 1, _, lies => (row_eliminates sane row_at tree_at good takes).taken (s := (0 : Fin 1)) (is := fun i : Fin 0 => i.elim0) (is' := fun i : Fin 0 => i.elim0) (fun i : Fin 0 => i.elim0) (by
-      rw [row_kind] at lies
-      have : (row_taken rows trees levels ps into what shown).args.ind (0 : Fin 1) (fun i : Fin 0 => i.elim0) = rows_of rows (trees_of trees (ps 0)) := (congrArg (fun a : IndArgs ζ ℓ n row_opening.sig => a.ind (0 : Fin 1) fun i : Fin 0 => i.elim0) (row_frame_args (levels := levels) (into := into) (what := what))).trans (rows_any rows)
-      rw [this]; exact lies)
-include sane row_at tree_at in
-/-- What is shown of each value of the two that a case holds is that value taken apart. -/
-theorem grove_onward (good : E[Γ] ⊢ ok) (takes : Branching.Takes E Γ grove_text (grove_whole rows trees) levels ps into what shown) {case : grove.Case} {held : Fin (grove.size case) → Expr ζ ℓ n} (fits : Fits E Γ grove_text (kinds (grove_whole rows trees) levels) levels ps case held held) (own : Fin (grove.holds case)) :
-    E[Γ] ⊢ grove_taken rows trees levels ps into what shown (grove.of case own) (held (at_own own)) ≡ onward grove_text (grove_whole rows trees) levels ps into what shown held own : grove_text.hoped levels ps what case held own := by
-  have is : onward grove_text (grove_whole rows trees) levels ps into what shown held own = grove_taken rows trees levels ps into what shown (grove.of case own) (held (at_own own)) := taken_is
-  rw [is, grove_hoped]
-  exact grove_shown sane row_at tree_at good takes _ (by have := fits.owns own; rw [grove_branch] at this; exact this)
+/-- Both frames are as asked: that of a tree once the premises at lists of trees are. -/
+theorem frames_right : (grove_frames rows trees).Right E grove_text fun s : Fin 2 => 1 - s.val where
+  args {_ _ _ _ _ _ _} s := match s with
+    | 0 => (congrArg Eliminator.args tree_frame_here).trans (congrArg₂ (args trees) none_same (funext fun p => by obtain rfl := Fin.eq_zero p; rfl))
+    | 1 => (congrArg Eliminator.args row_frame_here).trans (row_frame_args.trans (congrArg₂ (args rows) none_same row_given.symm))
+  what s := match s with | 0 => rfl | 1 => rfl
+  minor case := match case with | ⟨0, one⟩ => by obtain rfl := Fin.eq_zero one; rfl | ⟨1, _⟩ => rfl
+  aim {_ _ _ _ _ _ _ _} s := match s with
+    | 0 => by rw [tree_frame_here, tree_frame_here]; exact ⟨rfl, funext fun i => i.elim0, rfl⟩
+    | 1 => by rw [row_frame_here, row_frame_here]; exact row_aims
+  alike {_ _ _ _ _ _ _ _} s := match s with
+    | 0 => fun c j => choosing_alike (o := tree_opening) (case := ⟨0, c⟩) (fun _ => .nested fun _ => .leaf) (tree_opening.positive j)
+    | 1 => fun c j => by rw [row_frame_here, row_frame_here]; exact .itself (ι := row_opening.sig) _
+  shows {_ _ _ _ _ _ _} s := match s with
+    | 0 => tree_shows 0
+    | 1 => fun c j => by rw [row_frame_here]; exact row_shows 0 c j
+  field case held own := ⟨fun _ => .zero, frames_field row_at tree_at case held own⟩
+  framed {_ _ _ _ _ _ _ _} good _ params what_ s before := match s with
+    | 0 => tree_frame_here ▸ tree_framed row_at tree_at (says_so params what_) (rows_shown fun c => before ⟨1, c⟩ (by change 1 - 1 < 1 - 0; omega))
+    | 1 => row_frame_here ▸ row_framed row_at tree_at good (says_so params what_)
+  whole {_ _ Γ levels ps into what premises} good _ params what_ shown := by
+    have both := says_so params what_
+    have at_rows := rows_shown fun c => shown ⟨1, c⟩
+    have one : Eliminates E Γ (tree_frame trees levels ps into what (premises ⟨0, (0 : Fin 1)⟩) fun c => premises ⟨1, c⟩) := {
+      toFramed := tree_framed row_at tree_at both at_rows
+      values := fun i => i.elim0
+      allowed := .inl (by
+        change (E.get trees).block.LargeElim E
+        rw [tree_at.block]; exact ⟨by change (!false && (decide (Metalean.Level.one ≤ Metalean.Level.one) || _ || _ || _)) = true; simp, .inr le_rfl⟩)
+      minor := fun s c => by
+        obtain rfl := Fin.eq_zero s; obtain rfl := Fin.eq_zero c
+        exact (congrArg (fun F : Eliminator ζ _ _ tree_opening.sig => E[Γ] ⊢ premises ⟨0, (0 : Fin 1)⟩ : F.caseFnType E 0 0) tree_frame_here).mp (shown ⟨0, (0 : Fin 1)⟩) }
+    intro s
+    match s with
+    | 0 => exact tree_frame_here ▸ one
+    | 1 =>
+      have := one.added (Δ := (.snoc .nil (.sort .one) : Ctx ζ 0 0 1)) (ps' := fun p : Fin 1 => .var p) (σ := ps) (us := fun p : Fin 0 => p.elim0) (qs := fun p : Fin 0 => p.elim0) (args' := fun _ => .leaf fun i : Fin 0 => i.elim0) (is' := fun i : Fin 0 => i.elim0) (η := rows) (t := 0) (ds := fun _ => .leaf 0) (b := row_elim into (what 1) fun c => premises ⟨1, c⟩) (es := fun _ => .leaf) sane good grove_params (funext fun p => by obtain rfl := Fin.eq_zero p; rfl) params
+        (by
+          change PosFieldWF E (E.get trees).block _ _ _
+          exact .nested (fun p : Fin 0 => p.elim0) (fun _ => .leaf fun i : Fin 0 => i.elim0) (fun _ => by rw [row_at, tree_at.block]; rfl) fun i : Fin 0 => i.elim0) (by
+          change ChoiceEq E Γ _ _ (.nested rows _ _ _ _) (.nested rows _ _ _ _) _ _
+          exact rows_chosen row_at (row_motive row_at ▸ both.of_rows) at_rows)
+      exact row_frame_here ▸ (congrArg (Eliminates E Γ) row_frame_is).mp this
 include sane row_at tree_at in
 /-- A tree with a list of trees, and that list, stand together with the recursors wax gives the two. -/
-theorem grove_stands : (grove_whole rows trees).Stands E grove_text := by
-  refine contained_stands sane grove_right (groves_made sane row_at tree_at) fun s => ?_
-  match s with
-  | 0 => 
-    refine ⟨tree_part rows trees, tree_opening, tree_said rows (own_tree trees), trees, tree_seats rows trees, right sane row_at tree_at 0, tree_at, rfl, ⟨fun _ _ => rfl, fun _ => show tree.single 0 = true by decide, fun is => absurd is (show ¬ grove.lone = true by decide)⟩, fun {_ _ _ levels ps into what shown} good takes => ⟨tree_taken rows trees levels ps into what shown, ?_⟩⟩
-    exact {
-      right := tree_eliminates sane row_at tree_at good takes
-      given_ := congrArg₂ (args trees) none_same (funext fun p => by obtain rfl := Fin.eq_zero p; rfl)
-      what := rfl
-      premise := fun one => by obtain rfl := Fin.eq_zero one; exact congrArg (Ctx.lam _) (tree_binders tree_at).symm
-      apart := fun {_ _} => taken_is.trans (congrArg (Eliminator.apply _ _ · _) none_same)
-      hopes := fun {one held} fits own => by
-        obtain rfl := Fin.eq_zero one
-        obtain rfl : own = (0 : Fin 1) := Subsingleton.elim (α := Fin 1) _ _
-        refine (congrArg (Defeq E _ · _ _) ?_).mpr (grove_onward sane row_at tree_at good takes fits (0 : Fin 1))
-        exact (congrArg (fun l : Lifting ζ _ _ => l.value.inst (held (1 : Fin 2))) (tree_field_is tree_at _)).trans shown_taken }
-  | 1 =>
-    refine ⟨row_part rows trees, row_opening, row_said, rows, row_seats rows trees, right sane row_at tree_at 1, .flat rfl row_at, rfl, ⟨fun _ _ => rfl, fun is => absurd is (show ¬ grove.single 1 = true by decide), fun is => absurd is (show ¬ grove.lone = true by decide)⟩, fun {_ _ _ levels ps into what shown} good takes => ⟨row_taken rows trees levels ps into what shown, ?_⟩⟩
-    exact {
-      right := row_eliminates sane row_at tree_at good takes
-      given_ := row_frame_args.trans (congrArg₂ (args rows) none_same row_given.symm)
-      what := rfl
-      premise := fun c => congrArg (Ctx.lam _) (row_binders row_at c).symm
-      apart := fun {_ _} => taken_is.trans (congrArg (Eliminator.apply _ _ · _) none_same)
-      hopes := fun {c held} fits own => by
-        refine (congrArg (Defeq E _ · _ _) ?_).mpr (grove_onward sane row_at tree_at good takes fits own)
-        refine (congrArg (fun l : Lifting ζ _ _ => l.value.inst _) (row_field_is row_at ((row_seats rows trees).seat c own))).trans ?_
-        match c, own with
-        | 1, ⟨0, _⟩ => exact shown_taken
-        | 1, ⟨1, _⟩ => exact shown_taken }
+theorem grove_stands : (grove_whole rows trees).Stands E grove_text :=
+  (frames_right sane row_at tree_at).stands (fun s : Fin 2 => s.val) (right sane row_at tree_at)
+    grove_tells
+    (fun | 0 => tree_at | 1 => .flat rfl row_at) (fun | 0 => rfl | 1 => rfl)
+    (fun
+      | 0 => ⟨fun _ _ => rfl, fun _ => show tree.single 0 = true by decide, fun is => absurd is (show ¬ grove.lone = true by decide)⟩
+      | 1 => ⟨fun _ _ => rfl, fun is => absurd is (show ¬ grove.single 1 = true by decide), fun is => absurd is (show ¬ grove.lone = true by decide)⟩) grove_right sane
 end
 /-- After any others that a list is among, a tree is declared so that the two stand together. -/
 theorem groves_declared (sane : E ⊢ ok) (at_ : (E.get rows).block = (row_said (ζ := ζ)).block) : ∃ pre : Env.Prefix E (E.snoc (.inductive (tree_said rows .prop).block)), (E.snoc (.inductive (tree_said rows .prop).block)) ⊢ ok ∧ (grove_whole (rows.map pre.sigs) .here).Stands (E.snoc (.inductive (tree_said rows .prop).block)) grove_text :=

@@ -452,13 +452,15 @@ theorem right : ∀ s, (parts rows trees s).Right E grove_text (groves rows tree
         have := (show E[(grove_text (ζ := ζ)).params] ⊢ .var (0 : Fin 1) : .sort .one from CtxWF.var (0 : Fin 1) grove_params).wkN (Δ := (grove_text (ζ := ζ)).held_at (groves rows trees apart) Metalean.Level.param ⟨1, one⟩ .var)
         rwa [Expr.var_wkN, Expr.wkN_eq_subst] at this
       rw [own_wkN]; exact (congrArg (TypeEq E _ _) (congrArg (rows_of rows) own_wkN.symm)).mp (IsType.typeEq ⟨_, rows_typed rows sane row_at (trees_typed tree_at typed)⟩) }
-/-- What is gathered of the tree MetaLean declares and of the list at that tree stands for the two types: each type and each case is one where it is given the same, a case holds what it is given, and two that are one are given the same. -/
-theorem groves_made : (groves rows trees apart).Made E grove_text := contained_made sane grove_right (fun s => s.val) fun s => ⟨_, right sane row_at tree_at s, by
-  match s with
-  | 0 => exact .inl fun _ _ same => ⟨funext fun p => p.elim0, one_same.mpr (one_same.mp same)⟩
-  | 1 => exact .inr ⟨(0 : Fin 1), .one, rfl, by
+omit sane row_at tree_at in
+/-- The parameter is told from the tree, and the tree from the list of trees. -/
+theorem grove_tells : ∀ s : Fin 2, (parts rows trees s).Tells E grove_text ∨ (parts rows trees s).Named (groves rows trees apart) fun other : Fin 2 => other.val < s.val
+  | 0 => .inl fun _ _ same => ⟨funext fun p => p.elim0, one_same.mpr (one_same.mp same)⟩
+  | 1 => .inr ⟨(0 : Fin 1), .one, rfl, by
     have := Contained.Names.type (η := groves rows trees apart) (known := fun other : Fin 2 => other.val < 1) (k := 0) (0 : Fin 2) (by simp) (fun i => i.elim0)
-    rwa [tree_kind] at this⟩⟩
+    rwa [tree_kind] at this⟩
+/-- What is gathered of the tree MetaLean declares and of the list at that tree stands for the two types: each type and each case is one where it is given the same, a case holds what it is given, and two that are one are given the same. -/
+theorem groves_made : (groves rows trees apart).Made E grove_text := contained_made sane grove_right (fun s => s.val) fun s => ⟨_, right sane row_at tree_at s, grove_tells s⟩
 end
 end Grove
 end Language.Kernel
