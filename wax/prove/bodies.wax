@@ -279,8 +279,8 @@ chain_term(called: Node, steps: list<Node>, x: Entering) as Term? := {
    the binding the name holds, so an assignment to a name bound before binds it again (statements.wax); a statement
    read inside unfolds the name to its value */
 let_read(x: Entering, name: Node, type: Term, given: Term, body: TermUnder) as Term? := let_keyed(x, text(name), binding_key(name), type, given, body, name)
-# a let's name read as its value where the code after it asks for a proof, which speaks of the value
-let_seen(inside: Entering, given: Term, after: list) as Entering := if after.any(holds_proof) then valued(inside, last(inside.variables), given) else inside
+# a let's name read as its value where the code after it asks for a proof, which speaks of the value; a proof's name stays one, a fact the provers know
+let_seen(inside: Entering, given: Term, after: list) as Entering := if after.any(holds_proof) and not is_proposition(inside.c, type_of(inside.c, last(inside.variables))) then valued(inside, last(inside.variables), given) else inside
 let_keyed(x: Entering, binder: text, key: text, type: Term, given: Term, body: TermUnder, made: Node? = ø) as Term? := {
 	local = entered(x.c, binder, type)
 	inside = x.under([local], [key], standing: [made_standing(local, made)])
