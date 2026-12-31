@@ -137,9 +137,9 @@ refuse_lagging_compiler() {
 }
 
 # the compiler with only the COMPILER_EXPORTS, without what they never reach and without names, its functions optimized
-# (fewer locals each: a compile takes less of Safari's stack); without wasm-opt as it is
+# (fewer locals each: a compile takes less of Safari's stack)
 slim_compiler() {
-	command -v wasm-opt >/dev/null || { echo "warning: no wasm-opt (brew install binaryen): $1 keeps all its exports" >&2; return; }
+	command -v wasm-opt >/dev/null || { echo "error: no wasm-opt (brew install binaryen): $1 would stay a fifth larger and overflow Safari's stack" >&2; exit 1; }
 	python3 -c 'import sys
 module, keep = sys.argv[1], set(sys.argv[2:])
 data = open(module, "rb").read()

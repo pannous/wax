@@ -43,6 +43,7 @@ env:
   # the wasmtime command, which runs the seed and the compilers built from it (scripts/lib/wax-host.sh wasmtime_ran),
   # as .github/workflows/windows.yml takes it; the Linux runner builds no native wax (no wasm2c)
   WASMTIME: v49.0.2
+  BINARYEN: version_133 # its wasm-opt makes the page's compiler smaller and its stack frames too (build.sh slim_compiler)
   KEPT_BUILDS: 4 # the builds the site holds, the new one among them: pages opened with one take every file of it
 
 jobs:
@@ -54,12 +55,14 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     # the compiler the page runs is this checkout's: the seed wax-seed.lock names builds it (test/wax/compile.sh)
-    - name: wasmtime, the seed and a wax that runs modules on wasmtime
+    - name: wasmtime, wasm-opt, the seed and a wax that runs modules on wasmtime
       # the seed where the wax on PATH finds it, wax-seed/ beside it (test/wax/compile.sh), as windows.yml has it
       run: |
         native="$RUNNER_TEMP/native" && mkdir -p "$native/wax-seed" && cd "$RUNNER_TEMP"
         bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/bytecodealliance/wasmtime/releases/download/$WASMTIME/wasmtime-$WASMTIME-x86_64-linux.tar.xz" "wasmtime-$WASMTIME-x86_64-linux.tar.xz"
         tar -xJf "wasmtime-$WASMTIME-x86_64-linux.tar.xz" && echo "$RUNNER_TEMP/wasmtime-$WASMTIME-x86_64-linux" >>"$GITHUB_PATH"
+        bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/binaryen-$BINARYEN-x86_64-linux.tar.gz" "binaryen-$BINARYEN-x86_64-linux.tar.gz"
+        tar -xzf "binaryen-$BINARYEN-x86_64-linux.tar.gz" && echo "$RUNNER_TEMP/binaryen-$BINARYEN/bin" >>"$GITHUB_PATH"
         cd "$native/wax-seed"
         release=$(cut -d' ' -f1 "$GITHUB_WORKSPACE/wax-seed.lock")
         for asset in wax.wasm wax-seed-beside.tar.gz; do bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/pannous/wax/releases/download/$release/$asset" "$asset"; done
