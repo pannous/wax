@@ -209,7 +209,7 @@ rests_on block_case_comes
 theorem field_computes {single : Single} {owner : Int} {field : Int} {made of value : Term} (known : world.single owner = some single) (low : 0 < field) (counts : (made.arguments.length : Int) = single.parameters + single.fields) (leads : made.head.is single.case)
     (at_ : made.arguments[(single.parameters + field - 1).toNat]? = some value) (computes : Computes world types of made) : Computes world types (.projection owner field of) value := by
   obtain ⟨levels, whole⟩ := leads.whole
-  refine ⟨?_, (made.heads computes.2).2 value (List.mem_of_getElem? at_), .of_part (part := of) (.then (fun _ held => .named (made.taken_apart ▸ frees_applied.mpr (.inr ⟨value, List.mem_of_getElem? at_, held⟩))) computes.3) fun _ at_ => at_⟩
+  refine ⟨?_, (made.heads computes.2).2 value (List.mem_of_getElem? at_), .of_part (part := of) (.then (fun _ held => .named (made.taken_apart ▸ frees_applied.mpr (.inr ⟨value, List.mem_of_getElem? at_, held⟩))) computes.3) fun _ at_ => at_, fun idle => absurd idle id⟩
   obtain ⟨place, rfl⟩ : ∃ place : Nat, field = place + 1 := ⟨(field - 1).toNat, by omega⟩
   rw [show ((single.parameters : Int) + (place + 1) - 1).toNat = single.parameters + place by omega] at at_
   refine .past (next := .projection owner (place + 1) made) (fun id at_ => (Term.Within.of_part (part := of) (term := .projection owner (place + 1) of) computes.3 (fun _ at_ => at_) id at_)) (.projection computes.1) ?_

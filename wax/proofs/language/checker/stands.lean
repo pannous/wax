@@ -43,8 +43,16 @@ theorem Since.typed (h : Since world types s objects types' after) {term type : 
   obtain ⟨⟨more, rfl⟩, _⟩ := h; exact is.later (typedBy_later _ _)
 theorem Since.fits (h : Since world types s objects types' after) {term : Term} {depth : Nat} (is : Fit world types depth term) : Fit world types' depth term := by
   obtain ⟨⟨more, rfl⟩, _⟩ := h; exact is.later _
-theorem Computes.since {of result : Term} (is : Computes world types of result) (h : Since world types s objects types' after) : Computes world types' of result := ⟨h.onward is.1, h.fits is.2, let ⟨⟨_, more⟩, _, _⟩ := h; more ▸ is.3.later (typedBy_later _ _)⟩
-theorem Computes.then {one next other : Term} (first : Computes world types one next) (last : Computes world types next other) : Computes world types one other := ⟨.past first.3 first.1 last.1, last.2, last.3.then first.3⟩
+theorem Computes.since {of result : Term} (is : Computes world types of result) (h : Since world types s objects types' after) : Computes world types' of result := ⟨h.onward is.1, h.fits is.2, let ⟨⟨_, more⟩, _, _⟩ := h; more ▸ is.3.later (typedBy_later _ _), is.4⟩
+theorem Computes.then {one next other : Term} (first : Computes world types one next) (last : Computes world types next other) : Computes world types one other := ⟨.past first.3 first.1 last.1, last.2, last.3.then first.3, fun idle => by obtain rfl := first.4 idle; exact last.4 idle⟩
+/-- What a term turns into on the way: as `Computes`, though a variable may turn into the case it equals. -/
+structure Becoming (world : World) (types : List Term) (of result : Term) : Prop where
+  becomes : Becomes world (typedBy types) of result
+  fits : Fit world types 0 result
+  within : result.Within (typedBy types) of
+theorem Computes.becoming {of result : Term} (is : Computes world types of result) : Becoming world types of result := ⟨is.1, is.2, is.3⟩
+theorem Becoming.since {of result : Term} (is : Becoming world types of result) (h : Since world types s objects types' after) : Becoming world types' of result := ⟨h.onward is.1, h.fits is.2, let ⟨⟨_, more⟩, _, _⟩ := h; more ▸ is.3.later (typedBy_later _ _)⟩
+theorem Computes.then_becoming {one next other : Term} (first : Computes world types one next) (last : Becoming world types next other) : Becoming world types one other := ⟨.past first.3 first.1 last.1, last.2, last.3.then first.3⟩
 /-- What the computed term is equal to, the term is. -/
 theorem Computes.equals {one next other : Term} (first : Computes world types one next) (is : Equal world (typedBy types) next other) : Equal world (typedBy types) one other := .computed first.3 first.1 is
 theorem Computes.equaled {one next other : Term} (last : Computes world types other next) (is : Equal world (typedBy types) one next) : Equal world (typedBy types) one other := .turned (.computed last.3 last.1 (.turned is))
@@ -52,7 +60,7 @@ theorem Term.Within.applied {hypotheses : Hypotheses} {one other : Term} {given 
   Inside.applied.mpr ⟨h.of_part fun _ at_ => frees_applied.mpr (.inl at_), fun value among _ at_ => .named (frees_applied.mpr (.inr ⟨value, among, at_⟩))⟩
 /-- All that is made of what the term reaches, the arguments it is applied to among it. -/
 theorem Term.Within.arguments {hypotheses : Hypotheses} {function : Term} {given : List Term} : ∀ value ∈ given, value.Within hypotheses (function.applied given) := (Inside.applied.mp Term.Within.here).2
-theorem Computes.here {term : Term} (fits : Fit world types 0 term) : Computes world types term term := ⟨.here _, fits, .here⟩
+theorem Computes.here {term : Term} (fits : Fit world types 0 term) : Computes world types term term := ⟨.here _, fits, .here, fun _ => rfl⟩
 
 /-- What a function of the checker comes to: all stands again, and this holds of its value among the types known then. -/
 def Comes (world : World) (types : List Term) (s : Site) (state : State) (gives : List Term → List Object → Value → Prop) : Post := Right fun value after =>

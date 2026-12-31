@@ -41,7 +41,7 @@ theorem Nesting.Stood.leads {block : WrittenBlock} {done : Nat} (h : nesting.Sto
 /-- Each type of the block made plain has its counts, and so has each of its cases. -/
 theorem Inducted.counts_plain (h : Inducted world names written types nesting made plain frame found taken) {place : Nat} {type : WrittenType} (is : (made ++ plain)[place]? = some type) :
     (∃ indices, frame.indices[place]? = some indices ∧ type.type.Counts written.parameters indices) ∧ ∃ cases, found[place]? = some cases ∧ cases.length = type.cases.length ∧
-      ∀ (at_ : Nat) case facts, type.cases[at_]? = some case → cases[at_]? = some facts → case.Counts written.parameters facts.fields := by
+      ∀ (at_ : Nat) case facts, type.cases[at_]? = some case → cases[at_]? = some facts → case.Counts written.parameters facts.fields ∧ case.Low := by
   obtain ⟨_, unwound⟩ := h.unwound
   obtain ⟨_, entered, _, _, -, -, -, -, -, parameters, long, -, each⟩ := h.licensed.right
   have count : frame.parameters.length = written.parameters := by rw [parameters, List.length_map, long]; rfl
@@ -49,7 +49,7 @@ theorem Inducted.counts_plain (h : Inducted world names written types nesting ma
     simp only [Nesting.closing, WrittenBlock.turned, List.getElem?_map, is, Option.map_some]
   obtain ⟨⟨indices, indices_is, header⟩, cases, cases_is, same, all⟩ := each place _ there
   refine ⟨⟨indices, indices_is, count ▸ header.counts⟩, cases, cases_is, by simpa [WrittenType.turned] using same, fun at_ case facts case_is facts_is => ?_⟩
-  have right := (all at_ _ facts (by simp only [WrittenType.turned, List.getElem?_map, case_is, Option.map_some]; rfl) facts_is).counts
+  have right := (all at_ _ facts (by simp only [WrittenType.turned, List.getElem?_map, case_is, Option.map_some]; rfl) facts_is)
   have keys_long : nesting.keys.length = (made ++ plain).length := unwound.keys_long
   have keys_are := WrittenBlock.entered_keys (block := ⟨written.parameters, made ++ plain⟩) (keys := nesting.keys) keys_long
   have whole : case.loose = 0 := by
@@ -62,11 +62,11 @@ theorem Inducted.counts_plain (h : Inducted world names written types nesting ma
   have variables_ : frame.types.map Term.free = ((WrittenBlock.mk written.parameters (made ++ plain)).entered nesting.keys).map fun one => .free one.1 := by
     rw [h.framed.1]; conv => lhs; rw [← keys_are]
     simp [List.map_map, Function.comp_def]
-  rw [variables_, given, count] at right
-  exact right
+  rw [variables_, given] at right
+  exact ⟨count ▸ right.counts, right.low⟩
 /-- Each type of the block, and each of its cases, has its counts as it is declared. -/
 theorem Inducted.counts (h : Inducted world names written types nesting made plain frame found taken) {place : Nat} {type : WrittenType} (is : written.types[place]? = some type) :
-    type.type.Counts written.parameters (frame.indices.getD place 0) ∧ ∀ (at_ : Nat) case, type.cases[at_]? = some case → (written.given case (written.constants names ids)).Counts written.parameters (fieldsFound found place at_) := by
+    type.type.Counts written.parameters (frame.indices.getD place 0) ∧ ∀ (at_ : Nat) case, type.cases[at_]? = some case → (written.given case (written.constants names ids)).Counts written.parameters (fieldsFound found place at_) ∧ (written.given case (written.constants names ids)).Low := by
   obtain ⟨_, unwound⟩ := h.unwound
   obtain ⟨_, entered, _, _, -, -, -, -, apart, parameters, long, -, -⟩ := h.licensed.right
   have params : nesting.parameters.length = written.parameters := by
@@ -81,13 +81,16 @@ theorem Inducted.counts (h : Inducted world names written types nesting made pla
   have over_case : (type.turned (written.given · (nesting.types.map .free))).cases[at_]? = some (written.given case (nesting.types.map .free)) := by simp only [WrittenType.turned, List.getElem?_map, case_is, Option.map_some]
   have low' : at_ < made[place].cases.length := by rw [long']; exact (List.getElem?_eq_some_iff.mp over_case).1
   have facts_is := List.getElem?_eq_getElem (show at_ < cases.length by omega)
-  have right := (restated at_ _ _ over_case (List.getElem?_eq_getElem low')).counts unwound.stood.leads nodup (by rw [params]; exact all at_ _ _ (List.getElem?_eq_getElem low') facts_is)
+  have again := restated at_ _ _ over_case (List.getElem?_eq_getElem low')
+  obtain ⟨counts, low_⟩ := all at_ _ _ (List.getElem?_eq_getElem low') facts_is
+  have right := again.counts unwound.stood.leads nodup (by rw [params]; exact counts)
   rw [params] at right
   have fields_are : fieldsFound found place at_ = cases[at_].fields := by simp only [fieldsFound, cases_is, Option.bind_some, facts_is, Option.map_some, Option.getD_some]
   rw [fields_are]
-  refine counts_given (one := nesting.types.map .free) (fun value among => ?_) (fun value among => ?_) right
+  refine ⟨counts_given (one := nesting.types.map .free) (fun value among => ?_) (fun value among => ?_) right, low_given (one := nesting.types.map .free) (fun value among level is => ?_) (again.low unwound.stood.leads low_)⟩
   · obtain ⟨_, _, rfl⟩ := List.mem_map.mp among; rfl
   · obtain ⟨_, _, rfl⟩ := List.mem_map.mp among; trivial
+  · obtain ⟨_, _, rfl⟩ := List.mem_map.mp among; cases is
 /-- With a block let in the counts hold of it too. -/
 theorem Inducted.counted (h : Inducted world names written types nesting made plain frame found taken) (counted : world.Counted) (enough : ids.length = written.first written.types.length) (within : world.Within larger) (added : world.Added (written.added names ids frame.indices found taken.plain) larger) : larger.Counted := by
   refine counted.grown within added fun id declared block among family family_in => ?_
@@ -109,7 +112,7 @@ theorem Inducted.counted (h : Inducted world names written types nesting made pl
   refine ⟨_, declared_, ?_⟩
   obtain ⟨at_, is⟩ := List.getElem?_of_mem case_in
   obtain ⟨case', at_is, rfl⟩ := by simpa [WrittenBlock.family, List.getElem?_mapIdx] using is
-  exact ⟨by rfl, cases at_ case' at_is⟩
+  exact ⟨by rfl, (cases at_ case' at_is).1⟩
 rests_on Inducted.counted
 
 /-! ### A container's own block -/
@@ -154,7 +157,7 @@ theorem Inducted.container_counts (h : Inducted world names written types nestin
   obtain ⟨made', made_is, restated, -⟩ := each at_ _ _ (List.getElem?_eq_getElem low') (List.getElem?_eq_getElem low'')
   obtain ⟨_, made_is', -, counts⟩ := each_case _ (List.getElem_mem low')
   rw [made_is] at made_is'; cases made_is'
-  have written_counts := all at_ _ _ (List.getElem?_eq_getElem low'') (List.getElem?_eq_getElem low)
+  have written_counts := (all at_ _ _ (List.getElem?_eq_getElem low'') (List.getElem?_eq_getElem low)).1
   have := (restated.counts stood.leads nodup (by rw [params]; exact written_counts)).1
   rw [left counts, params] at this
   omega

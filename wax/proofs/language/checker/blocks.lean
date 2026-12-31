@@ -57,6 +57,8 @@ structure Frame.Case (frame : Frame) (world : World) (hypotheses : Hypotheses) (
     ∀ (at_ : Nat) key field, entered[at_]? = some (key, field) → ∃ level, Ranks world hypotheses field level ∧ (frame.level.Same .zero ∨ level.AtMost frame.level) ∧
       frame.Positive world hypotheses field (decide (at_ + 1 ∈ found.recursive)) ∧ (found.determined = true → level.Same .zero ∨ .free key ∈ indices)
   counts : type.spans = frame.parameters.length + found.fields ∧ type.Fixed frame.parameters.length
+  /-- It is a type of the block, no universe. -/
+  low : ∀ level, type ≠ .sort level
 
 /-- A type of a block as it is written: its header, and its cases over the block's types, `(Tree: Type) -> …`, as those are not declared yet. -/
 structure WrittenType where

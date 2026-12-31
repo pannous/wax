@@ -200,7 +200,7 @@ theorem row_comes (depth : Nat) (whole : world.Whole) (less : Below world depth)
   refine ⟨types3, _, ⟨shares.symm, rfl⟩, (since1.then since2).then since3, .inr ⟨held.address, _, held, ?_⟩⟩
   have a_is := (a_is.since since2).since since3
   have b_is := b_is.since since3
-  refine ⟨.past (fun _ at_ => by simp [Term.applied, Term.frees] at at_) (.apply (.apply (.here _) a_is.1) b_is.1) (gives _ a b yes no truths), ?_, .bare ?_⟩ <;> unfold folded
+  refine ⟨.past (fun _ at_ => by simp [Term.applied, Term.frees] at at_) (.apply (.apply (.here _) a_is.1) b_is.1) (gives _ a b yes no truths), ?_, .bare ?_, fun idle => (idle : False).elim⟩ <;> unfold folded
   · split
     · trivial
     · have good := whole.truths yes no (truths (is.resolve_right (by assumption)))

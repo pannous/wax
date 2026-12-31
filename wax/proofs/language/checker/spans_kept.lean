@@ -140,6 +140,40 @@ theorem counts_given {one other : List Term} {parameters fields : Nat} (flat : �
   rw [spans_placed flat] at counts
   have bare : ∀ value ∈ other, value.spans = 0 := fun value among => by have := flat' value among; cases value <;> simp_all [Term.Flat, Term.spans]
   exact ⟨by rw [spans_placed bare]; exact counts.1, counts.2.of_placed.placed flat' (by omega)⟩
+/-- A type that is no universe. -/
+def Term.Low (type : Term) : Prop := ∀ level, type ≠ .sort level
+theorem Unnests.of_sort {level : Level} (leads : nesting.Leads) (h : Unnests nesting hypotheses term made) (is : term = .sort level) : made = .sort level := by
+  cases h with
+  | same => exact is
+  | container _ added =>
+    obtain ⟨_, _, _, same⟩ := leads _ added
+    simp only at same
+    have := congrArg Term.head is
+    rw [same, Term.head_applied, Term.head_applied] at this; cases this
+  | _ => cases is
+/-- A case that is restated as no universe is none itself. -/
+theorem Restated.low {type type' : Term} (h : Restated nesting hypotheses type type') (leads : nesting.Leads) (low : type'.Low) : type.Low := by
+  rintro level rfl
+  rcases h with rfl | ⟨made, unnests, rfl, enough⟩
+  · exact low level rfl
+  have none : nesting.parameters = [] := List.length_eq_zero_iff.mp (Nat.le_zero.mp enough)
+  rw [none] at unnests low
+  exact low level (unnests.of_sort leads rfl)
+/-- What is given for its first loose variables, no universe, makes no universe of a type. -/
+theorem low_given {one other : List Term} (bare : ∀ value ∈ other, value.Low) (low : (term.placed one 0).Low) : (term.placed other 0).Low := by
+  intro level is
+  cases term with
+  | sort own => exact low own rfl
+  | bound own =>
+    simp only [Term.placed, Nat.not_lt_zero, ↓reduceIte] at is
+    split at is
+    · cases there : other[other.length - 1 - own]? with
+      | none => simp [there] at is
+      | some value => exact bare value (List.mem_of_getElem? there) level (by simpa [there] using is)
+    · cases is
+  | _ => cases is
+rests_on Restated.low
+rests_on low_given
 rests_on Restated.counts
 rests_on counts_given
 end Language.Kernel

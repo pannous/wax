@@ -8,9 +8,9 @@ set_option maxHeartbeats 4000000
 variable {world : World} {types types' : List Term} {s : Site}
 
 theorem Frame.Case.later {frame : Frame} {before after : Hypotheses} {place : Nat} {type : Term} {found : CaseFound} (h : frame.Case world before place type found) (more : Later before after) : frame.Case world after place type found := by
-  obtain ⟨⟨level, ranks⟩, ⟨rest_, entered, rest, made, indices, takes, opens, apart, count, same, names, all⟩, counts⟩ := h
+  obtain ⟨⟨level, ranks⟩, ⟨rest_, entered, rest, made, indices, takes, opens, apart, count, same, names, all⟩, counts, low⟩ := h
   exact ⟨⟨level, ranks.later more⟩, ⟨rest_, entered, rest, made, indices, takes.later more, opens.later more, apart, count, same.later more, names, fun at_ key field is =>
-    let ⟨level, ranks, low, holds, tells⟩ := all at_ key field is; ⟨level, ranks.later more, low, holds.later more, tells⟩⟩, counts⟩
+    let ⟨level, ranks, low, holds, tells⟩ := all at_ key field is; ⟨level, ranks.later more, low, holds.later more, tells⟩⟩, counts, low⟩
 
 /-- What a map finds of each item so far, where the list it makes says it. -/
 def Found {α β : Type} (all : List α) (holds : Nat → α → β → List Term → List Object → Value → Prop) (results : List Value) (types : List Term) (objects : List Object) : Prop :=
