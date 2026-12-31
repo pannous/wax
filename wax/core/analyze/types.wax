@@ -418,7 +418,7 @@ uncalled_left(program: Node, s: TypingState) as Node := {
 	uncalled_left(refitted(Block(statements_in(program).filter(statement => not unused(statement))), program), s)
 }
 # the library's functions the emitter calls itself (kernel/primitives.wax RUNTIME_WORDS), typed as a call would
-runtime_typed(library: list, s: TypingState, words: list<text>) := for definition in library.filter(define => runtime_named(text(defined_name(define)))).map(define => held_function(define, s)).filter(held => words.contains(runtime_word(held.name, held.parameters) ?? "")) {
+runtime_typed(library: list, s: TypingState, words: list<text>) := for definition in library.filter(define => text(defined_name(define)) in RUNTIME_NAMES and words.any(word => word.starts_with("${text(defined_name(define))}("))).map(define => held_function(define, s)).filter(held => words.contains(runtime_word(held.name, held.parameters) ?? "")) {
 	function_typed(definition, definition.parameters, s, define_of(definition, s))
 }
 /* the slow words of the int rows the typed code holds, typed until their own code wants no other: only the shifts' in a

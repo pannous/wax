@@ -225,7 +225,7 @@ reached_only(program: Node, exports: list<text>) as Node := {
 }
 # whether a statement runs or its definition is a root: exported, or a runtime word; never an axiom or a type-only lambda
 rooted(statement: Node, exports: list<text>) as bool := match statement {
-	Define(name, parameters, body) => not droppable(statement) and (is_exported(statement, exports) or runtime_named(name_text(name)))
+	Define(name, parameters, body) => not droppable(statement) and (is_exported(statement, exports) or name_text(name) in RUNTIME_NAMES)
 	_ => yes
 }
 is_exported(statement: Node, exports: list<text>) as bool := statement is Define and (exports.contains(export_key(defined_name(statement))) or has_fact(defined_name(statement), EXPORTED_AS))
