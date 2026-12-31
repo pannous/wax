@@ -751,6 +751,8 @@ records_added(statements: list, s: TypingState) := {
 	if statements.any(statement => annotation(statement, Annotation.Reading) != ø) { reads_seen(s) }
 	if statements.any(statement => statement is Record) {
 		s.records.items = s.records.items.map(record => record_shaped(record, s))
+		# each type's record is found anew among the shaped ones
+		s.records.by_word = {}
 		enums_entered(s.records.items, s)
 	}
 }
