@@ -79,6 +79,7 @@ write("edited.wax", "print 1\n");
 const before = sameAsFresh("an edit made while the instance waits", "edited.wax", () => write("edited.wax", "print 2 + 40\n"));
 sameAsFresh("a program that is refused", "edited.wax", () => write("edited.wax", "x: int = \"no\"\n"));
 check("the compile after a refused one is as before", same(before, sameAsFresh("the compile after it", "edited.wax", () => write("edited.wax", "print 2 + 40\n"))));
+check("a library's generic class is made of a parameter of any name", !sameAsFresh("a program with a signal", "edited.wax", () => write("edited.wax", "use signals\ncount = signal(3)\nprint count.value\n")).failure);
 write("other.wax", "answer() := 41\n");
 write("using.wax", "use other\nprint answer()\n");
 const first = sameAsFresh("a program using another file", "using.wax");
