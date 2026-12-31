@@ -1,0 +1,107 @@
+✓ no module of the model has the name of one about the language, which would take its place
+✗ Lean takes every module about the checker, no theorem left open: got ./library_loaded.said:library_loaded.lean:28:135: error: (kernel) declaration type mismatch, 'Language.Wasm.library_left_is._proof_1_4' has type, expected 
+✗ a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them: got , expected type_of_right rests on Classical.choice, Quot.sound, propext
+equal_right rests on Classical.choice, Quot.sound, propext
+✓ a checked declaration takes an id that is free or holds its promise, and what was declared before stays
+✗ a declaration checked by itself is let in only where the rules license it: a type for a type, a proposition for a law, a value of that type; a promise lets its axiom in the same way: got , expected declared_right rests on Classical.choice, Quot.sound, propext
+promise_right rests on Classical.choice, Quot.sound, propext
+✗ types declared together, the recursor of each with them, are let in only where the rules license them: got , expected inductive_declared_goes rests on Classical.choice, Quot.sound, propext
+✗ the quotients are let in only where the rules license them: got , expected quotients_declared_goes rests on Classical.choice, Quot.sound, propext
+✗ equality with its laws, and what is true and false with its laws, come in by steps the rules license and leave an environment the next may start from: got , expected equality_declared_made rests on Classical.choice, Quot.sound, propext
+logic_declared_made rests on Classical.choice, Quot.sound, propext
+fine_first rests on Classical.choice, Quot.sound, propext
+✗ a program that has read none of the checker's constants yet makes an environment of the empty world, and each statement that ends leaves one from which the next may start: got , expected environment_started rests on Classical.choice, Quot.sound, propext
+declared_started rests on Classical.choice, Quot.sound, propext
+promise_started rests on Classical.choice, Quot.sound, propext
+inductive_started rests on Classical.choice, Quot.sound, propext
+quotients_started rests on Classical.choice, Quot.sound, propext
+✗ so does what the kernel declares by itself, equality, true and false, the counts and the ints, where no promise waits: got , expected laws_ready_first rests on Classical.choice, Quot.sound, propext
+equality_started rests on Classical.choice, Quot.sound, propext
+logic_started rests on Classical.choice, Quot.sound, propext
+count_started rests on Classical.choice, Quot.sound, propext
+int_started rests on Classical.choice, Quot.sound, propext
+✗ whoever calls these functions one after the other, in any order, and hands on what they were given, holds an environment that came of the empty world by licensed steps: got , expected Serves.call rests on Classical.choice, Quot.sound, propext
+Serves.session rests on Classical.choice, Quot.sound, propext
+session_came rests on Classical.choice, Quot.sound, propext
+session_opened rests on Classical.choice, Quot.sound, propext
+✗ a run that makes a constant at its first read ends as one that had it from the start: got , expected runs_like rests on Classical.choice, Quot.sound, propext
+/usr/bin/grep: /home/user/wax/data/wax-tests/checker_proof.13217/modules/first_statements.said: No such file or directory
+✗ this program's statements, evaluated, end in a state these theorems start from: got , expected the program opens where the theorems start: true
+✓ no declaration keeps a promise that its type or its value rests on
+✓ what a declaration is said to rest on is each axiom reached from its type and its value, and no other
+✓ the rules that the model in Lean's own logic speaks of are the checker's
+cat: /home/user/wax/data/wax-tests/checker_proof.13217/modules/came_promises.said: No such file or directory
+cat: /home/user/wax/data/wax-tests/checker_proof.13217/modules/came_linked.said: No such file or directory
+✗ a settled world that came by the rules is as the proof of its consistency asks: got , expected 'Language.Kernel.World.Came.quotient_kept' depends on axioms: [propext]
+'Language.Kernel.World.Came.linked' depends on axioms: [propext, Classical.choice, Quot.sound]
+/usr/bin/grep: /home/user/wax/data/wax-tests/checker_proof.13217/modules/licensed_links.said: No such file or directory
+✗ a block the rules let in, of types without parameters whose cases hold nothing or one value of it, is taken apart no further than the proof of its consistency asks: got , expected 'Language.Kernel.LicensedBlock.links_right' depends on axioms: [propext, Quot.sound]
+/usr/bin/grep: /home/user/wax/data/wax-tests/checker_proof.13217/modules/licensed_patterns.said: No such file or directory
+✗ a block the rules let in, of types with parameters and indices, one or several, is taken apart no further than its cases allow: got , expected 'Language.Kernel.LicensedBlock.pattern_far' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Pattern.written_writes' depends on axioms: [propext, Classical.choice, Quot.sound]
+cat: /home/user/wax/data/wax-tests/checker_proof.13217/modules/licensed_fields.said: No such file or directory
+cat: /home/user/wax/data/wax-tests/checker_proof.13217/modules/licensed_held.said: No such file or directory
+cat: /home/user/wax/data/wax-tests/checker_proof.13217/modules/licensed_fits.said: No such file or directory
+✗ a block the rules let in is typed with nothing supposed, all that it holds, at levels no higher than the block, and names only what is declared: got , expected 'Language.Kernel.LicensedBlock.headers_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.fields_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.held_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.names_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.fits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.layer' depends on axioms: [propext, Classical.choice, Quot.sound]
+/usr/bin/grep: /home/user/wax/data/wax-tests/checker_proof.13217/modules/licensed_recursors.said: No such file or directory
+✗ a recursor the rules license for such types is the one they are stated with, its type and what it computes to at each case: got , expected 'Language.Kernel.Making.Right.rule' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Making.Licenses.facts_are' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Making.Licenses.type_is' depends on axioms: [propext, Classical.choice, Quot.sound]
+✗ the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license: got , expected count_declared_made rests on Classical.choice, Quot.sound, propext
+int_declared_made rests on Classical.choice, Quot.sound, propext
+✗ the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other: got , expected axioms_named_shown rests on Classical.choice, Quot.sound, propext
+✗ the checker's emitted module, once loaded and started, has the store its calls begin with: got program_loaded is not checked: one before it failed, expected program_loaded rests on Classical.choice, Quot.sound, propext
+loaded_serves rests on Classical.choice, Quot.sound, propext
+hosting_own rests on Classical.choice, Quot.sound, propext
+called_finished rests on Classical.choice, Quot.sound, propext
+✗ a finished call of the checker's emitted functions lets in only what the rules license, or the machine had no room for it: got program_compiles rests on Classical.choice, Quot.sound, propext
+runtime_compiles rests on Classical.choice, Quot.sound, propext
+checker_in_wasm is not checked: one before it failed, expected program_compiles rests on Classical.choice, Quot.sound, propext
+runtime_compiles rests on Classical.choice, Quot.sound, propext
+declared_in_wasm rests on Classical.choice, Quot.sound, propext
+promise_in_wasm rests on Classical.choice, Quot.sound, propext
+inductive_in_wasm rests on Classical.choice, Quot.sound, propext
+quotients_in_wasm rests on Classical.choice, Quot.sound, propext
+equality_in_wasm rests on Classical.choice, Quot.sound, propext
+logic_in_wasm rests on Classical.choice, Quot.sound, propext
+count_in_wasm rests on Classical.choice, Quot.sound, propext
+int_in_wasm rests on Classical.choice, Quot.sound, propext
+session_in_wasm rests on Classical.choice, Quot.sound, propext
+opened_in_wasm rests on Classical.choice, Quot.sound, propext
+host_in_wasm rests on Classical.choice, Quot.sound, propext
+✓ linked instances run as the one instance they are joined to
+✗ the kernel inside the shipped wax verify is the kernel of these theorems: each of its functions there is what its forms compile to, and whoever calls them in any order holds only what the rules license: got shipped_checker is not checked: one before it failed, expected shipped_compiles rests on Classical.choice, Quot.sound, propext
+shipped_session rests on Classical.choice, Quot.sound, propext
+shipped_doors rests on Classical.choice, Quot.sound, propext
+✗ the library and then the tool are loaded, each start run to its end, and both are one module in one store: got library_left_is rests on Classical.choice, Language.Wasm.library_left_is._proof_1_11, Language.Wasm.library_left_is._proof_1_4, Language.Wasm.library_left_is._proof_1_6, Language.Wasm.library_left_is._proof_1_7, Language.Wasm.library_left_is._proof_1_8, Quot.sound, propext
+tool_loaded is not checked: one before it failed
+tool_home is not checked: one before it failed
+tool_store is not checked: one before it failed, expected library_left_is rests on Classical.choice, Quot.sound, propext
+tool_left_is rests on Classical.choice, Quot.sound, propext
+tool_joins rests on Classical.choice, Quot.sound, propext
+tool_stored rests on Classical.choice, Quot.sound, propext
+✗ that store serves the kernel in the tool, and whoever calls the kernel's functions in the loaded tool, in any order, lets into its environment only what the rules license: got shipped_loaded is not checked: one before it failed
+shipped_tool is not checked: one before it failed, expected shipped_serving rests on Classical.choice, Quot.sound, propext
+tool_session rests on Classical.choice, Quot.sound, propext
+— took 3196 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
