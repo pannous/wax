@@ -241,12 +241,13 @@ jobs:
       with:
         name: site
         path: _site
-    # here, not in the build: deploys run one after the other, so the last one's builds are all there
+    # here, not in the build: deploys run one after the other, so the last one's builds are all there (a branch's trial may upload a
+    # site too, never deployed)
     - name: The last builds stay, each in its folder, for the pages opened with them
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        last=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" -q '[.artifacts[] | select((.name | startswith("github-pages")) and (.expired | not))] | max_by(.created_at) | .id // empty')
+        last=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" -q '[.artifacts[] | select(.workflow_run.head_branch == "main" and (.name | startswith("github-pages")) and (.expired | not))] | max_by(.created_at) | .id // empty')
         [ -n "$last" ] || { echo "::notice::no deploy of the last day: the site holds this build alone"; exit 0; }
         mkdir last && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$last/zip" > last.zip && unzip -p last.zip artifact.tar | tar -x -C last
         [ -d last/builds ] || exit 0
