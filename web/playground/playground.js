@@ -48,7 +48,7 @@ const PENDING_VALUE = "…"; // the value shown from the new run's first output 
 const RUNNING = "running…"; // the status while a run goes on
 const COMPILING_ON_PAGE = "a large program for this browser: compiling it on the page, which pauses meanwhile…"; // compiledForWorker
 const DEFAULT_EXAMPLE = "hello";
-const COMMIT_URL = "https://github.com/pannous/warp/commit/";
+const COMMIT_URL = "https://github.com/pannous/wax/commit/";
 const SHORT_COMMIT = 9;
 // terminal codes in printed text (`print "\e[H"`, samples/loops/game_of_life.wax): clearing the screen or moving the cursor
 // home starts the text anew, with the line end clear()'s print gives it, the other codes (colors, cursor moves) are dropped
