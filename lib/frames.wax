@@ -18,7 +18,7 @@ frame := Moment.frame
 click := Moment.click
 on(moment: Moment, body: block) := listen(moment as text, (data: any) => body(), no)
 # a block naming `event` is given the pointer: `on click { ripple = [event.x, event.y] }`
-on(moment: Moment, body: (event: Pointer) -> any) := listen(moment as text, (data: any) => if data is Pointer then body(data) else ø, no)
+on(moment: Moment, body: (event: Pointer) -> any) := listen(moment as text, (data: any) => body(data as Pointer), no)
 
 # the frames after the program, each of the window's while it is open
 listen(RUN_END, ended => frames_run(), yes)
