@@ -239,7 +239,7 @@ class ByHole {
 core_environment() as Environment := {
 	e = Environment()
 	for core in CORE_WORDS { core_declared(e, core) }
-	literals_declared(e)
+	literals_declared(e, TEXT_TYPE, BOOL_TYPE)
 	products_declared(e)
 	equality_declared(e)
 	logic_declared(e)
@@ -295,11 +295,6 @@ out_of_subsets(t: Term) as Term := parts_as(t, part => out_of_subsets(subset_val
 subset_value(t: Term) as Term? := match t.shape {
 	Projection(structure, field, value) => if field == 1 and is_constant(structure, subset_structure()) then value else ø
 	_ => ø
-}
-# the types a text and a truth literal are of, and the two truths, bool's cases
-literals_declared(e: Environment) := {
-	truths = TRUTH_WORDS.map(word => constant_of(e, case_constructed(BOOL_TYPE, word), []))
-	e.literals = Literals(TEXT_TERM, BOOL_TERM, constant_of(e, recursor_name(BOOL_TYPE), [Zero]), truths#2, truths#1)
 }
 # the type of a word of parts that are data, giving data
 kind_of(parts: int) as Term := (1 to parts).fold(DATA_TERM, (kind, at) => pi("_", DATA_TERM, kind))
