@@ -1,0 +1,113 @@
+commit e3c1cb0196cd943a6d42935fd09a18da9f76350e
+Author: pannous <info@pannous.com>
+Date:   Thu Dec 31 05:42:21 2026 +0100
+
+    perf: a library function's body is bound when it is typed, its name and parameters when a call may mean it
+
+diff --git a/wax/core/analyze/calls.wax b/wax/core/analyze/calls.wax
+index 814b71e0..8fd474c3 100644
+--- a/wax/core/analyze/calls.wax
++++ b/wax/core/analyze/calls.wax
+@@ -1171,7 +1171,7 @@ implied_types(definition: Signature, s: TypingState) as list<list<Term?>> := {
+ 	names = parameter_names_of(definition, s)
+ 	# the untyped parameters' keys at their places, "" at a typed one's, which no variable has
+ 	open = (1 to #names).map(place => if definition.parameters#place == ø then place_key(names#place) else "")
+-	body = match define_of(definition, s) { Define(name, parameters, code) => code }
++	body = match whole_define_of(definition, s) { Define(name, parameters, code) => code }
+ 	found = nodes_in(body).fold([definition.parameters], (held, n) => match n {
+ 		Call(called, arguments) => held.flat_map(types => passed_types(types, called, arguments, open, s)).unique()
+ 		_ => held
+@@ -1316,7 +1316,7 @@ result_given(body: Node, frame: TypeFrame, name: Node, s: TypingState) as Term?
+ 	result
+ }
+ A_DEFINE := "a function's definition is a Define"
+-shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: Node, settled: list<Binding> = [], denoted: list<Term?> = [], result: Term? = ø) as TypedFunction := match define_of(definition, s) {
++shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: Node, settled: list<Binding> = [], denoted: list<Term?> = [], result: Term? = ø) as TypedFunction := match whole_define_of(definition, s) {
+ 	Define(name, parameters, body) => {
+ 		key = definition.key
+ 		called = letters_settled(definition, argument_types, s, denoted)
+diff --git a/wax/core/analyze/library.wax b/wax/core/analyze/library.wax
+index 9f487a03..448c5fab 100644
+--- a/wax/core/analyze/library.wax
++++ b/wax/core/analyze/library.wax
+@@ -27,5 +27,20 @@ identified_program(program: Block, types: list<Signature>, modules: list<Module>
+ }
+ # The program contains these statements, with its late reads checked and its definers counted.
+ finished(known: Identified, statements: list<Node>) as Node := with_definers(late_reads_checked(refitted(Block(statements), known.code)), known.ids)
+-# Typing binds a library function in the library's scope when it reaches it; any other definition stays as it is.
+-reached_bound(define: Node, scopes: map<text, Scope>) as Node := if fact_of(define, Fact.Unbound) == True then bound(with_fact(define, Fact.Unbound, False), (scopes.get(file_of(define)!) ?? raise "no scope for ${file_of(define)!} among ${scopes.keys.join(', ')}"), PROGRAM_DEPTH) else define
++/* Typing binds a library function in the library's scope in two steps: its name and parameters when a call may mean it,
++   its body when it is typed, until then as written in Fact.Unbound; any other definition stays as it is. */
++reached_bound(define: Define, scopes: map<text, Scope>) as Define := match define {
++	Define(name, parameters, body) if fact_of(define, Fact.Unbound) == True => {
++		scope = library_scope(define, scopes)
++		with_fact(refitted(Define(defined_bound(name, parameters, scope, PROGRAM_DEPTH), parameters_bound(parameters, scope, PROGRAM_DEPTH), body), define), Fact.Unbound, define)
++	}
++	_ => define
++}
++whole_bound(define: Define, scopes: map<text, Scope>) as Define := match define {
++	Define(name, parameters, body) if fact_of(define, Fact.Unbound) is Define => {
++		scope = library_scope(define, scopes)
++		with_fact(with_captures(refitted(Define(name, parameters, defined_body(fact_of(define, Fact.Unbound)!, scope, PROGRAM_DEPTH)), define), scope, PROGRAM_DEPTH), Fact.Unbound, False)
++	}
++	_ => define
++}
++library_scope(define: Define, scopes: map<text, Scope>) as Scope := scopes.get(file_of(define)!) ?? raise "no scope for ${file_of(define)!} among ${scopes.keys.join(', ')}"
+diff --git a/wax/core/analyze/scope.wax b/wax/core/analyze/scope.wax
+index b20a42fd..5e02392f 100644
+--- a/wax/core/analyze/scope.wax
++++ b/wax/core/analyze/scope.wax
+@@ -109,9 +109,7 @@ form_bound(n: Node, scope: Scope, depth: int) as Node := match n {
+ 		if reading == ø { return refitted(Block(all_bound(statements, inner, depth)), n) }
+ 		form_bound(refitted(Block(statements.map(statement => if same_object(statement, reading!) then value_written(statement, bound(statement, inner, depth)) else statement)), n), scope, depth)
+ 	}
+-	/* a definition giving a type, `vector(T, n: nat): Type := list<T> where #it == n`: a body standing as a type is bound as
+-	   one, a body computing the type, `same(A: Sort(u), B: Sort(u)): Sort(u) := A`, as code */
+-	Define(name, parameters, body) => with_captures(refitted(Define(defined_bound(name, parameters, scope, depth), parameters_bound(parameters, scope, depth), if defines_type(n) and stands_as_type(body, scope) then type_bound(body, body_scope(parameters, scope, depth, declared_type(name)), depth + 1) else body_bound(parameters, body, scope, depth, declared_type(name))), n), scope, depth)
++	Define(name, parameters, body) => with_captures(refitted(Define(defined_bound(name, parameters, scope, depth), parameters_bound(parameters, scope, depth), defined_body(n, scope, depth)), n), scope, depth)
+ 	Fn(parameters, body) => with_captures(refitted(Fn(parameters_bound(parameters, scope, depth), body_bound(parameters, body, scope, depth)), n), scope, depth)
+ 	Set(place, value) => refitted(Set(bound(without_attribute(place, DERIVED), if declares_global(n) then program_scope(scope) else scope, depth), bound(value, declaring(scope, declared_name(place)), depth)), node_name_checked(n, declared_name(place), scope))
+ 	/* a function type where a value stands is that type, `type of ((n: int) -> text)`; one whose result is code, `(a, b)
+@@ -561,6 +559,11 @@ default_bound(parameter: Node, scope: Scope, depth: int) as Node := {
+ 	given = fact_of(parameter, DEFAULT)
+ 	if given == ø then parameter else with_fact(parameter, DEFAULT, bound(given, scope, depth))
+ }
++/* a definition giving a type, `vector(T, n: nat): Type := list<T> where #it == n`: a body standing as a type is bound as
++   one, a body computing the type, `same(A: Sort(u), B: Sort(u)): Sort(u) := A`, as code */
++defined_body(define: Define, scope: Scope, depth: int) as Node := match define {
++	Define(name, parameters, body) => if defines_type(define) and stands_as_type(body, scope) then type_bound(body, body_scope(parameters, scope, depth, declared_type(name)), depth + 1) else body_bound(parameters, body, scope, depth, declared_type(name))
++}
+ body_bound(parameters: List, body: Node, scope: Scope, depth: int, result: Node? = ø) as Node := bound(body, body_scope(parameters, scope, depth, result), depth + 1)
+ body_scope(parameters: List, scope: Scope, depth: int, result: Node? = ø) as Scope := lettered(within(scope, parameter_definitions(parameters, depth + 1) + receiver_fields(parameters, scope, depth + 1)), items_of(parameters).map(p => declared_type(p) ?? Empty) + [result ?? Empty])
+ /* a scope that knows the letters its function's types write, its parameters' and its result's: `R` of
+diff --git a/wax/core/analyze/types.wax b/wax/core/analyze/types.wax
+index 52d934f4..d1eda011 100644
+--- a/wax/core/analyze/types.wax
++++ b/wax/core/analyze/types.wax
+@@ -742,6 +742,11 @@ held_function(definition: Node, s: TypingState) as Signature := definition_keyed
+ /* a definition's Define as it is now, found by its record's key; a record whose Define typing never saw is the
+    pipeline's bug, never skipped */
+ define_of(definition: Signature, s: TypingState) as Define := s.defines.get(definition.key) ?? refused(Text(definition.key), "typing holds no definition for this record: the pipeline lost it")
++# the same with its body bound, a library function's left as written until then (library.wax whole_bound)
++whole_define_of(definition: Signature, s: TypingState) as Define := {
++	s.defines[definition.key] = whole_bound(define_of(definition, s), s.library_scopes)
++	define_of(definition, s)
++}
+ /* the records among statements added to those typing knows, their fields' written types shaped once all are known, as
+    a definition's are: a field of a pattern's type holds a Node; each enum then a block of the kernel's */
+ records_added(statements: list, s: TypingState) := {
+diff --git a/wax/core/bindings.wax b/wax/core/bindings.wax
+index 8455ca84..d78e4db2 100644
+--- a/wax/core/bindings.wax
++++ b/wax/core/bindings.wax
+@@ -19,8 +19,8 @@ enum Fact {
+ 	/* Phrased on a call a phrase wrote, `x -1`: a list of its items where the word holds a value that is no function
+ 	   (core/analyze/function_values.wax value_call_typed, wiki/list.md) */
+ 	Phrased = "phrased",
+-	/* Unbound marks a library function that binding leaves until typing reaches it (core/analyze/scope.wax
+-	   library_bound). */
++	/* Unbound marks a library function that binding leaves until typing reaches it: True, then the definition as written
++	   while only its name and parameters are bound, then False (core/analyze/library.wax reached_bound, whole_bound). */
+ 	Unbound = "unbound",
+ 	/* Assigns on an assignment, the variable it assigns when the program said so: a local, a new one in its block
+ 	   (`let x = 1`), a global, the program's (`global x = 1`); without it, the variable the function sees, or a new one */

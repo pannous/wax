@@ -18,6 +18,13 @@ static void stopped(const char* what, wasmtime_error_t* error, wasm_trap_t* trap
 	fprintf(stderr, "%s: %.*s\n", what, (int)said.size, said.data);
 	exit(1);
 }
+// every clock tells the operators run so far, so --stage-costs counts each stage by them and no run depends on the time
+static wasm_trap_t* clocked(void* env, wasmtime_caller_t* caller, const wasmtime_val_t* given, size_t n, wasmtime_val_t* results, size_t m) {
+	wasmtime_context_t* context = wasmtime_caller_context(caller); wasmtime_extern_t memory; uint64_t left = 0;
+	wasmtime_context_get_fuel(context, &left); uint64_t used = FUEL - left;
+	if (wasmtime_caller_export_get(caller, "memory", 6, &memory)) memcpy(wasmtime_memory_data(context, &memory.of.memory) + given[2].of.i32, &used, 8);
+	results[0].kind = WASMTIME_I32; results[0].of.i32 = 0; return NULL;
+}
 int main(int count, char** given) {
 	wasm_config_t* config = wasm_config_new();
 	wasmtime_config_wasm_gc_set(config, true);
@@ -50,6 +57,9 @@ int main(int count, char** given) {
 	stopped("wasi", wasmtime_context_set_wasi(context, wasi), NULL);
 	wasmtime_linker_t* linker = wasmtime_linker_new(engine);
 	stopped("wasi", wasmtime_linker_define_wasi(linker), NULL);
+	wasmtime_linker_allow_shadowing(linker, true);
+	wasm_functype_t* clock = wasm_functype_new_3_1(wasm_valtype_new_i32(), wasm_valtype_new_i64(), wasm_valtype_new_i32(), wasm_valtype_new_i32());
+	stopped("clock", wasmtime_linker_define_func(linker, "wasi_snapshot_preview1", 22, "clock_time_get", 14, clock, clocked, NULL, NULL), NULL);
 	wasm_trap_t* trap = NULL; wasmtime_instance_t instance;
 	stopped("instance", wasmtime_linker_instantiate(linker, context, module, &instance, &trap), trap);
 	wasmtime_extern_t entry; stopped("start", NULL, trap);
