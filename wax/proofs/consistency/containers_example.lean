@@ -56,7 +56,7 @@ def opening : shape.Opening where
   fields _ := (Equiv.emptySum _ _).symm
   early _ one := one.elim0
   shapes _ _ := .pi (.nested row_sig.toIndArity row_sig.fields 0 fun _ => .nested row_sig.toIndArity row_sig.fields 0 fun _ => .input 0)
-  apart _ _ := .pi (.nested fun _ => .nested fun _ => .input)
+  apart _ _ _ := .pi (.nested fun _ => .nested fun _ => .input)
   low _ := .one
 noncomputable def said : opening.Said (text rows) where
   params := .snoc .nil (.sort .one)
@@ -104,6 +104,7 @@ theorem right (at_ : (E.get rows).block = Forest.row) : (text rows).Right E wher
   arms_below _ own := own.elim0
   above is := by cases is
 theorem placed (at_ : (E.get rows).block = Forest.row) : (said rows).Placed E where
+  flat := rfl
   right _ _ := by
     have one : E[(.snoc .nil (.sort .one) : Ctx ζ 0 0 1)] ⊢ ok := .snoc .nil ⟨_, .sortDF⟩
     refine .pi (CtxWF.var (0 : Fin 1) one) (.nested (fun p => p.elim0) (fun _ => .nested (fun p => p.elim0) (fun _ => .input fun j => j.elim0) (fun _ => ?_) fun i => i.elim0) (fun _ => ?_) fun i => i.elim0)
@@ -115,7 +116,7 @@ theorem placed (at_ : (E.get rows).block = Forest.row) : (said rows).Placed E wh
 /-- After any others that a list is among it is declared, and what is declared stands for it there and in each larger environment: it is taken apart, a case at a time and field by field, as wax takes it. -/
 theorem stands (at_ : (E.get rows).block = Forest.row) (sane : E ⊢ ok) : ∃ pre : Env.Prefix E (E.snoc (.inductive (said rows).block)), (E.snoc (.inductive (said rows).block)) ⊢ ok ∧ (itself opening ((text rows).map pre.sigs) .here).Stays (E.snoc (.inductive (said rows).block)) ((text rows).map pre.sigs) :=
   let pre : Env.Prefix E (E.snoc (.inductive (said rows).block)) := .step .refl
-  ⟨pre, .snoc sane (.inductive ((said rows).block_right sane (right at_) (placed at_))), itself_stays ((said rows).map pre.sigs) ((placed at_).map pre) ((congrArg Entry.block (Env.get_here E (.inductive (said rows).block))).trans ((said rows).block_map _)) ((right at_).map pre)⟩
+  ⟨pre, .snoc sane (.inductive ((said rows).block_right sane (right at_) (placed at_).toAllowed)), itself_stays ((said rows).map pre.sigs) ((placed at_).map pre) (.flat rfl ((congrArg Entry.block (Env.get_here E (.inductive (said rows).block))).trans ((said rows).block_map _))) ((right at_).map pre)⟩
 #print axioms stands
 end Shelves
 end Language.Kernel
