@@ -99,13 +99,13 @@ known_spelling(language: Language, spelled: text) as bool := {
 
 /* A symbol glued to the bracket group after it, with nothing glued before it, is called like any `f(x)`, an operator or
    a glyph nobody declared alike (wiki/operator.md: a free symbol is a name): `+(a, b)` is the glued head
-   Key(+, None, (a, b)), whatever fixities + has; `a-(b)` stays a subtraction */
+   Key(+, None, (a, b)), whatever fixities + has; `a-(b)` stays a subtraction, and `⌊(a + b) / 2⌋` a glyph pair */
 operators_called(language: Language, tokens: list) as list := {
 	called = []
 	i = 1
 	while i <= #tokens {
 		token = tokens#i
-		called_head = i < #tokens and token.item is symbol and token.glued_after and not token.glued_before
+		called_head = i < #tokens and token.item is symbol and token.glued_after and not token.glued_before and not language.grammar.circumfix.has(declared_word(token.item))
 		if called_head and is_bracketed(tokens#(i + 1).item) {
 			called.add(Spaced(Key(token.item, Op.None, tokens#(i + 1).item), no, tokens#(i + 1).glued_after))
 			i += 2
