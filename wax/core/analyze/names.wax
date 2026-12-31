@@ -43,7 +43,8 @@ class Scope {
 # This scope contains only these definitions.
 scope_of(definitions: list<Definition>) as Scope := Scope([Layer(definitions)])
 # These definitions form the innermost layer of the scope.
-within(scope: Scope, definitions: list<Definition>) as Scope := if definitions is empty then scope else Scope([Layer(definitions)] + scope.layers, scope.looped, scope.standard, scope.declaring, scope.letters)
+within(scope: Scope, definitions: list<Definition>) as Scope := within(scope, Layer(definitions))
+within(scope: Scope, layer: Layer) as Scope := if layer.definitions is empty then scope else Scope([layer] + scope.layers, scope.looped, scope.standard, scope.declaring, scope.letters)
 # A name may refer to these definitions, excluding a local being declared.
 named_in(scope: Scope, name: text) as list<Definition> := defined_in(scope, name).filter(definition => visible_in(scope, definition))
 # The definitions of a name appear innermost first, found through each layer's index.
