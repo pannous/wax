@@ -381,8 +381,29 @@ function applyEdits(editor, edits) {
 	if (edits.length) editor.scrollIntoView({ line: edits[0].from, ch: 0 }, 40);
 }
 
+// the lines that turn one text into another, `-` removed and `+` added ones, `⋯` between those apart
+function changedLines(before, after) {
+	const [old, lines] = [before, after].map(text => text.split("\n"));
+	// common[i][j]: how many lines old from i and lines from j share in order
+	const common = Array.from({ length: old.length + 1 }, () => new Uint32Array(lines.length + 1));
+	for (let i = old.length - 1; i >= 0; i--) for (let j = lines.length - 1; j >= 0; j--)
+		common[i][j] = old[i] === lines[j] ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1]);
+	const changed = [];
+	for (let i = 0, j = 0; i < old.length || j < lines.length;) {
+		if (i < old.length && j < lines.length && old[i] === lines[j]) {
+			if (changed.length && changed.at(-1) !== APART) changed.push(APART);
+			i++, j++;
+		} else if (j === lines.length || (i < old.length && common[i + 1][j] >= common[i][j + 1])) changed.push("-" + old[i++]);
+		else changed.push("+" + lines[j++]);
+	}
+	return changed.at(-1) === APART ? changed.slice(0, -1) : changed;
+}
+const APART = "⋯";
+const LINE_CHANGES = { "-": "line-removed", "+": "line-added" };
+const changeShown = lines => lines.map(line => element("div", { className: LINE_CHANGES[line[0]] ?? "" }, line || " "));
+
 // an answer's text, each code block with a button that applies it to the editor: a diff changes the lines it names,
-// a whole program replaces only the lines that differ
+// a whole program replaces only the lines that differ. Applied, the block shows the lines it changed and the button undoes them
 function answerElement(editor, text) {
 	const parts = text.split(CODE_FENCE);
 	const shown = [];
@@ -391,17 +412,36 @@ function answerElement(editor, text) {
 		if (index + 2 >= parts.length) break;
 		const [language, code] = [parts[index + 1], parts[index + 2]];
 		const failure = element("div", { className: "chat-failed", hidden: true });
-		const apply = () => {
-			try {
-				applyEdits(editor, answerEdits(editor.getValue(), language, code));
-				failure.hidden = true;
-			} catch (problem) {
-				failure.textContent = problem.message;
-				failure.hidden = false;
-			}
+		const isDiff = DIFF_LANGUAGES.includes(language);
+		const proposed = isDiff ? changeShown(code.trimEnd().split("\n")) : [code];
+		const label = isDiff ? "apply to the editor" : "put into the editor";
+		const block = element("pre");
+		const button = element("button", { type: "button" });
+		const offer = (content, name, act) => {
+			block.replaceChildren(...content);
+			button.textContent = name;
+			button.onclick = () => {
+				try {
+					act();
+					failure.hidden = true;
+				} catch (problem) {
+					failure.textContent = problem.message;
+					failure.hidden = false;
+				}
+			};
 		};
-		const label = DIFF_LANGUAGES.includes(language) ? "apply to the editor" : "put into the editor";
-		shown.push(element("div", { className: "chat-code" }, element("pre", {}, code), element("button", { type: "button", onclick: apply }, label), failure));
+		const apply = () => {
+			const before = editor.getValue();
+			applyEdits(editor, answerEdits(before, language, code));
+			const after = editor.getValue();
+			if (after !== before) offer(changeShown(changedLines(before, after)), "undo", () => {
+				if (editor.getValue() !== after) throw new Error("The program was edited since: undo in the editor.");
+				applyEdits(editor, replacementEdits(after, before));
+				offer(proposed, label, apply);
+			});
+		};
+		offer(proposed, label, apply);
+		shown.push(element("div", { className: "chat-code" }, block, button, failure));
 	}
 	return element("div", { className: "chat-answer" }, ...shown);
 }

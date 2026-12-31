@@ -240,6 +240,8 @@ output.located:hover { text-decoration: underline; }
 .chat-question { font-weight: 600; margin-top: 8px; }
 .chat-answer p { margin: 4px 0; white-space: pre-wrap; }
 .chat-code pre { margin: 4px 0; padding: 8px 10px; background: var(--code-ground); border-radius: 6px; white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.line-removed { color: var(--error); }
+.line-added { color: var(--ok, #2a8a3c); }
 .chat-pending { color: var(--muted); }
 .chat-failed { color: var(--error); }
 .chat-form { display: flex; gap: 6px; margin-top: 8px; }
