@@ -422,12 +422,22 @@ def remains_defined (name : Name) (module : module_) (beside : Language.Wasm.Bes
 def module_in (file : TSyntax `str) : Elab.Command.CommandElabM module_ := do
   let .ok module := Binary.parseModule (← IO.FS.readBinFile file.getString) | throwError "no module"
   return module
+/-- `hosts_counted all taken "library.wasm" "program.wasm"`: `taken` counts the functions of the host the library takes, `all` those and the program's own, which it takes after them. -/
+elab "hosts_counted " all:ident taken:ident library:str program:str : command => do
+  let library ← module_in library
+  let own := (← module_in program).imports.filter fun one => !library.exports.any (·.name_ == one.name_)
+  Elab.Command.elabCommand (← `(def $taken : Nat := $(quote library.imports.length)
+    def $all : Nat := $(quote (library.imports.length + own.length))))
+/-- The number a term of a command stands for. -/
+def number_meant (term : TSyntax `term) : Elab.Command.CommandElabM Nat := Elab.Command.liftTermElabM do
+  let .lit (.natVal n) ← Meta.whnf (← Elab.Term.elabTermEnsuringType term (Lean.mkConst ``Nat)) | throwErrorAt term "no number"
+  return n
 /-- `module_remains name "file.wasm" of n`: what the start of the module the file holds leaves, all it is given being functions of its host, which has n. -/
-elab "module_remains " name:ident file:str " of " hosts:num : command => do
+elab "module_remains " name:ident file:str " of " hosts:term : command => do
   let module ← module_in file
-  remains_defined name.getId module { given := (List.range module.imports.length).map .FUNC, functions := hosts.getNat }
+  remains_defined name.getId module { given := (List.range module.imports.length).map .FUNC, functions := ← number_meant hosts }
 /-- `module_remains name "file.wasm" after "library.wasm" of n`: the same of a program linked with this library, the first of the host's functions being the library's. -/
-elab "module_remains " name:ident file:str &" after " library:str &" of " hosts:num : command => do
+elab "module_remains " name:ident file:str &" after " library:str &" of " hosts:term : command => do
   let module ← module_in file
-  let some beside := Language.Wasm.Beside.after (← module_in library) module hosts.getNat | throwError "the library's start is not read"
+  let some beside := Language.Wasm.Beside.after (← module_in library) module (← number_meant hosts) | throwError "the library's start is not read"
   remains_defined name.getId module beside

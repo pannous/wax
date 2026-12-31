@@ -6,7 +6,7 @@ variable [Hosted]
 set_option linter.unusedSectionVars false
 set_option maxRecDepth 100000
 whole_module tool "verify.wasm"
-module_remains tool.remains "verify.wasm" after "library.wasm" of 21
+module_remains tool.remains "verify.wasm" after "library.wasm" of HOSTED
 variable (given : Nat → funcinst)
 theorem tool_types : types_right tool.whole.types = true := by computed
 theorem tool_given : brought (library_left given).2.EXPORTS.toList LIBRARY_GIVEN tool.whole = tool.remains.given := by computed
