@@ -136,3 +136,10 @@ weights.add(0.5)
 meals.add(Meal("salad", 3))
 check("an empty stored list or map reads what an earlier run kept as its type", show([weights.sum, costs["tea"] * 2, grid[0].sum]), "[4, 5, 3]")
 check("a stored instance, and a list of them, is what an earlier run kept", [text(next_meal), show(meals.map(meal => meal.hours))], ["Meal{name: \"stew\", hours: 1, done: yes}", "[2, 3]"])
+# a stored instance with a decimal field, and a decimal too small to be written without an exponent
+class Ware { name: text, price: exact }
+storage["ware"] = Ware("tea", 0.1)
+storage["shares"] = [0.0000001]
+stored ware default Ware("none", 0)
+stored shares default [] as list<exact>
+check("a stored decimal is read back by its digits, in an instance too", [text(ware), text(shares.sum * 3)], ["Ware{name: \"tea\", price: 0.1}", "0.0000003"])

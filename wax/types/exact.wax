@@ -59,8 +59,8 @@ decimal_value(body: text, written: text) as exact := {
 	plain = if overlined == 0 then marked else marked[0:starts]
 	period = marked[#plain:].replace(OVERLINE, "")
 	if plain + period != "" and not is_digits(plain + period) { raise("exact: ${written} is no number") }
-	whole = exact_of(int(halves[0] + plain), 10 ^ #plain, no)
-	if period == "" then whole else whole + exact_of(int(period), (10 ^ #period - 1) * 10 ^ #plain, no)
+	whole = exact(int(halves[0] + plain), 10 ^ #plain)
+	if period == "" then whole else whole + exact(int(period), (10 ^ #period - 1) * 10 ^ #plain)
 }
 # the decimal of a float's shortest digits, 1/10 of the float nearest to it
 as_written(x: float) as exact := {
