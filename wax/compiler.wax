@@ -39,6 +39,7 @@ use extensions.c.functions
 use extensions.wasm.library
 use core.stage
 use core.analyze.types
+use core.analyze.library
 use core.bindings
 use core.paths
 use extensions.warm
@@ -103,10 +104,14 @@ source_file(named: text) as text := {
 	if file.starts_with("/") { RULE_WORDS.source = folder_of(file) + "/" }
 	file
 }
+# The library is bound before the program in the file is read, by a waiting compiler before it waits; the types module compiled as the program has none.
+library_first(file: text) as Library? := if is_library(program.folder, file) then ø else library_code_of(language, types)
+library_waiting: Library? = if Waiting in sourced then library_first(given#1) else ø
 written_module(file: text) as list := {
+	library = library_waiting ?? library_first(file)
 	if warm.library == LIBRARY_MODULE { library_files_placed(language, program.folder, types) }
 	modules = declared_modules(language, file)
-	typed = typed_modules(language, modules, types, file, only: yes)
+	typed = typed_modules(language, modules, types, file, only: yes, library: library)
 	unused_said(typed, file)
 	module_written(language, program.folder, warm, modules, typed, file)
 }
@@ -190,5 +195,5 @@ else if given#1 == WARM_COMMAND {
 	write_bytes(given#2, bytes(warm_state(language, program.folder, types, language.operated.keys.filter(file => not file in common))))
 }
 else if given#1 == NATIVE_COMMAND { write_bytes(given#3, compiled(source_file(given#2))) }
-else if not Waiting in sourced { given_compiled() }
+else if Waiting in sourced { held_written() } else { given_compiled() }
 if costs_asked { costs_said() }
