@@ -1,0 +1,39 @@
+# The proofs of the calendar's laws (time.laws.wax).
+use time
+use "time.laws.wax"
+
+/* A number is q * b + r with 0 <= r < b for one q and one r only: were p above q, (p - q) * b would be b or more, yet
+   it is the difference of two remainders below b */
+theorem product_beyond(d: int, b: int, h: d >= 1, k: b >= 0): d * b >= b := by auto
+theorem itself(c: bool): c == c := by auto
+theorem beyond_implied(d: int, b: int, k: b >= 0): d >= 1 implies d * b >= b := by product_beyond, auto
+theorem pick_case(c: bool, d: int, x: int, b: int, s: (d >= 1) == c, g: c implies x >= b, h: x < b): d <= 0 := by induction, auto
+theorem below(d: int, b: int, k: b >= 0, h: d * b < b): d <= 0 := pick_case(d >= 1, d, d * b, b, itself(d >= 1), beyond_implied(d, b, k), h)
+theorem products_apart(p: int, q: int, b: int): (p - q) * b == p * b - q * b := by auto
+theorem gap_facts(x: int, y: int, d: int, r: int, s: int, b: int, a: d == x - y, same: x + r == y + s, low: 0 <= r, high: s < b): d < b := by auto
+theorem gap(p: int, q: int, r: int, s: int, b: int, same: p * b + r == q * b + s, low: 0 <= r, high: s < b): (p - q) * b < b := gap_facts(p * b, q * b, (p - q) * b, r, s, b, products_apart(p, q, b), same, low, high)
+theorem not_above(p: int, q: int, r: int, s: int, b: int, k: b >= 0, same: p * b + r == q * b + s, low: 0 <= r, high: s < b): p - q <= 0 := below(p - q, b, k, gap(p, q, r, s, b, same, low, high))
+theorem same_order(p: int, q: int, h: p - q <= 0, k: q - p <= 0): p == q := by auto
+theorem turned(x: int, y: int, h: x == y): y == x := by auto
+theorem quotient_unique(p: int, q: int, r: int, s: int, b: int, k: b >= 0, same: p * b + r == q * b + s, low: 0 <= r, high: r < b, floor: 0 <= s, top: s < b): p == q := same_order(p, q, not_above(p, q, r, s, b, k, same, low, top), not_above(q, p, s, r, b, k, turned(p * b + r, q * b + s, same), floor, high))
+theorem scaled(p: int, q: int, b: int, h: p == q): p * b == q * b := by auto
+theorem rest_same(x: int, y: int, r: int, s: int, xy: x == y, same: x + r == y + s): r == s := by auto
+theorem remainder_unique(p: int, q: int, r: int, s: int, b: int, k: b >= 0, same: p * b + r == q * b + s, low: 0 <= r, high: r < b, floor: 0 <= s, top: s < b): r == s := rest_same(p * b, q * b, r, s, scaled(p, q, b, quotient_unique(p, q, r, s, b, k, same, low, high, floor, top)), same)
+
+# k times b added to a number leaves its remainder by b as it is
+theorem joined_product(q: int, k: int, b: int): (q + k) * b == q * b + k * b := by auto
+theorem regrouped(m: int, a: int, n: int, x: int, y: int, z: int, r: int, s: int, first: a == y + s, second: m == x + r, sum: m == a + n, moved: z == y + n): x + r == z + s := by auto
+theorem repeats(m: int, a: int, k: int, b: int, p: int, q: int, r: int, s: int, g: b >= 0, sum: m == a + k * b, first: a == q * b + s, second: m == p * b + r, low: 0 <= r, high: r < b, floor: 0 <= s, top: s < b): r == s := remainder_unique(p, q + k, r, s, b, g, regrouped(m, a, k * b, p * b, q * b, (q + k) * b, r, s, first, second, sum, joined_product(q, k, b)), low, high, floor, top)
+
+# 400 years are a hundred times 4, four times 100 and once 400
+theorem fours(n: int): (n + 400) % 4 == n % 4 := repeats(n + 400, n, 100, 4, (n + 400) ÷ 4, n ÷ 4, (n + 400) % 4, n % 4, by auto, by auto, euclidean_sum(n, 4, by auto), euclidean_sum(n + 400, 4, by auto), by auto, by auto, by auto, by auto)
+theorem hundreds(n: int): (n + 400) % 100 == n % 100 := repeats(n + 400, n, 4, 100, (n + 400) ÷ 100, n ÷ 100, (n + 400) % 100, n % 100, by auto, by auto, euclidean_sum(n, 100, by auto), euclidean_sum(n + 400, 100, by auto), by auto, by auto, by auto, by auto)
+theorem four_hundreds(n: int): (n + 400) % 400 == n % 400 := repeats(n + 400, n, 1, 400, (n + 400) ÷ 400, n ÷ 400, (n + 400) % 400, n % 400, by auto, by auto, euclidean_sum(n, 400, by auto), euclidean_sum(n + 400, 400, by auto), by auto, by auto, by auto, by auto)
+
+# the leap year's rule asks its three remainders only whether they are 0
+theorem zero_same(c: int, f: int, x: c == f): (c == 0) == (f == 0) := by auto
+theorem nonzero_same(b: int, e: int, x: b == e): (b != 0) == (e != 0) := by auto
+theorem and_same(p: bool, q: bool, s: bool, t: bool, x: p == s, y: q == t): (p and q) == (s and t) := by auto
+theorem or_same(p: bool, q: bool, s: bool, t: bool, x: p == s, y: q == t): (p or q) == (s or t) := by auto
+theorem leap_from(a: int, b: int, c: int, d: int, e: int, f: int, x: a == d, y: b == e, z: c == f): (a == 0 and (b != 0 or c == 0)) == (d == 0 and (e != 0 or f == 0)) := and_same(a == 0, b != 0 or c == 0, d == 0, e != 0 or f == 0, zero_same(a, d, x), or_same(b != 0, c == 0, e != 0, f == 0, nonzero_same(b, e, y), zero_same(c, f, z)))
+proof leap_repeats: leap_from((year + 400) % 4, (year + 400) % 100, (year + 400) % 400, year % 4, year % 100, year % 400, fours(year), hundreds(year), four_hundreds(year))
