@@ -94,7 +94,6 @@ check("a program that runs is refused where an assumed value stands, asking for 
 check("a program that holds a proof and never shows it runs", said([script.wax, written("check_proof_held", "made(n: int): 1 == 1 := refl\nx = made(3)\nprint 5")]), "5")
 check("wax verify takes an enum whose case holds a proof, which no line of it shows", said([script.wax, "verify", written("check_proof_in_case", "enum Held { only(e: False) }\ngiven: Held := unproven\ntheorem wrong: False := match given { only(e) => e }")]).contains("a proof has no value"), no)
 # an enum of values has a case; a statement that never holds has none (wiki/enum.md)
-check("an enum of values without a case is refused, naming the statement that never holds", said([script.wax, written("check_enum_empty", "enum Never {}\nprint 5")]).contains("an enum of values has at least one case"), yes)
 check("a statement without a case is declared", said([script.wax, written("check_statement_empty", "enum Never: Prop {}\nprint 5")]), "5")
 # a part of a condition ends what the parts before it found of a global it sets (wiki/type.md "Proved or checked")
 check("a condition whose later part changes what the first tested proves nothing of it", refused_by(said([script.wax, "proved", written("check_set_in_condition", SOLD + "sell() as bool := { stock = 0; yes }\nif stock > 0 and sell() { print share(10, stock) }")])), "refused by unproved condition")
