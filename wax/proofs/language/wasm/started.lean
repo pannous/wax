@@ -47,6 +47,9 @@ theorem function_is {sources : List subtype} (loaded : Loaded sources m.TYPES.to
 def PLACE_BITS : Nat := 11
 /-- The items of a list, by their places. -/
 noncomputable def placed (items : List α) : Nat → Option α := (Index.among (by_places 0 items) PLACE_BITS).at_
+/-- The places' types are looked up in a tree: a walk through the list for each takes 9 GB for the tool. -/
+theorem shapes_from {sources : List subtype} {places : Places} (check : shapes_shown (placed sources) sources.length places = true) : shapes_written sources places = true := by
+  rwa [placed, Index.at_is] at check
 /-- The module's own functions at the entries' places take and give what the entries say. -/
 noncomputable def entries_written (sources : List subtype) (imported : Nat) (entries : List Entry) : Bool :=
   entries.all fun (_, signature, f) => decide (imported ≤ signature.place.toNat) && function_type (placed sources f.typeidx_.toNat) signature.takes.length signature.gives.size
@@ -148,7 +151,7 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
       v = some (.ref (.REF_STRUCT_ADDR (pointed v))) ∧ layout.spells first (.ref (.REF_STRUCT_ADDR (pointed v))) t := by
     simp only [text_seen, text_meant, Prod.mk.injEq] at same
     obtain ⟨is, struct, array⟩ := same
-    simp only [shapes_written, Bool.and_eq_true] at shapes
+    simp only [shapes_written, shapes_shown, Bool.and_eq_true] at shapes
     obtain ⟨bytes, writes⟩ := Bool.and_eq_true_iff.mp (holds_known shapes.1.1.1.1.1.1.1 spelling :)
     obtain ⟨struct_type, _, struct_known, _⟩ := struct_is loaded writes
     obtain ⟨array_type, array_known, _⟩ := bytes_are loaded bytes
@@ -188,7 +191,7 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
       have at_places : places.closures.lookup key = some made := (congrArg (Table.lookup · key) named.closures).trans at_closure
       have keeps := List.all_eq_true.mp alone.2 _ member
       simp only [at_places, Option.any_some, Bool.and_eq_true, Option.isNone_iff_eq_none] at keeps
-      simp only [shapes_written, Bool.and_eq_true] at shapes
+      simp only [shapes_written, shapes_shown, Bool.and_eq_true] at shapes
       obtain ⟨type, _, type_known, _⟩ := struct_is loaded (holds_known (p := (struct_written sources · 2)) shapes.1.1.1.2 closing)
       obtain ⟨slot, found⟩ := Option.isSome_iff_exists.mp keeps.2
       have placed := List.mem_of_find?_eq_some found
@@ -209,7 +212,7 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
     have at_places : places.cases.lookup word = some made := (congrArg (Table.lookup · word) named.cases).trans at_case
     simp only [at_places, Option.map_some, Option.some.injEq, Option.bind_some] at types_are struct
     have count : parts.length = made.parts.length := by simpa using (congrArg List.length types_are).symm
-    simp only [shapes_written, Bool.and_eq_true] at shapes
+    simp only [shapes_written, shapes_shown, Bool.and_eq_true] at shapes
     have written := Bool.and_eq_true_iff.mp (List.all_eq_true.mp shapes.1.1.1.1.1.1.2 _ (Table.mem at_places))
     obtain ⟨type, _, type_known, _⟩ := struct_is loaded written.1
     simp only [struct_of, type_known, Option.map_some] at struct
