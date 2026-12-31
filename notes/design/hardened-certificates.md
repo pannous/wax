@@ -106,11 +106,14 @@ Every node has to reach the same verdict, so a limit in seconds is no limit.
 - **The stack is the trap**: wasmtime's limit is in bytes of machine code, and one call takes another number of bytes on  
   an ARM than on an Intel machine. A term nested deep enough could pass on one node and fail on another. So the depth has  
   to be counted too, and refused well before the stack ends. The kernel counts it for computing; reading, typing and  
-  comparing terms need the same. Whether that takes kernel lines is the first thing to find out.  
+  comparing terms need the same. Whether that takes kernel lines is the first thing to find out. wean counts it outside its  
+  kernel: the compiled module subtracts what each function keeps from one number and ends where nothing is left.  
 - **Memory** likewise by a fixed heap: running out is a refusal, and the fuel limit is set so low that it comes first.  
-- **The second kernel needs the same counting.** Lean's own is a native program and cannot count alike everywhere. wean's  
-  is WebAssembly and can, once its host counts fuel, which it does not do yet: its limits are seconds and megabytes.  
-  Until then the second kernel's yes is a check for people, not part of what nodes agree on.  
+- **The second kernel counts too.** Lean's own is a native program and cannot count alike everywhere. wean's kernel, built  
+  to count, takes a limit in steps and one in pages of memory (`kernel-counted <steps> <pages> --proves <statement>  
+  <proof>`; wean's `notes/foolproof-certificates.md`, "The judge that counts"). The number depends on the names of the two  
+  files, so they are handed over by fixed short names. Copying or filling memory is one step however long it is, so a limit  
+  in seconds stays around it as an outer guard; reaching it is no verdict.  
 - Over a limit means refused. There is no "perhaps" for a node; a person may ask again with a higher limit.  
 
 ## The result  
@@ -163,7 +166,15 @@ Two small laws, `doubles` and `ordered`, written as Lean by wax and checked as t
 | wean's, in WebAssembly | 1.0 to 1.3 s | 490 MB |  
 | Lean's own | 0.5 s | 67 MB |  
 
-So two small laws fit Tally's 10 seconds and 1 GB; what a ledger's laws take is open. Instructions of the processor vary  
+wean's kernel built to count, by wean's own measurement:  
+
+| Proof | Steps | Time | Memory |  
+|---|---|---|---|  
+| `doubles` | 3.7 billion | 0.5 s | 15.5 MB |  
+| a proof of 17 MB | 135 billion | 28 s | 104 MB |  
+
+So two small laws fit Tally's 10 seconds and 1 GB, and a proof of 17 MB does not: the size of the proof file decides.  
+What a ledger's laws take is open, and so is whether the steps are equal on ARM and Intel. Instructions of the processor vary  
 by about 10% from run to run and are no basis for a shared limit; counted WebAssembly steps are.  
 
 ## Not measured yet  
