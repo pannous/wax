@@ -48,7 +48,7 @@ PLURAL_ENDING := "s"
    two modules defining one name are refused, used or not */
 bound_program(program: Block, types: list<Signature>, modules: list<Module>, standard: map<text, list<text>>) as Block := costed(Stage.Bind, () => {
 	known = identified_program(program, types, modules, standard)
-	finished(known, statements_computed(known.statements).map(statement => bound(statement, known.scope, PROGRAM_DEPTH)))
+	late_reads_checked(finished(known, statements_computed(known.statements).map(statement => bound(statement, known.scope, PROGRAM_DEPTH))))
 })
 /* a type's name, `nat: Type := int where it >= 0`, or one with parameters written in type notation, `vector(T, n:
    nat) = list<T> where #it == n`: no value to compute, each use of it the type it names (type_bound, applied_type) */
