@@ -29,6 +29,7 @@ theorem Onward.more {now after : State} (one : Onward G s s' beside objects now)
   refine ⟨one.grows, one.within, ?_, ?_⟩
   · rw [is]; exact Sees.then one.sees ((G).shown_more more)
   · rw [is, globals]; exact one.fine.later ((G).more more one.fine.good) .same ((G).shown_more more)
+theorem Onward.on {now : State} (one : Onward G s s' beside objects now) (locals : List (String × Value)) : Onward G s s' beside objects { now with locals } := ⟨one.grows, one.within, one.sees, one.fine⟩
 theorem Onward.left {now : State} (one : Onward G s s' beside objects now) {of : Ty} {value : Value} (is : (G).is s' ((G).shown s' beside now.objects) of value) : Left G s beside objects now (.plain of) value :=
   ⟨s', one.grows, one.sees, one.fine, is⟩
 theorem Onward.of_left {now : State} {of : Ty} {value : Value} (left : Left G s beside objects now (.plain of) value) : ∃ s', Onward G s s' beside objects now ∧ (G).is s' ((G).shown s' beside now.objects) of value :=
@@ -42,7 +43,7 @@ theorem law_declared (depth : Nat) {statement proof : Term} {name : String} {d l
   rw [shown_whole] at there bare held proven
   have good := good_upright (world := now.world) fine.good
   have offers : Offers ((s.whole beside).seen now.objects) ⟨[], statement, .value proof⟩ true (some proof) (.object d) := ⟨d, name, _, _, _, rfl, there, ⟨l, rfl, bare⟩, held, .law proven⟩
-  refine Calls.rightly (declared_comes (r := s.tells beside) good.settled depth false now good.enrolled ⟨good.equipped.rows, good.equipped.constants⟩ offers) ?_
+  refine Calls.rightly (declared_comes (r := s.tells beside) good.settled depth false now good.enrolled ⟨good.equipped.rows, good.equipped.constants⟩ offers fun name _ => good.enrolled.unmet name) ?_
   rintro _ after ⟨id, rfl, let_in⟩
   have goes := let_in.rooted
   have became := let_in.became offers
@@ -58,16 +59,16 @@ theorem bound_fine {address list bound : Nat} {held : List (String × Value)} {i
     (named : Named ((G).shown s beside objects) id function) (own : id ≠ 0) (written : AllHeld ((G).shown s beside objects) terms statements) (binds : s.world.Binds id kind) :
     ∃ s', Onward G s s' beside objects ⟨[], globals, (objects.set list (.list (items ++ [.object bound]))).set address (.record "Numbers" (replaced "shortcuts" (.object list) held)), world⟩ := by
   rw [shown_whole] at record named written
-  obtain ⟨settled, counted, enrolled, ⟨rows, constants⟩, kept⟩ := fine.good
+  obtain ⟨⟨settled, counted, enrolled, ⟨rows, constants⟩, kept⟩, words⟩ := fine.good
   obtain ⟨seen, enrolled'⟩ := Enrolled.bound (r := s.tells beside) enrolled is record named own written
-  let s' : Setting := ⟨s.world.binding id kind, s.r.counting address list (replaced "shortcuts" (.object list) held) (items ++ [.object bound]), s.all⟩
-  have became : s.world.Became s.all (fun _ => False) s'.world s'.all (fun _ => False) := .binds .same (fun _ is => is) own binds
-  have grows : s.Grows s' := ⟨⟨⟨_, _, rfl⟩, fun _ items is => ⟨items, is⟩, fun at_ => by rw [is] at at_; cases at_; exact ⟨_, _, rfl⟩⟩, became, rfl⟩
+  let s' : Setting := ⟨s.world.binding id kind, s.r.counting address list (replaced "shortcuts" (.object list) held) (items ++ [.object bound]), s.all, s.waits⟩
+  have became : s.world.Became s.all s.waits s'.world s'.all s'.waits := .binds .same words own binds
+  have grows : s.Grows s' := ⟨⟨⟨_, _, rfl⟩, fun _ items is => ⟨items, is⟩, fun at_ => by rw [is] at at_; cases at_; exact ⟨_, _, rfl⟩, fun _ is => is⟩, became, rfl⟩
   have sees : Sees ((G).shown s beside objects) ((G).shown s' beside ((objects.set list (.list (items ++ [.object bound]))).set address (.record "Numbers" (replaced "shortcuts" (.object list) held)))) := by
     rw [shown_whole, shown_whole]
     exact fun there shows => (congrArg (·[_]?) seen).trans there
   refine ⟨s', grows, World.binding_within id kind, sees, fine.later (world' := s') ?_ grows sees⟩
-  exact ⟨settled.binding id kind, fun other block is family among own => (counted other block is family among own).wider (World.binding_within id kind), enrolled'.known fun _ is => ⟨is.exact_, is.told, is.names, is.waits⟩, ⟨let ⟨rows', is, held⟩ := rows; ⟨rows', is, Eq.mpr (congrArg (TextRows · rows') seen) held⟩, Eq.mpr (congrArg (Constants · globals) seen) constants⟩, Eq.mpr (congrArg (ListsKept · globals) seen) kept⟩
+  exact ⟨⟨settled.binding id kind, fun other block is family among own => (counted other block is family among own).wider (World.binding_within id kind), enrolled'.known fun _ is => ⟨is.exact_, is.told, is.names, is.waits⟩, ⟨let ⟨rows', is, held⟩ := rows; ⟨rows', is, Eq.mpr (congrArg (TextRows · rows') seen) held⟩, Eq.mpr (congrArg (Constants · globals) seen) constants⟩, Eq.mpr (congrArg (ListsKept · globals) seen) kept⟩, fun other is => (words other is).within (World.binding_within id kind)⟩
 rests_on bound_fine
 
 /-- Making the record of a bound function. -/

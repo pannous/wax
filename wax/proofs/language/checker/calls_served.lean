@@ -37,7 +37,7 @@ def Finishes (s : store) (address : funcaddr) (words answer : List val) (now : s
 inductive CallsServed (seen : store → store) (own : Places) (entries : List Entry) (heap : Heap functions) (m : moduleinst) (first : store) (tokens : List Token) : store → List Token → Prop
   | start : CallsServed seen own entries heap m first tokens first tokens
   | call {s now : store} {tokens' : List Token} {key : String} {takes : List Typing.Ty} {gives : Typing.Ty} {types : List Ty} {given : Ty} {address : funcaddr} {words answer : List val} :
-      CallsServed seen own entries heap m first tokens s tokens' → Signed key ⟨[], takes, .plain gives⟩ → EmittedAmong exported own entries key types given →
+      CallsServed seen own entries heap m first tokens s tokens' → Fulfils key takes gives → EmittedAmong exported own entries key types given →
       m.FUNCS[(placeAmong entries key).place.toNat]? = some address → Arguments heap (seen s) tokens' takes types words →
       Finishes s address words answer now → CallsServed seen own entries heap m first tokens now ((gives, given, answer) :: tokens')
 /-- Each word a host holds stands for a value of its type that the forms gave. -/
@@ -94,10 +94,10 @@ theorem environment_served (check : compiles exported own entries = true) (insta
   rw [gives_is] at answer_stands
   obtain ⟨ends, same⟩ := environment_called bare runs
   obtain ⟨r, places, env, started⟩ := environment_started opened.primed ends
-  have serves := (laws_ready_first (s := ⟨World.empty, r, fun _ => none⟩) started (same ▸ opened.unkept)).serves env
+  have serves := (laws_ready_first (s := ⟨World.empty, r, fun _ => none, fun _ => False⟩) started (fun _ => False.elim) (same ▸ opened.unkept)).serves env
   obtain rfl : s'.tostore = made := is'.symm.trans is
   rcases session_served check installed served serves later.1 stands' (fun of type words among => by cases List.mem_singleton.mp among; exact ⟨_, .head _, answer_stands⟩) calls with ⟨between, held', key, values, session, cramped⟩ | ⟨last, held', next, more, end_, there, _, grows, serves', rest⟩
   · exact .inl (.inr ⟨made_, _, between, held', key, values, runs, session, cramped⟩)
-  · exact .inr ⟨last, held', next, _, end_, there, grows.became, serves', rest⟩
+  · exact .inr ⟨last, held', next, _, end_, there, by have := grows.became; rw [grows.toFollows.none rfl] at this; exact this, serves', rest⟩
 rests_on environment_served
 end Language.Wasm

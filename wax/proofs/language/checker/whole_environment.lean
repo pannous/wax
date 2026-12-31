@@ -60,6 +60,11 @@ theorem promise_onward {declared : Declared} {law : Bool} {offered : Option Term
   have last := Goes.meaning goes_ (means := fun name other => waits other → Promisable name) fun _ _ _ means is => means (.inl is)
   exact ⟨id, ⟨free, licensed, settled, last⟩, World.with_within free, let_in.became axiomatic bare offers, h.after settled (h.counted.with free) goes⟩
 rests_on promise_onward
+/-- `inductive_declared` where only words for types wait: any names will do. -/
+theorem inductive_worded (h : Upright world r waits all state) (words : ∀ id, waits id → world.Word id) (depth : Nat) (core : Bool) {w levels : Value} (writes : Writes (r.seen state.objects) written w) (levelled : Levelled (r.seen state.objects) levels w) (named : Items (r.seen state.objects) (names.map .text) levels) :
+    Calls (checking depth) (key% "inductive_declared (Environment, InductiveBlock, bool) -> InductiveFacts") [.object r.record, w, .truth core] state (Right fun value after => (∃ address, value = .object address) ∧ BlockLetIn world (r.rooted world waits all) names written value state after) :=
+  inductive_declared_goes h.settled h.counted h.enrolled.unmet (fun _ id _ is _ => words id is) (fun type _ waited means => (means waited).1 type rfl) depth core h.enrolled ⟨h.equipped.rows, h.equipped.constants⟩ writes writes.called levelled named
+rests_on inductive_worded
 theorem BlockLetIn.fits {names : List String} {means : String → Int → Prop} {value : Value} {state after : State} (h : BlockLetIn world { r with means } names written value state after) (more : ∀ name id, means name id → r.means name id) : BlockLetIn world r names written value state after :=
   let ⟨ids, recursor_ids, a, b, c, d, e, f, g, i, j, k, l, m, n, o, p, q, v1, v2, v3, v4, v5, goes⟩ := h
   ⟨ids, recursor_ids, a, b, c, d, e, f, g, i, j, k, l, m, n, o, p, q, v1, v2, v3, v4, v5, Goes.fits (means := means) goes fun name id _ => more name id⟩

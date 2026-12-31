@@ -63,17 +63,21 @@ structure Setting where
   r : Roll
   /-- what each declaration depends on -/
   all : Dependences
-/-- The same environment in another world, whose declarations depend on this. -/
-def Setting.on (s : Setting) (world : World) (all : Dependences := s.all) : Setting := ⟨world, s.r, all⟩
+  /-- the promises that wait for their declarations -/
+  waits : Int → Prop
+/-- The same environment in another world, whose declarations depend on this, where these promises wait. -/
+def Setting.on (s : Setting) (world : World) (all : Dependences := s.all) (waits : Int → Prop := s.waits) : Setting := ⟨world, s.r, all, waits⟩
 /-- One goes on in the other. -/
 structure Setting.Follows (one two : Setting) : Prop where
   roll : ∃ counts beside, two.r = { one.r with counts, beside }
   lists : ∀ place items, (place, .list items) ∈ one.r.beside → ∃ items', (place, .list items') ∈ two.r.beside
   /-- the record of the counts stays the one it is -/
   counts : ∀ {address object rest}, one.r.counts = (address, object) :: rest → ∃ object' rest', two.r.counts = (address, object') :: rest'
+  /-- none promises more -/
+  fewer : ∀ id, two.waits id → one.waits id
 /-- An environment later, in a world that came of the first by licensed steps; the int's two cases are let in by none of these. -/
 structure Setting.Grows (one two : Setting) : Prop extends one.Follows two where
-  became : one.world.Became one.all (fun _ => False) two.world two.all (fun _ => False)
+  became : one.world.Became one.all one.waits two.world two.all two.waits
   signs : two.world.signs = one.world.signs
 /-- What each atom is. -/
 inductive AtomOf (s : Setting) (objects : List Object) : String → Value → Prop
@@ -110,17 +114,21 @@ theorem AtomOf.later {one two : Setting} {name : String} {objects others : List 
     exact .checker (sees there (by nofun)) (by rw [environment, same]) levels ⟨list, is, sees listed (by nofun)⟩ hypotheses among'
   | literals there each => exact .literals (sees there (by nofun)) fun value among => (each value among).imp fun _ held => held.seen sees
   | numbers is => obtain ⟨_, _, is'⟩ := grows.counts is; exact .numbers is'
-theorem Setting.Grows.same {one : Setting} : one.Grows one := ⟨⟨⟨_, _, rfl⟩, fun _ items is => ⟨items, is⟩, fun is => ⟨_, _, is⟩⟩, .same, rfl⟩
+theorem Setting.Grows.same {one : Setting} : one.Grows one := ⟨⟨⟨_, _, rfl⟩, fun _ items is => ⟨items, is⟩, fun is => ⟨_, _, is⟩, fun _ is => is⟩, .same, rfl⟩
+/-- Where nothing waited before nothing waits. -/
+theorem Setting.Follows.none {one two : Setting} (h : one.Follows two) (none_ : one.waits = fun _ => False) : two.waits = fun _ => False := funext fun id => eq_false fun is => ((congrFun none_ id).mp (h.fewer id is) : False)
+theorem Setting.Follows.then {one two three : Setting} (first : one.Follows two) (next : two.Follows three) : one.Follows three :=
+  ⟨by obtain ⟨_, _, a⟩ := first.roll; obtain ⟨_, _, b⟩ := next.roll; exact ⟨_, _, by rw [b, a]⟩, fun place items is => let ⟨items', is⟩ := first.lists place items is; next.lists place items' is,
+    fun is => let ⟨_, _, is⟩ := first.counts is; next.counts is, fun id is => first.fewer id (next.fewer id is)⟩
 theorem Setting.Grows.then {one two three : Setting} (first : one.Grows two) (next : two.Grows three) : one.Grows three :=
-  ⟨⟨by obtain ⟨_, _, a⟩ := first.roll; obtain ⟨_, _, b⟩ := next.roll; exact ⟨_, _, by rw [b, a]⟩, fun place items is => let ⟨items', is⟩ := first.lists place items is; next.lists place items' is,
-    fun is => let ⟨_, _, is⟩ := first.counts is; next.counts is⟩, first.became.then next.became, next.signs.trans first.signs⟩
+  ⟨first.toFollows.then next.toFollows, first.became.then next.became, next.signs.trans first.signs⟩
 
 /-! ### A state good for a world -/
 
 variable {s two : Setting} {beside : List (Nat × Object)} {globals : List (String × Value)} {objects : List Object}
-/-- The environment stands, with these lists beside it, and no promise waits for its declaration. -/
-def Setting.Good (s : Setting) (beside : List (Nat × Object)) (globals : List (String × Value)) (objects : List Object) : Prop :=
-  Upright s.world (s.r.with (beside ++ s.r.beside)) (fun _ => False) s.all ⟨[], globals, objects, {}⟩
+/-- The environment stands, with these lists beside it, and each promise that waits for its declaration is a word for a type. -/
+structure Setting.Good (s : Setting) (beside : List (Nat × Object)) (globals : List (String × Value)) (objects : List Object) : Prop extends Upright s.world (s.r.with (beside ++ s.r.beside)) s.waits s.all ⟨[], globals, objects, {}⟩ where
+  words : ∀ id, s.waits id → s.world.Word id
 def Setting.own (s : Setting) (beside : List (Nat × Object)) (address : Nat) : Bool := s.r.own address || beside.any (·.1 == address)
 /-- An atom of a name is what that name's atoms are. -/
 syntax "atom_is " str : tactic
@@ -178,7 +186,7 @@ theorem Setting.Good.inside (h : s.Good beside globals objects) {address : Nat} 
 theorem Setting.Good.laid {beside' : List (Nat × Object)} {objects' : List Object} (h : s.Good beside globals objects) (sees : Sees (hide (s.own beside) objects) (hide (s.own beside') objects'))
     (same : ∀ p, p ≠ .beside → ∀ address ∈ s.r.places p, objects'[address]? = objects[address]?) (listing : Listing (beside' ++ s.r.beside) objects') (apart : ∀ one ∈ beside' ++ s.r.beside, ∀ p, p ≠ .beside → one.1 ∉ s.r.places p) : s.Good beside' globals objects' := by
   rw [Setting.seen_is, Setting.seen_is] at sees
-  exact Upright.laid (r := s.r.with (beside ++ s.r.beside)) h sees (fun p other address among => same p other address (Roll.with_places other _ ▸ among)) listing (fun one among p other => Roll.with_places other _ ▸ apart one among p other)
+  exact ⟨Upright.laid (r := s.r.with (beside ++ s.r.beside)) h.toUpright sees (fun p other address among => same p other address (Roll.with_places other _ ▸ among)) listing (fun one among p other => Roll.with_places other _ ▸ apart one among p other), h.words⟩
 theorem Setting.Good.more (more : List Object) (h : s.Good beside globals objects) : s.Good beside globals (objects ++ more) := by
   refine h.laid ?_ (fun p other address among => List.getElem?_append_left (h.enrolled.inside p address (Roll.with_places other _ ▸ among))) ⟨h.listing.1, fun one among => ⟨kept _ (h.listing.2 one among).1, (h.listing.2 one among).2⟩⟩ h.apart
   rw [hide_more fun address own => h.inside own]; exact Sees.more _
@@ -227,8 +235,8 @@ def ground_keys : List String := [shared% "TEXT_ROWS" ∈ "row_step (Checker, te
   shared% "INT_CASES () -> list<text>" ∈ "INT_CASES () -> list<text>"]
 theorem Setting.Good.shares {key : String} {value : Value} (apart : ∀ other ∈ ground_keys, other ≠ key) (h : s.Good beside globals objects) : s.Good beside (replaced key value globals) objects := by
   have same : ∀ other ∈ ground_keys, (replaced key value globals).lookup other = globals.lookup other := fun other among => by rw [lookup_replaced]; exact ite_eq_right (apart other among)
-  obtain ⟨settled, counted, enrolled, ⟨rows, constants⟩, levels⟩ := h
-  refine ⟨settled, counted, enrolled, ⟨?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩, ?_⟩
+  obtain ⟨⟨settled, counted, enrolled, ⟨rows, constants⟩, levels⟩, words⟩ := h
+  refine ⟨⟨settled, counted, enrolled, ⟨?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩, ?_⟩, words⟩
   · dsimp only; rw [same _ (by simp [ground_keys])]; exact rows
   · dsimp only; rw [same _ (by simp [ground_keys])]; exact constants.none
   · dsimp only; rw [same _ (by simp [ground_keys])]; exact constants.one
