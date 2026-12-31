@@ -1,0 +1,8 @@
+# a shift by a negative or a large count is the same exact and in a `wax fast` build (test/wax/test_shift_count_fast.sh)
+use test.check
+left(a: int, count: int) := a << count
+right(a: int, count: int) := a >> count
+unsigned_right(a: int, count: int) := a >>> count
+check("a shift by a negative count shifts the other way", [64 << -3, 64 >> -3, left(64, -3), right(64, -3), unsigned_right(64, -3)], [8, 512, 8, 512, 512])
+check("a shift right by 64 or more leaves the sign", [right(9, 64), right(-9, 70), left(3, -70), unsigned_right(9, 70)], [0, -1, 0, 0])
+check("a shift by a small count", [left(5, 0), left(5, 3), right(-9, 1), 1 << 10, -1 >>> 60], [5, 40, -5, 1024, 15])
