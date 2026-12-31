@@ -3,55 +3,24 @@
 Timing and folding: [[charged]] · Related: [[pure]], [[evaluation]]  
 
 ## Model  
-A function's effects are what it may do beyond computing a value: **State**, **Allocation**, **IO**, **FFI**,  
-**Async**, **Unsafe**, **Div** (may not end), **Noncomputable** (cannot be computed), **Eval** and **Fail**. The compiler finds a function's effects itself, so  
-they never need writing; `! Pure` or `! IO` beside a function's result type is a claim about them, which the compiler checks. FFI comes from the `use lib` or `import` that  
-brings in the C functions. `effects of f` names them; a function with none is **Pure**.  
-- **Fail**: the function can stop with an Error: `raise`/`throw`/`fail`/`panic`, `error "…"`, and `/`, `/!`, `÷`, `%`,  
-  `rem`, `/=`, `%=` by a divisor that is not a nonzero literal, and library calls that answer with an Error. `try`  
-  removes it; folding ignores it, and a proof refuses it.  
-- Host words carry their effects: `print` and file or network access are IO, `exec` runs a process (IO). Functions of  
-  a C library brought in with `use` are FFI, except the math library, which is Pure.  
-- A function has the effects of everything it calls, recursion included; so do the function values written in it or given to it:  
-  `xs.map(x => { print(x); x })` is IO, and `twice(loud, x)` has the effects of `loud`. Top-level code counts as a function of its  
-  own, so defining an IO function is not IO; calling it is.  
-- Seen in the body itself, beyond the calls:  
-  - **State**: the `global` keyword, reading a main-level `global` that is not a parameter ([[charged]] §3), or a  
-    write into a value the function did not make: `c.n += 1`, `xs#1 = 0` or `xs.add(1)` on what it is given is State,  
-    while changing a list it made itself stays pure, `doubled(xs) := xs.map(x => x * 2)`  
-    The write counts however the function reaches what it was given: through another name (`ys = xs; ys.add(1)`),  
-    through a list or record it stored it in, through a function that gives it back, from a function value written in  
-    the body (`xs.each(x => acc.add(x))`), or by handing it to a function that changes its argument. A list the  
-    program made, like a `global` list, is the caller's too: giving it to such a function is State.  
-  - **Div**: a `while` that may run, self-recursion that shrinks neither toward a guarded base case nor in a measure, or  
-    mutual recursion.  
-    A build proves no loop's or recursion's ending: every `while` of the program that may run and every self-recursion  
-    is Div there, while the types library's loops are taken as ending (`print` stays IO), and a `! Pure` claim on such  
-    a function is judged by `wax verify`. `wax verify` proves the ending: a self-recursion that shrinks toward a  
-    guarded base case is Pure, a loop that counts toward a bound it does  
-    not change ends, so `count_to(n) := { k = 0; while k < n { k = k + 1 }; k }` is Pure, and a loop whose variable is  
-    not seen to step toward the bound stays Div, named: `while i < n { i += 0 }` ([[proof]]).  
-    A call shrinks when its argument is a part of the given value (a field, a field of a field, an item of a list it holds reached through `map` or a lambda:  
-    `1 + sum(map(t.children, size))`) or a natural divided by 2 or more under a guard (`bits(n ÷ 2)`); arguments that may  
-    grow, as in `g(b, b ÷ 2)`, may not end  
-  - **Eval**: running code given at run time (`interpret`)  
-  - **Allocation**: a list `[a b]`, record `{name: a}` or text join `"hi " + n` written in the function: reported by  
-    `effects of f`, but construction is [[pure]], so proofs, folding and memoization ignore it  
-  - **Async**: starting, awaiting or controlling a task (`go`, `await`, `stop`, …), signals and channels ([[async]]): not pure  
-- A function that returns nothing is never pure, even where none of these is found: it is called for what it does, so  
-  its calls are never folded, memoized or dropped, and a proof refuses it.  
-- A recursion ends where a measure falls at every call: by default the sum of the parameters' sizes (a number's own  
-  value, a tree's nodes). `@decreasing(m)` before the function names another, any whole-number expression of the  
-  parameters; where the measure is not seen to fall, the function is Div:  
-  ```wax
-  @decreasing(b)
-  gcd(a: nat, b: nat): nat := if b == 0 then a else gcd(b, a % b)
-  ```
-- A function that may not end (Div) still runs, by its body as written; it proves nothing.  
-- **Noncomputable**: a function resting on excluded middle or on choosing an x from an `exists`, or a bool over every  
-  value of an infinite type (`for n: nat`), and everything that calls or is given one. Proofs use it; a run, folding,  
-  an `if` or a `while` refuses it, naming what it rests on. `! Noncomputable` (also `! Classical`) claims it, `! Pure`  
-  refuses it ([[decidability]]).  
+A function's effects are what it may do beyond computing a value. The compiler finds them itself; you never need to write them. `effects of f` names them, and a function with none is **Pure**.  
+- **IO**: it prints, reads files or uses the network.  
+- **State**: it reads a `global`, or changes a value it was given, like `xs.add(1)`. Changing a list it made itself is fine.  
+- **Fail**: it can stop with an error, like `raise` or a division. `try` removes it.  
+- **Div**: it may never end, like a `while` that is not seen to stop.  
+- **Async**: it starts or waits for a task ([[async]]).  
+- **FFI**: it calls a C library.  
+- **Eval**: it runs code given at run time.  
+- **Noncomputable**: it can be used in a proof but not run ([[decidability]]).  
+
+A function has the effects of everything it calls: `xs.map(x => { print(x); x })` is IO.  
+
+A recursion ends when something gets smaller at each call. `@decreasing` says what:  
+```wax
+@decreasing(b)
+gcd(a: nat, b: nat): nat := if b == 0 then a else gcd(b, a % b)
+```
+`! Pure` or `! IO` beside the result type is a claim the compiler checks: `double(x: int): int ! Pure := x * 2`.  
 
 ## Effect handlers: `emit` and `on`  
 A function can ask for a value instead of knowing it, with `emit`:  
@@ -92,14 +61,6 @@ effects of f   // Pure — y is a constant free variable, not global
 ```
 
 A parameter that shadows a global does not count as a State read (`global y=1; f(y) := y*2` → Pure).  
-
-## Folding  
-[[charged]] §3 is the meaning; effects decide what the compiler may precompute:  
-
-* **Pure** parts with known inputs may be folded, hoisted, or memoized. The compiler decides alone: there is **no**  
-  user memoization syntax.  
-* **Never precomputed:** anything with effects (I/O, `now`, `random`, mutation, task operations, Eval, **State** reads  
-  of a reassigned or `global` variable) runs at every call, in order.  
 
 ## Limits  
 `f(x): int ! IO := …` or `! IO, FFI` limits what f may do, and `! Pure` claims it does nothing but compute its value:  
