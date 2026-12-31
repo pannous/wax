@@ -1,0 +1,136 @@
+✓ an object written
+✓ a list written
+✓ JSON read
+✓ JSON5 read
+✓ a slash read from \/ and written as itself
+✓ parse after use json
+✓ a text of one character written
+✓ ∞ has no JSON form
+✓ x.json writes x
+✓ a map written by .json
+✓ a map's .json is the function, not an entry
+✓ a parsed map's field read by key in a function
+✓ a parsed map's field read by key in a function value
+✓ json.parse reads with the json module's parse
+✓ json and signals are used side by side
+✓ json reads a text and writes any other value
+✓ an instance of a class is written by its fields
+✓ an instance's lists, instances and missing values are written too
+✓ quoted code is written as its operators' keys
+✓ a function has no JSON form
+✓ instances in a list and a map are written by their fields
+— took 242 s
+— ran to its end
+✓ JSON read into a class
+✓ a class in a class
+✓ a field left out takes its default
+✓ an optional field left out is ø
+✓ a list in a class
+✓ a list of classes
+✓ a missing field is named
+✓ an unknown field is named
+✓ a value of another type is named by its path
+✓ an item of another type is named by its place
+✓ a value is made into the field's type
+✓ a value that is no list is named
+✓ a value that is no map is named
+✓ a list where a class is wanted is refused
+✓ a null where a value is wanted is named
+✓ an optional number read from a whole one
+✓ lists of lists in a class
+✓ a class that holds a list of itself
+✓ a field of a subtype is read
+✓ a value its condition refuses is named
+✓ an item its condition refuses is named by its place
+✓ a list in JSON is converted to a list of ints
+✓ cast drops the unknown fields of a class and of the classes in it
+✓ cast drops the unknown fields of every item of a list
+✓ a list of maps given as a list of a class stops the call, naming the cast that makes them
+✓ a field cast does not find is still required
+✓ a value of another type is named under cast too
+✓ a class with a letter made from a map takes the letter of the type wanted
+✓ cast makes a class with a letter from a map
+✓ as makes a class with a letter from a map
+✓ as keeps an instance that is of the type already
+✓ a decimal field is the decimal the JSON writes
+✓ a decimal field takes a whole number, a text of one and a small one
+✓ a decimal field given a word says which field
+— took 3 s
+— ran to its end
+✓ a pointer read
+✓ a patch
+✓ a merge patch
+✓ a schema's errors
+✓ pointer escapes and the fragment form
+✓ a missing member is refused
+✓ remove, move, copy, test
+✓ the patched input is unchanged
+✓ a failing test operation fails the patch
+✓ numbers, texts, arrays and combinators
+✓ $ref, oneOf, additionalProperties
+✓ a valid document has no errors
+— took 6 s
+— ran to its end
+✓ zip pairs items, as long as the shorter
+✓ zip_with combines the pairs
+✓ enumerate counts from 0
+✓ flatten joins the inner lists
+✓ flatten joins the lists found in data
+✓ chunk leaves the rest last
+✓ window gives every run of neighbours
+✓ pairwise gives the neighbours
+✓ median of an odd and an even count
+✓ partition keeps, then the rest
+✓ max_by and min_by by a key
+✓ group by the key
+✓ tally counts each item
+✓ sum_by sums the keys
+✓ rotate moves items to the left
+✓ interleave takes turns
+✓ dedupe drops runs of equal neighbours
+✓ scan gives the running results
+✓ take_while and drop_while
+✓ argmax and argmin count from 0
+✓ split at n
+✓ cartesian pairs every item of a with one of b
+✓ mode is the most frequent, the first of equals
+✓ variance and stdev of the population
+✓ a list of float32 is read as its floats
+✓ last_n
+✓ fill makes n copies
+✓ minmax
+✓ concat is a new list
+✓ a list of an int, a float and a text keeps each as it is, in any order
+✓ a map's values may be an int, a float and a text
+✓ a slice that starts before the list, ends before it starts or starts past the end is an error
+✓ a slice from the end on is empty
+✓ a text's slice that starts before it or ends before it starts is an error, one from its end on is empty
+— took 2 s
+— ran to its end
+✓ a written list of a function joins a list of functions
+— took 1 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 5 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 986 s
+— ran to its end
