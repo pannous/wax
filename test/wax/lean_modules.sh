@@ -89,6 +89,58 @@ shipped_read() {
 		"compiled_functions shipped \"verify.wasm\" with \"$library\" of Shipped" 'compiled_looked shipped_compiles : shipped.program' 'compiled_looked shipped_runtime_compiles : shipped.runtime' 'end Language.Wasm' >"$modules/shipped_code.lean"
 	parts_read shipped shipped_compiles shipped.program "$1"
 }
+# The functions that may come to an operation without a meaning: the library's makers of texts, which write into a text's own bytes, and what
+# shows terms in messages. No theorem says of one of these that it was proven.
+WITHOUT_MEANING="# (text) -> int
+arguments_shown (Term, Showing) -> text
+big_text (int) -> text
+byte_text (int) -> text
+bytes_copied (text, int, int, text, int) -> ø
+character_offset (text, int) -> int
+contains (text, text) -> bool
+continuation_byte (int) -> text
+copied_into (text, int, text) -> int
+digits (Magnitude) -> text
+encoded (int) -> text
+equal (text, text) -> bool
+equal_shown (Term, Showing) -> text?
+equal_side (Term, Showing) -> text
+find (text, text) -> position
+find (text, text, int) -> position
+free_shown (int, Showing) -> text
+int_shown (Term) -> text?
+invisibles_escaped (text) -> text
+is_no_word_byte (int) -> bool
+join (list<text>, text) -> text
+joined (text, text) -> text
+key_word (text) -> text
+negated_digits (int) -> text
+notation_escaped (text) -> text
+one_text (text, text) -> bool
+operand_shown (Term, Showing) -> text
+operator_shown (Term, Showing) -> text?
+padded_limb (int) -> text
+replace (text, text, text) -> text
+set_text_byte (text, int, int) -> ø
+show (text) -> text
+shown (Term, Environment?, list<Hypothesis>) -> text
+shown_by (Checker, Term) -> text
+shown_in (Term, Showing) -> text
+side_shown (Term, Showing) -> text
+text (codepoint) -> text
+text_made (int) -> text
+trial (Environment) -> ø
+λ (fn λ, codepoint) -> text
+λ (fn λ<Showing>, Term) -> text"
+# <program> [its forms' module]: which of its functions come to such an operation is asked of Lean
+meanings_asked() { sed "s/^import terms_forms$/import ${2:-$1_forms}/" "$language/meanings_reached.lean" >"$modules/$1_meanings.lean"; }
+# those of these programs' functions that are none of the list: a theorem about their finished runs says nothing
+without_meaning() {
+	local program
+	for program; do
+		if [ -f "$modules/${program}_meanings.olean" ]; then /usr/bin/grep -vxF "$WITHOUT_MEANING" "$modules/${program}_meanings.said" | sed "s/^/$program: /"; else echo "$program: not asked"; fi
+	done
+}
 # the shared modules those of the folder stand on, read against this program's own forms
 shared_modules() {
 	local added=yes module shared
