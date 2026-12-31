@@ -45,7 +45,7 @@ shader_json(value: any, name: text = VALUES_NAME) as text := {
 		return "{" + parts.join(",") + "}"
 	}
 	if value is list {
-		for item in value { parts.add(shader_json(item, name)) }
+		for item in value as list<any> { parts.add(shader_json(item, name)) }
 		return "[" + parts.join(",") + "]"
 	}
 	if value is text { return double_quoted(value) }

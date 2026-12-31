@@ -119,9 +119,11 @@ shape_of(value: any) as Shape? := {
 	if value is Complex { return ComplexNumber }
 	if value is bool { return Flag }
 	if value is number { return NUMBER }
-	if not (value is list) or #value == 0 { return ø }
-	if #value in 2 to MOST_NUMBERS and value.all(item => item is number) { return Numbers(#value) }
-	match shape_of(value[0]) { Numbers(count) => Row(count); _ => ø }
+	if not value is list { return ø }
+	items = value as list<any>
+	if items is empty { return ø }
+	if #items in 2 to MOST_NUMBERS and items.all(item => item is number) { return Numbers(#items) }
+	match shape_of(items[0]) { Numbers(count) => Row(count); _ => ø }
 }
 
 # --- the names of the shader ---
@@ -197,9 +199,18 @@ HELPERS := {
 
 # a translated expression
 class Wgsl { code: text, shape: Shape }
-# the program's functions and values, the WGSL functions written so far, each by its name and the shapes of its
-# arguments, the values read, and the functions being written, the innermost last
-class Program { definitions: list<Definition>, values: map<text, any>, functions: list<text> = [], written: map<text, Wgsl> = {}, names: list<text> = [], reads: list<text> = [], writing: list<text> = [] }
+/* the program's functions, the shapes of its values and the sizes of its fields, the WGSL functions written so far, each
+   by its name and the shapes of its arguments, the values read, and the functions being written, the innermost last */
+class Program {
+	definitions: list<Definition>
+	shapes: map<text, Shape?>
+	fields: map<text, FieldSize?>
+	functions: list<text> = []
+	written: map<text, Wgsl> = {}
+	names: list<text> = []
+	reads: list<text> = []
+	writing: list<text> = []
+}
 # a function being written: the shapes of its variables, those to declare, its parameters and those it assigns, the
 # shape it gives, its lines and their depth, the choices written as an `if`
 class Scope { program: Program, name: text, shapes: map<text, Shape>, parameters: list<text>, locals: list<text> = [], assigned: list<text> = [], given: Shape? = ø, lines: list<text> = [], depth: int = 1, choices: int = 0 }
@@ -334,7 +345,7 @@ applied(word: text, arguments: list<Code>, scope: Scope) as Wgsl := {
 	if ELEMENT_WISE.has(word) { return infix(values, ELEMENT_WISE[word], scope) }
 	if word in COMPARISONS { return compared(values, word, scope) }
 	if word in ARITHMETIC { return calculated(values, word, scope) }
-	field = field_size(scope.program.values.get(word))
+	field = scope.program.fields.get(word)
 	if field != ø { return field_read(word, field!, values, scope) }
 	if scope.program.definitions.any(defined => defined.name == word) { return called(word, values, scope) }
 	if WGSL_MEANINGS.has(word) { return meant(word, WGSL_MEANINGS[word], values, scope) }
@@ -419,8 +430,8 @@ meant(word: text, meaning: text, values: list<Wgsl>, scope: Scope) as Wgsl := {
 named(name: text, scope: Scope) as Wgsl := {
 	if scope.shapes.has(name) { return Wgsl(wgsl_name(name), scope.shapes[name]) }
 	program = scope.program
-	if not program.values.has(name) { return called(name, [], scope) }
-	shape = shape_of(program.values[name]) ?? raise refusal(scope, "${name} is no number, no vector and no list of them")
+	if not program.shapes.has(name) { return called(name, [], scope) }
+	shape = program.shapes[name] ?? raise refusal(scope, "${name} is no number, no vector and no list of them")
 	if name not in program.reads { program.reads += [name] }
 	read = "${VALUES_NAME}.${wgsl_name(name)}"
 	Wgsl(if shape == Flag then "(${read} > 0.5)" else read, shape)
@@ -576,7 +587,13 @@ CELL := ["position.x - 0.5", "position.y - 0.5"]
 translated(kernel: text, values: map<text, any>, into_field: bool = no) as Translated := {
 	definitions = definitions_read(kernel)
 	painted = definitions#1.name
-	program = Program(definitions, values)
+	shapes: map<text, Shape?> = {}
+	fields: map<text, FieldSize?> = {}
+	for name in values.keys() {
+		shapes[name] = shape_of(values[name])
+		fields[name] = field_size(values[name])
+	}
+	program = Program(definitions, shapes, fields)
 	color = called(painted, (if into_field then CELL else PIXEL).map(at => Wgsl(at, NUMBER)), Scope(program, painted, {}, []))
 	if color.shape != COLOR and not into_field { raise "${painted} has no shader: it gives ${said(color.shape)}, not a color of three numbers [r, g, b]" }
 	Translated(program.functions.join("\n\n") + "\n\n@fragment fn main(@builtin(position) position: vec4f) -> @location(0) vec4f {\n\treturn vec4f(${filled_up(color, program, painted)});\n}\n", program.reads)
