@@ -78,8 +78,8 @@ without_proofs(c: Checker, t: Term) as Term := {
 # The records' answers of a run: by their questions' digests, the names each rests on; those that answered a question.
 class Answers { file: text = ""; given: map<text, list<text>> = {}; used: map<text, bool> = {} }
 ANSWERS: Answers = Answers()
-answers_taken(file: text, folder: text) := {
-	lasting_in(folder)
+answers_taken(file: text, folder: text, program: text) := {
+	lasting_in(folder, program)
 	ANSWERS.file = file
 	lines = read(file).split("\n")
 	for at in 1 to #lines {

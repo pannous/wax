@@ -86,8 +86,8 @@ CERTIFICATES: Certificates = Certificates()
 class Question { statement: Term; laws: list<text> = []; law: text = ""; refusal: text = "" }
 class Questions { kept: bool = no; open: map<text, Question> = {} }
 QUESTIONS: Questions = Questions()
-questions_kept(folder: text) := {
-	lasting_in(folder)
+questions_kept(folder: text, program: text) := {
+	lasting_in(folder, program)
 	QUESTIONS.kept = yes
 }
 asked_openly(asked: text, question: Question) := if QUESTIONS.kept { QUESTIONS.open[asked] = question }
@@ -359,7 +359,7 @@ certificate_node(c: Certificate) as Node := data_list([Number(c.key), Text(c.ker
 /* A run's certificates, their names written below this wax folder: the program it writes them for, beside it or in
    the file given, the files in the wax folder found signed, and whether it takes none and writes its file afresh. */
 certificates_taken(folder: text, program: text, written: text, signed: list<text>, again: bool) := {
-	lasting_in(folder)
+	lasting_in(folder, program)
 	CERTIFICATES.file = if written != "" then written else certificates_file(program)
 	CERTIFICATES.signed = signed
 	CERTIFICATES.again = again
