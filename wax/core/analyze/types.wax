@@ -360,10 +360,10 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	records_added(statements_in(program), s)
 	overloads_checked(if runs then defined else [], declared, words, s)
 	conditions_entered(conditions_typed(s), instances_keyed(s.functions), s)
-	typed_alone(defines.filter(define => annotation(define, Exported) != ø), s)
 	library_typed = library_values(library).map(value => typed_form(value, s, top_frame(s)))
 	noted = #widened
 	typed = try typed_form(program, s, top_frame(s)) catch (e: text) { refused_all(s, [e.message]) }
+	typed_alone(defines.filter(define => annotation(define, Exported) != ø), s)
 	global_reads_checked(noted, s)
 	/* A build proves nothing (wiki/proof.md): where the provers answer, wax verify's, the library's laws tell the kernel
 	   what the words their statements call compute; only those calling a word the program
