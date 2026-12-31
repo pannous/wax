@@ -94,3 +94,8 @@ check("a use settles the letters nothing states", unstated.items, ["later"])
 nothing_of(x: T?) as list<T> := []
 listed_none: list<int> = nothing_of(ø)
 check("a function given ø takes its letter from the type wanted", listed_none, [])
+# a parameter is a value whatever type has its name
+class note { pitch: int }
+class Boxed<T> { held: T }
+boxed(note: T) as Boxed<T> := Boxed(note)
+check("a generic class made of a parameter named like a class holds its value", [boxed(3).held, boxed(note(60)).held.pitch], [3, 60])

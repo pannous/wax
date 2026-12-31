@@ -209,13 +209,14 @@ value_family_bound(n: Node, scope: Scope, depth: int) as Node? := {
 	if is_family_call(family) then family else ø
 }
 /* a family applied to values in a type's place, `Even(n + 2)`: each value bound as code, as the type's reading as code
-   has it (rules/lowering.wax written_lowered), each type as a type; ø for any other type */
+   has it (rules/lowering.wax written_lowered), so a variable longer than a letter, `note` of `Box(note)` beside `class note`,
+   each type as a type; ø for any other type */
 family_bound(type: Node, scope: Scope, depth: int) as Node? := {
 	call = call_written(type) ?? return ø
 	head = type_named_bound(call#1, scope)
 	if not is_type_former(family_type(head)) { return ø }
 	code = call_written(fact_of(type, AS_CODE) ?? type) ?? call
-	arguments = (1 to #call - 1).map(at => if (takes_value([head] + call.drop(1), at) and not is_value_letter(code#(at + 1), scope)) then bound(code#(at + 1), scope, depth) else type_bound(with_fact(call#(at + 1), AS_CODE, code#(at + 1)), scope, depth))
+	arguments = (1 to #call - 1).map(at => if takes_value([head] + call.drop(1), at) and not is_value_letter(code#(at + 1), scope) or code#(at + 1) is symbol and not is_letter_text(text(code#(at + 1))) and names_value(code#(at + 1), scope) then bound(code#(at + 1), scope, depth) else type_bound(with_fact(call#(at + 1), AS_CODE, code#(at + 1)), scope, depth))
 	match type {
 		Call(called, items) => refitted(Call(head, arguments), type)
 		Key(name, op, parts) => match parts {
