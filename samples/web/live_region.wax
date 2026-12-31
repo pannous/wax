@@ -3,7 +3,7 @@
 # it is in.
 use net
 use markup
-people = fetch "https://api.github.com/repos/pannous/warp/contributors"
+people = fetch "https://api.github.com/repos/pannous/wax/contributors"
 html{
 	main{
 		h1{ "Contributors" }
