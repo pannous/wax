@@ -247,8 +247,8 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	compiled_anew = defines.filter(define => open.contains(definition_key(defined_name(define)))).map(header_line)
 	items = exports.filter(item => item.kind != GLOBAL_KIND and not compiled_anew.contains(item.header))
 	compiled = items.map(item => defines.find(define => header_line(define) == item.header) ?? raise "${item.header}: a module exports no typed function of this header")
-	reads = reads_by_header(typed)
-	function_lines = items.map(item => (reads.get(item.header) ?? "") + foreign_definition(LINKED_MARK, item.header, claims.get(item.header) ?? raise "an export's effects are not found: ${item.header}"))
+	annotated = annotations_by_header(typed)
+	function_lines = items.map(item => (annotated.get(item.header) ?? "") + foreign_definition(LINKED_MARK, item.header, claims.get(item.header) ?? raise "an export's effects are not found: ${item.header}"))
 	# the statements the module runs itself when it starts: the first is its link, the others go; one whose value the module shows runs too
 	code = top_level_statements(module.code)
 	last_shown = if typed.last is Prim and not runs_at_start(typed.last) then [placed(code.last)] else []
@@ -426,9 +426,10 @@ by_header(typed: list, value: (Node) -> text?) as map<text, text> := {
 	}
 	found
 }
-/* the @read a compiled definition declares: its line in the section declares it too, so a program using the module
-   reads its type as the module does (core/stage.wax read_declared) */
-reads_by_header(typed: list) as map<text, text> := by_header(typed, statement => if annotation(statement, Annotation.Reading) != ø then "@${Annotation.Reading} " else ø)
+/* what a compiled definition declares that its line in the section declares too: its @read, so a program using the module
+   reads its type as the module does (core/stage.wax read_declared), and its `export`, which that program gives out too */
+LINE_ANNOTATIONS := [Annotation.Reading, Annotation.Exported]
+annotations_by_header(typed: list) as map<text, text> := by_header(typed, statement => LINE_ANNOTATIONS.filter(word => annotation(statement, word) != ø).map(word => "@${word} ").join(""))
 /* each typed function's effects by its header line, as `effects of` names them: the claim of its foreign definition; a
    value, `zero: nat := 0`, claims none */
 claims_by_header(typed: list) as map<text, text> := by_header(typed, statement => if is_value_defined(statement) then "" else text_of(fact_of(statement, EFFECTS)))

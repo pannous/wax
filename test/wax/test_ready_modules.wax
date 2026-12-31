@@ -38,3 +38,8 @@ READ_BOXED := "use \"ready_boxing.wax\"\nx: any = listed()\nprint(#x)\nprint(x)\
 check("what a used module puts into an any, empties in a loop and runs last", ran("ready_boxed", READ_BOXED), "2\n[1.5, 2.5]\n1")
 check("such a module is made ready", made_ready("ready_boxing"), "")
 check("a ready module's any, emptied optional and last statement are its source's", ran("ready_boxed", READ_BOXED), "2\n[1.5, 2.5]\n1")
+# C calls back the `export` of a module the calling one uses
+written("ready_answers", "export c_callback_fired(slot: int, a: int, b: int, c: int, d: int, e: int, f: int) as int := { print \"asked\"; 0 }")
+written("ready_sorts", "use \"ready_answers.wax\"\nqsort(base: int32, count: int, size: int, compare: int) := prim foreign(\"c\", \"qsort\", base, count, size, compare)\nc_callback_pointer(slot: int) as int := prim foreign(\"c\", \"c_callback_pointer\", slot)\nsorted_by_c() := qsort(prim i32.wrap_i64(2048), 2, 4, c_callback_pointer(0))")
+check("modules one of which C calls back are made ready", made_ready("ready_answers") + made_ready("ready_sorts"), "")
+check("C calls back what a ready module exports", ran("ready_called_back", "use \"ready_sorts.wax\"\nsorted_by_c()\nprint \"done\""), "asked\ndone")
