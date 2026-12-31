@@ -26,6 +26,11 @@ identified_program(program: Block, types: list<Signature>, modules: list<Module>
 	Identified(identified, statements, block_scope(identified, statements, scope_around(types, modules, standard), PROGRAM_DEPTH), ids)
 }
 # The program contains these statements, with its late reads checked and its definers counted.
-finished(known: Identified, statements: list<Node>) as Node := with_definers(late_reads_checked(refitted(Block(statements), known.code)), known.ids)
+finished(known: Identified, statements: list<Node>) as Node := with_definers(own_reads_checked(refitted(Block(statements), known.code)), known.ids)
+# A module is checked before the files that use it are read: the changes they make to another file's variables are checked once all are there.
+late_reads_across(program: Block) := {
+	changes = global_changes(program, no).filter(change => file_of(defined_at(change.place)) != file_of(change.place))
+	if changes is not empty { late_reads_checked(program, changes) }
+}
 # Typing binds a library function in the library's scope when it reaches it; any other definition stays as it is.
 reached_bound(define: Node, scopes: map<text, Scope>) as Node := if fact_of(define, Fact.Unbound) == True then bound(with_fact(define, Fact.Unbound, False), (scopes.get(file_of(define)!) ?? raise "no scope for ${file_of(define)!} among ${scopes.keys.join(', ')}"), PROGRAM_DEPTH) else define

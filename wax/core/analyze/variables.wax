@@ -89,8 +89,7 @@ seen_in_function(name: text, scope: Scope, depth: int) as bool := meant_of(named
    called. If the program changes the variable after the function's definition, the function declares it with
    `global x`, so the reader sees that the function reads the variable as it is then. An undeclared read is
    refused where it is written. The program's first value of a variable is its definition, not a change. */
-late_reads_checked(program: Node) as Node := {
-	changes = global_changes(program, no)
+late_reads_checked(program: Node, changes: list<Change>) as Node := {
 	match program {
 		Block(statements) => {
 			# Functions read a variable the program declared `global x` as it is when called.
@@ -106,6 +105,7 @@ late_reads_checked(program: Node) as Node := {
 	}
 	program
 }
+own_reads_checked(program: Node) as Node := late_reads_checked(program, global_changes(program, no))
 /* A top-level statement defines a function with `f(x) := …`, or `f = x => …`; a getter, `z := y*y`, reads variables
    as they are at each use, as its definition says (wiki/charged.md "Getters are the exception"). */
 function_defined_by(statement: Node) as Node? := match statement {
@@ -116,9 +116,9 @@ function_defined_by(statement: Node) as Node? := match statement {
 }
 /* A change of a program variable occurs where the program writes it, or anytime inside a function, which
    runs whenever it is called. */
-class Change { name: text; key: text; line: int; anytime: bool }
+class Change { place: Node; key: text; anytime: bool }
 global_changes(n: Node, in_function: bool) as list<Change> := match n {
-	Set(place, value) => (if is_change(place) then [Change(text(place), variable_key(place), line_of(place) ?? refused(place, "a change without a position"), in_function)] else []) + global_changes(value, in_function)
+	Set(place, value) => (if is_change(place) then [Change(place, variable_key(place), in_function)] else []) + global_changes(value, in_function)
 	Define(name, parameters, body) => global_changes(body, yes)
 	Fn(parameters, body) => global_changes(body, yes)
 	_ => direct_parts(n).flat_map(part => global_changes(part, in_function))
@@ -129,7 +129,7 @@ same_place(a: Node, b: Node) as bool := line_of(a) == line_of(b) and column_of(a
 
 # Reads of program variables that change after a function's definition at line are refused unless declared.
 late_reads_of(n: Node, line: int, declared: list, changes: list) := match n {
-	Symbol(name) => if is_bound(n, Global) and not declared.contains(name) and changes_after(name, line, changes) {
+	Symbol(name) => if is_bound(n, Global) and not declared.contains(name) and changes_after(n, line, changes) {
 		refused(n, "the program changes ${name} after this function is defined: write `global ${name}` in the function, so it reads ${name} as it is when called")
 	}
 	Define(name, parameters, body) => { late_reads_of(parameters, line, declared, changes); late_reads_of(body, line, declared, changes) }
@@ -141,10 +141,8 @@ late_reads_of(n: Node, line: int, declared: list, changes: list) := match n {
 	List(items, bracket, separator) => for item in items { late_reads_of(item, line, declared, changes) }
 	_ => ø
 }
-changes_after(name: text, line: int, changes: list) as bool := {
-	for change in changes { if change.name == name and (change.anytime or change.line > line) { return yes } }
-	no
-}
+# A change in another file comes after the function, whose file is read first.
+changes_after(read: Node, line: int, changes: list<Change>) as bool := changes.any(change => change.key == variable_key(read) and (change.anytime or file_of(change.place) != file_of(read) or line_of(change.place)! > line))
 # A Block declares names as the program's with `global x` or `global x = …`.
 globals_named(block: Node) as list<text> := fact_items(block, VARIABLES).flat_map(naming => match naming {
 	Key(name, Colon, kind) => if is_kind_word(kind, Global) then [text(name)] else []
