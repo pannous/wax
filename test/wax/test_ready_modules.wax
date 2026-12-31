@@ -43,6 +43,6 @@ written("ready_answers", "export c_callback_fired(slot: int, a: int, b: int, c: 
 written("ready_sorts", "use \"ready_answers.wax\"\nqsort(base: int32, count: int, size: int, compare: int) := prim foreign(\"c\", \"qsort\", base, count, size, compare)\nc_callback_pointer(slot: int) as int := prim foreign(\"c\", \"c_callback_pointer\", slot)\nsorted_by_c() := qsort(prim i32.wrap_i64(2048), 2, 4, c_callback_pointer(0))")
 check("modules one of which C calls back are made ready", made_ready("ready_answers") + made_ready("ready_sorts"), "")
 check("C calls back what a ready module exports", ran("ready_called_back", "use \"ready_sorts.wax\"\nsorted_by_c()\nprint \"done\""), "asked\ndone")
-written("ready_lamp", "class Lamp {lit: bool}\nshow(lamp: Lamp) := silent\nlamp_on() as Lamp := Lamp(yes)")
+written("ready_lamp", "class Lamp {lit: bool}\nshow(lamp: Lamp) as text := \"a lamp\"\nlamp_on() as Lamp := Lamp(yes)")
 check("a module with a class of its own and its show is made ready", made_ready("ready_lamp"), "")
-check("a ready module's own show takes its class where a standard word brings another module in", ran("ready_lit", "use \"ready_lamp.wax\"\nbegin = now()\nprint begin > begin\nlamp_on()"), "no")
+check("a ready module's own show takes its class where a standard word brings another module in", ran("ready_lit", "use \"ready_lamp.wax\"\nbegin = now()\nprint begin > begin\nlamp_on()"), "no\na lamp")
