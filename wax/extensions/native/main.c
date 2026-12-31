@@ -136,8 +136,8 @@ static const char* library_folder = NULL;
 void wax_library_folder_set(const char* folder) { library_folder = strdup(folder); }
 const char* wax_library_folder(void) { return library_folder; }
 // the options of the run the native wax tells the programs it runs, a `name=value` line each (driver.wax options_taken),
-// which they read (lib/os.wax run_option); NULL till it is told
-static const char* run_options = NULL;
+// which they read (lib/os.wax run_option); empty till it is told
+static const char* run_options = "";
 void wax_run_options_set(const char* options) { run_options = strdup(options); }
 const char* wax_run_options(void) { return run_options; }
 // this system by wasmtime's name for it, whose machine code for a named system uses only what each of its processors has

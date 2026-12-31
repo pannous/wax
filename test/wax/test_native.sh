@@ -642,6 +642,7 @@ unformatted.wax:2: layout: f(a) = a * 2
 1"
 # a word before the program picks the build mode (wiki/cli.md "Build modes")
 check "wax release runs the program" "$(cd "$stage" && "$native_wax" release hello.wax 2>&1)" "Hello"
+check "a run's options stand before a build mode's word and after it" "$(cd "$stage" && "$native_wax" --heap-mb 2048 release --seconds 1 --no-gc spinning.wax 2>&1 | grep -o 'wax: spinning.wax ran past the time cap of 1 s')" "wax: spinning.wax ran past the time cap of 1 s"
 # wax format reads a program in its own grammar, the operators of the modules it uses known (wiki/operator.md), and a
 # used module's refusal leaves it reading the same (card refusal-partway)
 for refused in no yes; do

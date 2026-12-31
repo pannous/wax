@@ -642,7 +642,7 @@ trim_passes(options: list<text>) as text := {
 # Run the command and use its exit status for this run.
 script_ran(command: text) := exit(system(command) ÷ STATUS_UNIT)
 
-/* the command line with the run's options taken off it, each before the program: its caps, `--memory-gb <n>`,
+/* the command line with the run's options taken off it, each before the program, before a build mode's word or after it: its caps, `--memory-gb <n>`,
    `--seconds <n>`, and its heap, `--heap-mb <n>` (run.wax memory_cap_gb, time_cap_seconds, heap_mb); the options told
    to the programs it runs, `--no-window` as a line `no-window=yes` and `--seconds` with its number (main.c run_options), which also stops a window or
    sound device opened (run.wax windowless), `--sandbox` (sandbox_begun), `--no-gc`, which also runs them without a
@@ -662,7 +662,7 @@ options_taken(given: list<text>) as list<text> := {
 	global portable
 	global compile_options
 	words = given
-	told = ""
+	told = wax_run_options()
 	while #words > 1 and (is_told_option(words#2) or is_compile_option(words#2)) or #words > 2 and is_cap_option(words#2) {
 		option = canonical_option(words#2)
 		if option != words#2 { eprint("got it: ${words#2} is ${option}") }
@@ -802,7 +802,6 @@ built_ran(module: int, words: list<text>, code: text) := {
 # Tell the programs this run runs about the library beside the compiler.
 wax_library_folder_set(seed_part(LIBRARY_PART))
 words = options_taken(command_line())
-engine_started()
 # `wax` alone starts the console.
 command = if #words < 2 then row_doing(Action.Console) else command_of(words#2)
 # a command followed by --help or -h shows its own usage and runs nothing: `wax rename --help`
@@ -811,7 +810,11 @@ if command.words is not empty and words.drop(2).any(word => HELP_OPTIONS.contain
 	ended(0)
 }
 compile_options = compile_options + command.compiled_with
+if command.words is not empty { words = [words#1] + words.drop(2) }
+# a build mode's word may stand before the run's options too: `wax release --seconds 5 slow.wax`
+if [Action.Program, Action.Proved].contains(command.action) { words = options_taken(words) }
 sandbox_checked(command.action)
-ran(command.action, if command.words is empty then words else [words#1] + words.drop(2))
+engine_started()
+ran(command.action, words)
 # (an exit, not a value: the program shows none, so its module holds no text)
 ended(0)
