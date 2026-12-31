@@ -207,7 +207,7 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	subject = arguments#1
 	tested = arguments#2
 	# A shape, `n is Record`, is tested by its pattern (core/analyze/shapes.wax).
-	held = shaped(type_term(tested), s)
+	held = shaped(letters_given(type_term(tested), f.letters), s)
 	written = type_term(held_trait(held, s) ?? written_of(held))
 	if narrowed_type(written) != ø {
 		# The test uses the typed value so it knows when the value is boxed (core/analyze/shapes.wax narrowing_tested).
@@ -248,7 +248,7 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 		return if is_plain(type) then with_fact(back, TESTED, type_fact(written)) else back
 	}
 	# an unknown that holds function values is a function before it settles
-	known_tested(typed, written == FUNCTION_TERM and s.members.has(variable_id(type)) or conversion(type, written, s) in [Conversion.Same, Conversion.Read, Boxed], n, s, f)
+	known_tested(typed, written == FUNCTION_TERM and s.members.has(variable_id(type)) or conversion(type, written, s) in [Conversion.Same, Conversion.Read, Boxed] + (if variable_id(type) == 0 then [Settled] else []), n, s, f)
 }
 # whether only the running program knows if a value is of another type: an any's, a union's, a number's or an optional's, `o is text` of a text?
 asked_when_run(wanted: Term, type: Term, records: Records) as bool := type != wanted and wanted != ANY_TERM and (base_of_optional(type) != ø or tested_when_run(wanted, type, records))

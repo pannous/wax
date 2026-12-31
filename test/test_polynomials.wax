@@ -1,0 +1,11 @@
+# Polynomials over a field, lib/polynomials.wax (wiki/standard-library.md): coefficients from the constant up
+use test.check
+use exact
+use polynomials
+
+polynomial(coefficients: list<int>) as list<exact> := coefficients.map(c => exact(c, 1))
+
+check("the resultant of x and x - 1 is x - 1 at 0", resultant(polynomial([0, 1]), polynomial([-1, 1])), exact(-1, 1))
+check("the resultant of x² and x² - 1 is x² - 1 at 0, squared", resultant(polynomial([0, 0, 1]), polynomial([-1, 0, 1])), exact(1, 1))
+check("the resultant of two polynomials with the root 0 is 0", resultant(polynomial([0, 1]), polynomial([0, 1, 1])), exact(0, 1))
+check("the resultant of x - 3 and x - 1 is 3 - 1", resultant(polynomial([-3, 1]), polynomial([-1, 1])), exact(2, 1))

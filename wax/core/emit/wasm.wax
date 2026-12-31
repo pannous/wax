@@ -85,7 +85,7 @@ class SourceVariable { name: text, index: int, type: list<int>, parameter: bool 
 /* a global of the module: its type, whether it changes, the constant instructions it starts with
    a function of another module: its module's and its own name, its parameters' and its results' value types */
 class ImportedFunction { module: text, name: text, parameters: list<list<int>>, results: list<list<int>> }
-class DefinedGlobal { type: list<int>, mutability: int, initial: list<int> }
+class DefinedGlobal { type: list<int>, initial: list<int> }
 
 /* An unsigned number as LEB128, 7 bits a byte, the low bits first, each byte but the last with its high bit set:
    624485 → [0xE5, 0x8E, 0x26] */
@@ -279,9 +279,9 @@ code_entry(locals: list<list<int>>, body: list<int>) as list<int> := {
 	bytes_vector(counted(locals.map(local => unsigned(1) + local)) + body + END)
 }
 
-# A global of that type, mutable or not, set at start by the constant instructions `initial`: its index.
-added_global(m: WasmModule, type: list<int>, mutability: int, initial: list<int>) as int := {
-	m.globals += [DefinedGlobal(type, mutability, initial)]
+# A mutable global of that type, its type's zero at start: its index.
+added_global(m: WasmModule, type: list<int>) as int := {
+	m.globals += [DefinedGlobal(type, default_of(type))]
 	#m.global_imports + #m.globals - 1
 }
 /* A module global starts with these constant instructions, given once its value is known; an imported global
@@ -316,9 +316,9 @@ imported_tag(m: WasmModule, module: text, name: text, parameters: list<list<int>
 	m.tag_imports += [named(module) + named(name) + [TAG_KIND, EXCEPTION_TAG] + unsigned(tag_type)]
 	#m.tag_imports - 1
 }
-# a block of a type running `body`, an exception of the tag thrown in it caught: its values taken to the label that far out
-try_table(type: list<int>, tag: int, label: int, body: list<int>) as list<int> := {
-	TRY_TABLE + type + unsigned(1) + [CATCH] + unsigned(tag) + unsigned(label) + body + END
+# a block of a type running `body`, an exception of the tag thrown in it caught: its values taken to the label around it
+try_table(type: list<int>, tag: int, body: list<int>) as list<int> := {
+	TRY_TABLE + type + unsigned(1) + [CATCH] + unsigned(tag) + unsigned(0) + body + END
 }
 /* A text's bytes in the memory, a zero after them (a C string): their address. The data lies past the first page, whose
    bytes from 16 on the host's words borrow (core/emit/host.wax BYTES_ADDRESS) */
@@ -336,13 +336,13 @@ added_text(m: WasmModule, bytes: list<int>) as int := made_once(m.text_places, b
 /* A reference to a function of the module: its slot in the table every module shares, which `call_indirect` calls,
    past the slots the modules started before it took (WasmModule.slots_from) */
 function_reference(m: WasmModule, index: int) as list<int> := {
-	if m.slots_from < 0 { m.slots_from = added_global(m, I32, MUTABLE, i32_const(0)) }
+	if m.slots_from < 0 { m.slots_from = added_global(m, I32) }
 	global_get(m.slots_from) + i32_const(index_where(m.referenced, each => each == index) - 1) + I32_ADD
 }
 /* A global of that type holding a constant: built once at start by the instructions, which a constant expression could
    not hold (a text copied from its segment), so it is mutable to wasm alone: its index */
 constant_built(m: WasmModule, type: list<int>, instructions: list<int>) as int := {
-	index = added_global(m, type, MUTABLE, default_of(type))
+	index = added_global(m, type)
 	m.constants_built += instructions + global_set(index)
 	index
 }
@@ -376,7 +376,7 @@ module_bytes(m: WasmModule) as list<int> := {
 	segment_count = [DATA_COUNT_SECTION] + bytes_vector(unsigned(#passive))
 	table = if library_imports is empty then [FUNCREF + [0x00, 0x00]] else []
 	memory = if library_imports is empty then memory_pages else []
-	globals = m.globals.map(global => global.type + [global.mutability] + global.initial + END)
+	globals = m.globals.map(global => global.type + [MUTABLE] + global.initial + END)
 	start = if m.start < 0 then [] else [START_SECTION] + bytes_vector(unsigned(m.start))
 	elements = if m.referenced is empty then [] else [[PASSIVE_SEGMENT, 0x00] + counted(m.referenced.map(unsigned))]
 	header = if m.header is empty then [] else custom_section(WAX_SECTION, m.header.bytes)

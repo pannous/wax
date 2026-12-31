@@ -46,3 +46,10 @@ handed_on(f: (int) -> T): int := handed_answer(f(1))
 handed_twice(f: (int) -> T): int := handed_on(f)
 handed_nothing(x: int) := print "handed ${x}"
 check("a letter bound to what a function giving nothing gives, handed on through letters of the same name", handed_twice(handed_nothing), 0)
+# an ø given where a letter's optional is wanted takes the letter the type wanted of the call settles
+listed_once(x: T?) as list<T> := if x == ø then [] else [x!]
+listed_missing: list<int> = listed_once(ø)
+listed_missing.add(4)
+listed_words: list<text> = listed_once(ø)
+check("ø given to an optional of a letter that the type wanted settles", [listed_missing, listed_once(3)], [[4], [3]])
+check("and the same function for another type", #listed_words, 0)

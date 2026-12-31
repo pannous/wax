@@ -301,8 +301,8 @@ literals_declared(e: Environment) := {
 	truths = TRUTH_WORDS.map(word => constant_of(e, case_constructed(BOOL_TYPE, word), []))
 	e.literals = Literals(TEXT_TERM, BOOL_TERM, constant_of(e, recursor_name(BOOL_TYPE), [Zero]), truths#2, truths#1)
 }
-# the type of a word of parts that are data, giving data or this sort
-kind_of(parts: int, sort: Term = DATA_TERM) as Term := (1 to parts).fold(sort, (kind, at) => pi("_", DATA_TERM, kind))
+# the type of a word of parts that are data, giving data
+kind_of(parts: int) as Term := (1 to parts).fold(DATA_TERM, (kind, at) => pi("_", DATA_TERM, kind))
 /* an axiom added, its level letters its level parameters: a word of core's own checked by the kernel, in core's scope,
    seen from every scope (word_keyed), promised its declaration where its block keeps it; an open signature's assumption as
    it is, its type one the kernel cannot read. Its id. A word that is a type, a law's letter `T` too, states nothing, so it
@@ -1063,7 +1063,7 @@ term_levels(t: Term) as list<text> := {
 /* a function type over a universe, `(A: Type) -> A`: the kernel's Π over it, the result reading the parameter as the
    binder's variable; ø for other code */
 universe_binder(n: Node) as Term? := {
-	parts = written_parts_of(FUNCTION_ARROW, n) ?? return ø
+	parts = function_parts_written(n) ?? return ø
 	if #parts != 2 { return ø }
 	match parts#1 {
 		Key(name, Colon, type) => {
@@ -1148,10 +1148,10 @@ written_parts(n: Node) as list<Node>? := match n {
 	List([one], Round, _) => written_parts(one)
 	_ => ø
 }
-# the parts a written type of this word has, `int` of `int?`; ø for code of another word
-written_parts_of(word: text, n: Node) as list<Node>? := {
+# the parts of a written function type; ø for other code
+function_parts_written(n: Node) as list<Node>? := {
 	parts = written_parts(n) ?? return ø
-	if text(parts#1) == word then parts.drop(1) else ø
+	if text(parts#1) == FUNCTION_ARROW then parts.drop(1) else ø
 }
 # Two types are the same when their terms are the same.
 ==(a: Term, b: Term) as bool := same(a, b)

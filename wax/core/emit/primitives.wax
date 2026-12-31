@@ -155,8 +155,9 @@ primitive_code(form: Node, operation: Node, given: list<Node>, p: Emission, f: F
 	if ListCount == name { return ending(counted_items(p)) }
 	if TEXT_ROWS.has(name) { return ending(runtime_call(p, TEXT_ROWS[name])) }
 	if INT_ROWS.has(name) {
-		row = INT_ROWS[name]
-		return if p.m.fast or guards_hold(row, name, given, p, f) then wasm_called(form, arguments, PRIMITIVES[row.machine], p) else ending(checked_int(row, p, f))
+		held = INT_ROWS[name]
+		row = if p.m.fast then CheckedRow(held.machine, held.slow, held.guards.filter(guard => guard == Guard.Count)) else held # the machine reads a shift's count modulo 64
+		return if guards_hold(row, name, given, p, f) then wasm_called(form, arguments, PRIMITIVES[row.machine], p) else ending(checked_int(row, p, f))
 	}
 	if Primitive.Small == name {
 		word = scratch(f, Scratch.Left)
@@ -305,7 +306,7 @@ checked_int(row: CheckedRow, p: Emission, f: Frame) as list<int> := {
 /* whether the code shows an int row's guards hold, so it runs as its machine instruction alone: an int is stored by
    its context, a count, an index or a loop's place over them always a small int (wiki/number.md) */
 guards_hold(row: CheckedRow, name: text, given: list<Node>, p: Emission, f: Frame) as bool := row.guards.all(guard => {
-	if guard == Guard.Operands then given.all(value => held_bits(value, p, f) < SMALL_BITS) else combined_bits(name, given, p, f) < SMALL_BITS
+	if guard == Guard.Operands then given.all(value => held_bits(value, p, f) < SMALL_BITS) else if guard == Guard.Count then (match given#2 { Number(count) => count >= 0 and count < WORD_BITS; _ => no }) else combined_bits(name, given, p, f) < SMALL_BITS
 })
 /* the most bits a value's size needs, as its code shows it: a numeral's own, a count's, a loop's place over a bounded
    count, a sum's or a difference's one more than its operands', a product's their sum; a word's where none shows */

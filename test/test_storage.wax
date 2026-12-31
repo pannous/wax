@@ -120,3 +120,19 @@ for barge in get(barges) { barges.remove(barge) }
 check("a stored table without rows is empty", barges is empty, yes)
 barges.add(Barge("Ada"))
 check("a stored table is shown as its rows", [barges is empty, "${barges}"], [no, "[Barge{name: \"Ada\"}]"])
+# an empty default has a type too, and what an earlier run kept is read back as that; an instance from its fields
+class Meal { name: text, hours: int, done: bool = no }
+storage["weights"] = [1.5, 2]
+storage["costs"] = {tea: 2.5}
+storage["grid"] = [[1, 2], [3]]
+storage["meals"] = [Meal("soup", 2)]
+storage["next_meal"] = Meal("stew", 1, yes)
+stored weights default [] as list<exact>
+stored costs default {} as map<text, exact>
+stored grid default [] as list<list<int>>
+stored meals default [] as list<Meal>
+stored next_meal default Meal("toast", 0)
+weights.add(0.5)
+meals.add(Meal("salad", 3))
+check("an empty stored list or map reads what an earlier run kept as its type", show([weights.sum, costs["tea"] * 2, grid[0].sum]), "[4, 5, 3]")
+check("a stored instance, and a list of them, is what an earlier run kept", [text(next_meal), show(meals.map(meal => meal.hours))], ["Meal{name: \"stew\", hours: 1, done: yes}", "[2, 3]"])

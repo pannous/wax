@@ -44,6 +44,7 @@ SITE_FILES=(playground.css playground.js deploy.js assistant.js completion.js sh
 INLINED_WORKERS=(worker.js task-worker.js)
 # of the examples and samples: three took more than the memory of the slot the tests build the page in
 COMPILES_AT_ONCE=$(source "$repository/scripts/lib/platform.sh" && slot_compiles)
+COMPILE_HEAP_MB=3072 # of each: garbage fills the default 4096 whole, and two such compiles nearly the slot's memory cap
 # the samples slow to compile, 4 to 9 s in a browser: those whose code uses one of these libraries come compiled too
 SLOW_LIBRARIES='window|keys|mouse|shown_frames|frames|shaders|wgsl|gpu|draw|pga_draw|meshlets|forest'
 DOMAIN=wax.pannous.com
@@ -379,14 +380,14 @@ JAVASCRIPT
 example_compiled() {
 	local file=$(cat "$1/file")
 	cd "$(cat "$1/root")"
-	wax "$page/wax-lib/wax.wasm" "$file" "$1/program.wasm" 2>"$1/said" >&2 || { echo "left to the page: $file: $(head -n 2 "$file" | tr '\n' ' '): $(head -n 1 "$1/said")" >&2; return 0; }
+	wax --heap-mb "$COMPILE_HEAP_MB" "$page/wax-lib/wax.wasm" "$file" "$1/program.wasm" 2>"$1/said" >&2 || { echo "left to the page: $file: $(head -n 2 "$file" | tr '\n' ' '): $(head -n 1 "$1/said")" >&2; return 0; }
 	python3 -c 'import json, sys
 file, said = sys.argv[1], open(sys.argv[2], encoding="utf-8").read()
 print(json.dumps({"code": open(file, encoding="utf-8", newline="").read(), "file": file, "said": [[said, 2]] if said else []}, ensure_ascii=False))' "$file" "$1/said" >"$1/head"
 	cat "$1/head" "$1/program.wasm" >"${1%.made}"
 	[ ! -f "$1/first" ] || cp "${1%.made}" "$page/first-compile"
 }
-export -f example_compiled && export page
+export -f example_compiled && export page COMPILE_HEAP_MB
 printf '%s\0' "$page"/compiled/*.made | xargs -0 -n 1 -P "$COMPILES_AT_ONCE" bash -c 'example_compiled "$0"'
 rm -r "$page"/compiled/*.made "$page/compiled/tree.copy"
 echo "built $page/compiled ($(ls "$page/compiled" | wc -l | tr -d ' ') programs, $(du -sh "$page/compiled" | cut -f1)) and first-compile"

@@ -83,6 +83,15 @@ check("a list of a subtype's values computes", verified("strip_list", "counted(x
 check("a field of a subtype computes", verified("strip_field", "class frac { top: int; bottom: int where it != 0 }\nf(q: frac): int := q.bottom + 1\nlaw r: f(frac(1, 2)) == 3 := refl"), "r: Proved")
 check("a constant of a subtype computes", verified("strip_constant", "two: nat := 2\nlaw r: two + 1 == 3 := refl"), "r: Proved")
 check("a match's arms each entering a subtype are proved under their own case", verified("arms_narrowed", "type positive = int where it > 0\nh(n: nat): positive := match n { zero => 1; successor(k) => n }\nlaw r: h(3) == 3 := refl"), "r: Proved")
+ARMS := "type positive = int where it > 0\nf(p: positive): int := p\n"
+arms_checked(name: text, arms: text): text := refused_by(strictly(name, ARMS + "h(n: nat, b: bool): int := match n { " + arms + " }"))
+check("an arm knows that its own pattern fits", arms_checked("arm_own", "zero => 1; successor(k) => f(n)"), "")
+check("an arm knows that no arm before it fits", arms_checked("arm_after", "0 => 1; _ => f(n)"), "")
+check("an arm knows only what its pattern says: its check stays", arms_checked("arm_field", "zero => 1; successor(k) => f(k)"), "refused by unproved condition")
+check("an arm after one with a condition of its own does not know that its pattern fails", arms_checked("arm_guarded", "0 if b => 1; _ => f(n)"), "refused by unproved condition")
+check("an arm of two patterns knows neither", arms_checked("arm_either", "0 | 1 => f(n); _ => 1"), "refused by unproved condition")
+check("an arm that gives the name another value knows nothing of the new one", arms_checked("arm_set", "zero => 1; successor(k) => { m = n; m = m - 1; f(m) }"), "refused by unproved condition")
+check("an arm knows nothing of what a function reads from a global that changes", refused_by(strictly("arm_global", "type other = int where it != 0\nf(o: other): int := o\nglobal level = 1\nlevel_now(): int := level\ng(): int := match level_now() { 0 => 1; _ => { level = 0; f(level_now()) } }")), "refused by unproved condition")
 
 # an arm's condition is a premise of what the arm gives: a value entering a subtype there is proved under it, in either
 # arm and after a return. Source: wiki/subtype.md ("inside the if, the condition is known"), wiki/type.md "Proved or checked"

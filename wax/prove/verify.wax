@@ -89,7 +89,8 @@ try {
 	if arguments.questions { questions_kept(arguments.wax_folder) }
 	RUN_STEPS.kept = arguments.lean != ""
 	if arguments.answers != "" { answers_taken(arguments.answers, arguments.wax_folder) }
-	typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: arguments.module != "")
+	# what the used modules export for a host is typed where the program is built, or its proofs written, never for its laws alone
+	typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: arguments.module != "", hosted: arguments.built + arguments.lean + arguments.certify != "")
 	laws = typed.laws
 	/* the modules of source the program uses, for `wax verify --all` to check in turn: the program's own is the last, the
 	   language's are left out, and the trial callers' library unless the program uses it itself */

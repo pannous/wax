@@ -264,7 +264,7 @@ try_code(form: Node, body: Node, handler: Node, p: Emission, f: Frame) as Code :
 		type = typed_layout(form, p)
 		result_block = block_type(type)
 		catch_opened = BLOCK + raised_block(p)
-		caught = catch_opened + try_table(result_block, raised_tag(p), 0, kept(tried, type)) + branch_out(1) + END
+		caught = catch_opened + try_table(result_block, raised_tag(p), kept(tried, type)) + branch_out(1) + END
 		# where neither the body nor the handler finishes, neither does the try
 		finished(Code(if tried.type == NEVER and instead.type == NEVER then NEVER else type, BLOCK + result_block + caught + raised_taken(name, wanted, error.index, p, f) + kept(instead, type) + END))
 	}
@@ -291,7 +291,7 @@ uncaught_ended(run_body: int, p: Emission) as int := {
 	exported(p.m, RUN_EXPORT, FUNCTION_KIND, run_body)
 	ended = helper(p, UNCAUGHT_EXPORT, uncaught)
 	exported(p.m, UNCAUGHT_EXPORT, FUNCTION_KIND, ended)
-	raise_tried = BLOCK + raised_block(p) + try_table(VOID_BLOCK, raised_tag(p), 0, direct_call(run_body)) + RETURN + END
+	raise_tried = BLOCK + raised_block(p) + try_table(VOID_BLOCK, raised_tag(p), direct_call(run_body)) + RETURN + END
 	added_function(p.m, [], [], [], raise_tried + extra_dropped(p) + direct_call(ended))
 }
 /* the type of the block a raise is caught into, the values its tag carries; the value on top, dropped where only the

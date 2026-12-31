@@ -147,7 +147,7 @@ variable_of(name: Node, p: Emission, f: Frame) as Placed? := {
 }
 added_variable(name: Node, type: list<int>, p: Emission, f: Frame) as Placed := {
 	if is_bound(name, Global) {
-		return filed(p.globals, Placed(defining_key(name), added_global(p.m, type, MUTABLE, default_of(type)), type))
+		return filed(p.globals, Placed(defining_key(name), added_global(p.m, type), type))
 	}
 	slotted(f, defining_key(name), type, text(name))
 }
@@ -161,7 +161,7 @@ kept(held: Placed) as list<int> := {
 	else global_set(held.index) + fetched(held)
 }
 # A bound name refers to a local, parameter, capture, global, function or library.
-binding_of(name: Node) as text := text(fact_of(name, BINDING) ?? refused(name, "this name reached the emitter unbound"))
+binding_of(name: Node) as text := text(fact_of(name, BINDING) ?? refused(name, if PROOF_SPELLINGS.contains(text(name)) then "${text(name)} gives no value when the program runs: write the value" else "this name reached the emitter unbound"))
 # A bound name refers to a definition among those placed so far.
 placed_for(placed: T, name: Node) as Placed? := placed_by_key(placed, defining_key(name))
 placed_by_key(placed: list<Placed>, key: text) as Placed? := placed.find(each => each.key == key)

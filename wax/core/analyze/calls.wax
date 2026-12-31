@@ -46,6 +46,7 @@ UNITS_OF_WORD := "text_units_named"
 REQUIRED_WORD := "!"
 # the fact of a call of a function whose result is not known yet, its body calling itself: what to write instead
 RESULT_UNKNOWN := "result_unknown"
+UNTYPED_ITEMS := "nothing says the type of this value: an empty list or ø in it needs its type written, `[] as list<text>`"
 # the word making an enum's value the Node of its text where a Node is wanted (nodes.wax), and the case it builds
 SYMBOL_WORD := "symbol"
 SYMBOL_CASE := "Symbol"
@@ -388,11 +389,13 @@ letters_kept(call: Node, definition: Signature, given: list, taken: list, s: Typ
 	held = type_parts(parent_type(value_type(given#at)!)) ?? return []
 	(1 to #letters).filter(place => is_letter(letters#place)).map(place => Binding(type_text(letters#place), held#place))
 }
+# the type an argument passes: an ø taken as a `T?` still open passes that, so the T the call settles is the ø's too
+passed_type(argument: Node, s: TypingState) as Term? := if has_unknowns(valued_type(argument), s.el) then valued_type(argument) else value_type(argument)
 # a typed call of the definition meant, of the arguments taken
 call_typed_of(meant: Signature, called: Node, taken: list, n: Node, s: TypingState, f: TypeFrame?) as Node := {
 	# what is proven of every proposition is one proof, typed at its own letters
 	proof = if meant.parameters.any(is_prop) then own_typed(meant, s, n) else ø
-	chosen = proof ?? function_typed(meant, taken.map(value_type), s, n, denoted: denoted_types(taken))
+	chosen = proof ?? function_typed(meant, taken.map(argument => passed_type(argument, s)), s, n, denoted: denoted_types(taken))
 	if f != ø { called_reads(chosen, n, s, f!) }
 	call = denoting_like(result_of(refitted(Call(calling(called, chosen, s), taken), n), chosen), body_of(chosen))
 	# a function a rule reads as a test, `n is even`, gives yes or no
@@ -622,7 +625,7 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 		# an any's key named like no word is a map's entry, chosen when the program runs (wiki/map.md): `json.parse(t).name`;
 		# a value whose type a `#` reads by a text key, its entry too: a tag's, `cat.x` (wiki/data.md)
 		if read_as_any or text_keyed(record, s) { return entry_read_typed(n, if holds_map(held) then converted(typed, ANY_TERM, s, typed, ITEM_HOLDS, f) else typed, key_text(key), TEXT_TERM, s, f) }
-		return (if record == ø then ø else self_told(n, definitions_named(record_name(record!), s), key, yes, s, f)) ?? refused_for(n, key, "nothing defines ${key}, neither as a function nor as a field of ${type_text(held)}${near_said(key, cases_listed(typed, s).map(text) + (if record == ø then [] else fields_of(record!).map(name_text)) + s.definitions.map(definition => definition.name))}", s)
+		return (if record == ø then ø else self_told(n, definitions_named(record_name(record!), s), key, yes, s, f)) ?? refused_for(n, key, "nothing defines ${key}, neither as a function nor as a field of ${type_text(held)}${near_said(key, cases_listed(typed, s).map(text) + (if record == ø then [] else fields_of(record!).map(name_text)) + s.definitions.map(definition => definition.name))}", s, [typed])
 	}
 	# an any may hold a map: its entry or the word, read two ways
 	if read_as_any {
@@ -636,7 +639,7 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 	call_chosen(n, called, owned_first(called, [typed], word_scopes(text(word), s), s), [typed], expected, s, f)
 }
 # a refusal for want of a definition of this word: the pipeline looks for one in the standard library (core/pipeline.wax typed_modules)
-refused_for(n: Node, word: Node, why: text, s: TypingState) := { if s.kind_rules != ø { (s.kind_rules!).language.missed += [placed_like(symbol(text(word)), n)] }; refused(n, why) }
+refused_for(n: Node, word: Node, why: text, s: TypingState, given: list = []) := { if s.kind_rules != ø { (s.kind_rules!).language.missed += [placed_like(symbol(text(word)), n)] }; refused(n, if given.any(value => is_unknown(value_type(value))) then UNTYPED_ITEMS else why) }
 holds_map(type: Term?) as bool := is_union(type) and union_parts(type!).any(part => key_type(part) != ø)
 text_keyed(record: Node?, s: TypingState) as bool := methods_named(PLACE_WORD, record, s).any(method => #method.parameters == 2 and method.parameters#2 == TEXT_TERM)
 # the types a field of that name has in a union's parts, each once, ø for a part without it: read as an any's is, the part met at run time
@@ -825,13 +828,14 @@ chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Te
 	if #fitting > 1 { fitting = preferred(fitting, definition => definition.result == INT_TERM) }
 	if fitting is empty {
 		lacking = words_missing(candidates, types, s, written)
-		why = if lacking is empty then "no ${called} takes (${types_text(types)}); the nearest:${candidates_text(nearest(candidates, given, s), s)}\ndefine ${called}(${parameters_proposed(types)}) to take them" else lacks_text(lacking, "${called}")
+		missing = written_span(given.find(argument => path_key(argument) != ø and base_of_optional(value_type(argument)) != ø) ?? Empty)
+		why = if lacking is empty then "no ${called} takes (${types_text(types)}); the nearest:${candidates_text(nearest(candidates, given, s), s)}\n" + (if missing == ø then "define ${called}(${parameters_proposed(types)}) to take them" else "${missing!} may be missing here: test it first, `if ${missing!} != ø { … }`, or keep it in a local") else lacks_text(lacking, "${called}")
 		if given is not empty { items_widened(given#1, candidates.map(definition => item_given(definition, types, has_fact(n, COMPOUND))).find(item => item != ø) ?? ø, n, s) }
 		said = rule_text(ARGUMENT_TYPE, why)
 		s.lacked = Lacked(warning_of(n, said), lacking)
 		hollow = given.find(argument => is_variable(argument) and is_unknown(base_of_optional(value_type(argument))))
 		if hollow != ø { refused(defined_at(hollow), "this gives no value, and ${called} wants one") }
-		refused_for(n, called, said, s)
+		refused_for(n, called, said, s, given)
 	}
 	# one that converts the argument too is no nearer: `f(p: Port)` and `f(x: float)` of an int
 	nearest_one = fitting#1

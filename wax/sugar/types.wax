@@ -13,12 +13,15 @@ rule dir($f: function) => $f.reflection_words
 # A list conversion calls its word, which checks each item, `[0]` in an any is no list<positive>, and copies it
 # (below). TODO the rule for every container word, `($value: $name) as $name<$parts...>`, needs the rule
 # engine to match one $name twice and a typed hole on a variable word: not known to work, so written for list alone
-# A type with parts names no function: the value has that type; `[] as list<text>` is an empty list of texts.
+# A map type names no function: the value has that type; `[] as list<text>` is an empty list of texts.
 # A converted list is a deep copy: `ps as list<int>` grows apart from ps (wiki/subtype.md
 # "Lists of a subtype")
 rule [] as list<$item> => { converted: list<$item> = []; converted }
 rule $value as list<$item> => { converted: list<$item> = list($value, yes); copy(converted) }
-rule $value as $name<$parts...> => { converted: $name<$parts...> = $value; converted }
+rule $value as map<$key, $held> => { converted: map<$key, $held> = $value; converted }
+# A class or enum with letters converts as one without does (below): `parse(reply) as Page<int>` makes the instance, its
+# letters from the type each branch wants.
+rule $value as $name<$parts...> => { given = $value; if given is $name<$parts...> then { kept: $name<$parts...> = given; kept } else { made: $name<$parts...> = $name(given); made } }
 # An optional conversion gives a missing value if it raises: `"x" as int?` is a missing int (wiki/optional.md);
 # what the value itself raises is raised on, only the conversion is tried. A missing value stays missing.
 rule $value as $type? => { given = $value; converted: $type? = if given is ø then ø else try (given as $type) else ø; converted }

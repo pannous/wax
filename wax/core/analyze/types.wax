@@ -422,10 +422,10 @@ uncalled_left(program: Node, s: TypingState) as Node := {
 runtime_typed(library: list, s: TypingState, words: list<text>) := for definition in library.filter(define => runtime_named(text(defined_name(define)))).map(define => held_function(define, s)).filter(held => words.contains(runtime_word(held.name, held.parameters) ?? "")) {
 	function_typed(definition, definition.parameters, s, define_of(definition, s))
 }
-/* the slow words of the int rows the typed code holds, typed until their own code wants no other: none in a fast build,
-   whose rows wrap (kernel/primitives.wax INT_ROWS) */
+/* the slow words of the int rows the typed code holds, typed until their own code wants no other: only the shifts' in a
+   fast build, whose other rows wrap (kernel/primitives.wax INT_ROWS) */
 slow_words_typed(library: list, program: Node, s: TypingState, typed: list<text> = []) := {
-	wanted = if fast_of(s) then [] else typed_code(program, s).flat_map(runtime_words_held).unique.filter(word => not typed.contains(word))
+	wanted = typed_code(program, s).flat_map(runtime_words_held).unique.filter(word => not typed.contains(word) and (not fast_of(s) or INT_ROWS.values().any(row => row.slow == word and Guard.Count in row.guards)))
 	if wanted is not empty {
 		runtime_typed(library, s, wanted)
 		slow_words_typed(library, program, s, typed + wanted)
@@ -1270,6 +1270,7 @@ case_typed_as(n: Node, called: Node, given: list, s: TypingState, holder: Term? 
 prim_typed(n: Node, operation: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	# A primitive written by the typing stage, a test or a checked cast, keeps its type.
 	given = arguments.map(argument => typed_form(argument, s, f))
+	if not TYPES.proving { for each in given { if in_prop(value_type(each)) { refused(each, "a proof has no value when the program runs: nothing shows or compares it") } } }
 	typed = with_type_of(refitted(Prim(operation, given), n), value_type(n) ?? row_type(text(operation)) ?? (if wants_value(expected) then expected else ø))
 	with_closed_term(typed, given, s, f)
 }
