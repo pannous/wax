@@ -62,6 +62,16 @@ check("a name only the language's own functions set as their variable is the pro
 POSITIONED := "type position(xs: list<T>) = nat where 1 <= it and it <= #xs\nat(xs: list<nat>, p: position(xs)): nat := p\n"
 check("a position proved in range from the loop's bounds leaves no check", elaborated("loop_index", POSITIONED + "total(xs: list<nat>): nat := { s = 0; for i in 1 to #xs { s = s + at(xs, i) }; s }\nlaw total_is: total([5, 6]) == 3 := refl"), "")
 check("a position one past the loop's own is proved from its bounds", elaborated("loop_index_next", POSITIONED + "steps(xs: list<nat>): nat := { s = 0; for i in 1 to #xs - 1 { s = s + at(xs, i + 1) }; s }\nlaw steps_is: steps([5, 6, 7]) == 5 := refl"), "")
+ADDED := POSITIONED + "g(xs: list<nat>): int := { s = 0; for i in "
+loop_checked(name: text, loop: text): text := refused_by(strictly(name, ADDED + loop + " }; s }"))
+check("a loop's place is from 1 to its count", loop_checked("loop_place", "1 to #xs { s = s + at(xs, i)"), "")
+check("a loop that starts at 0 and ends before the count gives each place one past its own", loop_checked("loop_from_zero", "0 ..< #xs { s = s + at(xs, i + 1)"), "")
+check("a name given the loop's place is in the bounds too", loop_checked("loop_named", "1 to #xs { j = i; s = s + at(xs, j)"), "")
+check("a loop that starts one too early keeps its check", loop_checked("loop_early", "0 to #xs { s = s + at(xs, i)"), "refused by unproved condition")
+check("a loop that ends one too late keeps its check", loop_checked("loop_late", "1 to #xs + 1 { s = s + at(xs, i)"), "refused by unproved condition")
+check("a place one past the loop's own keeps its check where the loop ends at the count", loop_checked("loop_past", "1 to #xs { s = s + at(xs, i + 1)"), "refused by unproved condition")
+check("a name given another value in the loop keeps its check", loop_checked("loop_changed", "1 to #xs { j = i; j = j - 1; s = s + at(xs, j)"), "refused by unproved condition")
+check("a list that shrinks in the loop keeps the check of its places", loop_checked("loop_shrinks", "1 to #xs { xs.pop(); s = s + at(xs, i)"), "refused by unproved condition")
 # a fact known before a list changes in place proves nothing after: the check stays (wiki/type.md "Proved or checked")
 check("a position from a count taken before the list shrank is still checked when the program runs", lines_with(checked("stale_count", POSITIONED + "last_before(xs: list<nat>): nat := { n = #xs; xs.pop(); at(xs, n) }"), "1 <= it and it <= #xs is checked when the program runs: ") > 0, yes)
 # a subtype that takes a value (wiki/subtype.md "A subtype that takes a value")
