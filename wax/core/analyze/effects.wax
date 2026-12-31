@@ -247,8 +247,7 @@ own_of(key: text, x: Joining) as Own := {
 	typed = x.by_key[key]
 	# A call back to the function may fail for any input while its body is being read.
 	x.own[key] = Own([], [], [], ø)
-	# the types module compiled as the program is its own library, with no scopes around it (pipeline.wax typed_modules)
-	own = Own([], [], parameter_nodes(typed).map(place_key), library: x.s.library_scopes is empty or x.s.library_scopes.has(file_of(typed.define) ?? ""))
+	own = Own([], [], parameter_nodes(typed).map(place_key), library: of_types_module(typed.define, x.s))
 	body = body_of(typed)
 	# An axiom has no computation: Noncomputable. Reading a module's value has no effect because the module computed it.
 	if is_axiom(typed.define) {
