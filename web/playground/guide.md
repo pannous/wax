@@ -949,6 +949,7 @@ A shader is a small program the graphics card (GPU) runs for every pixel at once
 
 ```wax
 use math
+use wgsl
 stripes(x, y) := [sine(x / 4), sine(y / 4), 1]
 paint(stripes, 64, 32)
 ```
