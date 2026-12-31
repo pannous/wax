@@ -12,12 +12,12 @@ two kernels check the proof, and the reader runs only what they compiled from th
 ## The shape  
 
 ```bash
-wax prove   <program.wax> --laws <laws.wax> --proof <file>    # the sender: search once, write the proof out
-wax hardened <laws.wax> --proof <file> [--accept <axioms>]    # the reader: check, compile, say what was checked
+wax verify <program.wax> --proof <file>                               # the sender: search once, write the proof out
+wax verify --hardened <laws.wax> --proof <file> [--accept <axiom>]    # the reader: check, compile, say what was checked
 ```
 
-The names are for the user to choose. Finding and checking are two runs: the first may take hours, the second only  
-reads terms and asks the kernels.  
+Without `--hardened` `wax verify` stays as it is. Finding and checking are two runs: the first may take hours, the  
+second only reads terms and asks the kernels.  
 
 The reader's run, in order; the first failure ends it with a non-zero exit:  
 
