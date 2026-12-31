@@ -133,3 +133,7 @@ first_big = product_of(1000000007, 1000000007) * 1000000007
 check("two equal negative factors give their exact product", product_of(least_factor, least_factor), 4611686018427387904)
 check("a product of small factors is no other big int", product_of(least_factor, least_factor) == first_big, no)
 check("a negated decimal of a whole value takes a power first", "${-2.0 ^ 2} ${-2.0 ^ 3} ${-2.5 ^ 2}", "-4 -8 -6.25")
+# an exact number is in lowest terms with a positive denominator, `use exact` or not (wiki/number.md)
+check("two numbers make an exact one in lowest terms", "${exact(2, 8)} ${exact(3, -6)} ${exact(4, 2)} ${exact(0, 5)}", "1/4 -1/2 2 0")
+check("it equals the decimal of its value", exact(2, 8) == .25, yes)
+check("an exact number over zero is raised", try "${exact(1, 0)}" catch e { e.message }, "divide by zero")

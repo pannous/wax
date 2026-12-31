@@ -2,7 +2,7 @@
    it, a whole top over a positive whole bottom in lowest terms, neither ever rounded. Where a float is wanted or met it
    is read as the nearest one (core/analyze/types.wax for a literal, when the program is compiled). */
 # a class of number's, so a number holds one, as a list a Range (prelude.wax)
-class @extends(number) exact { top: int; bottom: int; decimal: bool = no }
+class @extends(number) exact { top: int; bottom: int; decimal: bool }
 type Exact = exact
 # the longest period a decimal shows, overlined; a number of a longer one is shown as its fraction
 PERIOD_SHOWN := 12
@@ -22,7 +22,8 @@ exact_of(top: int, bottom: int, decimal: bool) as exact := {
 }
 # a decimal literal: its digits as a whole number and how many of them stand after the point, `12.5` decimal(125, 1)
 decimal(digits: int, places: int) as exact := exact_of(digits, 10 ^ places, yes)
-@read exact(n: int) as exact := exact(n, 1)
+exact(n: int, d: int) as exact := exact_of(n, d, no)
+@read exact(n: int) as exact := exact(n, 1, no)
 /* the float nearest it: of numbers a float holds, their quotient; of larger ones, which no float may hold, the whole
    quotient of at least QUOTIENT_BITS - LIMB_BITS bits, moved back by the power of two that made it so long, in two
    halves, as a float holds no power that small */

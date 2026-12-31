@@ -7,12 +7,15 @@
 use json
 use os
 use sqlite3
+use text
 
 PROGRAM_SUFFIX := ".wax"
 DATABASE_SUFFIX := ".database.sqlite"
 IN_MEMORY := ":memory:"
 # the table of the values kept under names
 VALUES_TABLE := "stored_values"
+# how much of a kept value a message shows
+SHOWN_WIDTH := 60
 
 # values kept under names: in the program's database (kept), or in the run's memory
 class Store { kept: bool, values: map<text, any> }
@@ -21,13 +24,14 @@ database := storage
 local := storage
 session = Store(no, {})
 
+# the file of the program's database
+database_file(): text := { program = run_option("program"); if program == ø then IN_MEMORY else program!.replace(PROGRAM_SUFFIX, "") + DATABASE_SUFFIX }
 # the program's database with its table of values, opened at its first use
 opened: int = 0
 values_database(): int := {
 	global opened
 	if opened == 0 {
-		program = run_option("program")
-		opened = sqlite3_open(if program == ø then IN_MEMORY else program!.replace(PROGRAM_SUFFIX, "") + DATABASE_SUFFIX)
+		opened = sqlite3_open(database_file())
 		run(opened, "create table if not exists ${VALUES_TABLE} (name TEXT PRIMARY KEY, value)")
 	}
 	opened
@@ -88,12 +92,16 @@ add(of: Kept<list<T>>, item: T) := { of.value.add(item); set(of.value, of) }
 set(to: T, of: Kept<list<T>>, at: int) := { of.value#at = to; set(of.value, of) }
 #(of: Kept<map<K, V>>, key: K): V := of.value[key]
 set(to: V, of: Kept<map<K, V>>, key: K) := { of.value[key] = to; set(of.value, of) }
-# the variable with the value an earlier run kept, else its default, kept from now on
+# the variable with the value an earlier run kept, else its default, kept from now on; a kept value of another type than
+# the default's stops the program and stays as it is
 restored(of: Kept<T>): Kept<T> := {
 	found = storage[of.name]
-	if found == ø { set(of.value, of) } else { of.value = items_read([of.value], [found])#1 }
+	if found == ø { set(of.value, of) } else {
+		try { of.value = items_read([of.value], [found])#1 } catch failure { raise misfit(of.name, show(of.value), show(found), failure.message) }
+	}
 	of
 }
+misfit(name: text, default: text, found: text, reason: text): text := "stored ${name}: ${database_file()} keeps ${truncate(found, SHOWN_WIDTH)}, which cannot be read as the type of the default ${truncate(default, SHOWN_WIDTH)} (${reason}). Write a default of the kept value's type, or run the program once with delete(storage, \"${name}\") before this line to start from the default: the other kept values stay"
 /* values read back, which hold what JSON and SQLite know, as items of the given list's type, which an empty list has too:
    a decimal, a float to both, by its digits, shown as the one given is, `0.5` or `1/2`; a list and a map part by part,
    an instance from its fields */
@@ -104,7 +112,7 @@ items_read(given: list<float>, found: list<any>): list<float> := found as list<f
 items_read(given: list<bool>, found: list<any>): list<bool> := found as list<bool>
 items_read(given: list<exact>, found: list<any>): list<exact> := {
 	decimal = given is empty or given#1.decimal
-	found.map(item => { digits = exact("${item}"); exact(digits.top, digits.bottom, decimal) })
+	found.map(item => { if item is text { raise "a text is no number" }; digits = exact("${item}"); exact(digits.top, digits.bottom, decimal) })
 }
 items_read(given: list<list<T>>, found: list<any>): list<list<T>> := found.map(items => items_read(if given is empty then [] else given#1, items as list<any>))
 items_read(given: list<map<text, V>>, found: list<any>): list<map<text, V>> := {

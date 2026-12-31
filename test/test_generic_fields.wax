@@ -62,3 +62,13 @@ turned = Two{b: "x", a: 1}
 check("data names a generic class's fields in any order", [turned.a + turned.c, #turned.b], [6, 1])
 class Matched<T> { first: T; second: T; name: text }
 check("a letter two fields share is bound by both, a field of another type between them", Matched{name: "n", second: 2, first: 1}.second, 2)
+# a class with a letter declared to read as a list is one wherever a list is taken, of its letter's type
+class Line<T> { items: list<T> = [] }
+@read list(line: Line<T>): list<T> := line.items
+words_total(words: list<text>) := #words.join("")
+waiting = Line(["ab", "c"])
+walked = []
+for word in waiting { walked.add(word + "!") }
+check("a class with a letter reads as a list of the letter's type", [words_total(waiting), waiting.join("-"), "c" in waiting, waiting.map(word => word.upper), walked], [3, "ab-c", yes, ["AB", "C"], ["ab!", "c!"]])
+taken: list<int> = Line([1, 2])
+check("and where a list of another type is stated", taken.sum, 3)

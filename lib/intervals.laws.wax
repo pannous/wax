@@ -1,0 +1,14 @@
+# The laws of the intervals module (intervals.wax), read by `wax verify`.
+use intervals
+
+# the end lies in a closed extent only, so two that touch share a point only where both are closed
+law end_inside(a: float, b: float): a <= b implies extent_contains(closed_extent(a, b), b)
+law end_outside(a: float, b: float): a <= b implies not extent_contains(extent(a, b), b)
+law touching_closed(a: float, b: float, c: float): a <= b and b <= c implies extents_overlap(closed_extent(a, b), closed_extent(b, c))
+law touching_open(a: float, b: float, c: float): a <= b and b <= c implies not extents_overlap(extent(a, b), extent(b, c))
+
+# a point is in the merged extents where it is in one of them
+law merged_holds(a: float, b: float, c: float, d: float, p: float): a <= b and c <= d implies merge_intervals([extent(a, b), closed_extent(c, d)]).any(e => extent_contains(e, p)) == (extent_contains(extent(a, b), p) or extent_contains(closed_extent(c, d), p))
+
+# a point is free where it is in the whole extent and not in the busy one
+law free_or_busy(a: float, b: float, c: float, d: float, p: float): a <= b and c <= d implies subtract_intervals(extent(a, b), [extent(c, d)]).any(e => extent_contains(e, p)) == (extent_contains(extent(a, b), p) and not extent_contains(extent(c, d), p))

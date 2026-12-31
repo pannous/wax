@@ -5,7 +5,6 @@
 # overlined, "0.3̅"; numerator, denominator, abs, floor, ceil and round (halves away from zero) stay exact; float(x) is
 # the nearest float, int(x) truncates toward zero.
 
-exact(n: int, d: int): exact := exact_of(n, d, no)
 is_whole(x: exact): bool := x.bottom == 1
 numerator(x: exact): exact := x.top
 denominator(x: exact): exact := x.bottom
