@@ -16,6 +16,26 @@ NEGATED := "${LOGIC_MARK}negated"
 # This is the level parameter of what false_elim gives.
 ELIM_LEVEL := "u"
 
+/* The types a text and a truth literal are of, by name, set once: an opaque word of data that waits for no declaration,
+   and a block of just two cases without fields, no before yes, taken apart by the recursor of its name */
+literals_declared(e: Environment, text_word: text, truth_word: text) := {
+	data = universe(TYPE_LEVEL)
+	word = constant_of(e, text_word, [])
+	truth = constant_of(e, truth_word, [])
+	split = constant_of(e, recursor_name(truth_word), [Zero])
+	opaque = declaration_of(e, word)
+	truths = block_of(e, truth, TEXTS)
+	opaque_fits = opaque.kind is Axiom and #opaque.levels == 0 and same(opaque.type, data) and not e.promised.has(constant_id(word))
+	if e.literals is not ø or not opaque_fits or not block_shaped(truths, 0, 0, data, [truth, truth]) or not splits_truths(e, split, truths, truth) {
+		refused(TEXTS, "${text_word} and ${truth_word} are no types of literals")
+	}
+	e.literals = Literals(word, truth, split, block_case(truths, truth, 2), block_case(truths, truth, 1))
+}
+# whether a constant is the recursor that takes a value of this type apart by its two cases, after a motive and what it gives at each
+splits_truths(e: Environment, split: Term, truths: InductiveFacts, truth: Term) as bool := match declaration_of(e, split).kind {
+	Recursor(facts) => pairwise(facts.cases, [block_case(truths, truth, 1), block_case(truths, truth, 2)], same) and facts.fields == [0, 0] and facts.parameters + facts.motives + facts.minors == 3 and facts.indices == 0
+	_ => no
+}
 logic_declared(e: Environment) := {
 	inductive_declared(e, InductiveBlock([], 0, [BlockType(FALSE, PROP, [])]))
 	true_case = WrittenCase(TRUE_INTRO, pi(TRUE, PROP, bound(0)))
