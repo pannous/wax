@@ -1,0 +1,30 @@
+name: trial window
+on:
+  push:
+    branches: [trial-window-*]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  window:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v4
+    - run: |
+        for run in 52891981215 52899829581; do
+          mkdir -p $run/packed $run/wax
+          gh run download $run -n archive-aarch64-macos -D $run/packed
+          tar -xJf $run/packed/*.tar.xz -C $run/wax
+          find $run/wax/wax-seed/lib -name '*.wasm' | wc -l
+        done
+        cp -c -R 52899829581 sources
+        find sources/wax/wax-seed/lib -name '*.wasm' | while read -r f; do [ ! -f "${f%.wasm}.wax" ] || mv "$f" "$f.off"; done
+      env: {GH_TOKEN: "${{ github.token }}"}
+    - run: brew install sdl3
+    - continue-on-error: true
+      run: |
+        mkdir away && cd away
+        printf 'use wgsl\nuse frames\nf(x, y) := [x / 100, 0.2, y / 10]\npaint(f, 40, 40)\nprint "painted"\n' > p.wax
+        for w in 52891981215 sources 52899829581; do echo "RESULT --- $w"; perl -e 'alarm 60; exec @ARGV' ../$w/wax/wax p.wax 2>&1 | grep -v '^  *[0-9]*: \|^  *at ' | head -12 | sed 's/^/RESULT /'; done
+        echo "RESULT end"
