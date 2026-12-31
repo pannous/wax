@@ -31,5 +31,10 @@ for name in ["events", "signals"] {
 	check("${name} of the library is made ready", said([script.wax, path_join(made_in, script.compiler.split("/").last), "--ready", source, source.replace(".wax", ".wasm")]), "")
 }
 run(["mv", made_in, moved_to])
-check("the library's ready modules run in a folder moved after they were made", ran("ready_moved", "use signals\nuse events\nx = 1\nwhenever x > 3 { print \"big\" }\nx = 5\non alarm { print \"heard\" }\nemit alarm", compiler: moved_compiler), "big\nheard")
+check("the library's ready modules run in a folder moved after they were made", ran("ready_moved", "use signals\nuse events\nx = 1\nwhenever x > 3 { print \"big\" }\nx = 5\non alarm { print \"heard\" }\nemit alarm\nprint \"end\"", compiler: moved_compiler), "big\nheard\nend")
 check("a ready module names no folder it was made in", lines_with(read(path_join(moved_to, "lib/signals.wasm")), made_in), 0)
+written("ready_boxing", "listed() as any := [1.5, 2.5]\nglobal held: int? = 5\nforgets() := { held = ø }\nglobal n = 0\ntick() as int := { n += 1; n }\ntick()")
+READ_BOXED := "use \"ready_boxing.wax\"\nx: any = listed()\nprint(#x)\nprint(x)\nif held != ø { while (held ?? 0) > 0 { forgets() } }\nprint(n)"
+check("what a used module puts into an any, empties in a loop and runs last", ran("ready_boxed", READ_BOXED), "2\n[1.5, 2.5]\n1")
+check("such a module is made ready", made_ready("ready_boxing"), "")
+check("a ready module's any, emptied optional and last statement are its source's", ran("ready_boxed", READ_BOXED), "2\n[1.5, 2.5]\n1")
