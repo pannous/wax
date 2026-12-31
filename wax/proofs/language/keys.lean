@@ -5,17 +5,21 @@ namespace Language.Forms
 
 /-! ### The keys of the exported program, by the words of its source -/
 
-/-- The functions a form calls or holds. -/
-partial def callees : Form → List String
-  | .call key forms => key :: forms.flatMap callees
-  | .function key _ => [key]
-  | .block forms | .prim _ forms | .listed forms | .record _ _ forms | .case _ forms => forms.flatMap callees
-  | .apply form forms | .fits form _ forms | .sifts form _ forms => callees form ++ forms.flatMap callees
-  | .set _ form | .give form | .get form _ | .share _ form | .kept _ form => callees form
-  | .put a _ b | .count _ a b | .loop a b => callees a ++ callees b
-  | .tried a _ b => callees a ++ callees b
-  | .choose a b c => callees a ++ callees b ++ callees c
+/-- The forms a form is made of. -/
+def Form.made_of : Form → List Form
+  | .call _ forms | .block forms | .prim _ forms | .listed forms | .record _ _ forms | .case _ forms => forms
+  | .apply form forms | .fits form _ forms | .sifts form _ forms => form :: forms
+  | .set _ form | .give form | .get form _ | .share _ form | .kept _ form => [form]
+  | .put a _ b | .count _ a b | .loop a b | .tried a _ b => [a, b]
+  | .choose a b c => [a, b, c]
   | _ => []
+/-- A form and every form in it, but for calls of these functions and what they are given. -/
+partial def Form.inside (form : Form) (without : List String := []) : List Form := match form with
+  | .call key _ => if without.contains key then [] else form :: form.made_of.flatMap (·.inside without)
+  | _ => form :: form.made_of.flatMap (·.inside without)
+/-- The functions a form calls or holds. -/
+def called_in (forms : List Form) : List String := forms.filterMap fun | .call key _ | .function key _ => some key | _ => none
+def callees (form : Form) : List String := called_in form.inside
 /-- What the source calls the function of this key, with its types: a key is short, `titles` has each function's whole name. -/
 def titled (titles : List (String × String)) (key : String) : String := withoutPlaces ((titles.lookup key).getD key)
 /-- The one function of the program with this signature; of several, the one that the function `caller` calls. -/
