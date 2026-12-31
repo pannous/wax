@@ -1,0 +1,84 @@
+✓ use draw gives a canvas to paint on
+✓ a circle covers its center
+✓ clear(paper) leaves the paper where nothing is drawn
+✓ a rect covers the pixels it spans
+✓ a line covers the pixels it runs through
+painted 320×200: /tmp/warp-s8kX5D/paint.png
+✓ save writes the canvas as a PNG
+painted 40×40: /tmp/warp-s8kX5D/paint-2.png
+✓ plot draws a function's graph from its lowest value to its highest
+✓ window.possible tells that a run without a window opens none
+✓ text_mask gives a width, a height and a number for each pixel
+✓ and the words cover some of them
+✓ the canvas takes a list of pixels, its size as it was
+✓ a canvas given another size is blank again
+— took 9 s
+— ran to its end
+painted 640×480: /tmp/warp-T5Hae1/paint.png
+✓ show() shows the canvas a used module drew on
+— took 17 s
+— ran to its end
+✓ writing canvas.width and canvas.height makes a canvas of that many pixels
+— took 5 s
+— ran to its end
+✓ a raw block keeps its own operators and words
+✓ a block without an entry is a fragment shader's body
+✓ a block with its own entry stays as written
+✓ a pass names the values of its own
+✓ and leaves the shader it was made of
+— took 10 s
+— ran to its end
+✓ a wax function is a fragment shader
+✓ the same function runs on the CPU
+— took 143 s
+— ran to its end
+✓ display's words compile
+✓ frames's words compile
+✓ gpu_passes's words compile
+✓ pga_draw's words compile
+✓ splats's words compile
+✓ keys's words compile
+✓ shown_frames's words compile
+✓ a picture saved as BMP reads back with its size and pixels
+✓ a picture saved as PNG reads back with its size
+✓ shown_frames runs headless for its time
+— took 33 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 4 s
+— ran to its end
+✓ the page holds the header of each module, in either comment form, and no laws or proofs
+✓ the page written again stays the same
+— took 0 s
+— ran to its end
+left to the page: playground.wax: // an unclear line is an error that offers its readings say(x) := x : playground.wax line 3:1: say 3 == 3 reads two ways: say(3) == 3 or say(3 == 3): say 3 == 3
+✓ the page's window takes the width a program gives it
+✓ a raylib program paints its frames in the page
+✓ fetch gives a program the text of a file the page serves
+✓ uniscript is spelled out in the page
+✓ a program reaches the page's JavaScript
+✓ a listed file that does not arrive is named with its status
+⊘ the tour in the page: skipped, no browser here
+— took 243 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 978 s
+— ran to its end
