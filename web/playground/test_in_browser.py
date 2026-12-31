@@ -1014,7 +1014,7 @@ def build_gone_wrong(page_url, site):
 	with open(os.path.join(site, "index.html"), encoding="utf-8") as page:
 		kept_page = re.sub(f"{BUILDS}/[^/]+/", f"{BUILDS}/{GONE_BUILD_FOLDER}/", page.read()).encode()
 	open_page("about:blank")
-	open_page(page_url)
+	open_page(f"{page_url}&kept=1")  # an address of its own: Firefox answers the known one itself
 	wait_for_isolation()
 	deadline = time.time() + ISOLATION_SECONDS
 	while browser("eval", "Boolean(window.playground)") != "true" and time.time() < deadline:

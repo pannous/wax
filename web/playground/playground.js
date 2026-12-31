@@ -397,7 +397,7 @@ function newWorker(restarts = 0) {
 }
 
 // a file a worker made for its build, given to the next page that asks for it (driver.js takeCompile)
-const keepOfBuild = async (url, parts) => (await self.caches?.open(`build ${PLAYGROUND_VERSION.built}`))?.put(url, new Response(new Blob(parts)));
+const keepOfBuild = async (url, parts) => (await self.caches?.open(`build ${PLAYGROUND_VERSION.built}`))?.put(ofPage(url), new Response(new Blob(parts)));
 
 // a program too large for its Worker's stack, compiled by the page (task-workers.js), the run's limit counted anew after
 async function compiledForWorker({ program, build }, asking) {
