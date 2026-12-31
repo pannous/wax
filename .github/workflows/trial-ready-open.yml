@@ -1,0 +1,64 @@
+# a trial: an edited program's time to its result (live.py), on the live page and on the page this branch builds.
+# It ends green, mailing nobody, though a step fails: read which in the jobs' logs
+name: trial-ready-open
+on:
+  push:
+    branches: [trial-ready-open]
+permissions: { contents: read, actions: read }
+env:
+  WASMTIME: v49.0.2
+  BINARYEN: version_133 # its wasm-opt makes the page's compiler smaller and its stack frames too (build.sh slim_compiler)
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@v7
+    # the compiler the page runs is this checkout's: the seed wax-seed.lock names builds it (test/wax/compile.sh)
+    - name: wasmtime, wasm-opt, the seed and a wax that runs modules on wasmtime
+      # the seed where the wax on PATH finds it, wax-seed/ beside it (test/wax/compile.sh), as windows.yml has it
+      run: |
+        native="$RUNNER_TEMP/native" && mkdir -p "$native/wax-seed" && cd "$RUNNER_TEMP"
+        bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/bytecodealliance/wasmtime/releases/download/$WASMTIME/wasmtime-$WASMTIME-x86_64-linux.tar.xz" "wasmtime-$WASMTIME-x86_64-linux.tar.xz"
+        tar -xJf "wasmtime-$WASMTIME-x86_64-linux.tar.xz" && echo "$RUNNER_TEMP/wasmtime-$WASMTIME-x86_64-linux" >>"$GITHUB_PATH"
+        bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/binaryen-$BINARYEN-x86_64-linux.tar.gz" "binaryen-$BINARYEN-x86_64-linux.tar.gz"
+        tar -xzf "binaryen-$BINARYEN-x86_64-linux.tar.gz" && echo "$RUNNER_TEMP/binaryen-$BINARYEN/bin" >>"$GITHUB_PATH"
+        cd "$native/wax-seed"
+        release=$(cut -d' ' -f1 "$GITHUB_WORKSPACE/wax-seed.lock")
+        for asset in wax.wasm wax-seed-beside.tar.gz; do bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/pannous/wax/releases/download/$release/$asset" "$asset"; done
+        tar -xzf wax-seed-beside.tar.gz && rm wax-seed-beside.tar.gz
+        source "$GITHUB_WORKSPACE/scripts/lib/wax-host.sh" && wasmtime_wax_written "$native/wax"
+        echo "$native" >>"$GITHUB_PATH"
+    - name: The samples' tree meshes and textures, which their repository ignores
+      run: scripts/sample-assets.sh fetch
+    - name: Build the compiler folder and samples.js
+      run: web/playground/build.sh
+    - name: Collect the site
+      run: web/playground/build.sh site _site
+    # the tour jobs check this very site, in parallel : Chrome and Firefox each take minutes
+    - uses: actions/upload-artifact@v7
+      with:
+        name: site
+        path: _site
+        retention-days: 1
+  edits:
+    needs: build
+    strategy: { fail-fast: false, matrix: { browser: [chrome, safari] } }
+    runs-on: macos-26
+    continue-on-error: true
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with: { name: site, path: next }
+    - if: matrix.browser == 'safari'
+      run: sudo safaridriver --enable
+    - if: matrix.browser == 'chrome'
+      run: npm install -g agent-browser && agent-browser install
+    - run: |
+        python3 -c "import sys, time; sys.path.insert(0, 'web/playground'); import test_in_browser as t; t.PORT = 8702; t.serve(sys.argv[1]); time.sleep(7200)" "$PWD/next" &
+        sleep 3
+        python3 -u live.py $([ ${{ matrix.browser }} = safari ] && echo --safari) || echo "the timing itself failed"

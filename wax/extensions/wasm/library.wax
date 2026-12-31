@@ -91,7 +91,7 @@ library_linked(typed: Block, types: Module, folder: text) as Block := {
    as read, in its wax section. */
 module_written(language: Language, folder: text, warm: Warmed, modules: list<Module>, typed: Block, file: text, ready: bool = no) as list<int> := {
 	own = modules.last
-	open = open_functions(statements_in(typed))
+	open = if ready then ([] as list<text>) else open_functions(statements_in(typed))
 	exported = compiled_once(own, statements_in(typed), open)
 	erased = erased_program(typed)
 	m = emitted(erased, file, (exported + library_exports(language.modules.values.filter(module => module.file != file) + [modules.last], open)).map(signature => export_key(signature.definer)), language.build.memory, raise_module(folder, warm.library, typed), is_library(folder, file), language.build.debug, language.build.fast)
