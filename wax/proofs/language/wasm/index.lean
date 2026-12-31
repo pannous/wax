@@ -1,6 +1,7 @@
 /- What stands under a key, found by a tree over numbers that the keys give: the kernel takes as long to compare two texts as
    for a thousand steps on numbers, so a program of many functions is read through this tree, which finds what a search through them all does. What stands at a place of
    a long list is found by the same tree, and whether numbers stand in a list by the bits of one number. -/
+import Std.Data.HashMap
 namespace Language.Wasm
 
 /-- A text as a number below `KEY_NUMBERS`: a prime so large that two keys of a program hardly ever have one number, so nearly every text that is compared is the one looked for. -/
@@ -74,7 +75,31 @@ structure Table (α : Type) where
   under : String → List α
   right : under = fun key => (items.filter (·.1 == key)).map (·.2)
 namespace Table
-def of (items : List (String × α)) : Table α := ⟨items, _, rfl⟩
+/-- What runs in the place of `of`: a search by hashes, made once, at the first question. The kernel, and so every theorem, knows `of` alone. -/
+unsafe def hashed (items : List (String × α)) : Table α :=
+  let found := Thunk.mk fun _ => items.foldr (init := ({} : Std.HashMap String (List α))) fun (key, one) there => there.insert key (one :: there.getD key [])
+  ⟨items, fun key => found.get.getD key [], lcProof⟩
+@[implemented_by hashed] def of (items : List (String × α)) : Table α := ⟨items, _, rfl⟩
+/-- With nothing under this key. -/
+def without (table : Table α) (key : String) : Table α where
+  items := table.items.filter (·.1 ≠ key)
+  under other := if other = key then [] else table.under other
+  right := by
+    funext other
+    rw [List.filter_filter]
+    by_cases same : other = key
+    · rw [ite_eq_left same, List.filter_eq_nil_iff.mpr fun one _ => by simp [same], List.map_nil]
+    · rw [ite_eq_right same, table.right]
+      exact congrArg _ (List.filter_congr fun one _ => by by_cases is : one.1 = other <;> simp [is, same])
+/-- With one more under this key, before what stands there. -/
+def put (table : Table α) (key : String) (one : α) : Table α where
+  items := (key, one) :: table.items
+  under other := if other = key then one :: table.under other else table.under other
+  right := by
+    funext other
+    by_cases same : other = key
+    · subst same; simp [table.right]
+    · simp [same, table.right, show (key == other) = false from beq_false_of_ne (Ne.symm same)]
 def filter (table : Table α) (keeps : String × α → Bool) : Table α := of (table.items.filter keeps)
 instance : Inhabited (Table α) := ⟨of []⟩
 noncomputable def indexed (index : Index (String × α)) (key : String) : List α := (index.under (·.1) key).map (·.2)
@@ -125,7 +150,9 @@ structure Shelf (α : Type) where
   at_ : Nat → Option α
   right : at_ = (items[·]?)
 namespace Shelf
-def of (items : List α) : Shelf α := ⟨items, _, rfl⟩
+/-- What runs in the place of `of`, as of a table's. -/
+unsafe def arrayed (items : List α) : Shelf α := let all := items.toArray; ⟨items, (all[·]?), lcProof⟩
+@[implemented_by arrayed] def of (items : List α) : Shelf α := ⟨items, _, rfl⟩
 instance : Inhabited (Shelf α) := ⟨of []⟩
 theorem indexed_is {α : Type} {items : List α} {index : Index α} (bits : Nat) (right : Index.among (by_places 0 items) bits = index) : index.at_ = (items[·]?) := right ▸ Index.at_is items bits
 theorem is {shelf : Shelf α} (h : shelf.at_ place = some one) : shelf.items[place]? = some one := by rwa [shelf.right] at h

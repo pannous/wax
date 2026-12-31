@@ -17,6 +17,7 @@ forms_exported() {
 # The Lean modules, one folder of them: the forms, the kernel's own functions, and the emitted wasm, whose semantics is
 # WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data, or in a cloud box's
 # toolchain (notes/cloud-toolchain.md)
+DEEP='set_option maxRecDepth 1000000'  # a list of all the tool's functions is as deep
 LEAN_JOBS=3  # modules Lean reads at once: at most one large one (7 GB) beside two others (2.6 GB each)
 large=()  # the modules that queue one behind another: those that compute long, and each that reads a program's emitted wasm whole; a test names its own
 alone=()  # the modules that take so much memory that nothing is built beside them; a test names its own
@@ -64,7 +65,7 @@ parts_read() {
 	for ((at = 0; at < READ_AT_ONCE; at++)); do
 		part=${name}_part_$at
 		large+=("$part")
-		printf '%s\n' "import ${name}_code" 'namespace Language.Wasm' 'variable [Hosted]' "compiled_parts $theorem : $side at $at by $READ_AT_ONCE of $parts" 'end Language.Wasm' >"$modules/$part.lean"
+		printf '%s\n' "import ${name}_code" 'namespace Language.Wasm' 'variable [Hosted]' "$DEEP" "compiled_parts $theorem : $side at $at by $READ_AT_ONCE of $parts" 'end Language.Wasm' >"$modules/$part.lean"
 	done
 	printf 'import %s\n' "${large[@]}" | /usr/bin/grep "${name}_part_" >"$modules/${name}_parts.lean"
 }
@@ -84,7 +85,7 @@ shipped_read() {
 	library=$(cd "$shipped" && ls types-*.wasm) && cp "$shipped/verify.wasm" "$shipped/$library" "$modules/" || return 1
 	forms_exported ../../prove/verify "$shipped/$library" >"$folder/verify.forms.lean" || return 1
 	{ printf '%s\n' 'import forms' 'set_option maxRecDepth 100000' 'namespace Shipped' 'open Language.Forms'; /usr/bin/grep -E '^def exported_(cases|classes) ' "$folder/verify.forms.lean"; echo 'end Shipped'; } >"$modules/shipped_tags.lean"
-	printf '%s\n' 'import decoded' 'import terms_forms' 'import shipped_tags' 'namespace Language.Wasm' 'open Language.Forms' 'variable [Hosted]' \
+	printf '%s\n' 'import decoded' 'import terms_forms' 'import shipped_tags' 'namespace Language.Wasm' 'open Language.Forms' 'variable [Hosted]' "$DEEP" \
 		"compiled_functions shipped \"verify.wasm\" with \"$library\" of Shipped" 'compiled_looked shipped_compiles : shipped.program' 'compiled_looked shipped_runtime_compiles : shipped.runtime' 'end Language.Wasm' >"$modules/shipped_code.lean"
 	parts_read shipped shipped_compiles shipped.program "$1"
 }
