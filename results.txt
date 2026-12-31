@@ -1,0 +1,21 @@
+✓ no module of the model has the name of one about the language, which would take its place
+✗ the forms of checker are exported: got /home/user/wax/wax/prove/forms_exported.wax line 217:43: this calls form_lean (line 149 of forms_exported.wax), which wax refuses: ".prim ${quoted(operation)} ${bracketed([form_lean(held)] + sorts.compact().flat …
+/home/user/wax/wax/prove/forms_exported.wax line 195:38: this calls sorted_lean (line 213 of forms_exported.wax), which wax refuses: else if BoxedTest == operation then sorted_lean(operation, arguments#1, fact_typ …
+/home/user/wax/wax/prove/forms_exported.wax line 232:1: this calls function_lean (line 232 of forms_exported.wax), which wax refuses: function_lean(definition: Node) as text := match definition {, expected 
+— took 242 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
