@@ -43,11 +43,17 @@ FILE_MARK := "<file>"
 
 /* the modules the compiler holds in its own bytes (the library, library.wax) by the path each stands for; each is
    written once beside that path, named by its hash, where a host links it */
-held_modules: map<text, text> = {}
+held_modules: map<text, HeldModule> = {}
+# A held module's file is named when first asked for, once for these bytes: hashing them is long work.
+class HeldModule { bytes: text; file: text = "" }
 # A module's bytes come from held modules, or from its path if it is not held.
-module_read(path: text) as text := held_modules.get(path) ?? read(path)
+module_read(path: text) as text := if held_modules.has(path) then held_modules[path].bytes else read(path)
 # A held module is written beside the path it stands for, in a file named by its hash.
-held_file(path: text) as text := path.replace(".wasm", "-${fingerprint(held_modules[path])}.wasm")
+held_file(path: text) as text := {
+	held = held_modules[path]
+	if not held.file { held.file = path.replace(".wasm", "-${fingerprint(held.bytes)}.wasm") }
+	held.file
+}
 /* the name a module importing the one at the path links it by, resolved now: a held module's file name, which the host
    finds beside the importing module, in its own seed's folder or in the one the module records (library_section), else
    the path */
@@ -55,7 +61,7 @@ linked_name(path: text) as text := if held_modules.has(path) then file_name(held
 # Each held module is written to its file if the file does not exist.
 held_written() := for path in held_modules.keys {
 	file = held_file(path)
-	if not exists(file) { write_bytes(file, held_modules[path].bytes) }
+	if not exists(file) { write_bytes(file, held_modules[path].bytes.bytes) }
 }
 
 # The language brings in each compiled module a program uses by its ending, using module_brought.

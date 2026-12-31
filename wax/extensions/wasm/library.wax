@@ -26,7 +26,9 @@ use extensions.debug.dwarf
 LIBRARY_MODULE := "types.wasm"
 
 # Hold the library's bytes; empty bytes hold nothing.
-library_held(folder: text, bytes: text) := { if bytes { held_modules[in_folder(folder, LIBRARY_MODULE)] = bytes } }
+library_held(folder: text, bytes: text) := {
+	if bytes { held_modules[in_folder(folder, LIBRARY_MODULE)] = HeldModule(bytes) }
+}
 /* Read the library from the held module in the folder, or from the source if none is held. When the types module is the
    program being compiled, read the source. */
 library_file(folder: text, program: text) as text := if is_library(folder, program) or not held_modules.has(in_folder(folder, LIBRARY_MODULE)) then TYPES_FILE else LIBRARY_MODULE
