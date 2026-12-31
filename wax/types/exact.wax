@@ -51,7 +51,7 @@ rational(n: int, d: int) as rational := exact_of(n, d, no)
 # the very number a float holds, `rational(0.5)` 1/2
 rational(x: float) as rational := if float(int(x)) == x then rational(int(x)) else rational(2.0 * x) / 2
 
-# "-5", "2/3", "1.25", "0.3̅", "-0.16̅" as the exact number they write
+# "-5", "2/3", "1.25", "0.3̅", "-0.16̅" as the rational they write
 rational(written: text) as rational := {
 	t = trim(written)
 	negative = t.starts_with("-")

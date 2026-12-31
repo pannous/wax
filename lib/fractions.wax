@@ -1,4 +1,4 @@
-# The standard module fractions (wiki/library-fractions.md): exact fractions, the exact numbers of lib/exact.wax.
+# The standard module fractions (wiki/library-fractions.md): exact fractions, the rational numbers.
 # fraction(n, d) is n/d in lowest terms, its denominator positive; + - * / and the comparisons take a fraction and an
 # int on either side. parse_fraction("1 1/2") is 3/2, from_decimal("0.125") 1/8, from_float(0.1) the float's binary
 # value exactly (3602879701896397/36028797018963968, as Python's Fraction(0.1)); limit_denominator(x, max) the closest

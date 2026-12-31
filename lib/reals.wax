@@ -1,10 +1,10 @@
 # The standard module reals: `use reals`, every real number a program names, kept exact as far as it goes (lib/
 # exact_reals.wax holds the part where every equality is decided; Lean twin Hyper/RealClosure.lean; why == is right:
-# notes/exact-reals-proof.md). A real is a fraction of two sums of terms c·√r·π^a·ℯ^x·α^k…: c a rational of
-# lib/exact.wax, r a whole radicand without square factors, a a rational power of π, x any real, and α a root: a real
+# notes/exact-reals-proof.md). A real is a fraction of two sums of terms c·√r·π^a·ℯ^x·α^k…: c a rational,
+# r a whole radicand without square factors, a a rational power of π, x any real, and α a root: a real
 # root of a polynomial over the reals made before it, the one its polynomial has between two rational bounds, or a
 # function value, sin(x), cos(x) or log(x) of a real x. exact_pi, exact_tau and exact_e are π, τ and ℯ, real(n) and
-# real(x) make one of an int or an exact number. + - * / and whole powers ^ stay exact: √3 * √3 is 3, π/2 stays π/2,
+# real(x) make one of an int or a rational. + - * / and whole powers ^ stay exact: √3 * √3 is 3, π/2 stays π/2,
 # (√2 + √3)² is 5 + 2√6, 1 / (1 + π) stays 1/(1 + π). √x and root(x, k) take any root of any real: √(1 + √2) is a root
 # of y² - (1 + √2), and its square is 1 + √2 again; x ^ (p/k) is root(x, k) ^ p. exp(x) and exact_e ^ x are ℯ^x for
 # every real x: ℯ^√2, ℯ^π, ℯ^(ℯ^√2); any other positive real to any power is ℯ^(y·log(x)), written x^y: 2^√2, π^ℯ.
@@ -78,9 +78,6 @@ log(x: real): real := {
 whole_log(n: rational): real := if n == 1 then ZERO else function_value(Function.logarithm, "log", real(n))
 log(n: int): real := log(real(n))
 
-# a whole number over another is exact: 2/3 is the real 2/3
-/(a: int, b: int): real := real(a) / real(b)
-
 # --- powers of any real
 
 # any other positive real to a power not rational is ℯ^(y·log(x)), written x^y: 2^√2, π^ℯ
@@ -90,4 +87,3 @@ log(n: int): real := log(real(n))
 	if sign(x) <= 0 { raise "reals: ${text(x)} is not positive, so ${text(x)} ^ (${text(y)}) is not real" }
 	exp(y * log(x))
 }
-^(x: int, y: real): real := real(x) ^ y

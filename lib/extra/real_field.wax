@@ -1,7 +1,7 @@
 # The field of exact reals lib/reals.wax and lib/exact_reals.wax both include, each adding its
 # own powers of any real and functions of the circle (Lean twin: Hyper/RealClosure.lean; why == is right:
-# notes/exact-reals-proof.md). A real is a fraction of two sums of terms c·√r·π^a·ℯ^x·α^k…: c a rational of
-# lib/exact.wax, r a whole radicand without square factors, a a rational power of π, x any real, and α a root: a real
+# notes/exact-reals-proof.md). A real is a fraction of two sums of terms c·√r·π^a·ℯ^x·α^k…: c a rational,
+# r a whole radicand without square factors, a a rational power of π, x any real, and α a root: a real
 # root of a polynomial over the reals made before it, the one its polynomial has between two rational bounds, or a
 # function value of a real x, which lib/reals.wax makes. + - * / whole and rational powers, roots, exp, ==, <, text,
 # float and digits are those of lib/reals.wax's header.
@@ -216,9 +216,12 @@ rational(x: real): rational? := {
 }
 -(a: real, b: real): real := a + -b
 *(a: real, b: real): real := fraction(multiplied(a.terms, b.terms), below_product(a, b))
+# a whole number over another is exact: 2/3 is the real 2/3
+/(a: int, b: int): real := real(a) / real(b)
 /(a: real, b: real): real := fraction(multiplied(a.terms, lines(b)), multiplied(lines(a), b.terms))
 # a whole power by squaring: √3² is 3, π² is π², (√2 + √3)² is 5 + 2√6; a negative one the reciprocal's
 ^(x: real, k: int): real := if k < 0 then real(1) / x ^ (0 - k) else if k == 0 then real(1) else power(x, k)
+^(x: int, y: real): real := real(x) ^ y
 # ℯ^x ^ y is ℯ^(x·y) for every real y; any real to a rational power p/k is root(x, k) ^ p; ø for any other power
 rational_power(x: real, y: real): real? := {
 	if is_exponential(x) { return exp(x.terms[0].e_power * y) }
