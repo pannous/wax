@@ -53,17 +53,21 @@ def inner (s : Fin block.opening.sig.nsorts) (c : Fin (block.opening.sig.nctors 
 def elim (asks : Asks t ζ' ℓ n) : BlockElim ζ' ℓ n block.opening.sig := Naming.block (κ := block.opening.arity) (fields := block.opening.sig.fields) block.sort (fun s => (block.case s).symm) block.inner asks
 /-- Its levels, its kept parameters and its opened ones, given this block's. -/
 def at_levels (levels : Fin t.levels → Metalean.Level ℓ) : Fin block.of.levels → Metalean.Level ℓ := fun p => (block.levels p){levels}
-def kept (within : ζ ≤ ζ') (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ' ℓ t.params n) : Subst ζ' ℓ block.opening.kept n := fun p => (((block.args (block.opening.param p)).map within){levels}).subst ps
-def free (within : ζ ≤ ζ') (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ' ℓ t.params n) (i : Fin block.opening.opened) : Expr ζ' ℓ n := (((block.args (block.opening.free i)).map within){levels}).subst ps
+def given (within : ζ ≤ ζ') (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ' ℓ t.params n) : Subst ζ' ℓ block.of.params n := fun p => (((block.args p).map within){levels}).subst ps
+def kept (within : ζ ≤ ζ') (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ' ℓ t.params n) : Subst ζ' ℓ block.opening.kept n := fun p => block.given within levels ps (block.opening.param p)
+def free (within : ζ ≤ ζ') (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ' ℓ t.params n) (i : Fin block.opening.opened) : Expr ζ' ℓ n := block.given within levels ps (block.opening.free i)
 section
 variable {block} {within : ζ ≤ ζ'} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ' ℓ t.params n}
-theorem kept_subst {σ : Subst ζ' ℓ n m} : (block.kept within levels ps).comp σ = block.kept within levels (ps.comp σ) := funext fun _ => Expr.subst_subst ..
-theorem free_subst {σ : Subst ζ' ℓ n m} {i} : (block.free within levels ps i).subst σ = block.free within levels (ps.comp σ) i := Expr.subst_subst ..
+theorem given_subst {σ : Subst ζ' ℓ n m} : (block.given within levels ps).comp σ = block.given within levels (ps.comp σ) := funext fun _ => Expr.subst_subst ..
 theorem at_levels_instL (put_ : Param ℓ → Metalean.Level ℓ') : (fun p => (block.at_levels levels p){put_}) = block.at_levels fun p => (levels p){put_} := funext fun _ => Metalean.Level.inst_inst ..
-theorem kept_instL (put_ : Param ℓ → Metalean.Level ℓ') : (fun p => (block.kept within levels ps p){put_}) = block.kept within (fun p => (levels p){put_}) fun p => (ps p){put_} := funext fun _ => by simp only [kept, Expr.instL_subst, Expr.instL_instL]; rfl
-theorem free_instL (put_ : Param ℓ → Metalean.Level ℓ') {i} : (block.free within levels ps i){put_} = block.free within (fun p => (levels p){put_}) (fun p => (ps p){put_}) i := by simp only [free, Expr.instL_subst, Expr.instL_instL]; rfl
-theorem kept_map (more : ζ' ≤ ζ'') : (fun p => (block.kept within levels ps p).map more) = block.kept (within.trans more) levels fun p => (ps p).map more := funext fun _ => by simp only [kept, Expr.map_subst, Expr.map_instL, Expr.map_map]
-theorem free_map (more : ζ' ≤ ζ'') {i} : (block.free within levels ps i).map more = block.free (within.trans more) levels (fun p => (ps p).map more) i := by simp only [free, Expr.map_subst, Expr.map_instL, Expr.map_map]
+theorem given_instL (put_ : Param ℓ → Metalean.Level ℓ') : (fun p => (block.given within levels ps p){put_}) = block.given within (fun p => (levels p){put_}) fun p => (ps p){put_} := funext fun _ => by simp only [given, Expr.instL_subst, Expr.instL_instL]; rfl
+theorem given_map (more : ζ' ≤ ζ'') : (fun p => (block.given within levels ps p).map more) = block.given (within.trans more) levels fun p => (ps p).map more := funext fun _ => by simp only [given, Expr.map_subst, Expr.map_instL, Expr.map_map]
+theorem kept_subst {σ : Subst ζ' ℓ n m} : (block.kept within levels ps).comp σ = block.kept within levels (ps.comp σ) := funext fun _ => congrFun given_subst _
+theorem free_subst {σ : Subst ζ' ℓ n m} {i} : (block.free within levels ps i).subst σ = block.free within levels (ps.comp σ) i := congrFun given_subst _
+theorem kept_instL (put_ : Param ℓ → Metalean.Level ℓ') : (fun p => (block.kept within levels ps p){put_}) = block.kept within (fun p => (levels p){put_}) fun p => (ps p){put_} := funext fun _ => congrFun (given_instL put_) _
+theorem free_instL (put_ : Param ℓ → Metalean.Level ℓ') {i} : (block.free within levels ps i){put_} = block.free within (fun p => (levels p){put_}) (fun p => (ps p){put_}) i := congrFun (given_instL put_) _
+theorem kept_map (more : ζ' ≤ ζ'') : (fun p => (block.kept within levels ps p).map more) = block.kept (within.trans more) levels fun p => (ps p).map more := funext fun _ => congrFun (given_map more) _
+theorem free_map (more : ζ' ≤ ζ'') {i} : (block.free within levels ps i).map more = block.free (within.trans more) levels (fun p => (ps p).map more) i := congrFun (given_map more) _
 end
 /-- What it is taken apart with where this is said of a value of each opened parameter. -/
 def framed (within : ζ ≤ ζ') (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ' ℓ t.params n) (said : Fin block.opening.opened → Lifting ζ' ℓ n) (asks : Asks t ζ' ℓ n) : Eliminator ζ' ℓ n block.opening.sig :=
@@ -75,13 +79,13 @@ end Block
 
 /-! ### The block and its containers -/
 
-/-- The own types of a block, and each container whose types were added to it, with its opened parameters given as fields of the own types. -/
+/-- The own types of a block, and each container whose types were added to it, with its opened parameters given as fields of the own types, over the parameters of these. -/
 structure Nest (t : Branching) (ζ : Sigs) where
   base : Block t ζ
   count : Nat
   added : Fin count → Block t ζ
   shapes (b : Fin count) : Fin (added b).opening.opened → FieldSig base.opening.arity
-  fields (b : Fin count) (i : Fin (added b).opening.opened) : PosField ζ t.levels t.params (shapes b i)
+  fields (b : Fin count) (i : Fin (added b).opening.opened) : PosField ζ base.of.levels base.of.params (shapes b i)
   arguments (b : Fin count) (i : Fin (added b).opening.opened) : Naming t (shapes b i)
 namespace Nest
 /-- Whose type each type of the block is: one of its own, or one of a container's. -/
@@ -90,7 +94,7 @@ inductive Place (nest : Nest t ζ) : Fin t.sorts → Type
   | added (b : Fin nest.count) (s : Fin (nest.added b).of.sorts) : nest.Place ((nest.added b).sort s)
 variable (nest : Nest t ζ)
 /-- A container's opened parameters, as fields of the own types, given this block's levels and parameters. -/
-def given (b : Fin nest.count) (within : ζ ≤ ζ') (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ' ℓ t.params n) (i : Fin (nest.added b).opening.opened) : PosField ζ' ℓ n (nest.shapes b i) := (((nest.fields b i).map within){levels}).subst ps
+def given (b : Fin nest.count) (within : ζ ≤ ζ') (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ' ℓ t.params n) (i : Fin (nest.added b).opening.opened) : PosField ζ' ℓ n (nest.shapes b i) := (((nest.fields b i).map within){nest.base.at_levels levels}).subst (nest.base.given within levels ps)
 /-- What takes the values of a container apart: what is said of a value of an opened parameter is what the own types' frame says of the field that is. -/
 def added_frame (b : Fin nest.count) (within : ζ ≤ ζ') (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ' ℓ t.params n) (asks : Asks t ζ' ℓ n) : Eliminator ζ' ℓ n (nest.added b).opening.sig :=
   tied (nest.base.own_frame within levels ps asks) ((nest.added b).head.map within) ((nest.added b).at_levels levels) ((nest.added b).kept within levels ps) (nest.given b within levels ps) ((nest.added b).elim asks) fun i => (nest.arguments b i).choice (asks.subst (Subst.wkN _))
@@ -105,9 +109,11 @@ noncomputable def frame : {s : Fin t.sorts} → (at_ : nest.Place s) → (within
 end Place
 section
 variable {nest} {within : ζ ≤ ζ'} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ' ℓ t.params n} {asks : Asks t ζ' ℓ n}
-theorem given_subst {b i} {σ : Subst ζ' ℓ n m} : (nest.given b within levels ps i).subst σ = nest.given b within levels (ps.comp σ) i := PosField.subst_subst ..
-theorem given_instL {b i} (put_ : Param ℓ → Metalean.Level ℓ') : (nest.given b within levels ps i){put_} = nest.given b within (fun p => (levels p){put_}) (fun p => (ps p){put_}) i := (PosField.instL_subst (ι := nest.base.opening.sig) ..).trans (congrArg (PosField.subst _) (PosField.instL_instL (ι := nest.base.opening.sig) ..))
-theorem given_map {b i} (more : ζ' ≤ ζ'') : (nest.given b within levels ps i).map more = nest.given b (within.trans more) levels (fun p => (ps p).map more) i := by rw [given, PosField.map_subst (ι := nest.base.opening.sig), PosField.map_instL (ι := nest.base.opening.sig), PosField.map_map]; rfl
+theorem given_subst {b i} {σ : Subst ζ' ℓ n m} : (nest.given b within levels ps i).subst σ = nest.given b within levels (ps.comp σ) i := (PosField.subst_subst ..).trans (congrArg (PosField.subst · _) Block.given_subst)
+theorem given_instL {b i} (put_ : Param ℓ → Metalean.Level ℓ') : (nest.given b within levels ps i){put_} = nest.given b within (fun p => (levels p){put_}) (fun p => (ps p){put_}) i := (PosField.instL_subst (ι := nest.base.opening.sig) ..).trans
+  (congrArg₂ PosField.subst (Block.given_instL put_) ((PosField.instL_instL (ι := nest.base.opening.sig) ..).trans (congrArg (fun ls : Fin nest.base.of.levels → Metalean.Level ℓ' => ((nest.fields b i).map within){ls}) (Block.at_levels_instL put_))))
+theorem given_map {b i} (more : ζ' ≤ ζ'') : (nest.given b within levels ps i).map more = nest.given b (within.trans more) levels (fun p => (ps p).map more) i := by
+  rw [given, PosField.map_subst (ι := nest.base.opening.sig), PosField.map_instL (ι := nest.base.opening.sig), PosField.map_map]; exact congrArg (PosField.subst · _) (Block.given_map more)
 theorem liftings_same {ι : IndSig} {head : Head ζ' (.inductive ι)} {ls ls' : Fin ι.nlevels → Metalean.Level ℓ} {qs qs' : Subst ζ' ℓ ι.nparams n} {as as' : (i : Fin ι.nnestables) → Lifting ζ' ℓ (n + ι.arity i)} {b b' : BlockElim ζ' ℓ n ι} (levels : ls = ls') (params : qs = qs') (said : ∀ i, as i = as' i) (elim : b = b') : Eliminator.ofLiftings head ls qs as b = .ofLiftings head ls' qs' as' b' := by
   obtain rfl := levels; obtain rfl := params; obtain rfl := funext said; obtain rfl := elim; rfl
 theorem own_frame_subst {block : Block t ζ} {σ : Subst ζ' ℓ n m} : (block.own_frame within levels ps asks).subst σ = block.own_frame within levels (ps.comp σ) (asks.subst σ) := by
@@ -201,26 +207,24 @@ theorem Place.read_seen {s : Fin t.sorts} (at_ : nest.Place s) (there : (E.get a
     simp only [Head.map_refl]; rfl
 /-! ### What the frames say -/
 
-theorem _root_.Language.Kernel.Branching.Block.kept_here {block : Block t ζ} : block.kept le_rfl levels ps = fun p => ((block.args (block.opening.param p)){levels}).subst ps := funext fun _ => by rw [Block.kept, Expr.map_refl]
-theorem _root_.Language.Kernel.Branching.Block.free_here {block : Block t ζ} {i} : block.free le_rfl levels ps i = ((block.args (block.opening.free i)){levels}).subst ps := by rw [Block.free, Expr.map_refl]
+theorem _root_.Language.Kernel.Branching.Block.given_here {block : Block t ζ} {s} : block.given le_rfl levels ps = (block.part s).contained.given levels ps := funext fun _ => by rw [Block.given, Expr.map_refl]; rfl
 /-- What the block and its containers say of each other: MetaLean declares each of them, the arguments of a container are of the types that the fields given for its opened parameters are, and what a case holds is, as a field of the own types, a function of what it is here to the type it is of here. -/
 structure Stated (nest : Nest t ζ) (places : ∀ s, nest.Place s) (E : Env ζ) (text : t.Text ζ) : Prop where
   base_at : nest.base.said.At E nest.base.head
   added_at : ∀ b, (nest.added b).said.At E (nest.added b).head
-  opens : ∀ b i, (nest.fields b i).type (Branching.args nest.base.head nest.base.levels nest.base.args) = (nest.added b).args ((nest.added b).opening.free i)
+  opens : ∀ b i, (((nest.fields b i){nest.base.levels}).subst nest.base.args).type (Branching.args nest.base.head nest.base.levels nest.base.args) = (nest.added b).args ((nest.added b).opening.free i)
   holds {ℓ n : Nat} (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ ℓ t.params n) (case : t.Case) (held : Fin (t.size case) → Expr ζ ℓ n) (own : Fin (t.holds case)) : ∃ ranks,
     (places case.1).seen levels ps case.2 held own = ((places (t.of case own)).whole levels (fun p => (ps p).wkN _) (text.aims levels ps (others held) own)).after (t.arms case own) (fun place => ((text.arm case own place){levels}).subst ((Branching.given ps (others held) (t.ahead_low case own)).liftN place)) ranks
-theorem own_args {block : Block t ζ} : (block.own_frame le_rfl levels ps asks).args = Branching.args block.head (block.at_levels levels) fun p => ((block.args p){levels}).subst ps := by
-  rw [Block.own_frame, Block.framed_here]
-  change (⟨_, _, block.kept le_rfl levels ps, fun i => block.free le_rfl levels ps i⟩ : IndArgs ζ ℓ n block.opening.sig) = ⟨_, _, _, _⟩
-  rw [Block.kept_here, funext fun i => Block.free_here]
+theorem own_args {block : Block t ζ} : (block.own_frame le_rfl levels ps asks).args = Branching.args block.head (block.at_levels levels) (block.given le_rfl levels ps) := by
+  rw [Block.own_frame, Block.framed_here]; rfl
 theorem own_aims {block : Block t ζ} {into : Metalean.Level ℓ} {motive : Fin t.sorts → Expr ζ ℓ n} {premises premises' : t.Case → Expr ζ ℓ n} : SameAim (block.own_frame le_rfl levels ps ⟨into, motive, premises⟩) (block.own_frame le_rfl levels ps ⟨into, motive, premises'⟩) := ⟨rfl, rfl, rfl⟩
-theorem Stated.added_args {places : ∀ s, nest.Place s} (stated : nest.Stated places E text) {b} : (nest.added_frame b le_rfl levels ps asks).args = Branching.args (nest.added b).head ((nest.added b).at_levels levels) fun p => (((nest.added b).args p){levels}).subst ps := by
-  have inputs : ∀ i, (shown ((nest.base.own_frame le_rfl levels ps asks).subst (Subst.wkN 0)) (nest.given b le_rfl levels ps i) ((nest.arguments b i).choice (asks.subst (Subst.wkN 0)))).type = (((nest.added b).args ((nest.added b).opening.free i)){levels}).subst ps := fun i => by
-    rw [← ((nest.arguments b i).shows nest.base.opening.sig.fields).read (E := E), PosField.interpret_type, ← stated.opens b i, show (nest.base.own_frame le_rfl levels ps asks).subst (Subst.wkN 0) = _ from Eliminator.subst_id _, own_args, PosField.type_instL, PosField.type_subst, args_instL, args_subst, Nest.given, PosField.map_refl]
-    rfl
+theorem Stated.added_args {places : ∀ s, nest.Place s} (stated : nest.Stated places E text) {b} : (nest.added_frame b le_rfl levels ps asks).args = Branching.args (nest.added b).head ((nest.added b).at_levels levels) ((nest.added b).given le_rfl levels ps) := by
+  have inputs : ∀ i, (shown ((nest.base.own_frame le_rfl levels ps asks).subst (Subst.wkN 0)) (nest.given b le_rfl levels ps i) ((nest.arguments b i).choice (asks.subst (Subst.wkN 0)))).type = (nest.added b).free le_rfl levels ps i := fun i => by
+    rw [← ((nest.arguments b i).shows nest.base.opening.sig.fields).read (E := E), PosField.interpret_type, show (nest.base.own_frame le_rfl levels ps asks).subst (Subst.wkN 0) = _ from Eliminator.subst_id _, own_args, Block.free, Block.given, Expr.map_refl, ← stated.opens b i, PosField.type_instL, PosField.type_subst, args_instL, args_subst, Nest.given, PosField.map_refl, PosField.instL_subst (ι := nest.base.opening.sig), PosField.instL_instL (ι := nest.base.opening.sig), PosField.subst_subst]
+    have same : nest.base.given le_rfl levels ps = Subst.comp nest.base.args{levels} ps := funext fun p => by rw [Block.given, Expr.map_refl]; rfl
+    rw [same]; rfl
   change (⟨(nest.added b).head.map le_rfl, _, (nest.added b).kept le_rfl levels ps, fun i => (shown _ _ _).type⟩ : IndArgs ζ ℓ n (nest.added b).opening.sig) = ⟨_, _, _, _⟩
-  rw [Head.map_refl, Block.kept_here]
+  rw [Head.map_refl]
   exact congrArg _ (funext inputs)
 theorem Stated.at_ {places : ∀ s, nest.Place s} (stated : nest.Stated places E text) {s : Fin t.sorts} (at_ : nest.Place s) : at_.part.said.At E at_.part.head := by
   cases at_ with
@@ -231,8 +235,8 @@ theorem Stated.says {places : ∀ s, nest.Place s} (stated : nest.Stated places 
   args s := by
     change ((places s).frame _ _ _ _).args = _
     cases places s with
-    | own s => exact own_args
-    | added b s => exact stated.added_args
+    | own s => exact own_args.trans (congrArg (Branching.args _ _) Block.given_here)
+    | added b s => exact stated.added_args.trans (congrArg (Branching.args _ _) Block.given_here)
   what s := by
     change ((places s).frame _ _ _ _).motive _ = _
     cases places s <;> rfl
