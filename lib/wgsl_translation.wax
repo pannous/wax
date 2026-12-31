@@ -217,7 +217,7 @@ class Scope { program: Program, name: text, shapes: map<text, Shape>, parameters
 
 refusal(scope: Scope, why: text) as text := "${scope.name} has no shader: ${why}"
 line(scope: Scope, written: text) := { scope.lines += ["\t" * scope.depth + written] }
-deeper(scope: Scope, write: () -> any) := {
+deeper(scope: Scope, write: block) := {
 	scope.depth += 1
 	write()
 	scope.depth -= 1
