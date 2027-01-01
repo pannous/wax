@@ -185,8 +185,8 @@ declared_modules(language: Language, file: text) as list<Module> := {
 	code = program_operated(language, file)
 	used_modules(language, code) + [module_declared(declared_file(language, file))]
 }
-# the modules operated code uses, theirs first, each declared
-used_modules(language: Language, code: Node) as list<Module> := modules_used(code, file => (language.modules.get(module_key(file)) ?? return operated_file(language, file)).code).map(module => used_module(language, module))
+# the modules operated code uses, theirs first, each declared; the library's before the program's own, which may reach its values through any function
+used_modules(language: Language, code: Node) as list<Module> := modules_used(code, file => (language.modules.get(module_key(file)) ?? return operated_file(language, file)).code).sorted(before: (a, b) => in_library(a) and not in_library(b)).map(module => used_module(language, module))
 # a used module declared, or the one this compile declared already from its file; code of no file is declared anew
 used_module(language: Language, code: Node) as Module := {
 	file = file_of(code) ?? return declared_module(language, code)
@@ -200,6 +200,8 @@ used_module(language: Language, code: Node) as Module := {
 	language.modules[key] = module
 	module
 }
+# whether code is a file of the standard library
+in_library(code: Node) as bool := module_key(file_of(code) ?? "").starts_with(library_of(program.folder) + "/")
 # the key a module's file is cached under, one spelling of its path
 module_key(file: text) as text := normalized_path(file)
 declared_module(language: Language, code: Node) as Module := module_declared(declared_operated(language, code))
