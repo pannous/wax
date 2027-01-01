@@ -299,8 +299,8 @@ const prepareStandby = () => standby ??= newWorker();
 // the compiler and its library as the first worker loaded them, handed to each later one: a stopped run ends its worker,
 // and the next must not download the compiler again (card compiler-loading)
 const loadedCompiler = { module: undefined, files: new Map(), libraries: new Map() };
-function keepLoaded({ module = loadedCompiler.module, files, libraries = loadedCompiler.libraries }) {
-	Object.assign(loadedCompiler, { module, files: new Map([...loadedCompiler.files, ...files]), libraries });
+function keepLoaded({ module = loadedCompiler.module, files, libraries = [] }) {
+	Object.assign(loadedCompiler, { module, files: new Map([...loadedCompiler.files, ...files]), libraries: new Map([...loadedCompiler.libraries, ...libraries]) });
 }
 
 // Safari and every browser on its engine: terminate leaves a program's loops running there (stopping.js)
@@ -403,6 +403,7 @@ function newWorker(restarts = 0) {
 			if (data.type === "module") {
 				lastModule = data.bytes;
 				pending.compiled = true;
+				if (showing) checkLaws(pending.code, pending.file); // laws.js
 				stopAfterTimeout(pending);
 			}
 			if (data.type === "report" && data.id === pending.id) finish(pending, { ...firstServed(data.report), sounded: pending.sounded, printed: pending.printed, printedWhole: pending.printedWhole ?? [], paintings: pending.paintings, listening: pending.listening ?? [], address: worker.serving ? SERVED_ROOT : undefined, milliseconds: data.milliseconds });
@@ -843,6 +844,7 @@ const showsStop = () => $("run").classList.contains("stop");
 const stopPressed = () => stopProgram(STOPPED);
 function stopProgram(why, failed = false) {
 	queued = undefined; // a run asked meanwhile goes too
+	endLawCheck(why); // laws.js
 	retiredWorkers.forEach(retire);
 	silence();
 	if (pending) return stopRun(pending, why, failed);
@@ -987,6 +989,7 @@ function runInWorker(code, file, asData, eventsFor) {
 }
 
 function startInWorker(run, code, file, asData) {
+	Object.assign(run, { code, file });
 	stopAfterTimeout(run);
 	silence(false);
 	Object.assign(worker, { runId: run.id, liveLoops: new Map() });
@@ -1359,6 +1362,7 @@ function showEventOutput(data) {
 // editor's underlines go at once, the code they marked has changed
 function dimPreviousRun() {
 	$("output").setAttribute("aria-busy", "true");
+	endLawCheck();
 	markPositions({});
 }
 
