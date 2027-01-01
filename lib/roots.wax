@@ -1,6 +1,6 @@
 # The standard module roots (wiki/number.md): √ and ∛ of an int or a decimal are exact: √2 * √2 is 2, √8 is 2√2, and
 # √2 + √3 stays as written. Where a float is wanted, the root is a float.
-use reals
+use exact_numbers
 prefix operator √(n: int): real := √real(n)
 prefix operator √(x: rational): real := √real(x)
 prefix operator ∛(n: int): real := root(real(n), 3)

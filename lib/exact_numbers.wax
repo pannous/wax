@@ -1,0 +1,21 @@
+# The standard module exact_numbers (wiki/number.md): every exact number, π, ℯ and roots among them, in any program without
+# a use. What sin, cos, tan, log and a power that is no whole number give is a float here, and exact after `use reals`
+# (lib/reals.wax).
+use math
+include "extra/real_field.wax"
+
+# the circle's and growth's constants are exact (wiki/number.md), each the float nearest it where a float is wanted
+π := exact_pi
+pi := π
+τ := exact_tau
+tau := τ
+ℯ := exact_e
+euler := ℯ
+rule float(π) => PI_FLOAT
+rule float(pi) => PI_FLOAT
+rule float(τ) => TAU_FLOAT
+rule float(tau) => TAU_FLOAT
+rule float(ℯ) => EULER_FLOAT
+rule float(euler) => EULER_FLOAT
+# the number a text writes: real("2/3"), real("0.3̅")
+real(written: text): real := rational(written)

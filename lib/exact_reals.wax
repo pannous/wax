@@ -15,6 +15,7 @@
 # float, digits(x, count) its first count significant digits, exact. sin(x) and cos(x) of a whole number of π/2 are
 # exact. The number sets ℕ ℤ ℚ ℝ hold what they hold: √2 ∈ ℚ is no, 2/3 ∈ ℚ yes.
 include "extra/real_field.wax"
+include "extra/exact_words.wax"
 
 # --- powers of any real
 
@@ -24,7 +25,6 @@ include "extra/real_field.wax"
 	if power == ø { raise "reals: ${text(x)} ^ (${text(y)}) needs a logarithm: take float(x) ^ float(y)" }
 	power!
 }
-^(x: int, y: real): real := real(x) ^ y
 
 # --- the circle's functions
 

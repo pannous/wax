@@ -1,10 +1,10 @@
 # The standard module hyperreal (wiki/hyperreals.md): `use hyperreal`. ε (epsilon), the canonical infinitesimal, is
 # bigger than 0 and smaller than every positive real; ω (omega) = 1/ε is bigger than every real; ε * ω is 1.
-# A Hyperreal is a finite sum of powers of ε (ω being ε⁻¹), each times an exact real of lib/reals.wax: 1 + 2ε + ε²,
+# A Hyperreal is a finite sum of powers of ε (ω being ε⁻¹), each times an exact number of lib/exact_numbers.wax: 1 + 2ε + ε²,
 # 3ω - 1, πε. + - * and whole powers are exact, / by a single term (2ε, ω², a number) too; dividing by a sum (1 + ε)
 # would need an infinite series and is refused. Comparing reads the term of the lowest power of ε, the largest one:
 # ω - 1000 < ω, 1 + ε > 1, πε < 4ε. hyper(x) makes one of a real or an int.
-use reals
+use exact_numbers
 
 EPSILON_GLYPH := "ε"
 OMEGA_GLYPH := "ω"

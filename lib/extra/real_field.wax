@@ -224,8 +224,6 @@ rational_value(x: real): rational? := {
 }
 -(a: real, b: real): real := a + -b
 *(a: real, b: real): real := fraction(multiplied(a.terms, b.terms), below_product(a, b))
-# a whole number over another is exact: 2/3 is the real 2/3
-/(a: int, b: int): real := real(a) / real(b)
 /(a: real, b: real): real := fraction(multiplied(a.terms, lines(b)), multiplied(lines(a), b.terms))
 # a whole power by squaring: √3² is 3, π² is π², (√2 + √3)² is 5 + 2√6; a negative one the reciprocal's
 ^(x: real, k: int): real := if k < 0 then real(1) / x ^ (0 - k) else if k == 0 then real(1) else power(x, k)
@@ -261,7 +259,6 @@ root(x: real, k: int): real := {
 	inside = multiplied(x.terms, (real(lines(x), []) ^ (k - 1)).terms)
 	fraction(new_root(inside, k).terms, x.below)
 }
-root(n: int, k: int): real := root(real(n), k)
 # the k-th root of a positive term: π's and ℯ's powers divided by k; a square root of a rational a radicand, a perfect
 # power's root rational, any other a new root of the rest
 monomial_root(t: Term, k: int): real := {
@@ -296,20 +293,6 @@ depth_over(terms: list<Term>): int := 1 + terms.flat_map(t => t.powers.map(p => 
 
 # sin(n·π/2): 0, 1, 0, -1 around the circle
 half_turn_sine(n: int): int := [0, 1, 0, -1][((n % 4) + 4) % 4]
-
-# --- the number sets: `√2 ∈ ℚ` is no, `3 ∈ ℕ` yes
-
-enum NumberSet { ℕ, ℤ, ℚ, ℝ }
-in(x: real, set: NumberSet): bool := {
-	if set == ℝ { return yes }
-	value = rational_value(x)
-	whole = value != ø and is_whole(value!)
-	if set == ℚ then value != ø else if set == ℤ then whole else whole and not (value! < rational(0))
-}
-in(x: rational, set: NumberSet): bool := real(x) in set
-in(n: int, set: NumberSet): bool := real(n) in set
-
-# DONE (card library-widening) one widening instead of these pairs
 
 # --- comparing
 

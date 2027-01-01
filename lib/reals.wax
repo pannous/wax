@@ -18,24 +18,16 @@
 # text(x) writes it as read: 2π, 3√2, √π, 3/π, 2 + 2π, ℯ², 3π/4, √(1 + √2), ℯ^√2, sin(1). float(x) is the nearest
 # float, digits(x, count) its first count significant digits, exact. The number sets ℕ ℤ ℚ ℝ hold what they hold:
 # √2 ∈ ℚ is no, 2/3 ∈ ℚ yes.
-use math
-include "extra/real_field.wax"
+use exact_numbers
+include "extra/exact_words.wax"
 
-# the circle's and growth's constants are exact (wiki/number.md), each the float nearest it where a float is wanted
-π := exact_pi
-pi := π
-τ := exact_tau
-tau := τ
-ℯ := exact_e
-euler := ℯ
-rule float(π) => PI_FLOAT
-rule float(pi) => PI_FLOAT
-rule float(τ) => TAU_FLOAT
-rule float(tau) => TAU_FLOAT
-rule float(ℯ) => EULER_FLOAT
-rule float(euler) => EULER_FLOAT
-# the number a text writes: real("2/3"), real("0.3̅")
-real(written: text): real := rational(written)
+# the words only the use brings in: without it the exact numbers' own real is meant (lib/exact_numbers.wax)
+USED_ONLY := ["real", "root"]
+# the words that take no real, which a program sees only from the module it uses
+real(x: real): real := x
+exact_pi := π
+exact_tau := τ
+exact_e := ℯ
 
 # --- function values: sin(x), cos(x), log(x) of any real, exact where the value is known, else kept as written
 
@@ -87,4 +79,3 @@ log(n: int): real := log(real(n))
 	if sign(x) <= 0 { raise "reals: ${text(x)} is not positive, so ${text(x)} ^ (${text(y)}) is not real" }
 	exp(y * log(x))
 }
-^(x: int, y: real): real := real(x) ^ y
