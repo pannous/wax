@@ -149,7 +149,6 @@ test_iteration_wanted.wax: all are puts the item left of an operator
 wax/test_operators_wanted.wax: a parameter of kind type takes a type, as one of Type does
 wax/test_operators_wanted.wax: a type named after a universe is that universe
 wax/test_theory_logic.wax: Exists eliminates into Prop only: its witness stays inside proofs
-wax/test_warning_wanted.wax: a getter whose body has effects gets a got-it warning at its definition (wiki/charged.md)
 wax/test_theory_excluded_middle_wanted.wax: a law resting on excluded middle is Proved
 wax/test_theory_excluded_middle_wanted.wax: excluded middle written a or not a is an axiom
 [Linux] wax/test_playground.sh: the page loads
