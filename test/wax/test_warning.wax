@@ -1,0 +1,10 @@
+# the warnings a program gets while it is compiled (wiki/charged.md "Effectful getters")
+use test.check
+use test.wax.scripted
+
+# how often the program is told that a name runs a function at every read
+runs_said(name: text, program: text, said: text): int := lines_with(ran(name, program), said)
+COUNTING := "count = 0\nnext_id() := { global count; count += 1; count }\n"
+check("a value named by := whose function acts is told to run at every read", runs_said("getter_acts", COUNTING + "id := next_id()\nprint id", "id runs next_id() at every read; write id = … for one value"), 1)
+check("read JSON named by := is told to be read at every read, so a write into it is lost", runs_said("getter_reads", "use json\ndata := parse(\"[1]\")\nprint data", "data runs parse() at every read; write data = … for one value"), 1)
+check("a value given by =, one only computed and a block in braces are told nothing", runs_said("getter_quiet", COUNTING + "id = next_id()\narea := 3 * 4\nmain := { print next_id() }\nprint [id, area]\nmain()", "at every read"), 0)
