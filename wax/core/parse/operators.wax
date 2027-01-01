@@ -298,7 +298,7 @@ continuation_word(language: Language, word: text) as bool := {
    on both sides or on neither it is infix; attached only to what follows it is prefix, so juxtaposition comes first
    (ø here), and so is one glued to brackets, a call of it like any `f(x)` (`⊕(a, b)`); attached only to what
    precedes it is postfix where it has a postfix, else infix; so is one glued between an operand and a prefix
-   operator, `xs!#1`. Infix and prefix need an operand after them. */
+   operator, `xs!#1`, unless its infix binds as loosely, `0..#xs`. Infix and prefix need an operand after them. */
 operator_after_operand(language: Language, token: Spaced, next: Spaced?) as Use? := {
 	operand = operand_after(language, next)
 	infix = if operand != ø and not names_before(language, token, next!) then reading_as(language, token.item, Infix) else ø
@@ -306,7 +306,7 @@ operator_after_operand(language: Language, token: Spaced, next: Spaced?) as Use?
 	prefix_glued = token.glued_after and not token.glued_before and operand != ø
 	if prefix_glued and (reading_as(language, token.item, Prefix) != ø or is_bracketed((operand!).item)) { return ø }
 	postfix_glued = token.glued_before and postfix != ø
-	if postfix_glued and (not token.glued_after or next != ø and reading_as(language, (next!).item, Prefix) != ø) {
+	if postfix_glued and (not token.glued_after or infix == ø or (infix!).group != (postfix!).group and reading_as(language, (next!).item, Prefix) != ø) {
 		return postfix
 	}
 	if infix != ø { return infix }
