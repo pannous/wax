@@ -159,10 +159,12 @@ output.error { color: var(--error); }
 .full-screen:hover { opacity: 1; color: inherit; }
 /* ⛶ drawn, not a character: Firefox's fallback fonts have no U+26F6 */
 .full-screen svg { width: 0.9em; height: 0.9em; vertical-align: -0.1em; fill: none; stroke: currentColor; stroke-width: 1.8; }
-.painted:fullscreen { display: flex; align-items: center; justify-content: center; background: var(--paper); }
-.painted:fullscreen .full-screen { top: 8px; right: 8px; }
-.painted:fullscreen .painting:not(:last-child) { display: none; }
-.painted:fullscreen .painting { margin: 0; border: 0; max-width: none; width: min(100vw, 100vh * var(--aspect)) !important; }
+/* where the browser shows no element full screen (playground.js fillPage); before the first painting the page shows */
+.painted.fills-page:has(.painting) { position: fixed; inset: 0; z-index: 30; max-width: none; }
+.painted:is(:fullscreen, .fills-page:has(.painting)) { display: flex; align-items: center; justify-content: center; background: var(--paper); }
+.painted:is(:fullscreen, .fills-page:has(.painting)) .full-screen { top: 8px; right: 8px; }
+.painted:is(:fullscreen, .fills-page:has(.painting)) .painting:not(:last-child) { display: none; }
+.painted:is(:fullscreen, .fills-page:has(.painting)) .painting { margin: 0; border: 0; max-width: none; width: min(100vw, 100dvh * var(--aspect)) !important; }
 .printed { margin: 10px 0 0; padding: 8px 10px; background: var(--code-ground); border-radius: 6px; white-space: pre-wrap; max-height: 40vh; overflow: auto; }
 
 .diagnostics { list-style: none; padding: 0; margin: 12px 0 0; }

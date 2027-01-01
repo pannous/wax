@@ -396,7 +396,10 @@ FIREFOX_TERMINATED_PROMISING = ["uncaught exception: undefined"]  # card firefox
 # WebAssembly.promising, so whichever run replaces that worker next logs Firefox's anonymous uncaught exception (on the swirl
 # itself, also with a 3 s loop, or on the sample after it)
 FIREFOX_SKIPPED_SAMPLES = {"warp_compiled_wgsl_shader": "its worker, replaced, logs 'uncaught exception: undefined'"}
-EXPECTED_CONSOLE = {SHADER_ERROR: ["Error while parsing WGSL", "errors while creating shader module", "parsing error"],
+FILLS_PAGE = "(where no element can be shown full screen, as in Firefox on an iPad, the full-screen button fills the page with the painting)"
+FILLS_PAGE_STEPS = {"before": False, "after the button": True, "after the button again": False, "after the button and Escape": False}
+EXPECTED_CONSOLE = {FILLS_PAGE: ["AudioContext was not allowed to start"],  # the Escape a script presses is no gesture to Chrome
+	SHADER_ERROR: ["Error while parsing WGSL", "errors while creating shader module", "parsing error"],
 	STOP_BUTTON: FIREFOX_TERMINATED_PROMISING, RESTARTED: FIREFOX_TERMINATED_PROMISING, CLIPBOARD_READ: FIREFOX_TERMINATED_PROMISING,
 	BUG_BUTTON: ["403"],  # the browser logs the refused wrong token itself
 	BUILD_GONE: ["404", "MIME", "Loading failed", "keywords.js is not built"],  # the gone build's files, asked before the reload
@@ -1824,6 +1827,32 @@ def waiting_picture_wrong():
 	return wrong
 
 
+def fills_page_wrong():
+	"""with the page's full screen taken away: the full-screen button fills the page with the painting; the button again, or Escape, brings the page back"""
+	run_code(STALE_VALUE_FIRST)
+	shown = browser("eval", f"""(async () => {{
+		Object.defineProperty(document, "fullscreenEnabled", {{ value: false, configurable: true }});
+		const button = document.getElementById("full-screen"), steps = [];
+		const filled = () => {{
+			const frame = document.getElementById("painted").getBoundingClientRect();
+			const on_top = document.elementFromPoint(2, 2)?.closest("#painted") !== null;
+			return on_top && frame.width >= document.documentElement.clientWidth && Math.abs(frame.height - innerHeight) < 2;
+		}};
+		const settled = () => new Promise(done => setTimeout(done, 100));
+		playground.runCode({json.dumps(WAITING_PICTURE_CODE)});
+		for (let asked = 0; button.hidden && asked < {WAITING_PICTURE_LIMIT_SECONDS} * 10; asked++) await settled();
+		steps.push(filled());
+		button.click(); await settled(); steps.push(filled());
+		button.click(); await settled(); steps.push(filled());
+		button.click(); await settled();
+		dispatchEvent(new KeyboardEvent("keydown", {{ key: "Escape" }})); await settled(); steps.push(filled());
+		delete document.fullscreenEnabled;
+		return JSON.stringify(steps);
+	}})()""")
+	shown = json.loads(json.loads(shown)) if shown.startswith('"') else [f"(page gave no answer: {shown or browser_complaint})"]
+	return [] if shown == [*FILLS_PAGE_STEPS.values()] else [f"the painting fills the page: {shown}, expected {FILLS_PAGE_STEPS}"]
+
+
 def guide_parts_wrong():
 	"""the guide's parts in guide.md's order; #guide-shaders opens Shaders and the Graphics part around it"""
 	shown = browser("eval", """(async () => {
@@ -2478,7 +2507,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = part_of(guide_snippets(), part) if GUIDE in names or not names else []
 	for name, code, value, printed in snippets:
 		verdict(name, snippet_wrong(code, value, printed, page_url))
-	every_check = [(COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (GPU_PAGE, gpu_page_wrong), (PICTURE_STAYS, picture_stays_wrong), (LETTERS_KEPT, letters_kept_wrong), (FIELDS_SHARED, lambda: field_passes_wrong(FIELDS_SHARED, FIELDS_SHARED_CODE, FIELDS_SHARED_SHOWN)), (LONG_LIST, lambda: field_passes_wrong(LONG_LIST, LONG_LIST_CODE, LONG_LIST_SHOWN)), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (PROOF_WORDS, proof_words_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DOWNLOADED, lambda: downloaded_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])]
+	every_check = [(COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (GPU_PAGE, gpu_page_wrong), (PICTURE_STAYS, picture_stays_wrong), (LETTERS_KEPT, letters_kept_wrong), (FIELDS_SHARED, lambda: field_passes_wrong(FIELDS_SHARED, FIELDS_SHARED_CODE, FIELDS_SHARED_SHOWN)), (LONG_LIST, lambda: field_passes_wrong(LONG_LIST, LONG_LIST_CODE, LONG_LIST_SHOWN)), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (PROOF_WORDS, proof_words_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DOWNLOADED, lambda: downloaded_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else []), (FILLS_PAGE, fills_page_wrong)]
 	extra_checks = [(check, wrong) for check, wrong in every_check if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
