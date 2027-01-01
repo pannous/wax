@@ -4,6 +4,7 @@ import dependence
 import resting
 import admitting
 import held_once
+import once
 namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
@@ -38,39 +39,14 @@ theorem Old.at_end {own : Nat → Bool} {objects : List Object} (old : Old own o
 theorem Old.longer {own : Nat → Bool} {objects : List Object} (old : Old own objects) (more : List Object) : Old own (objects ++ more) := fun address is => by have := old address is; simp; omega
 /-- A list has exactly these ints. -/
 def Ints (holds : Int → Prop) (objects : List Object) (value : Value) : Prop := ∃ ints : List Int, Items objects (ints.map .int) value ∧ ∀ x, x ∈ ints ↔ holds x
+once_words truths "int"
 /-- A list without the ints that come twice. -/
-theorem unique_ints {own : Nat → Bool} {ints : List Int} {address : Nat} (state : State) (old : Old own state.objects) (there : state.objects[address]? = some (.list (ints.map .int))) :
-    Calls exported (key% "unique (list<int>) -> list<int>") [.object address] state (Adds own state (Ints (· ∈ ints))) := by
-  have walks (value : Value) : Gives exported (key% "walked (list<int>) -> list<int>") [value] value := by word_does []
-  refine Calls.plainly (function := _) (by known) (by rfl) ?_
-  straight [↓(walks _).calls]
-  refine (int_list_count _ (by exact kept _ there) _).mpr ?_
-  refine ⟨_, rfl, Meets.each (fun done now => now.read (variable% "held·" ∈ "unique (list<int>) -> list<int>") = some (.object address) ∧ now.read (variable% "out" ∈ "unique (list<int>) -> list<int>") = some (.object state.objects.length) ∧ now.globals = state.globals ∧ now.world = state.world ∧
-    ∃ taken : List Int, now.objects = state.objects ++ [.list (taken.map .int)] ∧ ∀ x, x ∈ taken ↔ x ∈ ints.take done) (ints.map Value.int).length rfl ?_ ⟨by reads, by reads, rfl, rfl, [], rfl, by simp⟩ ?_⟩
-  · rintro done ⟨locals, _, _, _⟩ within ⟨held_is, out_is, rfl, rfl, taken, rfl, same⟩
-    turning [held_is, out_is]
-    onward int_list_item _ _ (by exact kept _ there)
-    rintro item _ ⟨rfl, -, is⟩
-    have is := is (by omega)
-    rw [show ((done : Int) + 1 - 1).toNat = done by omega] at is
-    obtain ⟨n, n_is, rfl⟩ : ∃ n, ints[done]? = some n ∧ Value.int n = item := by simpa using is
-    have next : ints.take (done + 1) = ints.take done ++ [n] := by rw [List.take_add_one, n_is]; rfl
-    have here : (state.objects ++ [Object.list (taken.map .int)])[state.objects.length]? = some (.list (taken.map .int)) := by simp
-    turning [held_is, out_is]
-    onward int_list_contains n _ (by exact here)
-    rintro _ _ ⟨rfl, yes, rfl, means⟩
-    turning [↓(inverted _).calls, held_is, out_is]
-    cases yes
-    · turning []
-      onward int_list_add _ _ (by exact here)
-      rintro _ _ rfl
-      turning [read_made, write_made, State.listed]
-      exact ⟨⟨held_is, out_is, taken ++ [n], by simp, fun x => by rw [next]; simp [same]⟩, rfl⟩
-    · turning []
-      exact ⟨⟨taken, rfl, fun x => by rw [next]; simp only [same, List.mem_append, List.mem_singleton]; exact ⟨.inl, fun is => is.elim id fun is => is ▸ (same n).mp (means.mp rfl)⟩⟩, rfl⟩
-  · rintro ⟨locals, _, _, _⟩ ⟨held_is, out_is, rfl, rfl, taken, rfl, same⟩
-    turning [out_is]
-    exact ⟨taken, ⟨_, rfl, shown_at (by simp) (old.at_end)⟩, fun x => by rw [same]; simp⟩
+theorem unique_ints (depth : Nat) {own : Nat → Bool} {ints : List Int} {address : Nat} (state : State) (old : Old own state.objects) (there : state.objects[address]? = some (.list (ints.map .int))) :
+    Calls (checking depth) (key% "unique (list<int>) -> list<int>") [.object address] state (Adds own state (Ints (· ∈ ints))) :=
+  (int_once depth state there).rightly fun _ _ ⟨keys, ⟨more, place, after_is, value_is, high, listed⟩, same⟩ => ⟨more, after_is, keys, ⟨place, value_is, shown_at listed (by
+    cases is : own place with
+    | false => rfl
+    | true => exact absurd (old _ is) (by omega))⟩, same⟩
 rests_on unique_ints
 
 /-- Lists of ints one after another are a list of the ints in them. -/
@@ -126,11 +102,11 @@ theorem resting_is : ∀ (depth : Nat) {own : Nat → Bool} {record : Nat} {kept
       rintro value _ ⟨more', rfl, ints, items, means⟩
       exact ⟨more', rfl, _, items, one, one_is, ints, rfl, fun last => by simp [apart, means]⟩
   have rest : ∀ (objects : List Object) (_ : ∃ more, objects = state.objects ++ more) locals value (_ : NewLists ((rests id).map Value.int).length (fun place _ group => ∃ one, (rests id)[place]? = some one ∧ ∃ ints : List Int, group = ints.map .int ∧ ∀ last, last ∈ ints ↔ one = id ∧ last = id ∨ one ≠ id ∧ rests.Finds one last) (hide own objects) value),
-      Calls exported (key% "unique (list<int>) -> list<int>") [value] (State.mk locals state.globals objects state.world) (Adds own (State.mk locals state.globals objects state.world) (Ints (rests.Finds id))) := by
+      Calls (checking depth) (key% "unique (list<int>) -> list<int>") [value] (State.mk locals state.globals objects state.world) (Adds own (State.mk locals state.globals objects state.world) (Ints (rests.Finds id))) := by
     rintro _ ⟨more, rfl⟩ locals _ ⟨list, groups, rfl, there, long, each⟩
     obtain ⟨ints, flat, means⟩ := flat_ints fun group among => let ⟨place, is⟩ := List.mem_iff_getElem?.mp among; let ⟨_, _, ints, same, _⟩ := each place group is; ⟨ints, same⟩
     rw [flat] at there
-    refine (unique_ints (State.mk locals state.globals (state.objects ++ more) state.world) (old.longer more) (hide_sees there (by nofun))).rightly fun value after ⟨more', is, ints', items, same⟩ => ⟨more', is, ints', items, fun last => ?_⟩
+    refine (unique_ints _ (State.mk locals state.globals (state.objects ++ more) state.world) (old.longer more) (hide_sees there (by nofun))).rightly fun value after ⟨more', is, ints', items, same⟩ => ⟨more', is, ints', items, fun last => ?_⟩
     refine (same last).trans ((means last).trans ?_)
     rw [Rests.finds_through]
     constructor
@@ -389,7 +365,7 @@ theorem rests_on_is (depth : Nat) {world : World} {r : Roll} {terms : List Term}
     rintro _ _ ⟨more'', joined, rfl, rfl, -, joined_there⟩
     rw [← List.map_append] at joined_there
     straight []
-    onward unique_ints (own := r.own) _ (by simp only [List.append_assoc]; exact old.longer _) (by exact joined_there)
+    onward unique_ints (own := r.own) _ _ (by simp only [List.append_assoc]; exact old.longer _) (by exact joined_there)
     rintro value ⟨locals, _, objects, _⟩ ⟨more3, after_is, uniques⟩
     obtain ⟨all_more, objects_are⟩ : ∃ all_more, objects = state.objects ++ all_more := ⟨[Object.list (itself.map .int)] ++ more ++ more' ++ more'' ++ more3, by simpa using congrArg State.objects after_is⟩
     cases after_is
