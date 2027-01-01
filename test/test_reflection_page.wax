@@ -90,7 +90,7 @@ quantities: list<any> = [quantity, 1]
 check("a function of several forms shows as its name", ["${[quantity, 1]}", show(quantity), "${quantity}", "${quantities}"], ["[quantity, 1]", "quantity", "quantity", "[quantity, 1]"])
 counted = 5
 LIMIT := 3
-twice() as int := { print "never asked"; counted * 2 }
-capped(n: int) as int := if n > LIMIT then twice() else n
+counted_twice() as int := { print "never asked"; counted * 2 }
+capped(n: int) as int := if n > LIMIT then counted_twice() else n
 check("a function's globals are the names a call can reach, through functions without parameters too, none called", capped.globals, ["LIMIT", "counted"])
 check("a function that reaches no value of the program names none", area.globals, [])

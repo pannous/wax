@@ -43,11 +43,11 @@ functions_reflected(language: Language) := { REFLECTION.first = [PRINT_WORD]; RE
 answer(language: Language, definition: Signature, word: text, s: TypingState) as Node? := {
 	if word == KERNEL_WORD { return Text(lines_of(functions_reached(definition, s).map(reached => code(names_quoted(define_of(reached, s)))))) }
 	if word == READS_WORD { return List(values_read(functions_reached(definition, s), s).map(name => Key(symbol(text(name)), Colon, name)), Curly, Comma) }
-	if word == GLOBALS_WORD { return text_list(globals_reached(definition, s)) }
+	if word == GLOBALS_WORD { return texts_typed(globals_reached(definition, s).map(name => Text(name))) }
 	if word == EFFECTS_WORD {
 		return Call(symbol(EFFECTS_OF_WORD), [with_definer(symbol(definition.name), DefinitionKind.Function, definition.definer)])
 	}
-	if CLASS_LISTS.contains(word) { return marked_typed(with_type_of(data_list((listed_texts(definition, word, s) ?? return ø).map(name => with_type_of(name, TEXT_TERM))), list_type(TEXT_TERM))) }
+	if CLASS_LISTS.contains(word) { return texts_typed(listed_texts(definition, word, s) ?? return ø) }
 	told = signature_answers(definition, s).get(word)
 	if told != ø { return (told!)() }
 	written = written_definition(language, definition.definer) ?? return ø
@@ -66,6 +66,8 @@ answer(language: Language, definition: Signature, word: text, s: TypingState) as
 	if word == "reflection_words" { return text_list(signature_answers(definition, s).keys + answers.keys) }
 	(answers.get(word) ?? return ø)()
 }
+# a list of texts whose type is said, so an empty one is a list<text> too
+texts_typed(texts: list<Node>) as Node := marked_typed(with_type_of(data_list(texts.map(each => with_type_of(each, TEXT_TERM))), list_type(TEXT_TERM)))
 # what a function's signature says, also of one compiled into a module, whose source is not at hand
 signature_answers(definition: Signature, s: TypingState) as map<text, () -> Node> := {
 	name: () => Text(definition.name),
