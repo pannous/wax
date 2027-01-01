@@ -17,7 +17,7 @@ cp "$language"/laws/*.lean "$modules/"
 if [ "$wasm_checked" ]; then module_emitted laws; else rm "$modules/laws_in_wasm.lean"; fi
 shared_modules
 modules_built
-check "Lean takes every module, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
+check "Lean takes every module, no theorem left open" "$(first_open)" ""
 check "no function but makers of texts and messages comes to an operation without a meaning, of whose runs a theorem would say nothing" "$(without_meaning laws)" ""
 check "each run that ends gives the value of the kernel's own function, so a proven law holds of any two runs" "$(theorems_said laws)" \
 "mirrored_back rests on Classical.choice, Quot.sound, propext"

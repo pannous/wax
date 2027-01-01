@@ -23,7 +23,7 @@ meanings_asked checker terms_forms
 [ -z "$wasm_checked" ] || (cd "$modules" && cp types-*.wasm library.wasm)  # the name the theorems about the loaded tool read it by
 shared_modules
 modules_built
-check "Lean takes every module about the checker, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
+check "Lean takes every module about the checker, no theorem left open" "$(first_open)" ""
 check "no function but makers of texts and messages comes to an operation without a meaning, of whose runs a theorem would say nothing" "$(without_meaning checker)" ""
 check "a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them" "$(theorems_said knotted | /usr/bin/grep "_right ")" \
 "type_of_right rests on Classical.choice, Quot.sound, propext

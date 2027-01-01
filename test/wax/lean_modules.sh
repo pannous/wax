@@ -77,6 +77,8 @@ program_read() {
 	cp "$language/wasm/program_code.lean" "$modules/"
 	parts_read program program_compiles module.program 32  # as program_read.lean says
 }
+# the first thing Lean refused or left open, of all it said (a function's own name may hold `error`)
+first_open() { (cd "$modules" && /usr/bin/grep -m1 ' error[:(]\|sorry' ./*.said); }
 # the tool `wax verify` as it is shipped beside the compiler, joined with the types module it imports and read against terms_forms,
 # with the tags its own program gives the cases and classes; in so many parts as the theorem says that joins them
 shipped_read() {

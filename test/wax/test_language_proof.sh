@@ -48,7 +48,7 @@ fi
 program_read terms
 meanings_asked terms terms_forms
 modules_built
-check "Lean takes every module, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
+check "Lean takes every module, no theorem left open" "$(first_open)" ""
 check "no function but makers of texts and messages comes to an operation without a meaning, of whose runs a theorem would say nothing" "$(without_meaning terms ${wasm_checked:+factorial loops cases matched sentences accounts squares shared})" ""
 
 check "the kernel's rules of universe levels are right: simplifying, a function type's level, comparing and equating levels" "$(theorems_said levels)" \

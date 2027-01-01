@@ -13,7 +13,7 @@ large+=(terms_forms) alone=("${large[@]}")  # the tool's forms and each reader o
 cp "$language"/tool/tool_read.lean "$modules/"
 shared_modules
 modules_built
-check "Lean takes every module about the tool, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
+check "Lean takes every module about the tool, no theorem left open" "$(first_open)" ""
 check "each function of the shipped wax verify that is read is what its forms compile to" "$(theorems_said tool_read)" "shipped_compiles rests on Classical.choice, Quot.sound, propext"
 unread=$(/usr/bin/grep "^  not " "$modules/shipped_code.said")
 echo "$unread"  # which these are
