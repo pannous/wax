@@ -8,8 +8,8 @@
 #   scripts/fuel.sh here:here here:seed origin/main:origin/main
 cd "$(dirname "$0")/.." || exit 1
 source scripts/lib/wax-beside.sh
-WASMTIME_HEADERS=/opt/homebrew/include
 WASMTIME_LIBRARY=$(dirname "$(readlink -f "$(command -v wax)")")/lib
+WASMTIME_HEADERS=$WASMTIME_LIBRARY/include
 # what runs leave in a compiler's and a tree's folders: certificates, machine code, shaped modules
 LEFTOVERS=(-name '*.certs*' -o -name '*.cwasm' -o -name '*.shaped')
 folder=$PWD/data/fuel
@@ -28,6 +28,11 @@ clean_copy() {
 	rm -rf "$copy" && mkdir -p "$copy" && (cd "$1" && shift 2 && find "$@" -type f ! \( "${LEFTOVERS[@]}" \) -print0 | cpio -0pdm --quiet "$copy") && echo "$copy"
 }
 mkdir -p "$folder"
+# the structs of another version's header may differ, and nothing else would say so; the library names its own version in
+# the paths of its sources
+header_version=$(sed -n 's/^#define WASMTIME_VERSION "\(.*\)"/\1/p' "$WASMTIME_HEADERS/wasmtime.h")
+library_version=$(grep -aoE -m1 'wasmtime-c-api-impl-[0-9]+\.[0-9]+\.[0-9]+' "$WASMTIME_LIBRARY"/libwarp_wasmtime.dylib | sed -n '1s/.*-//p')
+[ -n "$header_version" ] && [ "$header_version" = "$library_version" ] || { echo "fuel: $WASMTIME_HEADERS/wasmtime.h is version ${header_version:-unknown}, the library beside it ${library_version:-unknown}: install both of one version" >&2; exit 1; }
 # built each time, in under a second: the library an earlier one was linked with goes with its build
 clang -O1 -I"$WASMTIME_HEADERS" scripts/lib/fuel.c -o "$folder/fuel" -L"$WASMTIME_LIBRARY" -lwarp_wasmtime -Wl,-rpath,"$WASMTIME_LIBRARY" || exit 1
 status=0
