@@ -33,7 +33,10 @@ parts_type(parts: list, s: TypingState, expected: Term? = ø) as Term? := {
 	ending = parts.filter(part => not jumps(part) and fact_of(part, RESULT_UNKNOWN) == ø)
 	# an empty `[]` or `{}` takes the type the other parts join in (as_wanted)
 	finished = (if ending.all(empty_written) then ending else ending.filter(part => not empty_written(part))).map(value_type)
-	if expected == EMPTY_TERM or wants_value(expected) and finished.all(type => type != ø and (type! == expected! or boxed_fit(type!, expected!, s.reads))) then expected else joined_all(finished, s)
+	if expected == EMPTY_TERM or wants_value(expected) and finished.all(type => type != ø and (type! == expected! or boxed_fit(type!, expected!, s.reads))) { return expected }
+	joined = joined_all(finished, s)
+	# parts that meet only in a union are the wanted type each fits, a Dot and a Pair the Shape both extend
+	if wants_value(expected) and is_union(joined) and finished.all(type => converts_freely(type, expected, s)) then expected else joined
 }
 # A place wants a value when its expected type is neither unknown nor a dropped statement's type.
 wants_value(expected: Term?) as bool := expected != ø and expected != EMPTY_TERM

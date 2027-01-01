@@ -35,6 +35,16 @@ class Animal { name: text }
 class Dog extends Animal { }
 names(xs: list<Animal>) := xs.map(it.name)
 check("a list of a subclass passes where a list of its parent is wanted", names([Dog("Rex")]), ["Rex"])
+class Puppy extends Animal { weeks: int }
+class Kitten extends Animal { lives: int }
+by_if(n: int) as Animal := if n == 1 then Puppy("Rex", n) else Kitten("Tom", n)
+by_match(n: int) as Animal := match n { 1 => Puppy("Rex", n); _ => Kitten("Tom", n) }
+puppy_at(n: int) as Puppy? := if n == 1 then Puppy("Rex", n) else ø
+by_default(n: int) as Animal := puppy_at(n) ?? Kitten("Tom", n)
+by_none(n: int) as Animal? := if n == 1 then Puppy("Rex", n) else if n == 2 then Kitten("Tom", n) else ø
+check("an if's arms of two classes are the wanted class both extend", names([by_if(1), by_if(2)]), ["Rex", "Tom"])
+check("so are a match's, and ?? with its default", names([by_match(1), by_match(2), by_default(1), by_default(2)]), ["Rex", "Tom", "Rex", "Tom"])
+check("and where none is wanted too", [text(by_none(2)), text(by_none(3))], ["Kitten{name: \"Tom\", lives: 2}", "ø"])
 class Unit { size: int }
 check("a class of the program may take any name, Unit too", Unit(3).size, 3)
 class Oak { height: int }
