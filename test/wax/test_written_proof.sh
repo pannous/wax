@@ -25,9 +25,9 @@ check "no line of the program runs" "$(test -e ran.txt && echo ran || echo no)" 
 
 # the proofs of two laws changed for each other, and a theorem given as an axiom
 cp fees.proof honest.proof
-cat >forge.wax <<'E'
-use core.stage
-use extensions.packed
+cat >forge.wax <<E
+use "$tree/wax/core/stage.wax"
+use "$tree/wax/extensions/packed.wax"
 held = items_of(unpack(read("honest.proof"))).map(items_of)
 last = held.last
 other = held#(#held - 1)
@@ -35,6 +35,7 @@ write("swapped.proof", pack(data_list(held.take(#held - 2).map(data_list) + [dat
 write("axiom.proof", pack(data_list(held.map(entry => data_list(entry.take(2) + [Text("axiom")] + entry.drop(3))))))
 E
 "$wax" forge.wax
+check "the forged proofs are made" "$(test -s swapped.proof && test -s axiom.proof && echo yes)" "yes"
 cp swapped.proof fees.proof
 check "a proof of another law proves nothing" "$(ended fees.laws.wax)" "exit 1"
 cp axiom.proof fees.proof
