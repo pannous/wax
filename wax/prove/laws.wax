@@ -60,7 +60,8 @@ VERIFY_RULES := "extensions/verify_rules.wax"
 TRIAL_FUNCTION := "tried_"
 # A trial caller uses law_tried and law_trial from this library (lib/laws.wax).
 TRIALS_MODULE := "laws"
-TRIALS_USE := "use ${TRIALS_MODULE}"
+# the standard library's own file, so a laws.wax beside the program is a module as any other and decides no verdict
+trials_file(wax_folder: text) as text := absolute_path("${library_of(wax_folder)}/${TRIALS_MODULE}${SOURCE_ENDING}")
 # A law's refusal names the function the kernel only assumes.
 ASSUMED_NAMED := "assumed function"
 # This follows a law's verdict or refusal when the kernel only assumes a function the law calls.
@@ -126,7 +127,7 @@ program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "
 	# with a law's function the program writes itself, `law_x(a: int) := …`
 	lines = stated.map(line_of)
 	split.stated = stated + top_level_statements(split.code).filter(statement => split.laws.contains(defined_word(statement)) and not lines.contains(line_of(statement)))
-	split.code = appended(split.code, laws_used(front, split.code, program, wax_folder) + asking(split.asked, used_modules(front, split.code)) + (if tried then trial_callers(split) else []), program, front)
+	split.code = appended(split.code, laws_used(front, split.code, program, wax_folder) + asking(split.asked, used_modules(front, split.code)) + (if tried then trial_callers(split, wax_folder) else []), program, front)
 	TYPES.refused = {}
 	TYPES.rests = {}
 	# the build's provers, a quiet question's, back after the program is typed
@@ -178,7 +179,7 @@ asking(asked: list<text>, modules: list<Module>) as list<text> := {
 	asked.unique.flat_map(name => [LAW_FUNCTION + name, name].filter(defined).take(1)).map(word => "${ASKING_FUNCTION}${word}() := ${AXIOMS_OF_WORD}(${word})")
 }
 /* each law's trial caller, after the use of the library their words come from; none for a program of no law */
-trial_callers(laws: Split) as list<text> := if laws.trials is empty then [] else [TRIALS_USE] + laws.trials
+trial_callers(laws: Split, wax_folder: text) as list<text> := if laws.trials is empty then [] else ["use \"${trials_file(wax_folder)}\""] + laws.trials
 /* the code with lines read after it as the program's own code is, on the lines after the program's last, one blank line
    for each of its own: a trial caller keeps a line of its own, as a module tells its statements apart by their lines
    (extensions/wasm/modules.wax line_place) */
