@@ -176,9 +176,9 @@ held_module(file: text) as text := modules_placed.get(file) ?? {
 }
 # where each standard module lies, found once however many words it brings in
 modules_placed: map<text, text> = {}
-# A lowered library module appears in its entry as `"<wax>/types.wasm": code`.
+# A lowered library module appears in its entry as `"<wax>/types.wasm": code`, its block with its file and the count of the ids it gave.
 lowered_brought(language: Language, entry: Node) := match entry {
-	Key(Text(file), op, Block(statements)) => (language.lowered[file] = Block(statements))
+	Key(Text(file), op, module) => (language.lowered[file] = module)
 	_ => raise "warm state: no lowered module: ${text(entry)}"
 }
 
