@@ -85,3 +85,12 @@ check("a list is cast to a list of ints, of floats and of texts", "${(parse("[2,
 items_cast(json: text) := try "${parse(json) cast list<int>}" catch (e: text) { e.message }
 check("a list's item that cannot be cast is named by its place", items_cast("[1, \"x\"]"), "[1] must be int, received text \"x\"")
 check("a cast to exact values holds the decimals the JSON writes", ["${(parse("[0.1, 2]") cast list<exact>).sum * 3}", "${(parse("{\"tea\": 0.1}") cast map<text, exact>)["tea"] * 3}"], ["6.3", "0.3"])
+
+# a field that is an enum takes the case its text spells (wiki/enum.md)
+enum Mood { calm, wild, sleepy = "zzz" }
+class Animal { name: text; mood: Mood; before: list<Mood> = []; next: Mood? }
+rex := parse("{\"name\": \"Rex\", \"mood\": \"wild\", \"before\": [\"calm\", \"zzz\"], \"legs\": 4}") cast Animal
+check("cast makes a text into the case of an enum", [rex.mood == Mood.wild, rex.before == [Mood.calm, Mood.sleepy], rex.next == ø], [yes, yes, yes])
+check("as makes a text into the case of an enum", (parse("{\"name\": \"Rex\", \"mood\": \"calm\"}") as Animal).mood, Mood.calm)
+animal_read(source: text) as text := try text(parse(source) as Animal) catch (e: text) { e.message }
+check("a text that is no case is named, with the cases", animal_read("{\"name\": \"Rex\", \"mood\": \"angry\"}"), "mood must be calm or wild or zzz, received text \"angry\"")
