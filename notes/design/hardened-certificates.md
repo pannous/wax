@@ -49,6 +49,7 @@ and `archive/hardened-attacks-2`.
 | a law about another function of the same name | not seen | the same showing |  
 | the sender's code runs while its laws are tried | runs in the sandbox (card verify-sandboxed) | nothing of the sender runs |  
 | `embedded("file")`, a package fetched | the reader's files are read | refused outside the sender's folder; nothing is fetched |  
+| a law whose word asks which object a value is, not what it holds (`same_object`, `one_text`): the kernel gives equal values equal answers, the machine does not | ✗ `one([n])` with `one(xs) := same_object(xs, xs)` is proved equal to `same_object([n], [n])`; the run prints yes and no | such a word has no term, so a law that reaches it is refused; nothing more is needed here |  
 | a proof that never ends or fills the memory | seconds and bytes, which differ from machine to machine | counted steps, the same everywhere: see "Limits" |  
 | source changed between check and run | not seen | one result binds both, and the compile is part of the check |  
 | two texts with one hash | sha256 where a certificate is trusted, 54 bits only to find it | statements are compared as terms, never by hash; sha256 only names files |  
