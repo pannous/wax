@@ -62,6 +62,7 @@ compiled("left_open", "law hard(n: int): n * n >= n := unproven")
 check("a law proved by an unproven law of a module it uses is Unproven", verified("rests_on_used", "use \"left_open.wasm\"\ntheorem uses_hard(n: int): n * n >= n := hard(n)"), "uses_hard: Unproven")
 check("a law for every type rests on no axiom", verified("every_type", "law counted(xs: list<T>): #xs >= 0 := by auto"), "counted: Proved")
 check("a proof by an axiom of the library, which nothing else calls, rests on it", verified("library_axiom", "law kept(t: text, u: text): byte_count(t + u) == byte_count(t) + byte_count(u) := by joined_bytes"), "kept: Proved, rests on joined_bytes")
+check("the characters of joined texts add up, by what + promises", verified("library_joined", "law three(a: text, b: text, c: text): #(a + b + c) == #a + #b + #c := by joined_size, auto\nlaw once(t: text): t * 1 == t := by none_joined"), "three: Proved, rests on joined_size\nonce: Proved, rests on none_joined")
 # only an unproven or an axiom is taken without proof: a law resting on one whose proof is refused is refused too
 check("a law proved by a law whose proof is refused is refused", refused_by(verified("rests_on_refused", "law hard(n: int): n * n >= n := by missing_fact\ntheorem uses_hard(n: int): n * n >= n := hard(n)")), "refused by proof\nrefused by unproved law")
 # `axiom name: statement` adds an axiom (wiki/proof.md); a proof using it rests on it
