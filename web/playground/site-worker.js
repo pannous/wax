@@ -48,10 +48,10 @@ async function start({ module, stored, session, kept, request }) {
 }
 
 // an element event (click·1): its handler, then the page anew
-async function handleEvent({ event, detail }) {
+async function handleEvent({ event, detail, number }) {
 	if (!site?.exports["page_event()"]) return post({ failure: `on ${event}: app.wasm handles no page events` });
 	const { html, value, error } = await pageEventHandled(site, event, detail);
-	post(error ? { failure: value } : { html });
+	post(error ? { failure: value } : { html, number });
 	timersGoOn();
 }
 
@@ -60,7 +60,7 @@ self.onmessage = ({ data }) => {
 	if (data.start) return start(data.start).catch(failure => post({ failure: String(failure.message ?? failure) }));
 	if (data.event) ranMain.then(() => handleEvent(data));
 	if (data.request) ranMain.then(async () => {
-		post({ served: await requestAnswered(site, data.request), method: data.request.method, referer: data.referer });
+		post({ served: await requestAnswered(site, data.request), method: data.request.method, referer: data.referer, number: data.number });
 		timersGoOn();
 	});
 };

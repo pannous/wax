@@ -36,13 +36,12 @@ let serving = false; // whether the program has routes, which answer the page's 
 let navigated = false; // the next page shown follows a link: the focus moves there
 
 function request(method, target, body = "") {
-	tellFields(root()); // the page that answers has fields of its own
-	worker.postMessage({ request: requestOf(method, target, body), referer: routeOf(location.pathname) });
+	worker.postMessage({ request: requestOf(method, target, body), referer: routeOf(location.pathname), number: eventNumber(root()) });
 }
 
 // the answer of the program's routes: its page shown, a redirect followed (the address moves along), a failure on the
 // console
-function served({ served, method, referer }) {
+function served({ served, method, referer, number }) {
 	if (!serving) followSiteLinks(path => { navigated = true; request("GET", path); });
 	serving = true;
 	const { redirect, failed, html, text } = answerOf(served, method, referer);
@@ -51,12 +50,12 @@ function served({ served, method, referer }) {
 		return request("GET", redirect);
 	}
 	if (failed || html === undefined) return console.error("warp:", text);
-	show(html);
+	show(html, number);
 }
 
-function show(html) {
+function show(html, number) {
 	if (html === undefined) return;
-	morphChildren(root(), parsedHtml(html));
+	showAnswer(root(), html, number);
 	if (navigated) focusRoute(root());
 	navigated = false;
 }
@@ -76,7 +75,7 @@ async function startSite() {
 	await siteStarts;
 	worker = serveTaskWorkers(new Worker(SITE_WORKER)); // task-workers.js
 	worker.onmessage = ({ data }) => {
-		show(data.html);
+		show(data.html, data.number);
 		if (data.served !== undefined) served(data);
 		if (data.stored) keepValue(data.stored.name, data.stored.value, data.stored.file);
 		if (data.keep) keepInDatabase(data.keep);

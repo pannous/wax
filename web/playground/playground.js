@@ -1148,13 +1148,13 @@ function markWord(kind, line, column, message) {
 // a markup value as DOM (lib/markup.warp), in a shadow root so its own style cannot restyle the page.
 // Markup shown anew after a handler changes only the text nodes and attributes that differ: the
 // elements stay, with their focus, input and scroll state.
-function showRendered(html) {
+function showRendered(html, number) {
 	const host = $("rendered");
 	host.hidden = !html;
-	morphChildren(host.shadowRoot ?? renderedRoot(host), parsedHtml(html ?? ""));
+	showAnswer(host.shadowRoot ?? renderedRoot(host), html ?? "", number);
 }
 
-// what is typed in the shown markup belongs to it alone: the page of another run or request takes its own values (markup.js)
+// what is typed in the shown markup belongs to it alone: the page of another run takes its own values (markup.js)
 const tellRendered = () => $("rendered").shadowRoot && tellFields($("rendered").shadowRoot);
 
 // task-workers.js ownerOnPage: `who`, `$who`, document.getElementById("who"): an element of the program's markup, else
@@ -1179,7 +1179,7 @@ function submitForm(submitted) {
 	submitted.preventDefault();
 	const form = submitted.target;
 	const handled = elementEvent("submit", submitted, submitDetail(submitted));
-	if (handled) return sendPageEvent(handled.event, handled.detail);
+	if (handled) return sendPageEvent(handled.event, handled.detail, handled.number);
 	const method = (form.getAttribute("method") ?? "get").toUpperCase();
 	const fields = Object.fromEntries(new FormData(form, submitted.submitter));
 	const path = new URL(form.getAttribute("action") ?? "", PROGRAM_ORIGIN + ($("address").value || "/")).pathname;
@@ -1253,14 +1253,14 @@ function listenTo(labels) {
 }
 
 // a click on the output (on a canvas: its pixel), a key typed while the output has the focus
-function sendPageEvent(event, detail) {
-	if (listening.has(event)) worker.postMessage({ event, detail });
+function sendPageEvent(event, detail, number) {
+	if (listening.has(event)) worker.postMessage({ event, detail, number });
 }
 
 // an event inside the shown markup, for its element's handler (markup.js elementEvent)
 function sendElementEvent(event, happened, detail) {
 	const found = elementEvent(event, happened, detail);
-	if (found) sendPageEvent(found.event, found.detail);
+	if (found) sendPageEvent(found.event, found.detail, found.number);
 }
 
 // a click on a link inside the shown markup goes to that page of the program (lib/router.wax), not away from here
@@ -1287,9 +1287,8 @@ function goTo(url) {
 
 // a request to the running program's routes (host-routes.js requestOf), answered by showServed
 function servedRequest(method, target, body = "", referer = $("address").value) {
-	tellRendered();
 	showAddress(target);
-	worker.postMessage({ request: requestOf(method, target, body), referer });
+	worker.postMessage({ request: requestOf(method, target, body), referer, number: eventNumber($("rendered").shadowRoot ?? $("rendered")) });
 }
 
 // the program's answer (host-routes.js answerOf) as a report's fields: an HTML body rendered, any other shown as the
@@ -1305,11 +1304,11 @@ function firstServed(report) {
 	worker.serving = report.served !== undefined;
 	return worker.serving ? { ...report, ...servedReport(report.served, "GET") } : report;
 }
-function showServed({ served, method, referer }) {
+function showServed({ served, method, referer, number }) {
 	const shown = servedReport(served, method, referer);
 	if (!shown) return;
 	showValue(shown.value, shown.error, shown.html);
-	showRendered(shown.html);
+	showRendered(shown.html, number);
 }
 
 // the address bar shows the path of a serving program (showServed); a path typed there goes to that page
@@ -1352,7 +1351,7 @@ function showEventOutput(data) {
 	}
 	if (data.type !== "handled") return;
 	if (data.value !== undefined) showValue(data.value, data.error, data.html);
-	if (data.html !== undefined) showRendered(data.html);
+	if (data.html !== undefined) showRendered(data.html, data.number);
 }
 
 // a run starting, however it was started (Run, auto-run, an example chosen, a queued run): the last run's output stays,
