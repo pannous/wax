@@ -135,6 +135,7 @@ copy(row: Operator) as Operator := Operator(row.spelling, row.name, row.infix, r
    its own tables alone (wiki/use.md: a module's operators, rules and aliases reach the files that use it, and theirs).
    Rows of one name join: a group's relations, an operator's fixities */
 joined(into: Grammar, from: Grammar) := {
+	if same_object(into, from) { return }
 	rows_joined(into.groups, from.groups.map(row => copy(row)), group => group.name, (a, b) => group_joined(into, from, a, b))
 	rows_joined(into.operators, from.operators.map(row => copy(row)), operator => operator.spelling, (a, b) => Operator(a.spelling, a.name, fixity_joined(into, from, a, a.infix, b.infix), fixity_joined(into, from, a, a.prefix, b.prefix), fixity_joined(into, from, a, a.postfix, b.postfix)))
 	into.phrase_words.leading.update(from.phrase_words.leading)
@@ -145,9 +146,7 @@ joined(into: Grammar, from: Grammar) := {
 	into.circumfix.update(from.circumfix)
 	into.reading = (into.reading + from.reading).unique
 	into.words.update(from.words)
-	for spelling in from.placed_by.keys {
-		if not into.placed_by.has(spelling) { into.placed_by[spelling] = from.placed_by[spelling] }
-	}
+	into.placed_by.update(from.placed_by)
 }
 rows_joined(into: list<T>, from: list<T>, name_of: (T) -> text, both: (T, T) -> T) := {
 	for row in from {
