@@ -25,6 +25,8 @@ FETCH_PART := "fetch.wasm"
 FETCH_COMMAND := "fetch"
 PROGRAM_FETCHED := "program"
 PACKAGES_FOLDER := "packages"
+# a crate, `use cargo strsim`, whose words are kept as packages/cargo/strsim.wax
+CRATE_MARK := "cargo "
 PINS_FILE := "packages.wax"
 package_named = no
 # The real paths of the files hashed so far.
@@ -145,15 +147,20 @@ named_hashed(hash: int, path: text, bytes: int, size: int, mark: text) as int :=
 		ends = memchr(start, if quoted then QUOTE else NEWLINE, bytes + size - start)
 		end = if ends == 0 then bytes + size else ends
 		written = c_copied(start, end - start)
-		gone_on = sources_hashed(gone_on, if quoted then beside(path, written) else module_named(path, module_path(written)))
+		gone_on = sources_hashed(gone_on, if quoted then beside(path, written) else module_named(path, written))
 		found = memmem(end, bytes + size - end, c_text(mark), byte_count(mark))
 	}
 	gone_on
 }
 /* the file a module's name means from a path: beside it, else the package of that name in the nearest folder above, noted
-   where the library has none; "" where neither is */
-module_named(path: text, file: text) as text := {
+   where the library has none, or a crate's words there; "" where neither is */
+module_named(path: text, written: text) as text := {
 	global package_named
+	if written.starts_with(CRATE_MARK) {
+		package_named = yes
+		return found_above(path, PACKAGES_FOLDER + "/" + written.trim().split(" ").take(2).join("/") + WAX_SUFFIX)
+	}
+	file = module_path(written)
 	if access(beside(path, file), EXISTS) == 0 { return beside(path, file) }
 	if access(seed_part(LIBRARY_PART + "/" + file), EXISTS) == 0 { return "" }
 	package_named = yes

@@ -34,6 +34,13 @@ yes
 check "wax --sandbox runs with a crate already built" "$(crates --sandbox alike.wax 2>/dev/null)" "3
 yes
 2"
+mv packages packages_before
+check "a crate deleted beside its program is taken again" "$(crates alike.wax 2>&1; ls packages/cargo | grep -v "[.]cwasm$")" "3
+yes
+2
+strsim.lock
+strsim.wasm
+strsim.wax"
 mkdir other && cp alike.wax other/again.wax
 check "another program takes the crate built before" "$(crates other/again.wax 2>&1 | tee again.txt | tail -3; built <again.txt)" "3
 yes
