@@ -38,10 +38,7 @@ call_ungrouped(n: Node) as Node := match n {
 	_ => n
 }
 # The code must carry each annotation the pattern places before it.
-annotated_as(m: Matcher, n: Node) as bool := {
-	given = annotations_of(n)
-	m.annotations.all(wanted => given.any(said => "${said}" == "${wanted}"))
-}
+annotated_as(m: Matcher, n: Node) as bool := m.annotations.all(wanted => annotations_of(n).any(said => "${said}" == "${wanted}"))
 item_matches(m: Matcher, n: Node, bindings: map<text, Node>) as bool := match m.test {
 	Test.Literal => same_atom(m, n)
 	Test.Repeat => repeat_matches(m.parts#1, [n], bindings)
@@ -165,9 +162,8 @@ of_shape(m: Matcher, n: Node) as bool := {
 }
 # The code must have the shape named by a hole's type: Symbol, List, Key, Text, Number, Node or a case of the enum it names.
 of_type(m: Matcher, n: Node) as bool := {
-	type = spelling_written(m.type)
-	if m.type is Empty or type == NODE_TYPE { return yes }
-	match type {
+	if m.type is Empty or spelling_written(m.type) == NODE_TYPE { return yes }
+	match spelling_written(m.type) {
 		"Symbol" => n is symbol
 		"List" => n is List
 		"Key" => n is Key
