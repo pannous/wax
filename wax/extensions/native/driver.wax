@@ -508,7 +508,8 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	LawsChecked(shown + stamped, said.filter(line => line is not empty), refused)
 }
 /* the run's verdicts: a law prints its start (prove/verdicts.wax STARTED) before its verdict, so a start no verdict
-   follows is a trapped law's and takes that law's verdict; any other line is the program's own */
+   follows is a trapped law's and takes that law's verdict; any other line is the program's own. What the sandbox refused
+   a law is said with the option that grants it */
 run_verdicts(lines: list<text>, trapped: list<text>) as list<Verdict> := {
 	read = verdicts_of(lines)
 	stopped = 0
@@ -520,7 +521,7 @@ run_verdicts(lines: list<text>, trapped: list<text>) as list<Verdict> := {
 			verdicts += [Verdict(read#at.law, trapped#stopped)]
 		}
 	}
-	verdicts
+	verdicts.map(verdict => if verdict.said.starts_with(UNTESTED + NEEDED) then Verdict(verdict.law, "${verdict.said}, which wax verify ${CommandOption.Unsandboxed} grants") else verdict)
 }
 /* the laws of a module the program uses, one of its own and not wax's (the library in the seed folder), by their
    stamps, its section's lines; a module without the section was never checked, so its laws are Untested */
