@@ -442,10 +442,10 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 }
 # whether a call of this dispatcher settles as its lone definition's own call, where the proof it passes on is judged
 settles_directly(typed: TypedFunction, s: TypingState) as bool := s.functions.any(caller => nodes_in(caller.define).any(n => settled_node(n) != ø and called_keys([n]).contains(instance_key(typed))))
-# a proof read by itself, of the statement wanted where it stands
+# a proof read by itself, of the statement wanted where it stands; ø where that has no term, so nothing says what the proof must show
 judged_read(n: Node, x: Entering, s: TypingState) as Term? := {
 	proof = answered_read(n, x, s) ?? return ø
-	proof_fitted(proof, kernel_value(n, x) ?? return proof, x)
+	proof_fitted(proof, kernel_value(n, x) ?? return ø, x)
 }
 /* ø for a proof read where it stands in a function whose closed term the kernel took, else the function's refusal, ""
    for a function that is only assumed or refused later: such a proof is judged alone, which says its line */

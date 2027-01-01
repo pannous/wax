@@ -452,6 +452,16 @@ check("a proof of an equal value is taken as the result of a function that print
 check("a proof of another value is refused where another definition has the same name", lines_with(verified("overloaded", HALVED + "halved(n: text, p: Even(2)): int := 7\nsum(k: nat, q: Even(k + 2)): int := halved(3 + k, q)"), "refused"), 1)
 check("a proof of another equation is refused in a function's body", lines_with(verified("body_equation", SAME + "g(a: int, b: int, c: int, h: a == b): int := same(a, c, h)"), "refused by value type"), 1)
 check("a proof of an equation is taken in a function's body where a condition makes the sides equal", lines_with(verified("body_equation_equal", SAME + "g(a: int, b: int, c: int, h: a == b): int := if b == c then same(a, c, h) else 0"), "refused"), 0)
+# an equation is judged wherever it is given, in code that acts too
+EQUATED := SAME + "g(a: int, b: int, c: int, h: a == b): "
+check("a proof of another equation is refused as the result of a function that prints", lines_with(verified("equation_acting", EQUATED + "a == c := { print a; h }"), "nothing proves b == c"), 1)
+check("a proof of another equation is refused under a name in a function that prints", lines_with(verified("equation_named", EQUATED + "int := { kept: a == c = h; print a; same(a, c, kept) }"), "nothing proves b == c"), 1)
+check("a proof of another equation is refused in a loop", lines_with(verified("equation_loop", EQUATED + "int := { total = 0; for i in 1 to 3 { print i; total += same(a, c, h) }; total }"), "nothing proves b == c"), 1)
+check("a proof of an equation with equal sides is taken in a function that prints", lines_with(verified("equation_printed", SAME + "g(a: int, b: int, c: int, h: a == b, i: b == c): int := { print a; same(a, c, h) }"), "refused"), 0)
+# a parameter given a value anew is not the one the result speaks of
+NOUGHT := "match n { zero => refl; successor(k) => refl } }"
+check("a proof about a parameter set before its match is refused", lines_with(verified("equation_set", "nought(n: nat): n == 0 := { n = 0; " + NOUGHT), "nothing proves n == 0"), 1)
+check("a proof about a parameter set before its match is refused in a function that prints", lines_with(verified("equation_set_printed", "nought(n: nat): n == 0 := { print 1; n = 0; " + NOUGHT), "nothing proves n == 0"), 1)
 check("a proof is taken in a function's body where a condition or the provers make the values equal", lines_with(verified("body_equal", HALVED + "same(k: nat, j: nat, q: Even(j)): int := if k == j then halved(k, q) else 7\nsum(k: nat, q: Even(k + 2)): int := halved(2 + k, q)"), "refused"), 0)
 check("a program stating a sum as a nat builds", ran("stated_builds", TWICE + "law next(k: nat, h: Even(double(k))): Even(double(k + 1)) := Even.step(h)\nprint \"ends\""), "ends")
 # a function whose calls the provers do not show falling holds up no law beside it
