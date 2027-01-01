@@ -107,12 +107,16 @@ source_file(named: text) as text := {
 	if file.starts_with("/") { RULE_WORDS.source = folder_of(file) + "/" }
 	file
 }
-written_module(file: text) as list := {
+# a program's file and the modules it uses, the library's taken ready-made where they are
+declared_ready(file: text) as list<Module> := {
 	if warm.library == LIBRARY_MODULE {
 		library_files_placed(language, program.folder, types)
 		if not WholeLibrary in sourced { sources_ready(language, file) }
 	}
-	modules = declared_modules(language, file)
+	declared_modules(language, file)
+}
+written_module(file: text) as list := {
+	modules = declared_ready(file)
 	if ready_made { ready_parts(language, file) }
 	typed = typed_modules(language, modules, types, file, only: not ready_made)
 	unused_said(typed, file)
@@ -131,7 +135,7 @@ compiled(file: text) as list := {
 /* `format <program>`: the program in canonical warp, each reading typing decided spelled out (core/format.wax); code
    typing refuses, a fragment or data, as it reads, in its own grammar. Without the statements gone, each named by a node where it stands */
 formatted(file: text, gone: list<Node> = []) as text := {
-	try { typed_modules(language, declared_modules(language, file), types, file) } catch (e: text) { ø }
+	try { typed_modules(language, declared_ready(file), types, file) } catch (e: text) { ø }
 	code = read_notation(language, file)
 	# a file of comments alone has no code to lay out
 	if code == List([], Bracket.None, Newline) { return comments_laid(file) }
