@@ -18,8 +18,50 @@ rule shared $name: $type => $name: $type
 # `await job or "none"`: the fallback of a task that failed or was cancelled
 rule await ($job or $fallback) => try await($job) else $fallback
 
+# what runs on a thread of its own in a built program (wax/extensions/native/tasks.c): a call and the names of the
+# program's values it reaches, a line each
+class Job {
+	body: () -> any
+	reaching: text
+	number: int = 0
+	is_answered: bool = no
+	value: any = ø
+}
+# the host asked to let others run: a built program begins the job asked, or answers it where it began it; any other
+# host does nothing, so the task runs in its turn
+sched_yield(): i32 from "wasi_snapshot_preview1"
+global job_asked: Job = Job(() => ø, "")
+ask(job: Job) := {
+	global job_asked = job
+	sched_yield()
+}
+export task_asked() as Job := job_asked
+export task_number(job: Job) as int := job.number
+export task_numbered(job: Job, number: int) := { job.number = number }
+export task_reaching(job: Job, at: int) as int := if at < byte_count(job.reaching) then byte_at(job.reaching, at) else 0
+export task_job_run(job: Job) := { job.value = job.body() }
+export task_value(job: Job) as any := job.value
+export task_answered(job: Job, value: any) := {
+	job.value = value
+	job.is_answered = yes
+}
+# the effects a call may have and run at once with the others: it changes nothing outside and asks nothing of the host
+AT_ONCE := ["Pure", "Allocation", "Fail", "Div"]
+at_once(effects: text) as bool := effects.replace("(", "").replace(")", "").split(" ").all(effect => effect in AT_ONCE)
+# `go f(x)`: x is found now, f(x) runs at once where its effects let it
+rule go ($f($a)) => { given = $a; begun(() => $f(given), "${effects of $f}", $f.reads) }
+begun(body: () -> any, effects: text, reads: map<text, any>): Task := {
+	job = go(body)
+	if at_once(effects) {
+		job.beside = Job(body, reads.keys.join("\n"))
+		ask(job.beside!)
+	}
+	job
+}
+
 class Task {
 	body: () -> any
+	beside: Job? = ø
 	started: bool = no
 	done: bool = no
 	cancelled: bool = no
@@ -59,7 +101,8 @@ await(job: Task): any := {
 	if not job.done {
 		job.paused = no
 		job.started = yes
-		job.value = try job.body() catch e { job.failure = text(e); ø }
+		if job.beside != ø { ask(job.beside!) }
+		job.value = if job.beside != ø and (job.beside!).is_answered then (job.beside!).value else try job.body() catch e { job.failure = text(e); ø }
 		job.done = yes
 		for act in job.finish_handlers { act() }
 	}

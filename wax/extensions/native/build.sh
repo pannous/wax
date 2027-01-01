@@ -121,7 +121,7 @@ runtime_compiled() {
 	if [ ! -d "$kept" ]; then
 		making=$kept.$$
 		mkdir -p "$making"
-		for part in impl mem-impl exceptions-impl gc-impl; do compiled "$wabt/$WASM2C_RUNTIME/wasm-rt-$part.c" "$making/$part.o" $HIDDEN || return 1; done
+		for part in impl mem-impl exceptions-impl gc-impl gc-copy-impl; do compiled "$wabt/$WASM2C_RUNTIME/wasm-rt-$part.c" "$making/$part.o" $HIDDEN || return 1; done
 		if [ -d "$kept" ]; then rm -rf "$making"; else mv "$making" "$kept"; fi
 	fi
 	echo "$kept"
