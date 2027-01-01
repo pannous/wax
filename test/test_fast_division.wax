@@ -1,0 +1,18 @@
+# division by zero in a file that uses fast (wiki/fast.md): a quotient is the machine's ∞ or NaN, and a file beside it
+# without the use keeps its error; a whole quotient by zero stops the program (test/wax/test_fast_division.sh)
+use fast
+use test.check
+use test.exact_quotients
+
+zero = 0
+check("an int over zero is ∞ in fast code", "${7 / zero} ${-7 / zero} ${0 / zero}", "∞ -∞ NaN")
+long: i64 = 7
+no_long: i64 = 0
+short: i32 = 7
+no_short: i32 = 0
+check("so is an i64 and an i32", "${long / no_long} ${short / no_short}", "∞ ∞")
+check("a file beside it without the use keeps its error", [quotient_of(7, 0), whole_of(7, 0)], ["divide by zero", "divide by zero"])
+parts(a: int, b: int) := "${a ÷ b} ${a % b} ${a rem b}"
+pairs := [[7, 3], [-7, 3], [7, -3], [-7, -3], [-6, 3], [2 ^ 80 + 5, 7], [-(2 ^ 80), 7]]
+check("whole quotients and remainders are those of other files", pairs.map(pair => parts(pair#1, pair#2)), pairs.map(pair => whole_of(pair#1, pair#2)))
+check("a declared float divides as before", { x: fast = 7; x / 2 }, 3.5)
