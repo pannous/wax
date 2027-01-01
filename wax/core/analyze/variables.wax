@@ -22,20 +22,19 @@ program_variable(name: Node, scope: Scope) as Definition := named_in(scope, text
 program_scope(scope: Scope) as Scope := scope_of(every_definition(scope).filter(definition => definition.depth <= PROGRAM_DEPTH))
 
 /* A Block defines each function it contains and each name it gives a value to that this function does not see yet.
-   Nested Blocks and functions keep theirs; a Set inside another form (an If's branch) belongs to the Block. */
+   Nested Blocks and functions keep theirs; a Set inside another form (an If's branch) belongs to the Block.
+   A statement sees the names made before it in one layer, which grows with them. */
 defined_in(statements: list, scope: Scope, depth: int) as list<Definition> := {
-	made = []
-	for statement in statements { made += definitions_made_by(statement, within(scope, made), depth) }
-	made
+	made = Layer([])
+	for statement in statements { made.definitions += definitions_made_by(statement, within(scope, made), depth) }
+	made.definitions
 }
 definitions_made_by(n: Node, scope: Scope, depth: int) as list<Definition> := match n {
 	Define(name, parameters, body) => [Definition(name_text(name), DefinitionKind.Function, type_definer(n, declared_name(name)), depth, written_word(declared_type(name)), #items_of(parameters), types: universe_written(declared_type(name) ?? Empty) != ø, getter_of: text(annotated(n, Getter) ?? Empty))]
 	Record(name, fields, variants) => [Definition(text(name), DefinitionKind.Record, n, depth)] + cases_of(n).map(case => Definition(text(case_name(case)), DefinitionKind.Case, case_name(case), depth, text(name), #case_fields(case)))
 	Set(place, value) => assigned_variables(n, declared_name(place), scope, depth) + definitions_made_by(value, scope, depth)
-	Block(statements) => []
-	Fn(parameters, body) => []
 	# Other forms contribute their parts in order; a binder holds names and patterns, never a definition.
-	_ => defined_in(form_parts(n) ?? [], scope, depth)
+	_ => if n is Block or n is Fn then [] else defined_in(form_parts(n) ?? [], scope, depth)
 }
 /* An assignment makes a new variable for `let x = …` and for a name its function sees no variable of.
    It makes none for `global x = …`, the program's, a variable its function has, or one its file declared `global x`.
