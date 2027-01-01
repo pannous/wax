@@ -6,6 +6,7 @@
 # function value of a real x, which lib/reals.wax makes. + - * / whole and rational powers, roots, exp, ==, <, text,
 # float and digits are those of lib/reals.wax's header.
 use math
+use fractions
 use polynomials
 
 # a sum of more unlike terms than this, or a radicand past this, is refused: a loop adding roots would grow its sum a
@@ -200,7 +201,7 @@ is_rational_log(t: Term): bool := #t.powers == 1 and t.powers[0].exponent == 1 a
 exact_e := exp(real(1))
 has_roots(x: real): bool := not ((x.terms + x.below).filter(t => not (t.powers is empty)) is empty)
 # the rational a real is, ø for any other; refused for a real with roots, where that is not decided yet
-rational(x: real): rational? := {
+rational_value(x: real): rational? := {
 	if has_roots(x) { raise "reals: whether ${text(x)} is rational is not decided: it holds a root of a sum" }
 	if not (x.below is empty) or #x.terms > 1 { return ø }
 	if x.terms is empty then rational(0) else if is_rational(x.terms[0]) then x.terms[0].coefficient else ø
@@ -222,10 +223,12 @@ rational(x: real): rational? := {
 # a whole power by squaring: √3² is 3, π² is π², (√2 + √3)² is 5 + 2√6; a negative one the reciprocal's
 ^(x: real, k: int): real := if k < 0 then real(1) / x ^ (0 - k) else if k == 0 then real(1) else power(x, k)
 ^(x: int, y: real): real := real(x) ^ y
+sum(xs: list<real>): real := xs.fold(real(0), (total, x) => total + x)
+product(xs: list<real>): real := xs.fold(real(1), (total, x) => total * x)
 # ℯ^x ^ y is ℯ^(x·y) for every real y; any real to a rational power p/k is root(x, k) ^ p; ø for any other power
 rational_power(x: real, y: real): real? := {
 	if is_exponential(x) { return exp(x.terms[0].e_power * y) }
-	power = if has_roots(y) then ø else rational(y)
+	power = if has_roots(y) then ø else rational_value(y)
 	if power == ø then ø else root(x, int(denominator(power!))) ^ int(numerator(power!))
 }
 # whether x is ℯ^something alone
@@ -293,7 +296,7 @@ half_turn_sine(n: int): int := [0, 1, 0, -1][((n % 4) + 4) % 4]
 enum NumberSet { ℕ, ℤ, ℚ, ℝ }
 in(x: real, set: NumberSet): bool := {
 	if set == ℝ { return yes }
-	value = rational(x)
+	value = rational_value(x)
 	whole = value != ø and is_whole(value!)
 	if set == ℚ then value != ø else if set == ℤ then whole else whole and not (value! < rational(0))
 }
@@ -585,7 +588,7 @@ exp_bounds(r: rational, c: Constants): Bounds := {
 float(t: Term): float := float(t.coefficient) * sqrt(float(t.radicand)) * float_power(PI_FLOAT, t.pi_power) * float_power(EULER_FLOAT, t.e_power) * t.powers.map(p => float(p.root) ^ p.exponent).fold(1.0, (product, f) => product * f)
 # a float to a real power: its whole part by multiplying, as exact as floats go, the rest by ^
 float_power(base: float, power: rational): float := base ^ int(floor(power)) * (if is_whole(power) then 1.0 else base ^ float(power - floor(power)))
-float_power(base: float, power: real): float := if has_roots(power) or rational(power) == ø then base ^ float(power) else float_power(base, rational(power)!)
+float_power(base: float, power: real): float := if has_roots(power) or rational_value(power) == ø then base ^ float(power) else float_power(base, rational_value(power)!)
 float(terms: list<Term>): float := terms.map(term => float(term)).sum
 @read float(x: real): float := if x.below is empty then float(x.terms) else float(x.terms) / float(x.below)
 # the middle of the root's bounds, narrowed to a float's precision; a function value's the function's of its argument

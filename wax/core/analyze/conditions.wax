@@ -228,7 +228,7 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	# A Node kind's word, `n is symbol`, tests the kind (core/analyze/shapes.wax kind_named).
 	kind = kind_named(tested, type, s)
 	if kind != ø { return typed_form(narrowing_test(subject, kind, n, s), s, f) }
-	if not names_type(tested, s) {
+	if not (names_type(tested, s) or has_fact(tested, WRITTEN)) {
 		refused(tested, "is: ${tested} names no type and no test: define a type ${tested}, or ${tested}(x): bool")
 	}
 	/* a trait, `x is Comparable`: an any or a union by whether it holds, when the program runs, the trait's held value or

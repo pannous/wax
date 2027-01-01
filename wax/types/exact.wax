@@ -18,10 +18,7 @@ PERIOD_SHOWN := 12
 # the combining overline written after each digit of a repeating period
 OVERLINE := "̅"
 
-# its two parts, and itself written as a decimal, its period overlined: 1/8 is 0.125, 2/3 is 0.6̅
-is_whole(x: rational) as bool := x.bottom == 1
-numerator(x: rational) as rational := x.top
-denominator(x: rational) as rational := x.bottom
+# itself written as a decimal, its period overlined: 1/8 is 0.125, 2/3 is 0.6̅
 decimal(x: rational) as text := text(rational(x.top, x.bottom, yes))
 
 # below 2^53 a float holds every whole number

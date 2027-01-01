@@ -63,7 +63,7 @@ cos(x: real): real := {
 tan(x: real): real := sin(x) / cos(x)
 # x as a whole number of π/2, ø for any other real
 quarter_turns(x: real): int? := {
-	turns = if is_opaque(x.terms + x.below) or has_roots(x) then ø else rational(x / exact_pi * 2)
+	turns = if is_opaque(x.terms + x.below) or has_roots(x) then ø else rational_value(x / exact_pi * 2)
 	if turns == ø or not is_whole(turns!) then ø else int(turns!)
 }
 

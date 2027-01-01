@@ -6,6 +6,9 @@
 # from_continued_fraction(terms) back; fraction_pow(x, k) an exact whole power. Numerators and denominators have no
 # bounds.
 
+is_whole(x: rational): bool := x.bottom == 1
+numerator(x: rational): rational := x.top
+denominator(x: rational): rational := x.bottom
 as_fraction(n: int): rational := rational(n)
 
 # "n", "n/d", "-n/d", "w n/d" and "-w n/d": in the mixed form the sign belongs to the whole

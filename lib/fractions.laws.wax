@@ -1,6 +1,5 @@
 # The laws of the fractions module (fractions.wax), read by `wax verify`.
 use fractions
-use exact
 
 # a fraction written as a mixed number is read back
 law mixed_read(a: int, b: int): b != 0 implies parse_fraction(mixed_text(exact(a, b))) == exact(a, b)
