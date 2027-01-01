@@ -6,6 +6,7 @@ use extensions.packed
 use core.pipeline
 use core.paths
 use core.stage
+use core.type_notation
 use core.errors
 use core.language
 use core.analyze.declarations
@@ -34,6 +35,8 @@ TERMINATING_ENTRY := "<terminating>"
 /* the entry beside the files' that holds those operated with a build's own files in library files' places (core/paths.wax
    placed_files): their code differs where they include one, so only such a build brings them in */
 PLACED_ENTRY := "<placed>"
+# the entry that holds the number each file declaring types gives them: [file: number, …] (core/stage.wax file_home)
+HOMES_ENTRY := "<homes>"
 # Only a `use` brings in modules from these library folders, never their words (wiki/use.md "Library folders").
 USED_ONLY_FOLDERS := ["extra", "host"]
 # the constant naming the words its module brings in only by its `use`
@@ -44,7 +47,8 @@ TYPE_DECLARERS := ["class", "enum", "trait"]
 /* the files the language read so far, packed: [path: [code, [word, …], declared code where it was declared], …], and the standard library's words, each
    with the modules defining it: <standard>: [word: [path, …], …], and the library's modules lowered: <lowered>: [path:
    code, …], and the files read in order: <numbers>: [path, …], and the
-   fingerprints of the sets of rules found terminating: <terminating>: [print, …] */
+   fingerprints of the sets of rules found terminating: <terminating>: [print, …], and the numbers compiled modules' files
+   give their types: <homes>: [path: number, …] */
 warm_state(language: Language, wax_folder: text, types: Module, placed: list<text>) as text := {
 	# Lower the library first: lowering declares the modules the types module uses, which their entries then carry.
 	lowered = lowered_entry(language, types)
@@ -59,13 +63,18 @@ warm_state(language: Language, wax_folder: text, types: Module, placed: list<tex
 	files_read = text_list(sources_read.keys)
 	numbers = data_entry(NUMBERS_ENTRY, files_read)
 	terminating = data_entry(TERMINATING_ENTRY, text_list(terminating_sets.keys))
-	pack(data_list(unplaced + [placed_files, standard, ruled, lowered, numbers, terminating]), written)
+	pack(data_list(unplaced + [placed_files, standard, ruled, lowered, numbers, homes_entry(TYPES.homes.keys), terminating]), written)
 }
 # the names of a folder's source files, in order
 source_names(folder: text) as list<text> := list_files(folder).filter(name => SOURCE_ENDINGS.any(ending => name.ends_with(ending))).sorted()
 /* A file's entry holds its operated code, its words, and its declared code where available (a module's wax section
    also holds its files this way, extensions/wasm/modules.wax). */
 file_entry(file: text, operated: Operated) as Node := data_entry(file, data_list([operated.code, text_list(operated.words)] + (if operated.declared == ø then [] else [operated.declared!])))
+homes_entry(files: list<text>) as Node := data_entry(HOMES_ENTRY, data_list(files.map(file => data_entry(file, Number(file_home(file))))))
+homes_brought(homes: list<Node>) := for home in homes { match home {
+	Key(Text(file), op, number) => { TYPES.homes[file] = int_in(number)! }
+	_ => raise "a file's number is not kept: ${text(home)}: compile it again"
+} }
 # A brought-in file entry holds its operated code and, where available, its declared code.
 file_brought(language: Language, path: text, kept: list<Node>) := {
 	language.operated[path] = Operated(kept#1, items_of(kept#2).map(text), declared: if #kept > 2 then kept#3 else ø)
@@ -143,6 +152,8 @@ entry_brought(language: Language, entry: Node, restored: (text) -> text) := matc
 		for module in kept { lowered_brought(language, module) }
 	} else if path == NUMBERS_ENTRY {
 		for numbered in kept { file_number(text(numbered)) }
+	} else if path == HOMES_ENTRY {
+		homes_brought(kept)
 	} else if path == TERMINATING_ENTRY {
 		for set in kept { terminating_sets[text(set)] = yes }
 	} else {

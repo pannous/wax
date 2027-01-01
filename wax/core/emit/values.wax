@@ -30,11 +30,8 @@ class Code {
 layout_bytes(layout: list<int>) as int := item_access(layout).bytes
 # the row of a value's layout in the memory, at its own width: a reference's an address, an i64
 item_access(type: list<int>) as NumberLayout := number_layout(type) ?? number_layout(I64)!
-# a case's tag, the first field of an enum's struct: its place among the cases, from 0
+# a case's tag, the first field of an enum's struct
 TAG_FIELD = field_type(I32, IMMUTABLE)
-# a class tag's hash: its base and the largest i32 prime, so every tag is a positive i32
-TAG_BASE := 31
-TAG_RANGE := 2147483647
 
 /* A text is a view of UTF-8 bytes (wasp's String): the array holding them, where it starts in that array, its byte
    count, how many texts share the array, so a write copies first. A slice is another view of the same array. */
@@ -286,7 +283,7 @@ first_class(type: Term, records: Records) as Term := {
 }
 /* The GC type of a record: its tag first, then a struct of its fields' layouts, in the order the class writes them.
    An enum's is open to its cases, a case with fields extending it with them; a class is as an enum of one case, its
-   tag its name's (class_tag), so two classes of one shape stay apart, in every module. Records that refer to each
+   tag its name's (core/stage.wax class_tag), so two classes of one shape stay apart, in every module. Records that refer to each
    other are one recursion group. The base, the enum base or the struct of the class it extends, is built before the
    record's own index is asked for, and the fields whose types name no record before the other fields, whose types may
    reserve the record's index: a supertype comes before its subtypes, and the group holds only the
@@ -312,12 +309,6 @@ struct_of(record: Record, m: WasmModule, records: Records) as int := {
 # A type is a record or has one among its parts, as in `list<Tree>`.
 names_record(type: Term?, records: Records) as bool := {
 	record_named(records, type) != ø or (type_parts(type) ?? []).any(part => names_record(part, records))
-}
-/* A class's tag is the hash of its name as shown, by its place too where two classes share it; a compiled module's has
-   its name's, as the module built alone tags it */
-class_tag(record: Record) as int := {
-	name = record_declared(record)
-	(if (file_of(name) ?? "").contains(MODULE_ENDING) then text(name) else type_text(record_term(record))).bytes.fold(0, (hash, byte) => (hash * TAG_BASE + byte) % TAG_RANGE)
 }
 /* the GC type every enum's extends: its case's tag, which the instructions of `tagged` read. In the memory (a native
    build) a case of no fields is its tag alone, an i32, as a class's instance is its address */

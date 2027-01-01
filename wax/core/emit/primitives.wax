@@ -386,7 +386,7 @@ case_naming_function(p: Emission) as int := {
 	cases = p.records.items.flat_map(cases_of)
 	named = (1 to #cases).flat_map(at => {
 		label = text_literal(text(case_name(cases#at)), p.m).instructions
-		local_get(0) + tagged(p.m) + i32_const(at - 1) + I32_EQ + if_block(label + RETURN)
+		local_get(0) + tagged(p.m) + i32_const(declared_tag(cases#at, p)) + I32_EQ + if_block(label + RETURN)
 	})
 	added_function(p.m, [enum_layout(p.m)], [text_layout(p.m)], [], named + UNREACHABLE)
 }
