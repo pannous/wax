@@ -174,3 +174,11 @@ class Dog { called: text }
 walk(dog: Dog) := dog.called + " walks"
 walkers: list<Walker> = [Dog("Rex")]
 check("a trait beside markup holds its values", walkers#1.walk(), "Rex walks")
+sold = "apple"
+TITLED := "<!doctype html><html><head><title>Shop apple</title></head><body><p>hi</p></body></html>"
+check("a title written as an element is the page's", to_html(html{ title{ "Shop " sold } p{ "hi" } }), TITLED)
+check("a title in a block of plain wax is the page's", to_html(html {
+	title { "Shop apple" }
+	p { "hi" }
+}), TITLED)
+check("a title below the page's top is its element's", to_html(html{ svg{ title{ "dot" } } }), PAGE_START + "<svg><title>dot</title></svg>" + PAGE_END)
