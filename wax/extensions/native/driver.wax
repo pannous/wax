@@ -37,6 +37,8 @@ KEPT_TEMPLATE := "/wax-kept-XXXXXX.json"
 TESTS_SCRIPT := "test/wax/run.sh"
 # the option that tells a program its own file, which storage keeps its values beside (lib/storage.wax)
 PROGRAM_OPTION := "program"
+# and as which one the wax that runs it (lib/os.wax wax_program)
+WAX_OPTION := "wax"
 /* `wax build <program.wax>`: the program as a native executable named as it, by the build script in the seed folder, run
    by this wax, from any folder: the module `wax build --wasm` makes, written as C by wasm2c */
 BUILD_PART := "extensions/native/build.sh"
@@ -799,8 +801,9 @@ built_ran(module: int, words: list<text>, code: text) := {
 	}
 }
 
-# Tell the programs this run runs about the library beside the compiler.
+# Tell the programs this run runs about the library beside the compiler, and which wax this is.
 wax_library_folder_set(seed_part(LIBRARY_PART))
+wax_run_options_set("${WAX_OPTION}=${executable_path}\n")
 words = options_taken(command_line())
 # `wax` alone starts the console.
 command = if #words < 2 then row_doing(Action.Console) else command_of(words#2)

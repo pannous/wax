@@ -59,9 +59,10 @@ exec(words: list<text>) as text := printed(process_ran(words), words.join(" "))
 SH_WRITING := "sh"
 exec(split: (text) -> list<text>, line: text) as text := exec(split(line))
 exec(writing: text, line: text) as text := if writing == SH_WRITING then exec(sh, line) else raise "exec takes a command and its arguments as one list: write exec([\"${writing}\", ${(sh(line).map(word => "\"" + word + "\"")).join(", ")}])"
+# the wax that runs this program, else (in a built program) the one on the PATH
+wax_program() as text := run_option("wax") ?? "wax"
 # `wax_command("--no-window app.wax")`: the sh line that runs the wax command with these words, for `command`
-WAX_COMMAND := "wax"
-wax_command(words: text) as text := WAX_COMMAND + " " + words
+wax_command(words: text) as text := quoted_path(wax_program()) + " " + words
 printed(answer: Ran, named: text) as text := {
 	if answer.status != 0 { raise "${named} failed (exit status: ${answer.status}): ${answer.err}" }
 	answer.out

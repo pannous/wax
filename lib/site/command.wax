@@ -58,7 +58,7 @@ compiled_for_browser(program: text, module: text, compiler: text) := {
 	native = quoted_path(compiler + "/lib/host/native")
 	made = quoted_path(compiler)
 	command("mkdir -p ${native} && for part in ${wax}/*; do [ \"\${part##*/}\" = lib ] || ln -s \"$part\" ${made}/; done && for part in ${wax}/lib/*; do [ \"\${part##*/}\" = host ] || ln -s \"$part\" ${made}/lib/; done && cp ${wax}/lib/host/*.wax ${made}/lib/host/ && cp -R ${wax}/lib/host/native/. ${native}/ && cp ${quoted_path(script_folder())}/native/*.wax ${native}/")
-	built = run([WAX_COMMAND, compiler + "/wax.wasm", program, module], merged: yes)
+	built = run([wax_program(), compiler + "/wax.wasm", program, module], merged: yes)
 	if built.status != 0 { raise built.out }
 }
 real_folder(folder: text) as text := command("cd ${quoted_path(folder)} && pwd -P")
