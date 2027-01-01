@@ -36,9 +36,12 @@ function_value_typed(n: Node, parameters: Node, body: Node, s: TypingState, f: T
    its body reads its letters as its own: `x => x as U` has one function where U is a float and another for a text. */
 lambda_of(n: Node, parameters: Node, body: Node, s: TypingState, f: TypeFrame) as Signature := {
 	name = name_for(LAMBDA_NAME, n)
-	# one written outside any function is reused only outside any, one inside only by the same instance, never by one refused (no define)
-	made = lambda_keys(n, s).filter(key => if f.typed_function == ø then not s.around_of.has(key) else s.around_of.has(key) and (s.around_of[key]).define is Define and instance_key(s.around_of[key]) == instance_key(f.typed_function!))
-	if made is not empty { return definition_keyed(made#1, s)! }
+	# one written outside any function is reused only outside any, one inside only by the same instance, or by one typed again for the types and letters it was refused at
+	made = lambda_keys(n, s).filter(key => if f.typed_function == ø then not s.around_of.has(key) else s.around_of.has(key) and (if (s.around_of[key]).define is Define then instance_key(s.around_of[key]) == instance_key(f.typed_function!) else same_instance(s.around_of[key], (f.typed_function!).function.key, settled_arguments(f.typed_function!, s), s) and s.letters_in.get(key) == f.letters))
+	if made is not empty {
+		if f.typed_function != ø { s.around_of[made#1] = f.typed_function! }
+		return definition_keyed(made#1, s)!
+	}
 	lambda = lambda_made(if s.lambdas_at.has(place_key(name)) then name_once(LAMBDA_NAME, n, s) else name, n, parameters, body, s)
 	s.lambdas_at[place_key(name)] = lambda_keys(n, s) + [lambda.key]
 	s.letters_in[lambda.key] = f.letters
