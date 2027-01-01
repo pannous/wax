@@ -24,6 +24,7 @@ include "extra/real_field.wax"
 	if power == ø { raise "reals: ${text(x)} ^ (${text(y)}) needs a logarithm: take float(x) ^ float(y)" }
 	power!
 }
+^(x: int, y: real): real := real(x) ^ y
 
 # --- the circle's functions
 
@@ -33,6 +34,6 @@ cos(x: real): real := real(half_turn_sine(quarter_turns(x) + 1))
 # x as a whole number of π/2
 quarter_turns(x: real): int := {
 	turns = if has_roots(x) then ø else rational_value(x / exact_pi * 2)
-	if turns == ø or not is_whole(turns!) { raise "reals: sin and cos of ${text(x)} have no rational value: take sin(float(x))" }
+	if turns == ø or not is_whole(turns!) { raise "reals: sin and cos of ${text(x)} have no exact value: take sin(float(x))" }
 	int(turns!)
 }

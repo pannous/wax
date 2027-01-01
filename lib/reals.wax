@@ -87,3 +87,4 @@ log(n: int): real := log(real(n))
 	if sign(x) <= 0 { raise "reals: ${text(x)} is not positive, so ${text(x)} ^ (${text(y)}) is not real" }
 	exp(y * log(x))
 }
+^(x: int, y: real): real := real(x) ^ y
