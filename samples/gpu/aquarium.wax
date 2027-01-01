@@ -274,6 +274,7 @@ sand_color(xz) := {
 # a rock a row: its middle and its radius
 rocks = [[1.7, -6.1, -0.4, 0.8], [2.7, -6.3, -0.9, 0.55], [-1.5, -6.2, 1.0, 0.5], [-3.4, -6.1, -2.2, 1.0], [-4.5, -6.3, -1.5, 0.6], [0.5, -6.3, -4.4, 0.9]]
 rock_count = #rocks
+rock_top = -5.1 # no rock reaches above it
 # wider than high, its skin knobbly: two octaves of crossed waves
 rock_bumps(p) := 0.09 * sine(p.x * 3.7 + 1.3 * sine(p.z * 2.9)) * sine(p.y * 4.3 + p.x) * sine(p.z * 4.1) + 0.03 * sine(p.x * 11) * sine(p.y * 12.3 + 1) * sine(p.z * 10.7)
 rock_distance(i, p) := {
@@ -282,15 +283,16 @@ rock_distance(i, p) := {
 	if gap < 0.25 { gap = (gap + rock_bumps(p)) * 0.7 }
 	gap
 }
-# a blade of kelp a row: where it grows, its height and where its sway starts
-kelps = [[-2.3, 0.5, 2.3, 0.3], [-2.55, 0.25, 1.7, 1.9], [-2.05, 0.2, 2.8, 3.1], [-2.7, 0.7, 1.3, 4.4], [2.3, -1.5, 2.9, 0.9], [2.6, -1.8, 2.1, 2.6], [2.05, -1.9, 2.5, 5.0], [-0.9, -3.6, 2.6, 1.2], [-1.2, -3.9, 3.1, 3.6]]
-kelp_count = #kelps
+# a blade of kelp a row: where it grows, its height and where its sway starts; they stand in threes around these places
+kelps = [[-2.3, 0.5, 2.3, 0.3], [-2.6, 0.3, 1.7, 1.9], [-2.1, 0.2, 2.8, 3.1], [2.3, -1.5, 2.9, 0.9], [2.6, -1.8, 2.1, 2.6], [2.05, -1.9, 2.5, 5.0], [-0.9, -3.6, 2.6, 1.2], [-1.2, -3.9, 3.1, 3.6], [-0.7, -4.1, 2.0, 5.2]]
+stands = [[-2.33, 0.33], [2.32, -1.73], [-0.93, -3.87]]
+stand_count = #stands
+stand_reach = 0.95 # how far from its middle a stand's blades sway
 kelp_top = -3.0 # no blade reaches above it
 # a ribbon that turns as it rises, leaf after leaf, its upper end swaying most
 kelp_distance(i, p, t) := {
 	kelp = kelps#(i + 1)
 	off = [p.x - kelp.x, p.z - kelp.y]
-	if norm(off) > 1.2 { return norm(off) - 0.9 }
 	rise = p.y + 6.5
 	up = clamp(rise / kelp.z, 0, 1)
 	sway = [sine(t * 0.7 + kelp.w + up * 2.2), cosine(t * 0.5 + kelp.w * 1.7 + up * 1.8)] .* (0.32 * up * up)
@@ -311,15 +313,22 @@ cover(p, t) := {
 	best = 80.0
 	kind = 2
 	which = 0
-	for i in 0..rock_count {
-		gap = rock_distance(i, p)
-		if gap < best { best = gap; kind = 2; which = i }
-	}
-	if p.y > kelp_top + 0.3 { best = min(best, p.y - kelp_top) }
+	# far above the rocks and beside a stand of kelp, how far the space around them is does
+	if p.y > rock_top + 0.2 { best = p.y - rock_top }
 	else {
-		for i in 0..kelp_count {
-			gap = kelp_distance(i, p, t)
-			if gap < best { best = gap; kind = 3; which = i }
+		for i in 0..rock_count {
+			gap = rock_distance(i, p)
+			if gap < best { best = gap; kind = 2; which = i }
+		}
+	}
+	for stand in 0..stand_count {
+		around = max(norm(p.xz .- stands#(stand + 1)) - stand_reach, p.y - kelp_top)
+		if around > 0.2 { best = min(best, around) }
+		else {
+			for i in stand * 3 to stand * 3 + 2 {
+				gap = kelp_distance(i, p, t)
+				if gap < best { best = gap; kind = 3; which = i }
+			}
 		}
 	}
 	for i in 0..bubble_count {
