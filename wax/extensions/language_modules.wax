@@ -17,8 +17,15 @@ CARGO_WORD := "cargo"
 CRATE_WORDS := "packages/cargo"
 
 language_modules_shaped(language: Language) := {
-	language.build.readers.add(program => if top_level_statements(program).any(statement => is_versioned(statement) or is_crate(statement)) then refitted(List(top_level_statements(program).map(statement => crate_placed(version_dropped(statement))), Bracket.None, Newline), program) else program)
+	# the files a program uses are taken up before its readers run, so a crate is one of them by then
+	language.build.openers.add(program => statements_read(program, is_crate, crate_placed))
+	language.build.readers.add(program => statements_read(program, is_versioned, version_dropped))
 	language.build.shapers.add(program => rebuilt_statements(program, top_level_statements(program).flat_map(use_split)))
+}
+# a program whose statements of one kind are read as others
+statements_read(program: Node, is_read: (Node) -> bool, reading: (Node) -> Node) as Node := {
+	statements = top_level_statements(program)
+	if statements.any(is_read) then refitted(List(statements.map(reading), Bracket.None, Newline), program) else program
 }
 use_split(statement: Node) as list<Node> := {
 	words = phrase_items(statement)

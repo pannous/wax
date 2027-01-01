@@ -18,7 +18,7 @@ cat >unbuilt.wax <<'W'
 use cargo strsim
 law alike(t: text): strsim.levenshtein(t, t) == 0
 W
-check "wax verify builds no crate and says so" "$(crates verify unbuilt.wax 2>&1 | grep -oE 'the crate strsim is not built here|building the crate' | head -1; ls)" "the crate strsim is not built here
+check "wax verify builds no crate and says so" "$(crates verify unbuilt.wax 2>&1 | grep -oE 'this crate is not built here: .*|building the crate' | head -1; ls)" "this crate is not built here: running the program with wax builds it, once: use cargo strsim
 unbuilt.wax"
 cat >alike.wax <<'W'
 use cargo strsim
