@@ -73,7 +73,7 @@ along_for_every(goal: Goal, value: Term, carried: list<Term>) as Term? := {
 	recursor = case_recursor(el.c, type) ?? return ø
 	of_value = (parameter: Term) => carried.any(other => same(other, parameter)) or ([value] + carried).any(other => uses(filled_type(el, parameter), other))
 	about = binders_among(goal.parameters.filter(of_value))
-	reverted = Goal(el, goal.parameters.filter(parameter => not of_value(parameter)), closed_filled(el, goal.statement, about, no), goal.named, goal.depth)
+	reverted = Goal(el, goal.parameters.filter(parameter => not of_value(parameter)), closed_filled(el, goal.statement, about, no), goal.named, goal.depth, goal.kept_before)
 	if not uses(reverted.statement, value) or calls_recursion(el.c.environment, reverted.statement) and not recursion_takes(el.c.environment, reverted.statement, value) { return ø }
 	apply_all(below_proved(reverted, value, type, recursor) ?? return ø, about)
 }
@@ -109,7 +109,7 @@ case_proved(goal: Goal, premise: Term, recursive: bool) as bool := {
 	binders = binders_among(case.parameters)
 	held = binders.flat_map(binder => facts_held(el, binder)).filter(fact => variable_id(fact) == 0)
 	known = held.map(fact => scoped(el, GIVEN_FACT, type_of(el.c, fact)))
-	at_depth = (depth: int) => Goal(el, goal.parameters + case.parameters + known, case.statement, goal.named, depth)
+	at_depth = (depth: int) => Goal(el, goal.parameters + case.parameters + known, case.statement, goal.named, depth, goal.kept_before)
 	proof = (if recursive or not calls_recursion(el.c.environment, case.statement) then ø else along_any(at_depth(goal.depth), binders)) ?? first_proof(at_depth(goal.depth + 1), case_provers(at_depth(goal.depth + 1))) ?? return no
 	unified(el, premise, closed_filled(el, apply_all(closed_filled(el, proof, known, yes), held), binders, yes))
 }
@@ -243,7 +243,7 @@ branch_proof(goal: Goal, branch: Branch, case: Term, part: Term) as Term? := {
 }
 # This proves a case's statement with its facts, one truth deeper unless a fact settled the truth.
 case_proof(goal: Goal, facts: list<Term>, statement: Term, deeper: int = 1) as Term? := {
-	within = Goal(goal.el, goal.parameters + facts, statement, goal.named, goal.depth + deeper)
+	within = Goal(goal.el, goal.parameters + facts, statement, goal.named, goal.depth + deeper, goal.kept_before)
 	first_proof(within, case_provers(within))
 }
 # This carries a proof of `motive(b)` back along a proof of the equation `a == b` to prove `motive(a)`.

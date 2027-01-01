@@ -7,6 +7,7 @@
    fails when a law does. With --module, the program as it was typed for the verdicts is also written as a module whose
    trial callers the run calls (native/run.wax laws_ran), so both judges judge one elaboration. */
 use prove.laws
+use prove.goals
 use prove.options
 use prove.verdicts
 use prove.lean
@@ -56,7 +57,7 @@ verdict(law: TypedLaw, unproven: list<text>, names: map<text, text>, barred: lis
 	}
 	axiom = if typed == Holds then resting_on(kernel_name(law)).find(each => barred.contains(each)) else ø
 	if axiom != ø { return Shown("${law.name}: ${REFUSED}${CONSTRUCTIVE} logic: it rests on ${axiom_named(axiom!, names)}, a classical axiom, which `use ${CONSTRUCTIVE}` refuses", yes) }
-	Shown("${law.name}: ${match typed { Holds => proved_said(law, unproven, names); Breaks => FAILED; Open => UNTESTED + (if law.assumed == ø then "" else ASSUMED_CALLED + law.assumed!); Unproven => UNPROVEN; Axiom => AXIOM }}", typed == Breaks)
+	Shown("${law.name}: ${match typed { Holds => proved_said(law, unproven, names); Breaks => FAILED; Open => UNTESTED + (if law.assumed == ø then "" else ASSUMED_CALLED + law.assumed!) + (if ENDED_SEARCHES.names.has(law.name) then SEARCH_ENDED else ""); Unproven => UNPROVEN; Axiom => AXIOM }}", typed == Breaks)
 }
 /* the axioms a theorem of the kernel rests on, by their laws' names (a proof's theorem goes by its function's key); one
    resting on a statement whose proof the compile refused is refused naming it: only what is proved proves (wiki/proof.md) */

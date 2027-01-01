@@ -491,7 +491,7 @@ verdict_beside(proved: Verdict?, tried: Verdict) as text := {
 	if kernel.starts_with(PROVED) and tried.said.contains(PAST_THE_CAP) {
 		return kernel.replace(PROVED, tried.said.replace(UNTESTED, PROVED))
 	}
-	if kernel.starts_with(UNTESTED) or kernel == TESTED then tried.said else kernel
+	if kernel.starts_with(UNTESTED) or kernel == TESTED then tried.said + (if kernel.ends_with(SEARCH_ENDED) then SEARCH_ENDED else "") else kernel
 }
 # Return the lines of a text, leaving out empty lines.
 lines_of(t: text) as list<text> := t.split("\n").filter(line => not line is empty)

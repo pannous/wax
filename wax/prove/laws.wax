@@ -573,7 +573,9 @@ statement_proved(e: Environment, name: text, statement: Term) as bool := {
 	if theorem_given(e, name, statement) { return yes }
 	asked = if QUESTIONS.kept then theorem_asked(e, name, statement) else ø
 	if asked != ø { asked_openly(asked!, Question(statement, law: name)) }
-	proof = lemmas_kept(e, () => proof_found(elaboration(e), statement, []))
+	el = elaboration(e)
+	proof = lemmas_kept(e, () => proof_found(el, statement, []))
+	if proof == ø and at_limit(el.c) { ENDED_SEARCHES.names[name] = yes }
 	if proof == ø and not record_answers(e, name, statement) { return no }
 	if asked != ø { answered(asked!) }
 	if proof != ø { declared(e, Declaration(name, [], statement, Theorem(proof!))) }
@@ -612,7 +614,7 @@ by_answer(by: ByHole, split: Split) as Term? := {
 		# a quiet question, a loop's measure, is answered no where steps are left
 		if left is not empty and by.quiet { return ø }
 		if left is not empty {
-			refused(PROOF_REFUSED, "by ${by.laws.map(text).join(", ")}: ${shown_by(by.c, filled(el, left#1.statement))} is left to prove")
+			refused(PROOF_REFUSED, "by ${by.laws.map(text).join(", ")}: ${shown_by(by.c, filled(el, left#1.statement))} is left to prove${if at_limit(by.c, goal.kept_before) then SEARCH_ENDED else ""}")
 		}
 		filled(el, goal.proof!)
 	})

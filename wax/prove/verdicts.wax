@@ -8,6 +8,8 @@ AXIOM := "Axiom"
 FAILED := "FAILED"
 # what a law's trial prints before it runs, its verdict where a trap ends it before the next one
 STARTED := UNTESTED + ", its trial started"
+# what follows the verdict of a law whose proof search ended at its limit, a trial's verdict too
+SEARCH_ENDED := ", its proof search ended at its limit"
 # the name a law's trial is exported by, no name a program can write
 TRIAL_EXPORT := "wax/tried/"
 # what the verify tool says once the module its laws' trials run in is written, before it reads which of them failed

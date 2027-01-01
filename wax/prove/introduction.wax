@@ -49,5 +49,5 @@ premise_answered(goal: Goal, premise: Term) as bool := {
 	wanted = filled_type(el, premise)
 	if not is_proposition(el.c, wanted) { return yes }
 	if goal.depth == PREMISE_DEPTH { return no }
-	kept_if(el, () => unified(el, premise, first_proof(Goal(el, goal.parameters + carried_proofs(wanted), wanted, goal.named, goal.depth + 1), PREMISE_PROVERS) ?? return no))
+	kept_if(el, () => unified(el, premise, first_proof(Goal(el, goal.parameters + carried_proofs(wanted), wanted, goal.named, goal.depth + 1, goal.kept_before), PREMISE_PROVERS) ?? return no))
 }

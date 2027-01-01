@@ -34,7 +34,7 @@ auto(goal: Goal) as list<Goal>? := proved(goal, first_proof(goal, PROVERS))
    leaving what they become, proved at once where they compute to the same; else it bounds the goal's unknowns it meets,
    `0 <= a * a` the product in `1 <= a * a + 1`, for linear arithmetic; otherwise the law takes back what it answered */
 law_step(law: Declaration, given: Term? = ø) as ((Goal) -> list<Goal>?) := goal => attempt(goal.el, () => {
-	named = Goal(goal.el, goal.parameters, goal.statement, [law], goal.depth, goal.proof)
+	named = Goal(goal.el, goal.parameters, goal.statement, [law], goal.depth, goal.kept_before, goal.proof)
 	applied = law_applied(named, () => with_given(goal.el, instance_of(goal.el, law), given))
 	if applied != ø { return applied }
 	bridged = attempt(goal.el, () => {
