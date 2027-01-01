@@ -34,6 +34,8 @@ class DoorArguments {
 	costs: bool = no
 	unsearched: bool = no
 	whole_library: bool = no
+	proof: text = ""
+	accept: list<text> = []
 }
 # the options a door takes alone, without a value
 DOOR_FLAGS: list<CommandOption> = [Strict, Questions, Certificates, Again, Certified, StageCosts, Unsearched, WholeLibrary]
@@ -47,11 +49,13 @@ door_arguments(given: list<text>) as DoorArguments := {
 	certify = option_taken(words, [Certify])
 	used = option_taken(words, [Used])
 	signed = options_taken(words, Signed)
+	proof = option_taken(words, [Proof])
+	accept = options_taken(words, Accept)
 	folder = wax_folder_taken(words, NO_TREE)
 	if flagged(Questions) and lean == "" {
 		raise "${CommandOption.Questions} writes into the file ${CommandOption.Lean} names: give both"
 	}
-	DoorArguments(folder, words, module, flagged(Strict), built, lean, flagged(Questions), answers, flagged(Certificates), certify, signed, flagged(Again), used, flagged(Certified), flagged(StageCosts), flagged(Unsearched), flagged(WholeLibrary))
+	DoorArguments(folder, words, module, flagged(Strict), built, lean, flagged(Questions), answers, flagged(Certificates), certify, signed, flagged(Again), used, flagged(Certified), flagged(StageCosts), flagged(Unsearched), flagged(WholeLibrary), proof, accept)
 }
 /* The arguments name a wax folder, a tree's wax/ by `--tree <root>` or a seed by `--seed <folder>`, which leaves the
    words. The remaining arguments cannot be options; the tool reports its usage otherwise. */

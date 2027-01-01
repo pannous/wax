@@ -65,14 +65,15 @@ fast_of(s: TypingState) as bool := (s.kind_rules ?? return no).language.build.fa
 /* An instance made from a map, built field by field, each field made into its type (wiki/conversion.md "Made from a
    map"): `person({name: "Ann", age: "40"})` calls the function the typing stage writes once for the record,
    from_map(person)(m) := person{name: entry_made(m, "name", made(text)), age: …}, a field with a
-   default or an optional one `if m.has("age") then entry_made(…) else` that default or ø;
+   default or an optional one `if m.has("age") then entry_made(…) else` that default or ø; of a class with
+   a function of its own making it from a text, `Date(t: text)`, a text is made by that;
    the words are the types module's (types/maps.wax)
    DEBT: a local named like a method shadows it, so `fields_of(record).map(...)` cannot call the method while a
      parameter `map` is in scope; the parameter is named `source` here. Fix: `xs.map(...)` finds the list's method past such a local. */
 instance_from_map(n: Node, record: Node, source: Node, casting: bool, expected: Term?, s: TypingState) as Node := {
 	made = expected_holder(record, expected, s) ?? (if record_letters(record_declared(record)) is empty then record_term(record) else refused(n, "a map does not say what ${record_letters(record_declared(record)).map(text).join(", ")} of ${record_name(record)} is: write the type where the value goes, `x: ${record_name(record)}<…> = …`"))
 	name = name_once("${if casting then CAST_WORD else FROM_MAP_WORD}(${type_text(made)})", n, s)
-	made_once(name, [map_type(TEXT_TERM, ANY_TERM)], [made], reads => {
+	from_fields = made_once(name, [map_type(TEXT_TERM, ANY_TERM)], [made], reads => {
 		fields = fields_of(record).map(field => {
 			type = field_type_in(field, made, record)
 			default = defaulting(record, field, s)
@@ -83,6 +84,8 @@ instance_from_map(n: Node, record: Node, source: Node, casting: bool, expected: 
 		placed_like(Key(written_of(made), Op.None, List(fields, Curly, Comma)), n)
 	}, s)
 	names = typed_form(placed_like(text_list(fields_of(record).map(name_text)), n), s, TypeFrame())
+	from_text = definitions_named(type_word(made), s).find(each => each.parameters == [TEXT_TERM] and declaration_place(each.definer) != declaration_place(record_declared(record)))
+	if from_text != ø { return types_call(if casting then "text_or_known" else "text_or_held", [source, names, function_read(from_text!, n, s), function_read(from_fields, n, s)], n, s) }
 	word_called(n, text(name), [word_called(n, if casting then "fields_known" else "fields_held", [source, names], ø, s, ø)], made, s, ø)
 }
 types_call(word: text, given: list, at: Node, s: TypingState) as Node := named_call(word, definitions_named(word, s), given, at, s)
@@ -101,10 +104,9 @@ made_into(type: Term, at: Node, casting: bool, s: TypingState) as Node := made_n
 # the record of a class made from a map; one declared below a type of no record, a number's, is made by its own words
 made_by_fields(type: Term?, s: TypingState) as Node? := if type != ø and declared_base(type!, s.records) != ø then ø else record_named(s.records, type)
 # A function of an any giving a type, written once under this word and the type, as its name read as a value.
-made_named(word: text, type: Term, at: Node, s: TypingState, body: (Node) -> Node) as Node := {
-	made = made_once(name_once("${word}(${type_text(type)}) of any", at, s), [ANY_TERM], [type], reads => body(reads#1), s)
-	with_definer(placed_like(symbol(made.name), at), DefinitionKind.Function, defined_name(define_of(made, s)))
-}
+made_named(word: text, type: Term, at: Node, s: TypingState, body: (Node) -> Node) as Node := function_read(made_once(name_once("${word}(${type_text(type)}) of any", at, s), [ANY_TERM], [type], reads => body(reads#1), s), at, s)
+# a function's name read as a value
+function_read(read: Signature, at: Node, s: TypingState) as Node := with_definer(placed_like(symbol(read.name), at), DefinitionKind.Function, defined_name(define_of(read, s)))
 # The constructor's parameter gives the field its default, or is ø when no parameter does.
 defaulting(record: Node, field: Node, s: TypingState) as Node? := {
 	definitions_named(record_name(record), s).flat_map(definition => parameters_in(definition, s)).find(parameter => same_name(parameter, field) and defaulted(parameter))
@@ -131,7 +133,7 @@ list_typed(n: Node, items: list, separator: Separator, s: TypingState, f: TypeFr
 	# items all ø are of an optional the list's uses settle, as a name given only ø holds one: `[ø]` added to a list<int?>
 	if item == EMPTY_TERM { item = optional_type(unknown_type(s)) }
 	if item == ø or not all_fit(typed, item, s) {
-		for value in typed { value_of(value, "to hold in the list") }
+		for value in typed { value_of(value, "to hold in the list${if #items > 1 and value === typed#1 and value is Call then "; " + SEVERAL_SAID else ""}") }
 		refused(n, "a list's items are of one type")
 	}
 	values = typed.map(value => read_as(value, item, s, f))

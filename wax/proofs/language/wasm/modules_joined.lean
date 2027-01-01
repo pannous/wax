@@ -88,9 +88,17 @@ def isTable : externtype → Bool | .TABLE _ => true | _ => false
 def isMemory : externtype → Bool | .MEM _ => true | _ => false
 def isTag : externtype → Bool | .TAG _ => true | _ => false
 
+/-- How many functions a module is given. -/
+def givenTo (m : module_) : Nat := (importsOf isFunction m).length
+/-- The functions that fill a module's constants before anything else of it runs: its start. One without a start is begun by a function it exports, which may be any. -/
+def startsOf (m : module_) : List Wasm.func := match m.start_ with
+  | some start => m.funcs[start.funcidx_.toNat - givenTo m]?.toList
+  | none => m.funcs
+
 /-- The program and its library as one module, the library's functions first, with the functions' names. `named` is what the program calls the library, the two last
-    say which global holds where each one's part of the table begins. What starts them is left out: the library's start runs, then the program's. -/
-def linked (named : String) (library program : module_) (names more : List (Nat × String)) (base more_base : Option globalidx) : module_ × List (Nat × String) × List (globalidx × Nat) :=
+    say which global holds where each one's part of the table begins. It has no start of its own: what starts
+    the library and then the program stands beside it. -/
+def linked (named : String) (library program : module_) (names more : List (Nat × String)) (base more_base : Option globalidx) : module_ × List (Nat × String) × List (globalidx × Nat) × List Wasm.func :=
   let (types, type) := typesJoined library program
   let outer (m : module_) := (importsOf isFunction m).filter (·.module_ ≠ named)
   let host := (outer library).length
@@ -130,5 +138,6 @@ def linked (named : String) (library program : module_) (names more : List (Nat 
      exports := [] },
    names.map (fun (place, name) => ((first.func (UInt32.ofNat place)).toNat, name)) ++
      (more.filter fun (place, _) => functions.size ≤ place).map fun (place, name) => ((own.func (UInt32.ofNat place)).toNat, name),
-   (base.map (·, 0)).toList ++ (more_base.map fun x => (own.global x, (library.elems.map (·.init.length)).sum)).toList)
+   (base.map (·, 0)).toList ++ (more_base.map fun x => (own.global x, (library.elems.map (·.init.length)).sum)).toList,
+   (startsOf library).map first.function ++ (startsOf program).map own.function)
 end Language.Wasm

@@ -34,7 +34,7 @@ wax-supervisor.
 - Checks on the batch, in the background: `scripts/compiler-growth.sh .` (the three-uses rule; red goes back to the  
   worker), then `bash test/wax/run.sh --wait hello <areas>` with the areas the handoffs name. data/ is not in a  
   fresh tree: `mkdir -p data` first.  
-- A handoff naming a cloud report with no newly failing line (notes/cloud/landing-suite.md compares with main's  
+- A handoff naming a cloud report with no newly failing line (scripts/suite-report.py compares with main's  
   newest full-suite results) lands on compiler-growth and hello only; the Mac runs areas only for a handoff without one.  
 - A landing that touches proofs or typing has `samples` among its areas: it compiles samples/proofs.  
 - A change to wax/types/, wax/core/emit/ or wax/kernel/ has `checker_proof` and `language_proof` among its areas, green  
@@ -76,8 +76,7 @@ Land first, measure after; nothing here holds a landing.
 - No branch stays unmerged past 12 hours: `scripts/branches.sh` lists the landed and the due ones; tell a due  
   branch's owner to hand it off now.  
 - Cloud runs: a worker pushes `land-cloud-<branch>` for a cloud test run; its report is in  
-  origin/cloud-results/<branch>. After reading it delete land-cloud-<branch>, cloud-results/<branch> and  
-  cloud-claim/<branch> (the cloud run cannot delete its claim).  
+  origin/cloud-results/land-cloud-<branch>. After reading it delete both.  
 - A cloud worker's change lands as one commit authored by pannous, without the cloud session's trailers.  
 
 ## Traps  

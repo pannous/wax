@@ -1,0 +1,4 @@
+# used by test_rule_reach.wax: reached by the rule through the file it uses, in its own code and in what it includes
+use part_thousand
+include "part_divided.wax"
+own_half(n: int): int := n ÷ 2

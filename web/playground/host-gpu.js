@@ -168,9 +168,12 @@ function counted(bytes, make) {
 	};
 	return made;
 }
+// the page goes on showing the canvases of a finished run: Firefox empties one nothing here refers to any more
+let shownCanvases = [];
 // everything the run before left on the GPU (task-worker.js), its compiled shaders kept
 function gpuGivenBack() {
 	givesBackMemory();
+	if (paintCanvases.size) shownCanvases = [...paintCanvases.values()];
 	[fields, fieldSets, previousFrames, paintCanvases, arrivingCanvases].forEach(kept => kept.clear());
 	keptDepth = keptPyramid = openEncoder = undefined;
 	pendingBuffers.length = 0;
@@ -433,8 +436,18 @@ async function atlasBytes(spec) {
 }
 
 const isPicture = value => value !== null && typeof value === "object" && !Array.isArray(value) && "pixels" in value;
+// numbers filled with zeros to whole vectors
+function wholeVectors(numbers) {
+	const whole = new Float32Array(Math.ceil(numbers.length / VECTOR_FLOATS) * VECTOR_FLOATS);
+	whole.set(numbers);
+	return whole;
+}
 function valuesLayout(values) {
 	const members = [], floats = [], arrays = [], pictures = [];
+	const arrayAdded = array => {
+		if (arrays.length === MOST_STORAGE_ARRAYS) throw new Error(`${VALUES_NAME}.${array.name} is one list too many: paint's values hold at most ${MOST_STORAGE_ARRAYS}`);
+		arrays.push(array);
+	};
 	const padded = (numbers, alignment) => { while (numbers.length % (alignment / 4)) numbers.push(0); };
 	for (const [name, value] of Object.entries(values ?? {})) {
 		// an index buffer and the depth switch are host draw state, not uniform members
@@ -448,8 +461,12 @@ function valuesLayout(values) {
 		}
 		// a file the host reads into the storage buffer (the baked atlas)
 		if (typeof value === "string") {
-			if (arrays.length === MOST_STORAGE_ARRAYS) throw new Error(`${VALUES_NAME}.${name} is one list too many: paint's values hold at most ${MOST_STORAGE_ARRAYS}`);
-			arrays.push({ name, file: value });
+			arrayAdded({ name, file: value });
+			continue;
+		}
+		// a longer list, its floats as they are (native/gpu.wax list_handed)
+		if (value instanceof Float32Array) {
+			arrayAdded({ name, numbers: value.length % VECTOR_FLOATS ? wholeVectors(value) : value });
 			continue;
 		}
 		// a list of lists: one vec4f per item, its missing coordinates 0
@@ -458,9 +475,8 @@ function valuesLayout(values) {
 		const numbers = vectors ? value.flatMap(item => [...[item].flat(), 0, 0, 0, 0].slice(0, VECTOR_FLOATS)) : [value].flat();
 		if (!numbers.every(number => typeof number === "number")) throw new Error(`${VALUES_NAME}.${name} is a number or a list of numbers, got ${JSON.stringify(value)}${PREVIOUS_WORDS.includes(name) ? "; the shader's own previous frame is $previous(at)" : ""}`);
 		if (vectors || numbers.length > VECTOR_FLOATS) {
-			if (arrays.length === MOST_STORAGE_ARRAYS) throw new Error(`${VALUES_NAME}.${name} is one list too many: paint's values hold at most ${MOST_STORAGE_ARRAYS}`);
 			padded(numbers, UNIFORM_ALIGNMENT);
-			arrays.push({ name, numbers: new Float32Array(numbers.length ? numbers : [0, 0, 0, 0]) });
+			arrayAdded({ name, numbers: new Float32Array(numbers.length ? numbers : [0, 0, 0, 0]) });
 			continue;
 		}
 		const [type, alignment] = VALUE_TYPES[numbers.length] ?? [];
@@ -979,23 +995,25 @@ async function gpuFields(job) {
 	for (const set of fieldSets.values()) {
 		if (set.width === width && set.height === height && set.label === label) return { id: set.id, width, height, format: choice.name };
 	}
-	const fields = {};
+	// a field of an earlier set is the one of its name and size, so what one list of passes drew the next one reads
+	const earlier = Object.assign({}, ...[...fieldSets.values()].filter(set => set.width === width && set.height === height).map(set => set.fields));
+	const added = {};
 	const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
-	for (const name of names) {
-		fields[name] = {
+	for (const name of names.filter(name => !(name in earlier))) {
+		added[name] = {
 			front: gpuTexture(device, { size: [width, height], format: choice.name, usage }),
 			back: gpuTexture(device, { size: [width, height], format: choice.name, usage }),
 		};
 	}
 	const encoder = device.createCommandEncoder();
-	for (const field of Object.values(fields)) {
+	for (const field of Object.values(added)) {
 		for (const texture of [field.front, field.back]) {
 			const pass = encoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
 			pass.end();
 		}
 	}
 	device.queue.submit([encoder.finish()]);
-	const set = { id: ++nextFieldId, width, height, label, order: names, fields };
+	const set = { id: ++nextFieldId, width, height, label, order: names, fields: Object.fromEntries(names.map(name => [name, earlier[name] ?? added[name]])) };
 	fieldSets.set(set.id, set);
 	return { id: set.id, width, height, format: choice.name };
 }
@@ -1020,11 +1038,12 @@ async function finishPasses(device) {
 	await gpuDrawn(device);
 	releasePending();
 }
+// each pixel with its alpha, as natively: a field's numbers are read as pixels, all 32 bits of them
 function packedPixels(bytes, width, height, rowBytes) {
 	const pixels = new Uint32Array(width * height);
 	for (let row = 0, pixel = 0; row < height; row++)
 		for (let at = row * rowBytes; at < row * rowBytes + width * PIXEL_BYTES; at += PIXEL_BYTES)
-			pixels[pixel++] = (OPAQUE | bytes[at] << 16 | bytes[at + 1] << 8 | bytes[at + 2]) >>> 0;
+			pixels[pixel++] = (bytes[at + 3] << 24 | bytes[at] << 16 | bytes[at + 1] << 8 | bytes[at + 2]) >>> 0;
 	return pixels;
 }
 async function gpuShow(job) {
@@ -1365,7 +1384,7 @@ addHostPart({
 		// the page canvas the fields were drawn into, by its id, else their pixels, as gpuPainted gives them
 		const fieldsPainted = (...pass) => {
 			const job = sizedJob(...pass);
-			return shownAt(job) ? paintCanvas.id : pixelsOf(job);
+			return shownAt(job) ? paintCanvas.id : pixelsOf(job).map(pixel => pixel | OPAQUE);
 		};
 		// the same for the page's own library (host-page.js), whose values are read already
 		holder.gpuFields = { made: fieldsMade, recorded: passRecorded, shown: fieldsPainted, pictured: (...pass) => pixelsOf(sizedJob(...pass)), format: formatNamed };

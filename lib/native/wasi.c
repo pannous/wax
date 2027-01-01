@@ -7,7 +7,7 @@
 #include "wasm-rt-impl.h"
 
 // WASI's numbers: open flags, rights, seek origins, the error of a failed call
-enum { OPEN_CREATE = 1, OPEN_DIRECTORY = 2, OPEN_EXCLUSIVE = 4, OPEN_TRUNCATE = 8 };
+enum { OPEN_CREATE = 1, OPEN_DIRECTORY = 2, OPEN_EXCLUSIVE = 4, OPEN_TRUNCATE = 8, FILE_APPEND = 1 };
 enum { RIGHT_READ = 1 << 1, RIGHT_WRITE = 1 << 6 };
 enum { SEEK_FROM_START = 0, SEEK_FROM_HERE = 1 };
 enum { WASI_FAILED = 29, WASI_INVALID = 28, WASI_UNSUPPORTED = 58 }; // EIO, EINVAL, ENOTSUP
@@ -83,11 +83,11 @@ uint32_t w2c_wasi__snapshot__preview1_fd_fdstat_get(struct w2c_wasi__snapshot__p
 // the path is the program's folder's, as the first folder a WASI host opens for it
 uint32_t w2c_wasi__snapshot__preview1_path_open(struct w2c_wasi__snapshot__preview1* wasi, uint32_t folder, uint32_t lookup, uint32_t path, uint32_t length,
 	uint32_t open_flags, uint64_t rights, uint64_t inherited, uint32_t flags, uint32_t opened) {
-	(void)folder, (void)lookup, (void)inherited, (void)flags;
+	(void)folder, (void)lookup, (void)inherited;
 	char* name = strndup((char*)at(wasi, path), length);
 	int access = (rights & RIGHT_WRITE) ? ((rights & RIGHT_READ) ? O_RDWR : O_WRONLY) : O_RDONLY;
 	int how = access | ((open_flags & OPEN_CREATE) ? O_CREAT : 0) | ((open_flags & OPEN_TRUNCATE) ? O_TRUNC : 0) |
-		((open_flags & OPEN_EXCLUSIVE) ? O_EXCL : 0) | ((open_flags & OPEN_DIRECTORY) ? O_DIRECTORY : 0);
+		((open_flags & OPEN_EXCLUSIVE) ? O_EXCL : 0) | ((open_flags & OPEN_DIRECTORY) ? O_DIRECTORY : 0) | ((flags & FILE_APPEND) ? O_APPEND : 0);
 	int fd = open(name, how, 0644);
 	free(name);
 	if (fd < 0) return WASI_FAILED;

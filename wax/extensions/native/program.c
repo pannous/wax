@@ -107,7 +107,7 @@ uint32_t WASI(path_open)(wasi_t* wasi, uint32_t folder, uint32_t lookup, uint32_
 	if (!name) return WASI_NAME_TOO_LONG;
 	int access = (rights & RIGHT_WRITE) && !(open_flags & OPEN_DIRECTORY) ? ((rights & RIGHT_READ) ? O_RDWR : O_WRONLY) : O_RDONLY;
 	int how = access | ((open_flags & OPEN_CREATE) ? O_CREAT : 0) | ((open_flags & OPEN_TRUNCATE) ? O_TRUNC : 0) |
-		((open_flags & OPEN_EXCLUSIVE) ? O_EXCL : 0) | ((open_flags & OPEN_DIRECTORY) ? O_DIRECTORY : 0) | ((flags & 1) ? O_APPEND : 0);
+		((open_flags & OPEN_EXCLUSIVE) ? O_EXCL : 0) | ((open_flags & OPEN_DIRECTORY) ? O_DIRECTORY : 0) | ((flags & FILE_APPEND) ? O_APPEND : 0);
 	int fd = openat((int)folder, name, how, 0666);
 	if (fd < 0) return wasi_error();
 	store32(wasi, opened, (uint32_t)fd);

@@ -35,6 +35,8 @@ instance {inner item : Ty} : Decidable (inner.seen_as item) := by unfold Ty.seen
 def Ty.lists : Ty → Bool | .list _ | .seen _ => true | _ => false
 /-- Whether its values are objects, which have a place. -/
 def Ty.object : Ty → Bool | .record _ | .list _ | .seen _ => true | _ => false
+/-- Whether two of it are one where their references are: objects, also those that may be missing. -/
+def Ty.identified : Ty → Bool | .optional type | type => type.object
 /-- Every value of the one is one of the wider. -/
 def Ty.fits : Ty → Ty → Prop
   | .small bits, .small more => bits ≤ more

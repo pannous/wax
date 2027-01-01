@@ -56,6 +56,8 @@ check("the list words take a function's name: [1, 2].all(is_small)", [1, 2].all(
 check("the list words take a function's name: [4, 5].any(is_small)", [4, 5].any(is_small), no)
 adder(n: int) := x => x + n
 check("a call of the value another call gives: adder(2)(40)", adder(2)(40), 42)
+adders: list<(int) -> int> = [adder(1), adder(10)]
+check("the function a method gives is called at once, adders.pop()(5)", [adders.pop()(5), adders.first()(5), 2.adder()(40)], [15, 6, 42])
 check("a call of the value another call gives: (x => x * 3)(5)", (x => x * 3)(5), 15)
 apply_typed(f: (int) -> int, x: int) := f(x)
 twice_typed(f: (T) -> T, x: T): T := f(f(x))

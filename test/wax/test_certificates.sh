@@ -61,9 +61,9 @@ cited_axioms() { "$wax" verify "$folder/√2_irrational.wax" 2>&1 | grep -cE '^c
 check "a proof by a module's axioms turns no certificate down in the next run" "$(cited_axioms; cited_axioms)" "1
 1"
 printf 'grown(n: int) as int := n - 5\nlaw grows(n: int): grown(n) > n\nlaw again(n: int): grown(n) > n := by grows\n' >"$folder/later.wax"
-check "a changed definition gets the changed program's verdicts" "$(later | grep -v '^certificates:')" "again: refused by unproved law: grows is not proved, so it proves nothing
-grows: FAILED, counterexample n = 0
-again: FAILED, counterexample n = 0"
+check "a changed definition gets the changed program's verdicts" "$(later | grep -v '^certificates:')" "grows: FAILED, counterexample n = 0
+again: FAILED, counterexample n = 0
+again: refused by unproved law: grows is not proved, so it proves nothing"
 # a law is proved by the certificate of that very law, not by one of a law like it in all but a number
 printf 'law same(m: int): m + 5 == 5 + m\n' >"$folder/number.wax"
 numbered() { "$wax" verify "$folder/number.wax" 2>/dev/null | head -1; }
@@ -197,5 +197,12 @@ check "a class's own text keeps the certificates of what calls it" "$(own_text_c
 fresh="$folder/fresh" && mkdir -p "$fresh" && cloned "$(dirname "$(dirname "$wax")")/wax-seed" "$fresh/wax-seed" && cloned "$(dirname "$wax")" "$fresh/bin"
 (cd "$fresh/bin/wax-seed" && rm -f "${WAX_TOOLS[@]%%:*}" $WAX_LIBRARY_LINKED)
 check "the first wax verify in a fresh build folder proves a law" "$(wax_tools_beside "$fresh/bin/wax" 2>&1 && "$fresh/bin/wax" verify --again "$folder/let_result.wax" 2>&1 | grep -E '^r: |no module' | head -1)" "r: Proved"
+# a second run takes the library as the first one kept it, and runs the laws over it as the first did
+printf 'given(x: any): any := x\nlaw off(n: int): given(n) == n + 1\nlaw same(n: int): given(n) == n\n' >"$folder/run_laws.wax"
+laws_run() { "$wax" verify "$folder/run_laws.wax" 2>&1 | sed -nE 's/^(the laws did not run|(off|same): [A-Za-z]+).*/\1/p'; }
+check "a second wax verify of a file runs its laws as the first" "$(laws_run; laws_run)" "off: FAILED
+same: Tested
+off: FAILED
+same: Tested"
 rm -rf "$folder"
 exit $((failures > 0))

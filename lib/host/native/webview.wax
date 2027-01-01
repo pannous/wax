@@ -92,6 +92,8 @@ class WebView {
 	# the run's window, the hidden view in it: open until it is closed
 	app_window: int = 0
 	app_window_open: bool = no
+	# the address of the app's icon as its page writes it, none: macOS' own
+	app_icon: text = ""
 }
 global web = WebView()
 
@@ -356,6 +358,20 @@ app_named(name: text) := {
 		_LSSetApplicationInformationItem(CURRENT_SESSION, _LSGetCurrentApplicationASN(), framework_object("CoreServices", APP_NAME_KEY), ns_string(name), 0)
 	}
 }
+# the picture at an address as a page writes it, a relative one beside the program's file
+picture_at(address: text): int := {
+	program_url = sent(class_named("NSURL"), "fileURLWithPath:", [ns_string(run_option("program") ?? "")])
+	picture_url = sent(class_named("NSURL"), "URLWithString:relativeToURL:", [ns_string(address), program_url])
+	picture = sent(told(class_named("NSImage"), "alloc"), "initWithContentsOfURL:", [picture_url])
+	if picture == 0 { raise "the app's icon \"${address}\" is no picture wax can read: " + ns_text(told(picture_url, "absoluteString")) }
+	told(picture, "autorelease")
+}
+# the picture the Dock and Cmd-Tab show for the app
+app_icon_shown(address: text) := {
+	if address == web.app_icon { return ø }
+	sent(application(), "setApplicationIconImage:", [if address is empty then 0 else picture_at(address)])
+	web.app_icon = address
+}
 window_shown(shown: int, shown_view: int) := {
 	sent_with_floats(shown_view, "setFrame:", [], APP_WINDOW_FRAME)
 	sent(shown_view, "setAutoresizingMask:", [SIZES_WITH_WINDOW])
@@ -364,8 +380,8 @@ window_shown(shown: int, shown_view: int) := {
 	sent(shown, "makeKeyAndOrderFront:", [0])
 	sent(application(), "activateIgnoringOtherApps:", [1])
 }
-# `warpWindow.show(title)`: the run's view in a window of that title, the program's name without one, an app in the Dock
-# and Cmd-Tab while it is open; shown again it takes the new title; `warpWindow.next(milliseconds)`: the page's next event,
+# `warpWindow.show(title, icon)`: the run's view in a window of that title, the program's name without one, an app in the Dock
+# and Cmd-Tab while it is open, under the picture at the address icon; shown again it takes the new title and icon; `warpWindow.next(milliseconds)`: the page's next event,
 # {event, detail, wall}, else {event: "tick", wall} once the milliseconds are over (none or -1: wait for an event), wall
 # the local wall clock's milliseconds since 1970 (lib/timers.wax); ø once the window is closed
 window_answered(called: text, member: text, arguments: any): any? := {
@@ -385,6 +401,7 @@ window_answered(called: text, member: text, arguments: any): any? := {
 		if title is empty { title = run_option("program") ?? "wax" }
 		sent(web.app_window, "setTitle:", [ns_string(title)])
 		app_named(title)
+		app_icon_shown(if arguments is list and #arguments > 1 then "${arguments#2}" else "")
 		return ø
 	}
 	if member != "next" { raise called + ": the window has no " + member + ": show or next" }

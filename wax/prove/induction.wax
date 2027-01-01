@@ -48,12 +48,15 @@ along_any(goal: Goal, parameters: list<Term>) as Term? := parameters.first_given
    use, one no recursion takes where the goal calls one, `a` of `double(b) == b or a > 5`, whose cases the recursion
    never computes at, a type of no enum, of several naming each other, or with indices. A goal whose recursion is also
    given parameters that change on the way round, `start` of `counted_from(xs, start)`, is proved for every value of
-   those first, then at the ones it has; an induction inside another takes the ones it has */
+   those first, then at the ones it has; an induction inside another, or along a type that holds no value of itself,
+   whose cases have no hypotheses, takes the ones it has */
 along(goal: Goal, value: Term) as Term? := {
 	el = goal.el
-	terms = if goal.depth > 0 then [] else carried_terms(el.c, filled(el, goal.statement), value)
+	type = computed(el.c, type_of(el.c, value))
+	recursor = case_recursor(el.c, type) ?? return ø
+	terms = if goal.depth > 0 or not recursive_enum(type) then [] else carried_terms(el.c, filled(el, goal.statement), value)
 	carried = goal.parameters.filter(parameter => not same(parameter, value) and not uses(filled_type(el, value), parameter) and terms.any(term => occurs(parameter, term)))
-	(if carried is empty then ø else along_for_every(goal, value, carried)) ?? along_for_every(goal, value, [])
+	(if carried is empty then ø else along_for_every(goal, value, type, recursor, carried)) ?? along_for_every(goal, value, type, recursor, [])
 }
 /* what the recursions of a statement along a value carry on the way round: the arguments their computing leaves after
    the value, `start` of `counted_from(xs, start)` */
@@ -67,10 +70,8 @@ arguments_after(c: Checker, stuck: Term) as list<Term> := match head(stuck).shap
 	Projection(structure, field, of) => arguments_after(c, of) + arguments(stuck)
 	_ => arguments(stuck).drop(before_major(applied_facts(c, stuck) ?? return []) + 1)
 }
-along_for_every(goal: Goal, value: Term, carried: list<Term>) as Term? := {
+along_for_every(goal: Goal, value: Term, type: Term, recursor: Declaration, carried: list<Term>) as Term? := {
 	el = goal.el
-	type = computed(el.c, type_of(el.c, value))
-	recursor = case_recursor(el.c, type) ?? return ø
 	of_value = (parameter: Term) => carried.any(other => same(other, parameter)) or ([value] + carried).any(other => uses(filled_type(el, parameter), other))
 	about = binders_among(goal.parameters.filter(of_value))
 	reverted = Goal(el, goal.parameters.filter(parameter => not of_value(parameter)), closed_filled(el, goal.statement, about, no), goal.named, goal.depth, goal.kept_before)
@@ -103,7 +104,7 @@ valued(el: Elaboration, hole: Term, value: Term, type: Term) as bool := unified(
 /* This proves a case's premise under its fields and hypotheses, with a proof that is a function of them, the facts its
    hypotheses hold known too. A case of a type that holds no value of itself, the int in a nat, the count in an int, is
    taken on along its own fields as deep as it was where the goal calls a recursion. */
-case_proved(goal: Goal, premise: Term, recursive: bool) as bool := {
+case_proved(goal: Goal, premise: Term, recursive: bool) as bool := in_own_scope(goal.el, () => {
 	el = goal.el
 	case = goal_of(el, filled_type(el, premise), goal.named)
 	binders = binders_among(case.parameters)
@@ -112,6 +113,14 @@ case_proved(goal: Goal, premise: Term, recursive: bool) as bool := {
 	at_depth = (depth: int) => Goal(el, goal.parameters + case.parameters + known, case.statement, goal.named, depth, goal.kept_before)
 	proof = (if recursive or not calls_recursion(el.c.environment, case.statement) then ø else along_any(at_depth(goal.depth), binders)) ?? first_proof(at_depth(goal.depth + 1), case_provers(at_depth(goal.depth + 1))) ?? return no
 	unified(el, premise, closed_filled(el, apply_all(closed_filled(el, proof, known, yes), held), binders, yes))
+})
+/* what work in a scope of its own gives, the binders it enters left again: a hole is a function of every binder in
+   scope, so one made for a later case would take those of every case before it */
+in_own_scope(el: Elaboration, work: () -> T) as T := {
+	kept = el.scope.drop(0)
+	result = work()
+	el.scope = kept
+	result
 }
 # whether a statement calls a function a course defines, a recursion
 calls_recursion(e: Environment, statement: Term) as bool := constants_in(statement).any(called => is_recursion(e, called))
@@ -216,14 +225,8 @@ proves_about(c: Checker, argument: Term, value: Term) as bool := {
 	is_proposition(c, stated) and occurs(value, stated)
 }
 /* a case's proof, a function of the fact that the truth is the case; at no the fact that its negation is yes is given
-   too, as the comparisons read a truth (`not (x < 0)`, so `0 <= x`), at yes the branch's own given fact, if any
-   (the scope the facts enter is the goal's again after, the case proved or not) */
-case_branch(goal: Goal, branch: Branch, case: Term, part: Term) as Term? := {
-	kept = goal.el.scope.drop(0)
-	proof = branch_proof(goal, branch, case, part)
-	goal.el.scope = kept
-	proof
-}
+   too, as the comparisons read a truth (`not (x < 0)`, so `0 <= x`), at yes the branch's own given fact, if any */
+case_branch(goal: Goal, branch: Branch, case: Term, part: Term) as Term? := in_own_scope(goal.el, () => branch_proof(goal, branch, case, part))
 branch_proof(goal: Goal, branch: Branch, case: Term, part: Term) as Term? := {
 	el = goal.el
 	e = el.c.environment

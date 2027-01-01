@@ -26,3 +26,4 @@ check("dates compare in time's order", [leap > date 2024-01-01, leap < date 2024
 check("today is the date now", [today() == date_of(now()), text(today()) == date(now())], [yes, yes])
 later_first = [Instant(2000), Instant(1000)]
 check("instants and durations sort", [later_first.sort()#1 == Instant(1000), [Duration(3000), Duration(1000)].sort()#1 == Duration(1000), max(Instant(1000), Instant(2000)) == Instant(2000)], [yes, yes, yes])
+check("a date written after date moves back as it moves on", ["${date 2024-01-31 - 1day}", "${date 2024-01-31 - 1month}", "${date 2024-01-31 - 30 days}"], ["2024-01-30", "2023-12-31", "2024-01-01"])

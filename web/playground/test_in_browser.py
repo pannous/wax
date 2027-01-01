@@ -198,6 +198,9 @@ APPLIED_CHANGE_ANSWERS = {  # the answers, one a diff and one a whole program, e
 DEFINED_NAMES = "(the editor shows a definition's name bold: film(color, x, y) := {, square x := …, def f, class Point, theorem four)"  # card film-color-syntax
 DEFINED_NAMES_CODE = "film(color, x, y) := {\n\tcolor\n}\nsquare x := x*x\nf(x): int := x + 1\ncount := 0\ndef twice(x) { 2 * x }\nclass Point { x: int }\nfilm(1, 2, 3)\ny = square 3\ntheorem four: 2 + 2 == 4 := refl\nadd(a: int, b: int): int := a + b"
 DEFINED_NAMES_SHOWN = ["film", "square", "f", "count", "twice", "Point", "four", "add"]
+PROOF_WORDS = "(the editor colors the words of laws and proofs, every spelling in wiki/keyword.md)"  # card theorem-needs
+PROOF_WORDS_CODE = "law f(x) == x\nconjecture f(x) == x\nclaim f(x) == x\ntheorem a: p := unproven\nlemma b: p := sorry\ncorollary c: p := pending\naxiom d: p\npostulate e: p\nassume h: p"
+PROOF_WORDS_SHOWN = ["law", "conjecture", "claim", "theorem", "unproven", "lemma", "sorry", "corollary", "pending", "axiom", "postulate", "assume"]
 REPORT_PAGE = "(a report and a bug report carry the page's address, which names the example shown: #loops)"  # card include-source
 REPORTED_EXAMPLE = "loops"
 BUG_BUTTON = "(the bug button sends a comment with the program; ?bug_token stores the token, a wrong one is refused)"  # card bug-report
@@ -339,6 +342,17 @@ SHADER_ERROR_PLACE = "at 6:22"
 SHADER_EXCERPT = "┌─"  # naga's excerpt of the shader (Firefox): the error says why in one line instead
 CANVAS_FAILED = "the page's canvas failed"  # host-gpu.js CANVAS_FAILED: the shader painted through pixels instead
 CANVAS_SETTLE_MS = 300  # the task Worker's frame reaches the page's canvas after its task
+# cards firefox-stop-blank, canvas-empty-once: Firefox emptied the canvas of a finished or stopped run seconds later
+PICTURE_STAYS = "(a GPU picture stays once its program finished or was stopped)"
+PICTURE_STAYS_MS = 4000
+PICTURE_STAYS_TURNS = 3
+PICTURE_STAYS_COMPILE_MS = 40000  # until the program's own canvas shows
+# the page's Workers from now on: made less ended
+COUNT_WORKERS = """window.workersMade = 0;
+	window.Worker = class extends Worker {
+		constructor(...made) { super(...made); workersMade++; }
+		terminate() { super.terminate(); if (!this.ended) workersMade--; this.ended = true; }
+	}; 1"""
 # card webgpu-safari: a paint of the view's size makes the output pane taller; the view's size must not grow with it
 # (it did by ~40 px a frame, until Safari ran out of memory painting samples/graphics/webgpu)
 VIEW_STEADY = "(the view's size stays as paintings of that size are shown)"
@@ -443,6 +457,30 @@ frame()
 frame()
 frame()#2"""
 FIELD_PASSES_SHOWN = str(0xFFBF_BF00)
+# wiki graphics.md "Fields and passes": every list of functions shares the fields the program declares, also a list that
+# draws fewer of them, and the program reads their numbers (the fluid_25d sample's flame was never shown)
+FIELDS_SHARED = "(lists of passes share the declared fields, whose numbers the program reads)"
+FIELDS_SHARED_CODE = """use wgsl
+ink = field(1, 8, 8)
+heat = field(2, 8, 8)
+warm(x, y) := [0.5, x]
+fill(x, y) := 0.25 + heat(x, y).x
+paint([heat: warm, ink: fill], 8, 8)
+more(x, y) := ink(x, y) * 2
+paint([ink: more], 8, 8)
+[ink(3, 4), heat(3, 4)]"""
+FIELDS_SHARED_SHOWN = "[1.5, [0.5, 3]]"
+# a storage array reaches the shader as it is, not as digits: a splat scene's 312,000 numbers took a second a frame
+LONG_LIST = "(a shader takes a long list of numbers quickly)"
+LONG_LIST_CODE = """use shaders
+use time
+many = [0.5 * i for i in 0 ..< 400000]
+last = shader { @fragment fn main(@builtin(position) at: vec4f) -> @location(0) vec4f { return vec4f(f32($many[99999].w == 199999.5), 0.0, 0.0, 1.0); } }
+began = now()
+pixels: list<int> = []
+for round in 1 .. 10 { pixels = rendered(last, 8, 8, {many: many}) }
+[pixels#1, (now() - began).ms < 5000]"""
+LONG_LIST_SHOWN = "[4294901760, yes]"
 # a field of atomics: every invocation counts into it, two computed calls of 2 workgroups of 64 each, 256
 FIELD_ATOMICS = "(a field of atomics counts every invocation)"
 FIELD_ATOMICS_CODE = """use shaders
@@ -685,6 +723,47 @@ RUN_EXAMPLE = """{ const example = %s, chosen = playground.chooseExample(example
 # stopped and judged by the frames it showed (playground.js stopAnimation); other samples run to their end
 WINDOW_ANIMATION_SECONDS = 5
 SAMPLE_POLL_SECONDS = 0.5
+# the samples of these folders draw: each one's picture is more than one flat color, and one that runs by frames shows
+# another picture later; the pictures stay in PICTURES for a look (pages.yml keeps them with the run)
+DRAWING_FOLDERS = ("gpu", "graphics")
+RUNS_BY_FRAMES = re.compile(r"^\s*(on frame\b|sleep\b|while .*window)", re.MULTILINE | re.IGNORECASE)
+DRAWS_NOTHING = {"fish_mesh": "a module the aquarium uses"}
+ONE_COLOR = {"sdl_red_square": "the red square fills its window", "finger_paint": "paper until a finger draws (the check of fingers does)"}
+# runs by frames and shows one picture: {sample: why}
+STANDS_STILL = {**ONE_COLOR, "julia_sliders": "moves with its sliders and the mouse", "million_trees": "moves with the keys and the mouse",
+	"raylib_circle": "the same shapes each frame", "raylib_mouse_circle": "draws where the mouse clicks", "window_size": "changes with the window"}
+# what GitHub's software GPU cannot show, said on the run's page: {sample: why}
+NOT_CHECKED_HERE = {"gpu_visualizer": "one frame can take the software GPU as long as its tune of five seconds"}
+SECOND_PICTURE_SECONDS = 30  # a software GPU paints a heavy frame in seconds
+PICTURES = "data/tour-pictures"
+PICTURE_WIDTH = 960  # a larger picture is kept smaller: whole, its text passes the browser daemon's answer
+# takes the pictures of the sample before off the page, then looks at the newest canvas once the run shows something
+# (aria-busy until then): how many different pictures it showed (not the paper before the first), and whether the last is
+# one flat color; `end` keeps what it saw (Firefox empties the canvas of a stopped worker)
+WATCH_PICTURES = """{ clearInterval(window.pictureWatch);
+	for (const shown of [document.getElementById("paintings"), document.getElementById("rendered").shadowRoot]) shown?.replaceChildren();
+	const kept = document.createElement("canvas"), drawing = kept.getContext("2d", { willReadFrequently: true });
+	const seen = window.picturesSeen = { count: 0, flat: true, size: "", look, end, url: () => seen.size ? kept.toDataURL("image/png") : "" };
+	let last;
+	function look() {
+		if (document.getElementById("output").getAttribute("aria-busy") === "true") return;
+		const canvas = [...document.querySelectorAll("#paintings canvas"), ...document.getElementById("rendered").shadowRoot?.querySelectorAll("canvas") ?? []].at(-1);
+		if (!canvas?.width || !canvas.height) return;
+		const scale = Math.min(1, """ + str(PICTURE_WIDTH) + """ / canvas.width);
+		kept.width = Math.round(canvas.width * scale); kept.height = Math.max(1, Math.round(canvas.height * scale));
+		drawing.drawImage(canvas, 0, 0, kept.width, kept.height);
+		const pixels = new Uint32Array(drawing.getImageData(0, 0, kept.width, kept.height).data.buffer);
+		const sum = pixels.reduce((sum, pixel) => (Math.imul(sum, 31) + pixel) | 0, 0);
+		if (sum === last) return;
+		last = sum;
+		seen.flat = pixels.every(pixel => pixel === pixels[0]);
+		if (!seen.flat) seen.count++;
+		if (pixels.some(Boolean)) seen.size = `${canvas.width}×${canvas.height}`;
+	}
+	function end() { clearInterval(window.pictureWatch); seen.look = () => {}; }
+	window.pictureWatch = setInterval(look, 200); } "watching";"""
+PICTURES_SEEN = "picturesSeen.look(); JSON.stringify(picturesSeen)"
+PICTURE = "picturesSeen.end(); picturesSeen.url()"
 # a tour's sample started, then asked after in short evals (one eval waiting out a window's frames outlasted the
 # browser daemon's answer); its animation, which runs until the next run (playground.js startsFrame), is stopped after
 # WINDOW_ANIMATION_SECONDS: {running, failed, error, warned, compiled}: its failed status, the errors shown at its value and
@@ -692,7 +771,10 @@ SAMPLE_POLL_SECONDS = 0.5
 CHOOSE_SAMPLE = """window.sampleChosen = false; window.moduleBefore = playground.lastModule(); playground.chooseExample(%s).then(() => window.sampleChosen = true); "started";"""
 SAMPLE_STATUS = """(() => { const status = document.getElementById("status");
 	const running = !window.sampleChosen || status.textContent === "running…";
-	if (running && %s) playground.stopAnimation();
+	if (running && %s) {
+		window.picturesSeen?.look();
+		if (playground.stopAnimation()) window.picturesSeen?.end();
+	}
 	const texts = selector => running ? [] : [...document.querySelectorAll(selector)].map(element => element.textContent);
 	return JSON.stringify({ running, failed: texts("#status.failed").join(), error: texts("#value.error, #diagnostics .error").join("\\n"), warned: texts("#diagnostics .warning").join("\\n"),
 		compiled: playground.lastModule() !== window.moduleBefore }); })()"""
@@ -746,19 +828,54 @@ def sample_wrong(shown, fails_on_purpose):
 	return [] if shown["compiled"] else ["compiled nothing"]
 
 
+def sample_folder(name):
+	"""the folder of samples/ the menu's sample stands in"""
+	return os.path.basename(os.path.dirname(next(glob.iglob(os.path.join(REPOSITORY, "samples", "*", f"{glob.escape(name)}.wax")), "")))
+
+
 def run_sample(name, source):
 	"""what is wrong with the sample's run"""
+	draws = sample_folder(name) in DRAWING_FOLDERS and name not in DRAWS_NOTHING
+	moves = draws and name not in STANDS_STILL and bool(RUNS_BY_FRAMES.search(source))
+	if draws:
+		browser("eval", WATCH_PICTURES)
 	browser("eval", CHOOSE_SAMPLE % json.dumps(name))
 	started_at = time.time()
 	while time.time() < started_at + SAMPLE_ANSWER_SECONDS:
 		time.sleep(SAMPLE_POLL_SECONDS)
-		answer = browser("eval", SAMPLE_STATUS % json.dumps(time.time() - started_at > WINDOW_ANIMATION_SECONDS))
+		ran = time.time() - started_at
+		stops = ran > WINDOW_ANIMATION_SECONDS and (not moves or pictures_seen()["count"] > 1 or ran > SECOND_PICTURE_SECONDS)
+		answer = browser("eval", SAMPLE_STATUS % json.dumps(stops))
 		if not answer.startswith('"'):
 			return [f"status: (page gave no answer: {answer or browser_complaint})"]
 		shown = json.loads(json.loads(answer))
 		if not shown["running"]:
-			return sample_wrong(shown, bool(EXPECTED_FAILURE.search(source)))
+			pictures = pictures_wrong(name, moves) if draws else []
+			return sample_wrong(shown, bool(EXPECTED_FAILURE.search(source))) or pictures
 	return [f"status: still running after {SAMPLE_ANSWER_SECONDS} s"]
+
+
+def pictures_seen():
+	"""the pictures WATCH_PICTURES saw so far: {count, flat, size}"""
+	answer = browser("eval", PICTURES_SEEN)
+	return json.loads(json.loads(answer)) if answer.startswith('"') else {"count": 0, "flat": True, "size": f"no answer: {answer or browser_complaint}"}
+
+
+def pictures_wrong(name, moves):
+	"""what is wrong with the pictures a drawing sample showed, its last one kept in PICTURES"""
+	seen = pictures_seen()
+	picture = browser("eval", PICTURE).strip('"')
+	file = os.path.join(PICTURES, f"{webdriver.NAME if webdriver else DEFAULT_BROWSER}-{name}.png")
+	if picture.startswith("data:"):
+		os.makedirs(os.path.join(REPOSITORY, PICTURES), exist_ok=True)
+		with open(os.path.join(REPOSITORY, file), "wb") as kept:
+			kept.write(base64.b64decode(picture.split(",")[1]))
+	wrong = "drew nothing" if not seen["size"] else "its picture is one flat color" if seen["flat"] and name not in ONE_COLOR else "its picture never changes" if moves and seen["count"] == 1 else ""
+	print(f"     samples/{name}: {seen['count']} different pictures of {seen['size'] or 'no canvas'}")
+	if name in NOT_CHECKED_HERE:
+		print(f"::warning::not checked here: samples/{name}: {wrong or 'it passed this time'}: {NOT_CHECKED_HERE[name]}")
+		return []
+	return [f"{wrong} ({file})"] if wrong else []
 
 
 def reported(message):
@@ -993,14 +1110,24 @@ def applied_change_wrong():
 	return wrong
 
 
+def colored(code, marks):
+	"""the words of the code the editor shows with one of the marks (the classes of its mode's tokens), in their order"""
+	browser("eval", f"playground.setCode({json.dumps(code)})")
+	shown = browser("eval", f'JSON.stringify([...document.querySelectorAll(".CodeMirror :is({marks})")].map(word => word.textContent))')
+	return json.loads(json.loads(shown)) if shown.startswith('"') else shown
+
+
 def defined_names_wrong():
 	"""the names the editor marks as defined, in order: each definition's, no call's"""
-	browser("eval", f"playground.setCode({json.dumps(DEFINED_NAMES_CODE)})")
-	shown = browser("eval", 'JSON.stringify([...document.querySelectorAll(".CodeMirror .cm-def")].map(name => name.textContent))')
-	names = json.loads(json.loads(shown)) if shown.startswith('"') else shown
+	names = colored(DEFINED_NAMES_CODE, ".cm-def")
 	bold = browser("eval", 'getComputedStyle(document.querySelector(".CodeMirror .cm-def")).fontWeight')
 	wrong = [] if names == DEFINED_NAMES_SHOWN else [f"defined names shown: {names!r}, expected {DEFINED_NAMES_SHOWN!r}"]
 	return wrong + ([] if bold.strip('"') in ("bold", "700") else [f"a defined name not bold: font-weight {bold}"])
+
+
+def proof_words_wrong():
+	words = colored(PROOF_WORDS_CODE, ".cm-keyword, .cm-soft-keyword")
+	return [] if words == PROOF_WORDS_SHOWN else [f"words colored: {words!r}, expected {PROOF_WORDS_SHOWN!r}"]
 
 
 def report_page_wrong():
@@ -1471,9 +1598,14 @@ def clipboard_read_wrong():
 
 def red_shader_shown():
 	"""the value of painting RED_SHADER and how its canvas shows: drawn by the GPU, its red, why the page canvas failed"""
-	painted = run_code(RED_SHADER)
-	return painted, browser("eval", f"""(async () => {{
-		await new Promise(done => setTimeout(done, {CANVAS_SETTLE_MS}));
+	return run_code(RED_SHADER), canvas_shown(CANVAS_SETTLE_MS)
+
+
+def canvas_shown(after_ms, comes_within_ms=0):
+	"""how the last canvas shows so long after it came: drawn by the GPU, its red, why the page canvas failed"""
+	return browser("eval", f"""(async () => {{
+		for (const asked = performance.now(); !document.querySelector("#paintings canvas") && performance.now() - asked < {comes_within_ms};) await new Promise(done => setTimeout(done, 50));
+		await new Promise(done => setTimeout(done, {after_ms}));
 		const canvas = [...document.querySelectorAll("#paintings canvas")].at(-1);
 		if (!canvas) return "no canvas";
 		const copy = new OffscreenCanvas(canvas.width, canvas.height).getContext("2d");
@@ -1498,6 +1630,30 @@ def gpu_page_wrong():
 	wrong += [] if SHADER_SCALED in shown else [f"painted shader: {shown!r}, expected {SHADER_SCALED!r}: a shader's render scales smoothly"]
 	wrong += [] if painted == "" else [f"painted shader: the page shows the value {painted!r}, expected none: paint gives nothing"]
 	return wrong + ([] if expected in shown else [f"painted shader ({painted!r}): {shown!r}, expected {expected!r}"])
+
+
+def picture_stays_wrong():
+	"""the red of a shader painted once, and of one painted each frame until Stop, still shows seconds later; started and
+	stopped again it plays as before, the page holding no more workers; skipped loudly where shaders don't paint into the
+	page's canvas"""
+	painted, shown = red_shader_shown()
+	if NO_GPU in painted or "gpu true" not in shown:
+		print(f"skip {PICTURE_STAYS}: this browser paints shaders {THROUGH_PIXELS} ({painted!r}, {shown!r})")
+		return []
+	seen = {"finished": canvas_shown(PICTURE_STAYS_MS)}
+	library, paint = RED_SHADER.split("\n")
+	browser("eval", COUNT_WORKERS)
+	workers = []
+	for turn in range(1, PICTURE_STAYS_TURNS + 1):
+		browser("eval", f"document.getElementById('paintings').replaceChildren(); playground.runCode({json.dumps(f'{library}{chr(10)}on frame {{ {paint} }}')}); 1")
+		seen[f"playing {turn}"] = canvas_shown(PICTURE_STAYS_MS, PICTURE_STAYS_COMPILE_MS)
+		workers.append(browser("eval", "workersMade"))
+		browser("eval", "document.getElementById('run').click(); 1")  # Stop
+		seen[f"stopped {turn}"] = canvas_shown(PICTURE_STAYS_MS)
+	wrong = [f"{when}: {shown!r}, expected red 255" for when, shown in seen.items() if "red 255" not in shown]
+	wrong += [f"{when}: {shown!r}, expected the GPU's own canvas" for when, shown in seen.items() if "playing" in when and "gpu true" not in shown]
+	wrong += [f"{when}: {shown!r}, expected an ordinary canvas: Stop was not pressed" for when, shown in seen.items() if "stopped" in when and "gpu false" not in shown]
+	return wrong + ([] if workers[-1] == workers[1] else [f"workers held more than at first, each time it played: {workers}"])
 
 
 def shader_error_wrong():
@@ -2286,10 +2442,13 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = part_of(guide_snippets(), part) if GUIDE in names or not names else []
 	for name, code, value, printed in snippets:
 		verdict(name, snippet_wrong(code, value, printed, page_url))
-	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (LETTERS_KEPT, letters_kept_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
+	every_check = [(COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (GPU_PAGE, gpu_page_wrong), (PICTURE_STAYS, picture_stays_wrong), (LETTERS_KEPT, letters_kept_wrong), (FIELDS_SHARED, lambda: field_passes_wrong(FIELDS_SHARED, FIELDS_SHARED_CODE, FIELDS_SHARED_SHOWN)), (LONG_LIST, lambda: field_passes_wrong(LONG_LIST, LONG_LIST_CODE, LONG_LIST_SHOWN)), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (PROOF_WORDS, proof_words_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])]
+	extra_checks = [(check, wrong) for check, wrong in every_check if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
 		verdict(check, wrong())
+	if unknown := set(names) - {GUIDE} - set(examples) - set(samples) - {check for check, _ in every_check}:
+		verdict(f"(no example, sample or check is named {', '.join(sorted(unknown))})", ["a name given matches nothing"])
 	if site:
 		verdict(ONE_BUILD, own_build_wrong(site))
 	console.stop()
