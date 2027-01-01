@@ -691,16 +691,18 @@ ONE_COLOR = {"sdl_red_square": "the red square fills its window", "finger_paint"
 # runs by frames and shows one picture: {sample: why}
 STANDS_STILL = {**ONE_COLOR, "julia_sliders": "moves with its sliders and the mouse", "million_trees": "moves with the keys and the mouse",
 	"raylib_circle": "the same shapes each frame", "raylib_mouse_circle": "draws where the mouse clicks", "window_size": "changes with the window"}
-# what GitHub's software GPU cannot show, said on the run's page: {sample: why}
-NOT_CHECKED_HERE = {"gpu_visualizer": "one frame takes the software GPU as long as its tune of five seconds"}
+# what GitHub's software GPU cannot show, said on the run's page: {(browser, sample): why}
+NOT_CHECKED_HERE = {("Chrome", "gpu_visualizer"): "one frame takes the software GPU as long as its tune of five seconds"}
 SECOND_PICTURE_SECONDS = 30  # a software GPU paints a heavy frame in seconds
 PICTURES = "data/tour-pictures"
 PICTURE_WIDTH = 960  # a larger picture is kept smaller: whole, its text passes the browser daemon's answer
-# looks at the newest canvas of the program itself (aria-busy: the one before still shows): how many different pictures it
-# showed, and whether the last is one flat color
+# takes the pictures of the sample before off the page, then looks at the newest canvas once the run shows something (aria-busy
+# until then): how many different pictures it
+# showed, and whether the last is one flat color; `end` keeps what it saw (Firefox empties the canvas of a stopped worker)
 WATCH_PICTURES = """{ clearInterval(window.pictureWatch);
+	for (const shown of [document.getElementById("paintings"), document.getElementById("rendered").shadowRoot]) shown?.replaceChildren();
 	const kept = document.createElement("canvas"), drawing = kept.getContext("2d", { willReadFrequently: true });
-	const seen = window.picturesSeen = { count: 0, flat: true, size: "", look, url: () => seen.count ? kept.toDataURL("image/png") : "" };
+	const seen = window.picturesSeen = { count: 0, flat: true, size: "", look, end, url: () => seen.count ? kept.toDataURL("image/png") : "" };
 	let last;
 	function look() {
 		if (document.getElementById("output").getAttribute("aria-busy") === "true") return;
@@ -715,9 +717,10 @@ WATCH_PICTURES = """{ clearInterval(window.pictureWatch);
 		last = sum;
 		Object.assign(seen, { count: seen.count + 1, flat: pixels.every(pixel => pixel === pixels[0]), size: `${canvas.width}×${canvas.height}` });
 	}
+	function end() { clearInterval(window.pictureWatch); seen.look = () => {}; }
 	window.pictureWatch = setInterval(look, 200); } "watching";"""
 PICTURES_SEEN = "picturesSeen.look(); JSON.stringify(picturesSeen)"
-PICTURE = "clearInterval(window.pictureWatch); picturesSeen.url()"
+PICTURE = "picturesSeen.end(); picturesSeen.url()"
 # a tour's sample started, then asked after in short evals (one eval waiting out a window's frames outlasted the
 # browser daemon's answer); its animation, which runs until the next run (playground.js startsFrame), is stopped after
 # WINDOW_ANIMATION_SECONDS: {running, failed, error, warned, compiled}: its failed status, the errors shown at its value and
@@ -725,7 +728,10 @@ PICTURE = "clearInterval(window.pictureWatch); picturesSeen.url()"
 CHOOSE_SAMPLE = """window.sampleChosen = false; window.moduleBefore = playground.lastModule(); playground.chooseExample(%s).then(() => window.sampleChosen = true); "started";"""
 SAMPLE_STATUS = """(() => { const status = document.getElementById("status");
 	const running = !window.sampleChosen || status.textContent === "running…";
-	if (running && %s) playground.stopAnimation();
+	if (running && %s) {
+		window.picturesSeen?.look();
+		if (playground.stopAnimation()) window.picturesSeen?.end();
+	}
 	const texts = selector => running ? [] : [...document.querySelectorAll(selector)].map(element => element.textContent);
 	return JSON.stringify({ running, failed: texts("#status.failed").join(), error: texts("#value.error, #diagnostics .error").join("\\n"), warned: texts("#diagnostics .warning").join("\\n"),
 		compiled: playground.lastModule() !== window.moduleBefore }); })()"""
@@ -788,9 +794,9 @@ def run_sample(name, source):
 	"""what is wrong with the sample's run"""
 	draws = sample_folder(name) in DRAWING_FOLDERS and name not in DRAWS_NOTHING
 	moves = draws and name not in STANDS_STILL and bool(RUNS_BY_FRAMES.search(source))
-	browser("eval", CHOOSE_SAMPLE % json.dumps(name))
 	if draws:
 		browser("eval", WATCH_PICTURES)
+	browser("eval", CHOOSE_SAMPLE % json.dumps(name))
 	started_at = time.time()
 	while time.time() < started_at + SAMPLE_ANSWER_SECONDS:
 		time.sleep(SAMPLE_POLL_SECONDS)
@@ -816,15 +822,16 @@ def pictures_wrong(name, moves):
 	"""what is wrong with the pictures a drawing sample showed, its last one kept in PICTURES"""
 	seen = pictures_seen()
 	picture = browser("eval", PICTURE).strip('"')
-	file = os.path.join(PICTURES, f"{webdriver.NAME if webdriver else DEFAULT_BROWSER}-{name}.png")
+	browser_name = webdriver.NAME if webdriver else DEFAULT_BROWSER
+	file = os.path.join(PICTURES, f"{browser_name}-{name}.png")
 	if picture.startswith("data:"):
 		os.makedirs(os.path.join(REPOSITORY, PICTURES), exist_ok=True)
 		with open(os.path.join(REPOSITORY, file), "wb") as kept:
 			kept.write(base64.b64decode(picture.split(",")[1]))
 	wrong = "drew nothing" if not seen["count"] else "its picture is one flat color" if seen["flat"] and name not in ONE_COLOR else "its picture never changes" if moves and seen["count"] == 1 else ""
 	print(f"     samples/{name}: {seen['count']} different pictures of {seen['size'] or 'no canvas'}")
-	if name in NOT_CHECKED_HERE:
-		print(f"::warning::not checked here: samples/{name}: {wrong or 'it passes now, take it off NOT_CHECKED_HERE'}: {NOT_CHECKED_HERE[name]}")
+	if unchecked := NOT_CHECKED_HERE.get((browser_name, name)):
+		print(f"::warning::not checked here: samples/{name}: {wrong or 'it passes now, take it off NOT_CHECKED_HERE'}: {unchecked}")
 		return []
 	return [f"{wrong} ({file})"] if wrong else []
 
