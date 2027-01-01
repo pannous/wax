@@ -24,8 +24,7 @@ may_read(file: text, path: text) as bool := package_of(file) == ø or (normalize
    file's `use "types/host.wax"` reads it in a seed's folder and in the tree alike. */
 used_path(file: text, used: text) as text := {
 	here = beside(file, used)
-	there = compilers(used)
-	if exists(here) or not exists(there) then here else in_place(there)
+	in_place([here, compilers(used)].find(is_listed) ?? here)
 }
 compilers(used: text) as text := normalized_path(program.folder + "/" + used)
 /* The build's files read in library files' places, keyed by the end of each path they replace (core/emit/memory.wax
@@ -67,6 +66,7 @@ listed_in(folder: text) as list<text> := {
 	if not listings.has(folder) { listings[folder] = try { list_files(folder).sorted } catch (e: text) { [] } }
 	listings[folder]
 }
+is_listed(file: text) as bool := file.split("/").last in listed_in(folder_of(file))
 # a path without empty and `.` parts, each `..` taking back the part before it; "." for none
 normalized_path(path: text) as text := {
 	absolute = path.starts_with("/")
@@ -90,7 +90,7 @@ library_place(file: text) as text := {
 	parts = normalized_path(file).split("/")
 	# An absolute path's first part is the root's empty name; a relative path's folders start at the current folder.
 	for n in ((if parts#1 == "" then 1 else 0)) .. #parts {
-		if exists((parts[.. n] + [RULES_FILE]).join("/")) { return parts[n ..].join("/") }
+		if is_listed((parts[.. n] + [RULES_FILE]).join("/")) { return parts[n ..].join("/") }
 	}
 	file
 }
