@@ -547,6 +547,10 @@ check "a new standalone wax deletes the old seeds no run holds" "$(seeds_after_r
 kill "$holder"
 own_seed=$(find "$seeds" -maxdepth 1 -name 'seed-*[0-9]*') && touch -t 202001010000 "$own_seed"
 check "a run marks its seed as used" "$(seeds_after_run >/dev/null; find "$own_seed" -maxdepth 0 -mtime -1 | wc -l | tr -d ' ')" "1"
+# a seed is kept for a day after its last use
+unused_hours() { python3 -c 'import os, sys, time; os.utime(sys.argv[1], (time.time() - 3600 * int(sys.argv[2]),) * 2)' "$1" "$2"; }
+rm -rf "$own_seed" && mkdir -p "$seeds"/{seed-today,seed-yesterday} && unused_hours "$seeds/seed-today" 20 && unused_hours "$seeds/seed-yesterday" 30
+check "a new standalone wax deletes a seed unused for more than a day" "$(seeds_after_run | grep -E 'today|yesterday')" "seed-today"
 # and wasmtime's static library beside the shared one (warp's scripts/wasmtime-c-api.sh) is linked into it whole
 # the libraries an executable loads beyond the system's own
 libraries_beyond_system() {

@@ -179,7 +179,7 @@ const char* wax_cache_folder(void) {
 }
 // The seeds unpacked in the cache folder (linking.wax), one folder for each version of wax: a run holds its own locked
 // until it ends and marks it used now, so the others can tell which are in use and which are old
-enum { SEED_KEPT_SECONDS = 3 * 24 * 60 * 60 };
+enum { SEED_KEPT_SECONDS = 24 * 60 * 60 };
 #ifndef _WIN32
 // the seed folder at the path held by this run; 0 where there is none, or another run just deleted it
 int64_t wax_seed_held(const char* folder) {
