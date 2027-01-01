@@ -227,7 +227,8 @@ tokens_read(language: Language, tokens: list) as Node := {
 				arrive(language, use, operands, pending)
 				phrase_ended(language, use, tokens[.. i - 1], operands, pending)
 				if use.fixity == Postfix { applied(language, use, operands) } else { pending.add(use); expecting_operand = yes }
-				i += 1
+				index = if use.fixity == Postfix and token.glued_after and next != ø then indexed(operands.last, (next!).item) else ø
+				if index != ø { operands.pop(); operands.add(index!); i += 2 } else { i += 1 }
 			}
 		}
 	}
@@ -298,7 +299,7 @@ continuation_word(language: Language, word: text) as bool := {
    on both sides or on neither it is infix; attached only to what follows it is prefix, so juxtaposition comes first
    (ø here), and so is one glued to brackets, a call of it like any `f(x)` (`⊕(a, b)`); attached only to what
    precedes it is postfix where it has a postfix, else infix; so is one glued between an operand and a prefix
-   operator, `xs!#1`, unless its infix binds as loosely, `0..#xs`. Infix and prefix need an operand after them. */
+   operator, `xs!#1`, or an index, `xs![0]`, unless its infix binds as loosely, `0..#xs`. Infix and prefix need an operand after them. */
 operator_after_operand(language: Language, token: Spaced, next: Spaced?) as Use? := {
 	operand = operand_after(language, next)
 	infix = if operand != ø and not names_before(language, token, next!) then reading_as(language, token.item, Infix) else ø
@@ -306,13 +307,15 @@ operator_after_operand(language: Language, token: Spaced, next: Spaced?) as Use?
 	prefix_glued = token.glued_after and not token.glued_before and operand != ø
 	if prefix_glued and (reading_as(language, token.item, Prefix) != ø or is_bracketed((operand!).item)) { return ø }
 	postfix_glued = token.glued_before and postfix != ø
-	if postfix_glued and (not token.glued_after or infix == ø or (infix!).group != (postfix!).group and reading_as(language, (next!).item, Prefix) != ø) {
+	if postfix_glued and (not token.glued_after or infix == ø or (infix!).group != (postfix!).group and (reading_as(language, (next!).item, Prefix) != ø or indexed(token.item, (next!).item) != ø)) {
 		return postfix
 	}
 	if infix != ø { return infix }
 	postfix
 }
 
+# the value's item at the brackets glued after it, `["a"]["b"]` of `x!["a"]["b"]`; ø where they are no index
+indexed(value: Node, index: Node) as Node? := match index { List(items, Square, separator) => keyed(value, Op.None, index); Key(head, Op.None, group) => { inner = indexed(value, head); if inner == ø then ø else keyed(inner!, Op.None, group) }; _ => ø }
 # a word before an operator spaced on both sides is a name, `if by > 0`: a prefix is written glued to its operand
 names_before(language: Language, token: Spaced, next: Spaced) as bool := not (is_operator(token.item) or next.named or next.glued_before or next.glued_after) and reading_as(language, next.item, Infix) != ø
 

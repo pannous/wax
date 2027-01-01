@@ -14,6 +14,9 @@ check("a value as an optional type converts as plain as does: 3 as float?", if w
 unwrapped(o: int?): int := try o! else 7
 check("! throws where the value is missing, and a try catches it", unwrapped(ø), 7)
 check("! gives the value where there is one", unwrapped(3), 3)
+painted: map<text, text>? = {kind: "red"}
+nested: list<list<int>>? = [[1, 2], [3]]
+check("an index glued to ! reads the unwrapped value, in a comparison after and too", [painted != ø and painted!["kind"] == "red", nested![0][1] == 2, 1 + nested![0].length == 3], [yes, yes, yes])
 # a function value converts into an optional of its function type as into the function type (wiki/optional.md, wiki/lambda.md)
 class Hook { answer: ((int) -> int)? = ø }
 hook = Hook()
