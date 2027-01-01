@@ -339,6 +339,14 @@ CANVAS_SETTLE_MS = 300  # the task Worker's frame reaches the page's canvas afte
 # cards firefox-stop-blank, canvas-empty-once: Firefox emptied the canvas of a finished or stopped run seconds later
 PICTURE_STAYS = "(a GPU picture stays once its program finished or was stopped)"
 PICTURE_STAYS_MS = 4000
+PICTURE_STAYS_TURNS = 3
+PICTURE_STAYS_COMPILE_MS = 40000  # until the program's own canvas shows
+# the page's Workers from now on: made less ended
+COUNT_WORKERS = """window.workersMade = 0;
+	window.Worker = class extends Worker {
+		constructor(...made) { super(...made); workersMade++; }
+		terminate() { super.terminate(); if (!this.ended) workersMade--; this.ended = true; }
+	}; 1"""
 # card webgpu-safari: a paint of the view's size makes the output pane taller; the view's size must not grow with it
 # (it did by ~40 px a frame, until Safari ran out of memory painting samples/graphics/webgpu)
 VIEW_STEADY = "(the view's size stays as paintings of that size are shown)"
@@ -1530,9 +1538,10 @@ def red_shader_shown():
 	return run_code(RED_SHADER), canvas_shown(CANVAS_SETTLE_MS)
 
 
-def canvas_shown(after_ms):
-	"""how the last canvas shows then: drawn by the GPU, its red, why the page canvas failed"""
+def canvas_shown(after_ms, comes_within_ms=0):
+	"""how the last canvas shows so long after it came: drawn by the GPU, its red, why the page canvas failed"""
 	return browser("eval", f"""(async () => {{
+		for (const asked = performance.now(); !document.querySelector("#paintings canvas") && performance.now() - asked < {comes_within_ms};) await new Promise(done => setTimeout(done, 50));
 		await new Promise(done => setTimeout(done, {after_ms}));
 		const canvas = [...document.querySelectorAll("#paintings canvas")].at(-1);
 		if (!canvas) return "no canvas";
@@ -1561,20 +1570,27 @@ def gpu_page_wrong():
 
 
 def picture_stays_wrong():
-	"""the red of a shader painted once, and of one painted each frame until Stop, still shows seconds later; skipped
-	loudly where shaders don't paint into the page's canvas"""
+	"""the red of a shader painted once, and of one painted each frame until Stop, still shows seconds later; started and
+	stopped again it plays as before, the page holding no more workers; skipped loudly where shaders don't paint into the
+	page's canvas"""
 	painted, shown = red_shader_shown()
 	if NO_GPU in painted or "gpu true" not in shown:
 		print(f"skip {PICTURE_STAYS}: this browser paints shaders {THROUGH_PIXELS} ({painted!r}, {shown!r})")
 		return []
-	finished = canvas_shown(PICTURE_STAYS_MS)
+	seen = {"finished": canvas_shown(PICTURE_STAYS_MS)}
 	library, paint = RED_SHADER.split("\n")
-	browser("eval", f"playground.runCode({json.dumps(f'{library}{chr(10)}on frame {{ {paint} }}')}); 1")
-	playing = canvas_shown(PICTURE_STAYS_MS)
-	pressed = browser("eval", "(() => { const button = document.getElementById('run'), said = button.textContent; button.click(); return said; })()")
-	stopped = canvas_shown(PICTURE_STAYS_MS)
-	wrong = [] if "Stop" in pressed else [f"the button of the playing shader says {pressed!r}, expected Stop"]
-	return wrong + [f"{when}: {seen!r}, expected red 255" for when, seen in (("finished", finished), ("playing", playing), ("stopped", stopped)) if "red 255" not in seen]
+	browser("eval", COUNT_WORKERS)
+	workers = []
+	for turn in range(1, PICTURE_STAYS_TURNS + 1):
+		browser("eval", f"document.getElementById('paintings').replaceChildren(); playground.runCode({json.dumps(f'{library}{chr(10)}on frame {{ {paint} }}')}); 1")
+		seen[f"playing {turn}"] = canvas_shown(PICTURE_STAYS_MS, PICTURE_STAYS_COMPILE_MS)
+		workers.append(browser("eval", "workersMade"))
+		browser("eval", "document.getElementById('run').click(); 1")  # Stop
+		seen[f"stopped {turn}"] = canvas_shown(PICTURE_STAYS_MS)
+	wrong = [f"{when}: {shown!r}, expected red 255" for when, shown in seen.items() if "red 255" not in shown]
+	wrong += [f"{when}: {shown!r}, expected the GPU's own canvas" for when, shown in seen.items() if "playing" in when and "gpu true" not in shown]
+	wrong += [f"{when}: {shown!r}, expected an ordinary canvas: Stop was not pressed" for when, shown in seen.items() if "stopped" in when and "gpu false" not in shown]
+	return wrong + ([] if workers[-1] == workers[1] else [f"workers held more than at first, each time it played: {workers}"])
 
 
 def shader_error_wrong():
