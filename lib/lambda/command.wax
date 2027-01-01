@@ -121,7 +121,7 @@ asked_as_user(service: text, words: list<text>) as Said := {
 hosted_module(program: text, folder: text) as text := {
 	source = "${folder}/app.wax"
 	write(source, "use ${show(library_folder() + ANSWERS_MODULE)}\nuse ${show(absolute_path(program))}\nroutes_answered()\n")
-	built = run([WAX_COMMAND, "build", "--wasm", source], merged: yes)
+	built = run([wax_program(), "build", "--wasm", source], merged: yes)
 	if built.status != 0 { raise built.out }
 	"${folder}/app.wasm"
 }

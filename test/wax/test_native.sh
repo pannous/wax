@@ -901,4 +901,8 @@ check "an option wax build does not have is refused, and nothing is built" "$(cd
 exit 2
 spaced.wax"
 check "wax build --help shows each form of it" "$("$native_wax" build --help | grep -c '^  wax build ')" "3"
+# a program that starts wax starts the one that runs it, not another on the PATH
+mkdir -p "$words/another" && printf '%s\n' '#!/bin/sh' 'echo "another wax"' >"$words/another/wax" && chmod +x "$words/another/wax"
+printf '%s\n' 'use os' 'print command(wax_command("spaced.wax")).trim()' >"$words/starting.wax"
+check "a program's wax command is the wax that runs it" "$(cd "$words" && PATH="$words/another:$PATH" "$native_wax" starting.wax 2>&1)" "3"
 exit $((failures > 0))
