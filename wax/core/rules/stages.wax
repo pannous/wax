@@ -458,7 +458,7 @@ typed_holes(bindings: map<text, Node>) as map<text, Node> := {
 # Mark code as already typed; leave ø bare so a later stage types it as ø.
 marked_typed(code: Node) as Node := if code is Empty or typed_already(code) then code else with_fact(code, Fact.TypedHole, True)
 /* a call of a function the program defines, `f(x)`, is the program's own: no rule of that glued head rewrites it, the
-   program's word wins (phrase rules, `print x`, still fire) */
+   program's word wins */
 programs_own(language: Language, n: Node, head: text) as bool := match n {
 	Key(left, Op.None, group) => {
 		word = spelling_written(left)
@@ -466,8 +466,12 @@ programs_own(language: Language, n: Node, head: text) as bool := match n {
 	}
 	_ => no
 }
-# a typed call of a function the program defines is that function's, unless the program wrote the rule too
-programs_function(language: Language, n: Node, rule: Rule) as bool := n is Call and definer_of(n.called) != ø and file_of(definer_of(n.called)!) == language.grammar.file and file_of(rule.written) != language.grammar.file
+# a typed call and a phrase led by a function the program defines are that function's, unless the program wrote the rule too or a rule wrote the word
+programs_function(language: Language, n: Node, rule: Rule) as bool := file_of(rule.written) != language.grammar.file and match n {
+	List(items, Bracket.None, Space) => items is not empty and items#1 is symbol and not has_fact(items#1, DERIVED) and (language.grammar.words.get(spelling_written(items#1)) ?? no)
+	Call(called, arguments) => definer_of(called) != ø and file_of(definer_of(called)!) == language.grammar.file
+	_ => no
+}
 /* what of a phrase the program wrote, where a refusal of it points: the phrase, or of one led by a rule's own word,
    `member_as "field" M`, the last part that has a place, the program's own code M */
 written_of(n: Node) as Node? := {

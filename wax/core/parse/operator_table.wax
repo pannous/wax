@@ -159,8 +159,13 @@ group_of_any(language: Language, spelling: text) as text := {
 /* A call of a function a file defines at its top is the program's own: no rule of that glued head rewrites it
    (core/rules/stages.wax programs_own) */
 
-# Each name defined at the top of the code is a key of words.
-words_defined(code: Node, words: map<text, bool>) := { for word in words_named(code) { words[word] = yes } }
+# Each name defined at the top of the code is a key of words, yes where it is a function with parameters.
+words_defined(code: Node, words: map<text, bool>) := { for statement in top_level_statements(code) { for word in named_by(statement) { words[word] = (words.get(word) ?? no) or takes_parameters(definition_side(statement)!) } } }
+takes_parameters(side: Node) as bool := match side {
+	Key(name, op, value) => op == Op.None or takes_parameters(name)
+	List(items, Bracket.None, Space) => items.any(takes_parameters)
+	_ => no
+}
 words_named(code: Node) as list<text> := top_level_statements(code).flat_map(named_by)
 # A definition's side names what it defines; any other node gives ø.
 definition_side(n: Node) as Node? := match n {
