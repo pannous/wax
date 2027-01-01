@@ -146,18 +146,18 @@ add(table: Table<T>, item: T) := {
 	known(item, table.name, int(sqlite3_last_insert_rowid(values_database())))
 }
 rule stored $table: [$class: class] => $table = opened_table(table_of "$table" $class, field_types $class); row_fields $class
-rule table_of $name Record($class, [$fields...], $cases) => Table($name, "$class", [(column "name" $fields)...], (cell: (text) -> any) => $class{(column read(cell) $fields)...}, (item: $class) => [(column value(item) $fields)...])
-rule field_types Record($class, [$fields...], $cases) => {(column "type" $fields)...}
+rule table_of $name Record($class, [$fields...], $cases) => Table($name, "$class", [(stored_column "name" $fields)...], (cell: (text) -> any) => $class{(stored_column read(cell) $fields)...}, (item: $class) => [(stored_column value(item) $fields)...])
+rule field_types Record($class, [$fields...], $cases) => {(stored_column "type" $fields)...}
 # a stored row holds every field, so a field's default is no part of its column
-rule column $part ($field: $type = $default) => column $part ($field: $type)
-rule column "type" ($field: $type) => "$field": "$type"
+rule stored_column $part ($field: $type = $default) => stored_column $part ($field: $type)
+rule stored_column "type" ($field: $type) => "$field": "$type"
 # a field listing a stored class is no column: it reads the rows pointing back
-rule column "name" ($field: [$type]) => ()
-rule column "name" ($field: $type) => "$field"
-rule column read($cell) ($field: [$type]) => $field: ([] as list<$type>)
-rule column read($cell) ($field: $type) => $field: (cell_read($cell("$field"), "$type") as $type)
-rule column value($item) ($field: [$type]) => ()
-rule column value($item) ($field: $type) => cell_of($item.$field)
+rule stored_column "name" ($field: [$type]) => ()
+rule stored_column "name" ($field: $type) => "$field"
+rule stored_column read($cell) ($field: [$type]) => $field: ([] as list<$type>)
+rule stored_column read($cell) ($field: $type) => $field: (cell_read($cell("$field"), "$type") as $type)
+rule stored_column value($item) ($field: [$type]) => ()
+rule stored_column value($item) ($field: $type) => cell_of($item.$field)
 
 /* a stored class: its table, its fields' types as written, its row with an id and the list of its rows whose field holds
    an id; a field typed with a stored class holds the id of that row, a field listing one gives the rows whose cell holds
@@ -200,7 +200,7 @@ row_field(row: Row, field: text): any := {
 	if type.starts_with(LIST_OPEN) then pointing_back(row, type.replace(LIST_OPEN, "").replace(LIST_CLOSE, "")) else cell_read(row_cell(row, field), type)
 }
 # a row added to the rows pointing back to another points to it, `team.players.add(ann)` is `ann.team = team`
-rule $owner.$field.add($item) => { held = $owner; rows = Get(held, "$field"); add(rows, $item); point_back(rows, held, "$field") }
+rule $owner.($field: Symbol).add($item) => { held = $owner; rows = Get(held, "$field"); add(rows, $item); point_back(rows, held, "$field") }
 # the row added last to a stored row's field points to it, where the field lists the rows pointing back; what is no list has none
 point_back(rows: any, owner: any, field: text) := ø
 point_back(rows: list<T>, owner: any, field: text) := {
@@ -229,7 +229,7 @@ remove(table: Table<T>, item: T) := {
 }
 row_cell(row: Row, field: text): any := rows(values_database(), "select ${field} from ${row.table} where rowid = ?", [row.id])#1#1
 written(row: Row, field: text, value: any): ø := run(values_database(), "update ${row.table} set ${field} = ? where rowid = ?", [cell_of(value), row.id])
-rule row_fields Record($class, [$fields...], $cases) => (get(item: $class, field: text): any := { row = row_of(item); if row == ø { return {(column entry(item) $fields)...}#field }; row_field(row!, field) }); (set(value: any, item: $class, field: text) := { row = row_of(item); if row != ø { written(row!, field, value) } else { (column put(value, item, field) $fields)...; ø } })
-rule column entry($item) ($field: $type) => "$field": ($item.$field as any)
-rule column put($value, $item, $named) ($field: [$type]) => if $named == "$field" { $item.$field = $value as list<$type> }
-rule column put($value, $item, $named) ($field: $type) => if $named == "$field" { $item.$field = $value as $type }
+rule row_fields Record($class, [$fields...], $cases) => (get(item: $class, field: text): any := { row = row_of(item); if row == ø { return {(stored_column entry(item) $fields)...}#field }; row_field(row!, field) }); (set(value: any, item: $class, field: text) := { row = row_of(item); if row != ø { written(row!, field, value) } else { (stored_column put(value, item, field) $fields)...; ø } })
+rule stored_column entry($item) ($field: $type) => "$field": ($item.$field as any)
+rule stored_column put($value, $item, $named) ($field: [$type]) => if $named == "$field" { $item.$field = $value as list<$type> }
+rule stored_column put($value, $item, $named) ($field: $type) => if $named == "$field" { $item.$field = $value as $type }
