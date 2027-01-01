@@ -34,8 +34,8 @@ class Power { root: Root, exponent: int }
 # coefficient · √radicand · π^pi_power · ℯ^e_power · each root to its power, below its polynomial's degree
 class Term { coefficient: rational, pi_power: rational, e_power: real, radicand: int, powers: list<Power> }
 # the sum of its terms over the sum below them, none below for a whole sum: in each no two alike, none zero, the
-# rational one first; zero has no terms
-class real { terms: list<Term>, below: list<Term> }
+# rational one first; zero has no terms. A class of number's, so a number holds one
+class @extends(number) real { terms: list<Term>, below: list<Term> }
 type Real = real
 
 ZERO := real([], [])
@@ -187,6 +187,13 @@ fraction(above: list<Term>, below: list<Term>): real := {
 # an int or a decimal beside a real is the real it is
 @read real(x: rational): real := real(summed([Term(x, rational(0), ZERO, 1, [])]), [])
 @read real(n: int): real := real(rational(n))
+@read number(x: real): number := x
+# a real made from data is the rational it writes
+converted_made(value: any, made: (any) -> real, type: text): real := {
+	if value is real { return value }
+	from_data: (any) -> rational = held => rational(held)
+	converted_made(value, from_data, type)
+}
 exact_pi := real([Term(rational(1), rational(1), ZERO, 1, [])], [])
 exact_tau := 2 * exact_pi
 # ℯ^x, for every real x: ℯ^(q·log(b)) of a rational q is b^q
