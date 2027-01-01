@@ -78,7 +78,7 @@ text(r: Stretch) as text := text(r.numbers)
 @read Range(r: Stretch) as Range := r.numbers
 @read list(r: Stretch) as list<int> := list(r.numbers)
 # A list's items at a range of positions, counting from 1: `[10, 20, 30]#(2 to 3)` is [20, 30] (wiki/indexing.md).
-#(xs: list<T>, r: Range) as list<T> := xs[r.from - 1 .. r.last]
+#(xs: list<T>, r: Range) as list<T> := slice(xs, place_range(r, xs))
 # A `for` loop walks a value itself, taking its items by place; a map has its own (types/maps.wax).
 walked(xs: T) as T := xs
 # An enum walks as its cases in their written order: `for op in Op` (wiki/enum.md).

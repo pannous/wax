@@ -30,6 +30,11 @@ check("a text's too", ["abc"[-1], "abc"#-2], ["c", "b"])
 ends[-1] = 33
 ends#-3 = 11
 check("and is set from the end", ends, [11, 20, 33])
+four = [10 20 30 40]
+check("a slice's ends count from the end too", [four[-2 ..], four[0 .. -1], four[-3 .. -1], four[-2:], four[1:-1]], [[30, 40], [10, 20, 30], [20, 30], [30, 40], [20, 30]])
+check("and a slice's positions, which include their end", [four#(-2 to -1), four#(1 to -1), four#(2 to -2)], [[30, 40], [10, 20, 30, 40], [20, 30]])
+check("a text's slices count so too", ["abcd"[-2 ..], "abcd"[0 .. -1], "abcd"[1 .. -1], "abcd"#(-2 to -1), "abcd"#(1 to -1), "abcd"#(2 to -2)], ["cd", "abc", "bc", "cd", "abcd", "bc"])
+check("a slice that ends where it starts is empty", [four[0 .. 0], four#(1 to 0)], [[], []])
 check("a text's bare index_of counts as find does", "hello".index_of("l"), 3)
 
 # a position beside brackets is converted to an index, in a slice's bounds as alone, and its sums stay positions
