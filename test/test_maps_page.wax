@@ -66,3 +66,12 @@ check("a key named like no word reads an any's map entry", "${held_map().name}",
 mixed_fields = {count: 1, inner: {u: 5}}
 check("a value of a union is a map where it holds one", [mixed_fields["inner"] is map, mixed_fields["count"] is map], [yes, no])
 check("a missing key's error names the key", (try text({Ada: 36}["Alan"]) catch e { e.message }).contains("\"Alan\""), yes)
+# equal keys are one key, however many a map holds (wiki/map.md)
+numbered: map<any, text> = {}
+for n in 1 to 20 { numbered[n * 100] = "other" }
+numbered[1] = "one"
+numbered[0.0] = "zero"
+check("a whole float finds the int it equals in a map of any keys", [numbered.get(1.0), numbered.get(0), numbered.get(-0.0), numbered.get(0.5)], ["one", "zero", "zero", ø])
+pointed: map<list<float>, int> = {}
+for n in 1 to 50 { pointed[[n * 0.5, n * 0.25]] = n }
+check("a list of floats is a key", [pointed.get([12.5, 6.25]), pointed.get([1.0, 0.5]), pointed.get([0.5, 1.0])], [25, 2, ø])
