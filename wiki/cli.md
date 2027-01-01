@@ -127,7 +127,9 @@ write(../x.txt, "a")       // writing ../x.txt through ..: … only inside the s
 - `--all` checks the laws of the modules it uses too.  
 - `--again` proves everything anew.  
 - `--lean out.lean` writes the proofs for a second check by Lean.  
+- `--unsandboxed` lets the laws reach the whole computer, for a file you trust.  
 
 `wax verify` tries the program's top level and each law for at most 10 seconds; `wax --seconds 60 verify file.wax`  
-gives them more.  
+gives them more. It runs in the sandbox by default: a file you do not trust reads and writes nothing outside the  
+current folder and starts no program.  
 
