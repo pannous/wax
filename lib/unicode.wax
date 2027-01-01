@@ -159,7 +159,7 @@ unicode_normalize(t: text, form: text): text := {
 }
 is_normalized(t: text, form: text): bool := unicode_normalize(t, form) == t
 # the text with each character replaced by what Unicode's full case folding makes of it
-casefold(t: text): text := mapped_by_case(t, unicode_folding_text(), unicode_folding_multi_text())
+casefold(t: text): text := if #t == byte_count(t) then ascii_lower(t) else mapped_by_case(t, unicode_folding_text(), unicode_folding_multi_text())
 
 # the letters, Unicode's categories L*, as runs: each run's first code point and the one after its last, ascending
 class Runs { starts: list<int>, ends: list<int> }
