@@ -1,0 +1,32 @@
+#!/usr/bin/env wax
+# A cloud of a million points: blown by the wind, its center found, and searched for the points near a few places
+use fast
+use random
+
+COUNT := 1_000_000
+GUSTS := 10
+RADIUS := 0.05
+
+class Point { x: float; y: float; z: float }
++(a: Point, b: Point): Point := Point(a.x + b.x, a.y + b.y, a.z + b.z)
+-(a: Point, b: Point): Point := Point(a.x - b.x, a.y - b.y, a.z - b.z)
+/(p: Point, divisor: float): Point := Point(p.x / divisor, p.y / divisor, p.z / divisor)
+length(p: Point): float := sqrt(p.x * p.x + p.y * p.y + p.z * p.z)
+
+center(points: list<Point>): Point := points.fold(Point(0.0, 0.0, 0.0), (sum, p) => sum + p) / (#points as float)
+near(points: list<Point>, place: Point): int := points.filter(p => length(p - place) < RADIUS).count
+
+blow() := {
+	seed(7)
+	cloud = (1 to COUNT).map(i => Point(random(), random(), random()))
+	wind = Point(0.01, 0.02, -0.01)
+	found = 0
+	for gust in 1 to GUSTS {
+		cloud = cloud.map(p => p + wind)
+		found += near(cloud, center(cloud))
+	}
+	middle = center(cloud)
+	print "the center is at ${round(middle.x, 3)}, ${round(middle.y, 3)}, ${round(middle.z, 3)}"
+	print "${found} points were near it"
+}
+blow()
