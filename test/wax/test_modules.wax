@@ -178,6 +178,9 @@ check("a used module's global reads in the modules using it", ran("use_global", 
 # a loop variable is the loop's own, never a used file's global of its name (wiki/Footguns.md)
 write(staged("keeping.wax"), "global held = 3\nheld_now() := held\n")
 check("a loop variable named as a used file's global leaves the global as it is", ran("loop_beside_global", "use \"keeping.wax\"\nfor held in [7, 8] { print held }\nfor held in 1 to 2 { print held }\nfor at, held in {a: 5} { print held }\nprint held_now()"), "7\n8\n1\n2\n5\n3")
+# a value a used file's global cannot hold is refused for that, though standard modules the program does not use define `set`
+write(staged("pages_heard.wax"), "class Handler { event: PageEvent, act: (Happening) -> any }\nglobal kept: map<text, any> = {}\n")
+check("a text given to a used file's map is refused for its type", ran("text_for_map", "use \"pages_heard.wax\"\nkept = \"c\"").contains("this gives text, the name holds map<text, any>"), yes)
 # a standard module's word named without its `use` brings the module in, without a hint (wiki/use.md "Library folders")
 check("a standard word without its use runs without a hint", ran("unused_standard", "print(text(is_prime(7)))"), "yes")
 # a used module's global keeps its place among the module's globals, whatever the module using it adds of its own
