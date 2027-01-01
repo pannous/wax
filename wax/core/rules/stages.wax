@@ -468,7 +468,7 @@ programs_own(language: Language, n: Node, head: text) as bool := match n {
 }
 # a typed call and a phrase led by a function the program defines are that function's, unless the program wrote the rule too or a rule wrote the word
 programs_function(language: Language, n: Node, rule: Rule) as bool := file_of(rule.written) != language.grammar.file and match n {
-	List(items, Bracket.None, Space) => items is not empty and items#1 is symbol and not has_fact(items#1, DERIVED) and (language.grammar.words.get(spelling_written(items#1)) ?? no)
+	List(items, Bracket.None, Space) => items is not empty and items#1 is symbol and not has_fact(items#1, DERIVED) and rule.head.starts_with(spelling_written(items#1) + " ") and (language.grammar.words.get(spelling_written(items#1)) ?? no)
 	Call(called, arguments) => definer_of(called) != ø and file_of(definer_of(called)!) == language.grammar.file
 	_ => no
 }
