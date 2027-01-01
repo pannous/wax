@@ -39,7 +39,9 @@ kind_rewritten(typed: Node, s: TypingState, f: TypeFrame, expected: Term?) as No
 rule_rewritten(typed: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node? := {
 	rules = s.kind_rules ?? return ø
 	if f.rewritten { return ø }
-	steps = rule_applied(rules.language, rules.language.grammar.typed_rules, typed)
+	# the rules reaching the code's own file, not all the program's (wiki/use.md); code of no file has the program's
+	own = if file_of(typed) == ø then rules.language.grammar else rules.language.grammars.get(file_of(typed)!) ?? rules.language.base
+	steps = rule_applied(rules.language, own.typed_rules, typed)
 	if steps is empty { return ø }
 	f.rewritten = yes
 	rewritten = try typed_form(bound_in(placed_like(steps#1, typed), rules, s, if f.typed_function == ø then PROGRAM_DEPTH else PROGRAM_DEPTH + 1), s, f, expected) catch (e: text) {
