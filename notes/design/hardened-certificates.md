@@ -1,4 +1,4 @@
-# Hardened certificates: a design for approval  
+# Hardened certificates: `wax proof`  
 
 ## The question  
 
@@ -12,12 +12,20 @@ two kernels check the proof, and the reader runs only what they compiled from th
 ## The shape  
 
 ```bash
-wax verify <program.wax> --proof <file>                               # the sender: search once, write the proof out
-wax verify --hardened <laws.wax> --proof <file> [--accept <axiom>]    # the reader: check, compile, say what was checked
+wax proof fees.laws.wax                      # the proof is fees.proof beside it
+wax proof --accept <axiom> fees.laws.wax     # a proof may rest on this axiom; repeated, or several by comma
+wax proof --again fees.laws.wax              # a new fees.proof in place of the one there
 ```
 
-Without `--hardened` `wax verify` stays as it is. Finding and checking are two runs: the first may take hours, the  
-second only reads terms and asks the kernels.  
+One command for both sides, and the proof has the laws' file name:  
+
+- **`fees.proof` is missing**: the proof is searched for, written, and then checked like any other. The same rules hold:  
+  nothing of the sender runs while it is searched for. This may take hours.  
+- **`fees.proof` is there**: it is checked and nothing in it is believed. A wrong or outdated one is refused with the  
+  reason, never quietly searched for again.  
+
+`fees.proof` is written by the machine. `fees.proof.wax` is source, a proof written by hand, as in `lib/logic.proof.wax`.  
+`wax verify` stays as it is.  
 
 The reader's run, in order; the first failure ends it with a non-zero exit:  
 
@@ -84,7 +92,7 @@ The line counts are estimates, to be measured by a first version.
 | Checking a proof | **kernel**: `declared` does it today | 0 |  
 | The depth of comparing and typing terms, counted | **kernel**, if it cannot be done outside: see "Limits" | open, 0 to about 10 |  
 
-The core part, and the kernel part if it comes, are for the user to decide. The core part can be said in one sentence: a file read as a statement takes  
+The core part can be said in one sentence: a file read as a statement takes  
 the definitions of the modules it uses, never their rules, operators or aliases. The sender's own files still use each  
 other as always. Without core lines the alternative is to refuse a sender's module that has any rule or operator: no  
 core line, but many honest programs would be refused.  
