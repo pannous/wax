@@ -12,3 +12,5 @@ check("ascii85", [ascii85_encode("Man "), ascii85_encode([0, 0, 0, 0]), ascii85_
 check("z85", [z85_encode([134, 79, 210, 111, 181, 89, 247, 91]), text(z85_decode_bytes("HelloWorld"))], ["HelloWorld", "[134, 79, 210, 111, 181, 89, 247, 91]"])
 check("a character outside the alphabet raises", try base64_decode("Zm9v!") else "refused", "refused")
 check("an odd hex digit raises", try hex_decode("abc") else "refused", "refused")
+base64_answer(t: text) := try base64_decode(t) catch e { e.message }
+check("blanks and = are skipped, and the error counts the characters before the wrong one", ["Zm\n 9v=", "Zm9*", "Zé", "Zm\n🙂"].map(base64_answer), ["foo", "base64: * at 4 is no base64 digit", "base64: é at 2 is no base64 digit", "base64: 🙂 at 4 is no base64 digit"])

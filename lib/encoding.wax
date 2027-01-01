@@ -46,17 +46,28 @@ digits_written(bytes: list<int>, alphabet: text, width: int, block: int): text :
 	written = regrouped(bytes, BYTE_WIDTH, width, yes).map(v => "${digits[v]}").join("")
 	written + PAD * ((block - #written % block) % block)
 }
+# each ASCII character's place in the alphabet, from 0, by its code
+ASCII_CODES := 128
+BLANK_PLACE := -1
+NO_PLACE := -2
+places_in(alphabet: text): list<int> := {
+	places = (0 upto ASCII_CODES).map(code => if is_blank_byte(code) then BLANK_PLACE else NO_PLACE)
+	places[ord(PAD)] = BLANK_PLACE
+	for place in 0 upto byte_count(alphabet) { places[byte_at(alphabet, place)] = place }
+	places
+}
 # the place of each digit in the alphabet, blanks and = skipped; any other character raises, naming its place
 digit_values(t: text, alphabet: text, name: text): list<int> := {
+	places = places_in(alphabet)
 	values: list<int> = []
-	characters = t.codepoints
-	for i in 0 upto #characters {
-		c = characters[i]
-		if not is_blank_byte(ord(c)) and c != '=' {
-			place = find(alphabet, "${c}")
-			if place == 0 { raise "${name}: ${c} at ${i + 1} is no ${name} digit" }
-			values.add(place - 1)
+	for at in 0 upto byte_count(t) {
+		code = byte_at(t, at)
+		place = if code < ASCII_CODES then places[code] else NO_PLACE
+		if place == NO_PLACE {
+			before = #bytes_between(t, 0, at)
+			raise "${name}: ${t[before:before + 1]} at ${before + 1} is no ${name} digit"
 		}
+		if place != BLANK_PLACE { values.add(place) }
 	}
 	values
 }
