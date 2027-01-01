@@ -194,7 +194,7 @@ theorem take_never {items : List Value} {list : Nat} {count : Int} (state : Stat
   straight []
   have there : (state.objects ++ [Object.record "Range" [("from", .int 0), ("last", .int (count - 1))]])[list]? = some (.list items) := kept _ there
   have ranges : (state.objects ++ [Object.record "Range" [("from", .int 0), ("last", .int (count - 1))]])[state.objects.length]? = some (.record "Range" [("from", .int 0), ("last", .int (count - 1))]) := by simp
-  have ends := fun locals => (show Calls exported (key% "slice (list<Term>, Range) -> list<Term>") [.object list, .object state.objects.length] (State.mk locals state.globals (state.objects ++ [Object.record "Range" [("from", .int 0), ("last", .int (count - 1))]]) state.world) (Right fun _ _ => False) from by
+  have ends := fun locals => (show Calls exported (key% "excerpt (list<Term>, Range) -> list<Term>") [.object list, .object state.objects.length] (State.mk locals state.globals (state.objects ++ [Object.record "Range" [("from", .int 0), ("last", .int (count - 1))]]) state.world) (Right fun _ _ => False) from by
     have counts := fun locals post => term_list_count (State.mk locals state.globals (state.objects ++ [Object.record "Range" [("from", .int 0), ("last", .int (count - 1))]]) state.world) there post
     have part := part_is ranges
     refine Calls.plainly (function := _) (by known) (by rfl) ?_

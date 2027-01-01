@@ -25,7 +25,7 @@ theorem ranged (first last : Int) (state : State) (post : Post) : Calls exported
 /-- The items from one place on, up to another. -/
 theorem cut_is {terms : List Term} {list : Value} {state : State} {range from_ : Nat} {last : Int} (all : AllHeld state.objects terms list) (is : state.objects[range]? = some (.record "Range" [("from", .int from_), ("last", .int last)]))
     (count : Nat) (low : from_ ≤ terms.length) (counts : (count : Int) = min (last + 1) terms.length - from_) :
-    Calls exported (key% "slice (list<Term>, Range) -> list<Term>") [list, .object range] state (New state (AllHeld · ((terms.drop from_).take count))) := by
+    Calls exported (key% "excerpt (list<Term>, Range) -> list<Term>") [list, .object range] state (New state (AllHeld · ((terms.drop from_).take count))) := by
   have counted := count_is all
   obtain ⟨address, items, rfl, there, long, each⟩ := all
   have ended (now : State) (same : now.objects = state.objects) (post : Post) : Calls exported (key% "slice_end (list<Term>, Range) -> int") [.object address, .object range] now post ↔ post (.value (.int (count + from_))) now := by

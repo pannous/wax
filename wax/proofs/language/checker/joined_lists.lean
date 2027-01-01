@@ -26,7 +26,7 @@ macro_rules
   | `(list_joined $name $item) => do
     let of := item.getString
     let slice_end := Syntax.mkStrLit s!"slice_end (list<{of}>, Range) -> int"
-    let slice := Syntax.mkStrLit s!"slice (list<{of}>, Range) -> list<{of}>"
+    let slice := Syntax.mkStrLit s!"excerpt (list<{of}>, Range) -> list<{of}>"
     let copy := Syntax.mkStrLit s!"copy (list<{of}>) -> list<{of}>"
     let walked := Syntax.mkStrLit s!"walked (list<{of}>) -> list<{of}>"
     let plus := Syntax.mkStrLit s!"+ (list<{of}>, list<{of}>) -> list<{of}>"

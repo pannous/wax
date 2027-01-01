@@ -84,7 +84,7 @@ theorem names_taken {names : List String} {address : Nat} {count : Int} (low : 0
     have less : count - 1 < (names.length : Int) := by omega
     straight [part_is is, ↓counts, ↓(below _ _).calls, ↓(added _ _).calls, List.lookup, less]
   have slices (now : State) (range : Nat) (at_ : now.objects[address]? = some (.list (names.map .text))) (is : now.objects[range]? = some (.record "Range" [("from", .int 0), ("last", .int (count - 1))])) :
-      Calls exported (key% "slice (list<text>, Range) -> list<text>") [.object address, .object range] now (Right fun value after => value = .object now.objects.length ∧ after = { now with objects := now.objects ++ [.list ((names.map .text).take count.toNat)] }) := by
+      Calls exported (key% "excerpt (list<text>, Range) -> list<text>") [.object address, .object range] now (Right fun value after => value = .object now.objects.length ∧ after = { now with objects := now.objects ++ [.list ((names.map .text).take count.toNat)] }) := by
     have ends := fun locals post => ends (State.mk locals now.globals now.objects now.world) range at_ is post
     refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [part_is is, List.lookup, ↓ends, ↓(subtracted _ _).calls, slice_operates at_ low (by simpa using fits)]

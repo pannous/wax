@@ -14,7 +14,7 @@ instance : BEq Ty := ⟨fun a b => Ty.show a == Ty.show b⟩
 instance : BEq Kind := ⟨fun | .plain a, .plain b => a == b | .filling a, .filling b => a == b | _, _ => false⟩
 /-- A function as the source names it, with its types. -/
 def titleOf : String → String := titled exported_titles
-def filling (key : String) : Bool := ["copy (list", "slice (list"].any (·.isPrefixOf (titleOf key))
+def filling (key : String) : Bool := ["copy (list", "excerpt (list"].any (·.isPrefixOf (titleOf key))
 def term : Ty := .atom "Term"
 def written : Ty := .record "WrittenCase" [("name", .text), ("type", term)]
 def blockType : Ty := .record "BlockType" [("name", .text), ("type", term), ("cases", .list written)]

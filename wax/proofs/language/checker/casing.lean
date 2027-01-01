@@ -83,12 +83,12 @@ rests_on case_place_is
 /-! ### The case's fields -/
 
 theorem slice_never {items : List Value} {list range : Nat} {start last : Int} (state : State) (below_none : start < 0) (there : state.objects[list]? = some (.list items)) (ranges : state.objects[range]? = some (.record "Range" [("from", .int start), ("last", .int last)])) :
-    Calls exported (key% "slice (list<Term>, Range) -> list<Term>") [.object list, .object range] state (Right fun _ _ => False) := by
+    Calls exported (key% "excerpt (list<Term>, Range) -> list<Term>") [.object list, .object range] state (Right fun _ _ => False) := by
   have counts := fun locals post => term_list_count (State.mk locals state.globals state.objects state.world) there post
   have part := part_is ranges
   refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part, List.lookup]
-  have ends : Calls exported (key% "slice_end (list<Term>, Range) -> int") [.object list, .object range] ⟨[(variable% "xs" ∈ "slice (list<Term>, Range) -> list<Term>", .object list), (variable% "r" ∈ "slice (list<Term>, Range) -> list<Term>", .object range)], state.globals, state.objects, state.world⟩ (Right fun value after => after = ⟨[(variable% "xs" ∈ "slice (list<Term>, Range) -> list<Term>", .object list), (variable% "r" ∈ "slice (list<Term>, Range) -> list<Term>", .object range)], state.globals, state.objects, state.world⟩ ∧ ∃ last, value = .int last) := by
+  have ends : Calls exported (key% "slice_end (list<Term>, Range) -> int") [.object list, .object range] ⟨[(variable% "xs" ∈ "excerpt (list<Term>, Range) -> list<Term>", .object list), (variable% "r" ∈ "excerpt (list<Term>, Range) -> list<Term>", .object range)], state.globals, state.objects, state.world⟩ (Right fun value after => after = ⟨[(variable% "xs" ∈ "excerpt (list<Term>, Range) -> list<Term>", .object list), (variable% "r" ∈ "excerpt (list<Term>, Range) -> list<Term>", .object range)], state.globals, state.objects, state.world⟩ ∧ ∃ last, value = .int last) := by
     refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [part, List.lookup, ↓counts, ↓(below _ _).calls, ↓(added _ _).calls]
   onward ends

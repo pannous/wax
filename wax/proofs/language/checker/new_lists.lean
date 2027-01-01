@@ -204,7 +204,7 @@ macro_rules
     let of := item.getString
     let taken := Syntax.mkStrLit s!"take (list<{of}>, int) -> list<{of}>"
     let slice_end := Syntax.mkStrLit s!"slice_end (list<{of}>, Range) -> int"
-    let slice := Syntax.mkStrLit s!"slice (list<{of}>, Range) -> list<{of}>"
+    let slice := Syntax.mkStrLit s!"excerpt (list<{of}>, Range) -> list<{of}>"
     let named (part : String) := Lean.mkIdentFrom name (name.getId.appendAfter part)
     `(theorem $(named "_taken") {items : List Value} {address : Nat} (state : State) (there : state.objects[address]? = some (.list items)) {n : Nat} (within : n ≤ items.length) :
           Calls exported (key% $taken) [.object address, .int n] state (Right fun value after => Joined state (items.take n) value after) := by
