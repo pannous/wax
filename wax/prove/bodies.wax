@@ -28,6 +28,7 @@ use core.analyze.letters
 use core.analyze.fits
 use core.analyze.holes
 use core.analyze.unify
+use core.analyze.variables
 use prove.waits
 use prove.statements
 use prove.matches
