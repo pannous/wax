@@ -4,7 +4,7 @@
 PLUS_BYTE := 43
 DOT_BYTE := 46
 EXPONENT_BYTES := [69, 101]
-# the digits a float reads exactly into an int before the rest only scale it
+# a float's digits are gathered in a machine word up to here, 18 of them at most
 MANTISSA_LIMIT := 100000000000000000
 
 # the circle's and growth's constants (wiki/math.md)
@@ -41,30 +41,35 @@ show(b: bool) as text := text(b)
 show(n: i32) as text := show(int(n))
 show(x: float32) as text := show(float(x))
 
-/* the float a decimal text writes, a sign, a fraction and an exponent allowed: `float("-2.5e3")` is -2500.0; any other
-   text raises */
+/* the float nearest to the number a decimal text writes, of two as near the even one: `float("-2.5e3")` is -2500.0; a
+   sign, a fraction and an exponent are allowed, any other text raises */
 float(t: text) as float := {
 	n = byte_count(t)
-	at = if n > 0 and (byte_at(t, 0) == MINUS_BYTE or byte_at(t, 0) == PLUS_BYTE) then 1 else 0
+	start = if n > 0 and (byte_at(t, 0) == MINUS_BYTE or byte_at(t, 0) == PLUS_BYTE) then 1 else 0
+	at = start
 	mantissa = 0
 	scale = 0
 	fraction = no
+	dropped = no
 	while at < n and (is_digit_byte(byte_at(t, at)) or byte_at(t, at) == DOT_BYTE and not fraction) {
 		if byte_at(t, at) == DOT_BYTE {
 			fraction = yes
 		} else if mantissa < MANTISSA_LIMIT {
-			mantissa = mantissa * 10 + byte_at(t, at) - ZERO_BYTE
+			mantissa = word_sum(word_product(mantissa, 10), byte_at(t, at) - ZERO_BYTE)
 			if fraction { scale -= 1 }
-		} else if not fraction {
-			scale += 1
+		} else {
+			if byte_at(t, at) != ZERO_BYTE { dropped = yes }
+			if not fraction { scale += 1 }
 		}
 		at += 1
 	}
+	stop = at
 	if at < n and byte_at(t, at) in EXPONENT_BYTES { scale += int(bytes_between(t, at + 1, n).replace("+", "")); at = n }
-	if at < n or n == 0 { raise("float: " + t + " is no decimal number") }
-	# divided by a power of ten rather than times its inverse, which no float holds exactly: 25e-6 is 0.000025
-	value = if scale < 0 then float(mantissa) / TEN ^ (0 - scale) else float(mantissa) * TEN ^ scale
-	if n > 0 and byte_at(t, 0) == MINUS_BYTE then (-value) else value
+	if at < n or stop - start == (if fraction then 1 else 0) { raise("float: " + t + " is no decimal number") }
+	near = times_power_of_ten(mantissa, scale)
+	sure = not dropped or near != ø and near == times_power_of_ten(mantissa + 1, scale)
+	value = if sure and near != ø then near! else decimal_float(bytes_between(t, start, stop), mantissa, scale)
+	if byte_at(t, 0) == MINUS_BYTE then (-value) else value
 }
 # the number a decimal text writes: an int beyond an int's range as a float until exact numbers
 number(t: text) as number := float(t)

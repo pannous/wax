@@ -200,3 +200,71 @@ float_of_big(n: int) as float := {
 	nearest = word_float(if leading << left_out == size then leading else leading | 1) * power_of_two(left_out)
 	if n < 0 then -nearest else nearest
 }
+
+/* A decimal read as a float is rounded once, as IEEE 754 asks (Clinger, "How to read floating point numbers accurately",
+   1990): by one exact operation where digits and power of ten are floats, else as the sum of two floats where that is far
+   enough from halfway between its neighbours, else by the whole quotient.
+   the whole numbers up to this are floats */
+WHOLE_FLOATS := 1 << (FRACTION_BITS + 1)
+# the powers of ten beyond which 1 to 18 digits are no finite float, or 0
+LARGEST_TENS := 309
+SMALLEST_TENS := -342
+# how far digits are moved by powers of two, so that none of these powers of ten overflows or loses bits
+MOVED_BITS := 300
+SMALLEST_NORMAL := power_of_two(-1022)
+# 1 and a doubt far above the error of float_scaled, which is within 2^-100
+DOUBTED: float := 1.000000000001
+# digits · 10^power, ø where its rounding is in doubt
+times_power_of_ten(digits: int, power: int) as float? := {
+	nearest = word_float(digits)
+	if power == 0 or digits <= WHOLE_FLOATS and abs(power) <= power_step() { return if power < 0 then nearest / TEN ^ -power else nearest * TEN ^ power }
+	if power > LARGEST_TENS or power < SMALLEST_TENS { return ø }
+	moved = if power < 0 then MOVED_BITS else -MOVED_BITS
+	rest = word_float(word_difference(digits, int_of_float(nearest)))
+	found = float_scaled(nearest * power_of_two(moved), rest * power_of_two(moved + 1), power)
+	value = found#1 * power_of_two(-moved)
+	if value <= SMALLEST_NORMAL or found#1 + found#2 * DOUBTED != found#1 then ø else value
+}
+# more digits than this only tell whether the number is above the one these write: no halfway between floats has as many
+TELLING_DIGITS := 800
+# the float of the decimal `written`, without sign and exponent, whose first digits are `mantissa`, times 10^power
+decimal_float(written: text, mantissa: int, power: int) as float := {
+	if mantissa == 0 or power < SMALLEST_TENS { return 0.0 }
+	if power > LARGEST_TENS { return infinity() }
+	all = digits(magnitude_of_digits(written.replace(".", "")))
+	telling = if byte_count(all) > TELLING_DIGITS then bytes_between(all, 0, TELLING_DIGITS) + "1" else all
+	tens = power + digit_count(mantissa) - byte_count(telling)
+	top = magnitude_of_digits(telling)
+	power_of_ten = raised(magnitude(10), abs(tens))
+	if tens < 0 then quotient_float(top, power_of_ten) else quotient_float(product(top, power_of_ten), ONE)
+}
+# the bits a limb holds
+LIMB_LOGARITHM: float := 29.897352853986263
+# how many bits a magnitude above 0 has, at most one off
+bits_about(m: Magnitude) as int := {
+	count = int_of_float(LIMB_LOGARITHM * word_float(#m.limbs - 1))
+	left = m.limbs.last
+	while left > 0 {
+		left = left >> 1
+		count += 1
+	}
+	count
+}
+/* the float nearest to top / bottom, of two as near the even one: their whole quotient moved up to a few bits more than
+   a float holds, or as many as the smallest float's place, then those bits dropped, rounding once */
+quotient_float(top: Magnitude, bottom: Magnitude) as float := {
+	if is_zero(top) { return 0.0 }
+	moved = FRACTION_BITS + 5 + bits_about(bottom) - bits_about(top)
+	power_of_two_moved = raised(magnitude(2), abs(moved))
+	division = if moved < 0 then divided(top, product(bottom, power_of_two_moved)) else divided(product(top, power_of_two_moved), bottom)
+	size = whole(division.quotient)
+	dropped = max(moved - (EXPONENT_BIAS + FRACTION_BITS - 1), 0)
+	if dropped >= SMALL_BITS { return 0.0 }
+	while size >> dropped >= WHOLE_FLOATS { dropped += 1 }
+	kept = size >> dropped
+	twice = 2 * (size - (kept << dropped))
+	unit = 1 << dropped
+	if twice > unit or twice == unit and (not is_zero(division.rest) or (kept & 1) == 1) { kept += 1 }
+	back = dropped - moved
+	word_float(kept) * power_of_two(back >> 1) * power_of_two(back - (back >> 1))
+}
