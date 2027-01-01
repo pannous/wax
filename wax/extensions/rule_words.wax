@@ -18,11 +18,21 @@ use core.analyze.modules
 use extensions.spaced_units
 
 ARROW := "=>"
+# the module each file of a fast build uses unwritten (used_unwritten)
+FAST_FILE := "fast.wax"
 
 uses_led(language: Language) := language.build.openers.add(code => with_led_uses(language, code))
+/* each file read from here on uses the library's module unwritten, as every file of a fast build does fast (wiki/fast.md);
+   asked for once wax's own rules and types are read, which use none */
+used_unwritten(language: Language, module: text) := {
+	opened: list<(Node) -> Node> = [code => if is_own(language, code) then code else used_first(code, [library_of(language.build.folder) + "/" + module])]
+	language.build.openers = opened + language.build.openers
+}
+# whether the code is of the library's or the types module's files
+is_own(language: Language, code: Node) as bool := [library_of(language.build.folder), in_folder(language.build.folder, folder_of(TYPES_FILE))].any(folder => file_of(code)!.starts_with(folder + "/"))
 with_led_uses(language: Language, code: Node) as Node := {
+	if is_own(language, code) { return code }
 	library = library_of(language.build.folder) + "/"
-	if [library, in_folder(language.build.folder, folder_of(TYPES_FILE)) + "/"].any(folder => file_of(code)!.starts_with(folder)) { return code }
 	uses = used_files(code)
 	defined = word => uses.any(file => used_module(language, operated_file(language, file)).signatures.any(own => own.name == word))
 	# a file beside the word's module in any copy of the library is the library's own, a tree's read by an installed wax too
@@ -44,8 +54,10 @@ with_led_uses(language: Language, code: Node) as Node := {
 	}
 	brought = (led + units.filter(free).map(measured)).flat_map(word => language.build.ruled[word]).unique
 	if brought is empty { return code }
-	refitted(List(brought.map(source => placed_like(phrase_list([ModuleWord.Use, Text(source)]), code)) + top_level_statements(code), Bracket.None, Newline), code)
+	used_first(code, brought)
 }
+# the code with these files used at its top
+used_first(code: Node, files: list<text>) as Node := refitted(List(files.map(source => placed_like(phrase_list([ModuleWord.Use, Text(source)]), code)) + top_level_statements(code), Bracket.None, Newline), code)
 # the words a file defines, those leading its rules and operators too
 words_known(language: Language, code: Node) as list<text> := words_named(code) + ruled_words(language, code)
 # the words after a number and a space, `5 m`, `100 km/h`, and after `as`; one written against its number, `5m`, is found when its name is bound
