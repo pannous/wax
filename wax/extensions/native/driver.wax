@@ -196,6 +196,7 @@ proved_ran(words: list<text>) := {
    kernel's files, which check every proof. The run exits 1 where a law fails or the check refuses
    anything, the program's or a used module's, and with --strict where anything is left unproved */
 verified(words: list<text>) := {
+	if words.contains(CommandOption.OnlyFalse) { return false_laws_said(words.last) }
 	strict = words.contains(Strict)
 	given = words.filter(word => not VERIFY_FLAGS.any(flag => flag == word))
 	answers = option_taken(given, [Answers])
@@ -228,6 +229,12 @@ verified(words: list<text>) := {
 	print "${REST_HEADING} ${(shown.flat_map(rested_on).unique() + claims + [LIBRARY_TRUSTED] + kernel).join(REST_SEPARATOR)}"
 	unproved = verdicts.any(verdict => not (verdict.said.starts_with(PROVED) or verdict.said == AXIOM))
 	if failed or refused or strict and unproved { exit(1) }
+}
+# the verdicts of the program's laws that are false, a line each; exit status 1 where the check gave none of any law
+false_laws_said(program: text) := {
+	checked = laws_checked(program, certificates: certificates_given([]))
+	for verdict in verdicts_of(checked.verdicts).filter(verdict => verdict.said.starts_with(FAILED)) { print verdict.law + LAW_SEPARATOR + verdict.said }
+	if checked.refused and checked.verdicts is empty { exit(1) }
 }
 # The options among the words, each as the verify tool is handed it; they leave the words.
 forwarded_options(words: list<text>, options: list<CommandOption>) as text := options.map(option => {

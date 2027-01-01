@@ -9,6 +9,7 @@ use extensions.native.compiler
 use extensions.wasm.sections
 use core.paths
 use prove.verdicts
+use extensions.options
 
 # The run calls the used modules' `finished()` functions at its end, using their context, count and host extern block.
 finishing: int = 0
@@ -137,8 +138,36 @@ FINISHED_NAME := "finished()"
 ended(status: int) as never := {
 	global module_file
 	if status == 0 { each_finished() }
+	laws_awaited()
 	unlink(module_file)
 	exit(status)
+}
+/* The laws of a program run in a terminal are checked beside it (wiki/law.md): `wax verify --false`, at a low priority
+   and with a heap of its own, says the false ones on standard error as it finds them; the pipe is open while it runs.
+   Where no terminal waits for it, for a program that is not trusted and where the check ends without a verdict, what
+   the compile noted is said. */
+LAWS_HEAP_MB := 2048
+# poll's event of a pipe there is something to read from, in the word after its file
+PIPE_READABLE := 4294967296
+SAID_AFTER_MS := 1000
+law_check = 0
+laws_noted = ""
+laws_begun(program: text, noted: text) := {
+	global sandboxed
+	if sandboxed or isatty(STANDARD_ERROR) % BOOL_BYTE == 0 { eprint(noted); return ø }
+	global laws_noted = noted
+	checking: list<text> = [executable_path, CommandOption.HeapMb, "${LAWS_HEAP_MB}", "verify", CommandOption.OnlyFalse, program]
+	global law_check = popen("exec nice ${quoted(checking)} 3>&1 >&2 2>/dev/null </dev/null", "r")
+}
+# the run ends once its laws are checked, saying what it waits for where that takes long
+laws_awaited() := {
+	global law_check
+	global laws_noted
+	if law_check == 0 { return ø }
+	waited = host_block(8)
+	set_long_at(waited, PIPE_READABLE + fileno(law_check))
+	if poll(waited, 1, SAID_AFTER_MS) % BOOL_BYTE == 0 { eprint("checking the laws of ${run_input}") }
+	if pclose(law_check) != 0 { eprint(laws_noted) }
 }
 # (`--seconds` of `wax verify` caps its laws' trials, never its proof search)
 time_cap_said() as text := {
