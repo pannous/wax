@@ -75,7 +75,7 @@ C
 	}
 flags="$flags -fvisibility=hidden"; [ -n "$variant" ] || link="$link -Wl,-x"
 cp "$runtime/wasm-rt-gc-impl.c" "$building/gc.c"
-[ "$variant" != --count ] || { sed 's/^static void clear_marks(heap_t\* heap) {/extern uint64_t collections_count;\n&\n  collections_count++;/' "$runtime/wasm-rt-gc-impl.c" >"$building/gc.c"; }
+[ "$variant" != --count ] || { sed 's/^static void clear_marks(heap_t\* heap) {/extern uint64_t collections_count;\n&\n  collections_count++;/; s/^  heap->budget = (int64_t)(live_bytes.*/&\n  fprintf(stderr, "live %llu MB after a collection\\n", (unsigned long long)live_bytes >> 20);/' "$runtime/wasm-rt-gc-impl.c" >"$building/gc.c"; }
 for part in impl mem-impl exceptions-impl; do cc $flags -c "$runtime/wasm-rt-$part.c" -o "$building/$part.o"; done
 cc $flags -c "$building/gc.c" -o "$building/gc.o"
 cc $flags -mllvm -inline-threshold=$INLINED_SIZE -c "$building/program.c" -o "$building/program.o"
