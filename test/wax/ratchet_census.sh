@@ -43,7 +43,7 @@ unmerged=$(cd "$root" && git -c core.quotepath=off ls-files --unmerged 'wax/*.wa
 # one census of every file, in one process: the files share their modules and their typing (scripts/wax-census.wax),
 # compiled by the compiler under test (--compiler <module>, or wax's source run by the old compiler), and run from the
 # tree's root, where it reads wax/ and notes/
-# its report stays there after the run, for the cloud's nightly suite to keep (notes/cloud/full-suite.md)
+# its report stays there after the run, for the cloud's nightly suite to keep (.github/workflows/suite.yml)
 report="$data/census.out"
 rm -f "$report"
 census="$stage/wax-census.wasm"
