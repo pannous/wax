@@ -2,21 +2,41 @@
 # syntax is POSIX extended with the classes everybody writes: . [abc] [^a-z] * + ? {n} {n,} {n,m} | (group) (?:group)
 # ^ $ \d \w \s (and \D \W \S outside brackets) \b, a backslash taking any other character literally. A pattern is
 # parsed into a tree, compiled into a small program and run by backtracking, the leftmost match first and the
-# alternatives in their order (as Perl and JavaScript do). No look-around, no backreferences. The words are
+# alternatives in their order (as Perl and JavaScript do). look-around `(?=…)` `(?!…)` `(?<=…)` `(?<!…)`, `(?i)` at the
+# start to ignore case; no backreferences. \w and \b know the letters of every script. The words are
 # matches(subject, pattern), first_match(subject, pattern), find_all(subject, pattern) and
 # replace_all(subject, pattern, replacement).
 
+use unicode
+
 # --- character sets
 
-# code point ranges [lo, hi], the set holding them or, negated, every other code point
-class CharSet { ranges: list<list<int>>, negated: bool }
+# code point ranges [lo, hi], with letters those of every script too; the set holding them or, negated, every other code point
+class CharSet { ranges: list<list<int>>, negated: bool, letters: bool = no }
 DIGIT_RANGES := [[48, 57]]
 WORD_RANGES := [[48, 57], [65, 90], [95, 95], [97, 122]]
 SPACE_RANGES := [[9, 13], [32, 32]]
 NEWLINE := 10
 
-holds_code(set: CharSet, code: int): bool := set.ranges.any(range => code >= range[0] and code <= range[1]) != set.negated
-is_word_at(chars: list<codepoint>, at: int): bool := at >= 0 and at < #chars and holds_code(CharSet(WORD_RANGES, no), ord(chars[at]))
+LAST_ASCII := 127
+WORD_SET = CharSet(WORD_RANGES, no, yes)
+holds_code(set: CharSet, code: int): bool := {
+	held = set.letters and code > LAST_ASCII and in_runs(code, letter_runs)
+	for range in set.ranges { if code >= range[0] and code <= range[1] { held = yes } }
+	held != set.negated
+}
+is_word_at(chars: list<codepoint>, at: int): bool := at >= 0 and at < #chars and holds_code(WORD_SET, ord(chars[at]))
+# the set with each character's upper and lower case, where that is one character too
+caseless(set: CharSet): CharSet := {
+	ranges = set.ranges
+	for range in set.ranges { for code in range[0] to range[1] {
+		written = text(codepoint(code))
+		for other in [lower(written), upper(written), lower(upper(written))] {
+			if other != written and #other == 1 { ranges = ranges + [[ord(other), ord(other)]] }
+		}
+	} }
+	CharSet(ranges, set.negated, set.letters)
+}
 # the ranges of a class escape's letter (d, w, s, any case), ø for another letter
 escape_ranges(letter: text): list<list<int>>? := match letter.ascii_lower() {
 	"d" => DIGIT_RANGES
@@ -34,9 +54,10 @@ escaped_code(letter: text): int := match letter {
 
 # --- parsing
 
-enum PieceKind { Chars, Sequence, Choice, Group, Repeat, LineStart, LineEnd, WordBoundary }
+enum PieceKind { Chars, Sequence, Choice, Group, Repeat, LineStart, LineEnd, WordBoundary, Look }
 # a pattern's tree: a character set, a sequence or choice of children, a capture group (number 0 for (?:…)), a
-# repetition of its child from least to most times (-1: no limit)
+# repetition of its child from least to most times (-1: no limit), a look-around at its child, which begins least
+# characters back (0: a look-ahead) and, with a negated set, must not match
 class Piece { kind: PieceKind, children: list<Piece>, set: CharSet, group: int, least: int, most: int }
 NO_CHILDREN := []
 EMPTY_SET := CharSet([], no)
@@ -103,19 +124,46 @@ atom_of(r: Reader): Piece := {
 }
 # a group after its (: capturing and numbered, or (?:…) not
 group_of(r: Reader): Piece := {
+	for mark in LOOK_MARKS { if r.pattern[r.at:].starts_with(mark) {
+		r.at += #mark
+		inner = group_inside(r)
+		back = if mark.starts_with("?<") then length_of(inner) else 0
+		if back == VARYING { refused(r, "a look-behind is of one length") }
+		return Piece(Look, [inner], CharSet([], mark.ends_with("!")), 0, back, 0)
+	} }
+	if r.pattern[r.at:].starts_with("?i)") { refused(r, "(?i) stands at the start") }
 	capturing = not r.pattern[r.at:].starts_with("?:")
 	if capturing { r.groups += 1 } else { r.at += 2 }
 	number = if capturing then r.groups else 0
+	Piece(Group, [group_inside(r)], EMPTY_SET, number, 0, 0)
+}
+group_inside(r: Reader): Piece := {
 	inner = choice_of(r)
 	if taken(r) != ")" { refused(r, "an unclosed (") }
-	Piece(Group, [inner], EMPTY_SET, number, 0, 0)
+	inner
+}
+LOOK_MARKS := ["?=", "?!", "?<=", "?<!"]
+IGNORE_CASE := "(?i)"
+# how many characters a piece matches, VARYING where that is not one number
+VARYING := -1
+length_of(n: Piece): int := {
+	lengths = n.children.map(length_of)
+	if lengths.contains(VARYING) then VARYING
+	else match n.kind {
+		Chars => 1
+		Sequence => lengths.sum
+		Choice => if #lengths.unique() == 1 then lengths[0] else VARYING
+		Group => lengths[0]
+		Repeat => if n.least == n.most then lengths[0] * n.least else VARYING
+		_ => 0
+	}
 }
 escape_of(r: Reader): Piece := {
 	letter = taken(r)
 	if letter == "" { refused(r, "a pattern ending in a backslash") }
 	ranges = escape_ranges(letter)
 	if letter == "b" then piece(WordBoundary, [])
-	else if ranges != ø then chars_piece(CharSet(ranges!, letter != letter.ascii_lower()))
+	else if ranges != ø then chars_piece(CharSet(ranges!, letter != letter.ascii_lower(), letter.ascii_lower() == "w"))
 	else chars_piece(CharSet([[escaped_code(letter), escaped_code(letter)]], no))
 }
 # [abc], [^a-z], [\d_]: a ] right after the opening is literal
@@ -123,6 +171,7 @@ bracket_of(r: Reader): CharSet := {
 	negated = peek(r) == "^"
 	if negated { r.at += 1 }
 	ranges: list<list<int>> = []
+	letters = no
 	first = yes
 	while peek(r) != "]" or first {
 		if peek(r) == "" { refused(r, "an unclosed [") }
@@ -130,7 +179,9 @@ bracket_of(r: Reader): CharSet := {
 		c = taken(r)
 		class_ranges = if c == "\\" then escape_ranges(peek(r)) else ø
 		if class_ranges != ø {
-			r.at += 1
+			letter = taken(r)
+			if letter != letter.ascii_lower() { refused(r, "\\${letter} stands outside brackets") }
+			letters = letters or letter == "w"
 			ranges = ranges + class_ranges!
 		} else {
 			low = if c == "\\" then escaped_code(taken(r)) else ord(c)
@@ -143,17 +194,18 @@ bracket_of(r: Reader): CharSet := {
 		}
 	}
 	r.at += 1
-	CharSet(ranges, negated)
+	CharSet(ranges, negated, letters)
 }
 
 # --- the program
 
-enum Op { Match, Step, Split, Jump, Save, AtStart, AtEnd, AtBoundary }
+enum Op { Match, Step, Split, Jump, Save, AtStart, AtEnd, AtBoundary, LookAt }
 # one instruction: Step takes a character of the set; Split tries next first, then other; Jump goes to next; Save
-# notes the place in the slot
+# notes the place in the slot; LookAt runs the steps after it from slot characters back and goes to next
 class Instruction { op: Op, set: CharSet, next: int, other: int, slot: int }
 instruction(op: Op): Instruction := Instruction(op, EMPTY_SET, 0, 0, 0)
-class Program { steps: list<Instruction>, groups: int }
+# required: texts one of which a match holds, [] where none is known; with ignores_case they are lower case
+class Program { steps: list<Instruction>, groups: int, ignores_case: bool, required: list<text> }
 
 step_added(p: Program, step: Instruction): int := {
 	p.steps.add(step)
@@ -162,7 +214,7 @@ step_added(p: Program, step: Instruction): int := {
 # a Split or Jump at the place pointed to its targets
 pointed(p: Program, at: int, next: int, other: int) := { p.steps[at] = Instruction(p.steps[at].op, EMPTY_SET, next, other, 0) }
 compiled_into(p: Program, n: Piece) := match n.kind {
-	Chars => step_added(p, Instruction(Step, n.set, 0, 0, 0))
+	Chars => step_added(p, Instruction(Step, if p.ignores_case then caseless(n.set) else n.set, 0, 0, 0))
 	Sequence => for child in n.children { compiled_into(p, child) }
 	Choice => choices_into(p, n.children)
 	Group => {
@@ -174,6 +226,47 @@ compiled_into(p: Program, n: Piece) := match n.kind {
 	LineStart => step_added(p, instruction(AtStart))
 	LineEnd => step_added(p, instruction(AtEnd))
 	WordBoundary => step_added(p, instruction(AtBoundary))
+	Look => {
+		look = step_added(p, instruction(LookAt))
+		compiled_into(p, n.children[0])
+		step_added(p, instruction(Match))
+		p.steps[look] = Instruction(LookAt, n.set, #p.steps, 0, n.least)
+	}
+}
+# the texts one of which every match of the piece holds, [] where none is known
+required_in(n: Piece): list<text> := match n.kind {
+	Chars => if literal_of(n) == ø then [] else [literal_of(n)!]
+	Group => required_in(n.children[0])
+	Repeat => if n.least > 0 then required_in(n.children[0]) else []
+	Choice => {
+		each = n.children.map(required_in)
+		if each.any(texts => texts is empty) then [] else each.flat_map(texts => texts)
+	}
+	Sequence => {
+		best: list<text> = []
+		literal = ""
+		for child in n.children {
+			next = literal_of(child)
+			literal = if next == ø then "" else literal + next!
+			held = if next == ø then required_in(child) else [literal]
+			if held is not empty and shortest(held) > shortest(best) { best = held }
+		}
+		best
+	}
+	_ => []
+}
+shortest(texts: list<text>): int := if texts is empty then 0 else texts.map(t => #t).min
+# the one character a piece stands for, ø for any other piece
+literal_of(n: Piece): text? := {
+	if n.kind != Chars or n.set.negated or n.set.letters or #n.set.ranges != 1 { return ø }
+	range = n.set.ranges[0]
+	if range[0] == range[1] then text(codepoint(range[0])) else ø
+}
+# whether a match is possible: most texts hold none of the texts a pattern requires and need no run
+may_match(p: Program, t: text): bool := {
+	if p.required is empty { return yes }
+	looked = if p.ignores_case then ascii_lower(t) else t
+	p.required.any(part => looked.contains(part))
 }
 # a | b | c: split to a or the rest, each option jumping past the others
 choices_into(p: Program, options: list<Piece>) := {
@@ -215,11 +308,15 @@ program_of(pattern: text): Program := {
 	compiled
 }
 compiled_program(pattern: text): Program := {
-	r = Reader(pattern, 0, 0)
+	ignores_case = pattern.starts_with(IGNORE_CASE)
+	r = Reader(pattern, if ignores_case then #IGNORE_CASE else 0, 0)
 	tree = choice_of(r)
 	if r.at < #pattern { refused(r, "an unopened )") }
 	steps: list<Instruction> = []
-	p = Program(steps, r.groups)
+	required = required_in(tree).map(part => if ignores_case then ascii_lower(part) else part)
+	# a letter past ASCII has more cases than ascii_lower knows
+	known = not ignores_case or required.all(part => #part == byte_count(part))
+	p = Program(steps, r.groups, ignores_case, if known then required else [])
 	# slots 0 and 1 hold where the whole match starts and ends
 	step_added(p, Instruction(Save, EMPTY_SET, 0, 0, 0))
 	compiled_into(p, tree)
@@ -250,6 +347,12 @@ run(p: Program, chars: list<codepoint>, at: int, place: int, slots: list<int>): 
 				pc = step.other
 			}
 			Jump => { pc = step.next }
+			LookAt => {
+				looked = if pos < step.slot then ø else run(p, chars, pc + 1, pos - step.slot, saved)
+				if (looked == ø) != step.set.negated { return ø }
+				if looked != ø { saved = looked! }
+				pc = step.next
+			}
 			Save => {
 				saved = saved.take(step.slot) + [pos] + saved.drop(step.slot + 1)
 				pc += 1
@@ -289,8 +392,9 @@ found_from(p: Program, chars: list<codepoint>, from: int): Found? := {
 # every match, left to right, none overlapping; an empty match moves on by one
 every_found(t: text, pattern: text): list<Found> := {
 	p = program_of(pattern)
-	chars = t.codepoints
 	found: list<Found> = []
+	if not may_match(p, t) { return found }
+	chars = t.codepoints
 	from = 0
 	while from <= #chars {
 		next = found_from(p, chars, from)
@@ -304,14 +408,18 @@ slice_of(t: text, f: Found): text := t[f.start:f.end]
 
 # --- the words
 
-infix operator matches(t: text, pattern: text): bool := found_from(program_of(pattern), t.codepoints, 0) != ø
+infix operator matches(t: text, pattern: text): bool := first_found(t, pattern) != ø
+first_found(t: text, pattern: text): Found? := {
+	p = program_of(pattern)
+	if may_match(p, t) then found_from(p, t.codepoints, 0) else ø
+}
 first_match(t: text, pattern: text): text? := {
-	found = found_from(program_of(pattern), t.codepoints, 0)
+	found = first_found(t, pattern)
 	if found == ø then ø else slice_of(t, found!)
 }
 find_all(t: text, pattern: text): list<text> := every_found(t, pattern).map(f => slice_of(t, f))
 match_groups(t: text, pattern: text): list<text>? := {
-	found = found_from(program_of(pattern), t.codepoints, 0)
+	found = first_found(t, pattern)
 	if found == ø then ø else found!.groups
 }
 find_all_groups(t: text, pattern: text): list<list<text>> := every_found(t, pattern).map(f => f.groups)
