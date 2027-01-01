@@ -1,6 +1,7 @@
 /- A declaration entered into its environment: under a new id, or in the place of the promise it keeps. -/
 import enrolled
 import refused
+import gathering
 namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
@@ -111,9 +112,6 @@ theorem id_taken (n : Int) : Gives exported (key% "! (int?) -> int") [.int n] (.
 /-! ### Names -/
 
 @[simp] theorem boxed {value : Value} (state : State) : exported.operate state "box" [value] = (state, .value value) := by cases value <;> rfl
-/-- What a call gives, said in other words. -/
-theorem _root_.Language.Forms.Calls.rightly {program : Program} {key : String} {values : List Value} {state : State} {gives says : Value → State → Prop} {held : List (String × Value)} (h : Calls program key values state (Right gives) held)
-    (so : ∀ value after, gives value after → says value after) : Calls program key values state (Right says) held := h.then (by rintro (_ | _ | _ | _ | _ | _ | _ | _) after given <;> first | exact given.elim | trivial | exact so _ after given)
 map_get ids int_list "text" "int"
 variable {world : World} {r : Roll}
 /-- What a map of names gives for this one. -/
