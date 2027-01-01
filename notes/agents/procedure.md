@@ -42,12 +42,13 @@ others look things up here when a task needs them.
 - Everything the cloud can run goes there: test areas, however few, the whole suite, law comparisons, and work that needs  
   no Mac. The Mac runs only test_hello, test_self, the census, native and page tests that need macOS, and a single test  
   you are debugging; a landing tree's areas run in the cloud too, after the push. Push your branch as `land-cloud-<branch>`.  
-  The push starts the routine "wax landing suite (cloud)", one run per branch, several at once. To run some areas  
-  only, put a line `cloud-areas: <a> <b> …` in the tip's commit message. Read the report from  
-  origin/cloud-results/<branch> (report.md, results.txt), then delete land-cloud-<branch>, cloud-results/<branch>  
-  and cloud-claim/<branch> (the cloud run cannot delete its claim). A name with a  
-  claim or a result is never run again: push a new tip under a new name (`land-cloud-<branch>-2`).  
-  Cloud runs cost tokens: one run per finished branch, never per step, never split, never repeated for a red you have  
+  The push starts .github/workflows/suite.yml on GitHub's own runners, no agent in it. To run some areas  
+  only, put a line `cloud-areas: <a> <b> …` in the tip's commit message. Its branch must hold that workflow, so it  
+  starts from a main that has it. `gh run list -R pannous/wax -w suite.yml` shows the runs, `gh run watch <id>` waits  
+  for one; the report is origin/cloud-results/land-cloud-<branch> (report.md, results.txt), its first line INCOMPLETE or  
+  UNFINISHED when tests are missing. Read it, then delete both branches. A new tip goes under a new name  
+  (`land-cloud-<branch>-2`), or as a further commit on the same one, which ends its older run.  
+  Runners are shared: one run per finished branch, never per step, never split, never repeated for a red you have  
   not looked at. A worker has one run going at a time, the fleet at most four; `checker_proof` and `language_proof`  
   only when the change reaches the types library, the kernel, typing, the emitter or what is proved. Branches that  
   land together are tested together, by the integrator's one run.  
