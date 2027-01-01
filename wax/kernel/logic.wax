@@ -44,7 +44,8 @@ logic_declared(e: Environment) := {
 	no_is_not_yes_declared(e)
 	bool_cases_declared(e)
 	negated_declared(e)
-	for key in [FALSE, TRUE] { e.core[key.replace(LOGIC_MARK, "")] = place(e, key) }
+	e.core["False"] = place(e, FALSE)
+	e.core["True"] = place(e, TRUE)
 }
 /* The proposition a bool states, the one bool read where a proof is wanted (wiki/decidability.md): yes is True and no
    False, a choice whose no arm is yes, `a implies b` and `not a`, the function from proofs of a to proofs of its yes
