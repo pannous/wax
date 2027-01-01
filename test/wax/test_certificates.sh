@@ -191,5 +191,12 @@ check "a class's own text keeps the certificates of what calls it" "$(own_text_c
 fresh="$folder/fresh" && mkdir -p "$fresh" && cloned "$(dirname "$(dirname "$wax")")/wax-seed" "$fresh/wax-seed" && cloned "$(dirname "$wax")" "$fresh/bin"
 (cd "$fresh/bin/wax-seed" && rm -f "${WAX_TOOLS[@]%%:*}" $WAX_LIBRARY_LINKED)
 check "the first wax verify in a fresh build folder proves a law" "$(wax_tools_beside "$fresh/bin/wax" 2>&1 && "$fresh/bin/wax" verify --again "$folder/let_result.wax" 2>&1 | grep -E '^r: |no module' | head -1)" "r: Proved"
+# a second run takes the library as the first one kept it, and runs the laws over it as the first did
+printf 'given(x: any): any := x\nlaw off(n: int): given(n) == n + 1\nlaw same(n: int): given(n) == n\n' >"$folder/run_laws.wax"
+laws_run() { "$wax" verify "$folder/run_laws.wax" 2>&1 | sed -nE 's/^(the laws did not run|(off|same): [A-Za-z]+).*/\1/p'; }
+check "a second wax verify of a file runs its laws as the first" "$(laws_run; laws_run)" "off: FAILED
+same: Tested
+off: FAILED
+same: Tested"
 rm -rf "$folder"
 exit $((failures > 0))
