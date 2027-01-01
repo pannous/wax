@@ -116,6 +116,11 @@ READ_ESCAPES := BACKSLASH_ESCAPES + [["\\/", "/"]]
 BACKSLASH := "\\"
 # \u and four hex digits, the character of that code point: `\u00e9` is é
 UNICODE_ESCAPE := "\\u"
+# a character past \uffff is written as two such escapes, each half holding ten bits of its code: `\ud83d\ude00` is 😀
+LEADING_FROM := 0xD800
+TRAILING_FROM := 0xDC00
+HALVES_END := 0xE000
+PAIRED_FROM := 0x10000
 # the escapes written by the two characters, none or one
 escapes_written(two: text): list<list<text>> := READ_ESCAPES.filter(escape => two == escape[0])
 # a double-quoted text's inside with its escapes read: `a\"b\n` is a"b and a line break, `\u00e9` é
@@ -131,7 +136,17 @@ unescaped(t: text): text := {
 			# two backslashes stand for one, and what follows them is no escape
 			out.add(BACKSLASH + pieces[at + 1])
 			at += 1
-		} else if two == UNICODE_ESCAPE { out.add(text(codepoint(hex_value(piece[1:5]))) + piece[5:]) }
+		} else if two == UNICODE_ESCAPE {
+			code = hex_value(piece[1:5])
+			next = if #piece == 5 and at + 1 < #pieces then pieces[at + 1] else ""
+			half = if next.starts_with("u") then hex_value(next[1:5]) else 0
+			if code in LEADING_FROM .. TRAILING_FROM and half in TRAILING_FROM .. HALVES_END {
+				at += 1
+				piece = next
+				code = PAIRED_FROM + (code - LEADING_FROM) * 1024 + half - TRAILING_FROM
+			}
+			out.add(text(codepoint(code)) + piece[5:])
+		}
 		else { out.add(if pair is empty then BACKSLASH + piece else pair[0][1] + piece[1:]) }
 		at += 1
 	}
@@ -194,11 +209,9 @@ without_comment(t: text, mark: text): text := {
 
 # no byte: the text's end
 NO_BYTE := -1
-# the space, which no blank's byte is above
-SPACE_BYTE := 32
 COMMA_BYTE := 44
 SLASH_BYTE := 47
-BACKSLASH_BYTE := 92
+STAR_BYTE := 42
 
 # a reading position in a text, for scanners and parsers: at is the index of the next character; a cursor of C comments
 # (JSON5's) takes // and /* */ comments for blanks
@@ -241,11 +254,13 @@ skip_blanks(s: Cursor) := {
 		place += 1
 		s.at += 1
 	}
-	if s.c_comments and byte_at_cursor(s) == SLASH_BYTE {
+	if s.c_comments and begins_comment(s.source, place) {
 		if looking_at(s, "//") { skip_past(s, "\n") }
-		else if looking_at(s, "/*") { skip_past(s, "*/") }
+		else { skip_past(s, "*/") }
 	}
 }
+# whether a // or /* stands at the byte offset; any other slash is a character like the rest
+begins_comment(t: text, at: int): bool := byte_or_none(t, at) == SLASH_BYTE and [SLASH_BYTE, STAR_BYTE].contains(byte_or_none(t, at + 1))
 # the cursor after the next end, or at the text's end
 skip_past(s: Cursor, end: text) := {
 	# find counts from 1, 0 for none

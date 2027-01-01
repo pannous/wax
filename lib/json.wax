@@ -19,8 +19,7 @@ VALUE_ENDS := ",]}"
 ITEM_ENDS := ",]"
 KEY_ENDS := ":,}"
 ENTRY_ENDS := ",}"
-# the bytes a value starts with that is no plain scalar, and the one after a key
-DOUBLE_QUOTE_BYTE := 34
+# the bytes a value starts with that is no plain scalar, beside the QUOTE_BYTE of text, and the one after a key
 SINGLE_QUOTE_BYTE := 39
 BRACKET_BYTE := 91
 BRACE_BYTE := 123
@@ -29,7 +28,7 @@ COLON_BYTE := 58
 flow_value(s: Cursor, ends: text) as any := {
 	skip_blanks(s)
 	c = byte_at_cursor(s)
-	if c == DOUBLE_QUOTE_BYTE then quoted_at(s)
+	if c == QUOTE_BYTE then quoted_at(s)
 	else if c == SINGLE_QUOTE_BYTE then single_quoted_at(s)
 	else if c == BRACKET_BYTE then flow_list(s)
 	else if c == BRACE_BYTE then flow_map(s)
@@ -46,7 +45,7 @@ single_quoted_at(s: Cursor) as text := {
 plain_at(s: Cursor, ends: text) as any := {
 	start = byte_place(s)
 	stop = start
-	while stop < byte_count(s.source) and not has_byte(ends, byte_at(s.source, stop)) and not (s.c_comments and byte_at(s.source, stop) == SLASH_BYTE) { stop += 1 }
+	while stop < byte_count(s.source) and not has_byte(ends, byte_at(s.source, stop)) and not (s.c_comments and begins_comment(s.source, stop)) { stop += 1 }
 	written = bytes_between(s.source, start, stop)
 	s.at += #written
 	plain_value(trim(written))

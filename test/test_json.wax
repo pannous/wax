@@ -53,3 +53,9 @@ check("data and an instance give what a class with a letter calls its fields", [
 controls = from_utf8((0 to 31).list)
 check("control characters are written as escapes", to_json("a${from_utf8([1])}\n\"b\\${from_utf8([31])}é"), "\"a\\u0001\\n\\\"b\\\\\\u001fé\"")
 check("every control character is read back as written", [parse_json(to_json(controls)) == controls, to_json(controls).bytes.min], [yes, 34])
+# a slash that begins no comment is a character like the rest
+check("a slash alone is read, a comment is left out", try to_json(parse_json("[1/2, 3 /* two */, 4 // end\n]")) else "refused", "[\"1/2\",3,4]")
+# a character past \uffff is written as two escapes
+check("two escapes of one character are read as it", parse_json("\"\\ud83d\\ude00 \\u00e9\""), "😀 é")
+# texts and comments hold characters of several bytes
+check("letters of several bytes are read in keys, texts, words and comments", to_json(parse_json("{\"é\": 'ü''ß', k: [日本, // ö\n \"\\\"é\\\\\"]}")), "{\"é\":\"ü'ß\",\"k\":[\"日本\",\"\\\"é\\\\\"]}")
