@@ -376,7 +376,10 @@ FIREFOX_TERMINATED_PROMISING = ["uncaught exception: undefined"]  # card firefox
 # WebAssembly.promising, so whichever run replaces that worker next logs Firefox's anonymous uncaught exception (on the swirl
 # itself, also with a 3 s loop, or on the sample after it)
 FIREFOX_SKIPPED_SAMPLES = {"warp_compiled_wgsl_shader": "its worker, replaced, logs 'uncaught exception: undefined'"}
-EXPECTED_CONSOLE = {SHADER_ERROR: ["Error while parsing WGSL", "errors while creating shader module", "parsing error"],
+FILLS_PAGE = "(where no element can be shown full screen, as in Firefox on an iPad, the full-screen button fills the page with the painting)"
+FILLS_PAGE_STEPS = {"before": False, "after the button": True, "after the button again": False, "after the button and Escape": False}
+EXPECTED_CONSOLE = {FILLS_PAGE: ["AudioContext was not allowed to start"],  # the Escape a script presses is no gesture to Chrome
+	SHADER_ERROR: ["Error while parsing WGSL", "errors while creating shader module", "parsing error"],
 	STOP_BUTTON: FIREFOX_TERMINATED_PROMISING, RESTARTED: FIREFOX_TERMINATED_PROMISING, CLIPBOARD_READ: FIREFOX_TERMINATED_PROMISING,
 	BUG_BUTTON: ["403"],  # the browser logs the refused wrong token itself
 	BUILD_GONE: ["404", "MIME", "Loading failed", "keywords.js is not built"],  # the gone build's files, asked before the reload
@@ -466,8 +469,6 @@ STALE_VALUE = "(a run started without Run leaves no old value above an animation
 STALE_VALUE_CODE = "use draw\ncanvas(40, 40)\nloop {\n\tclear(canvas)\n\tshow()\n\tsleep(16ms)\n}"
 STALE_VALUE_FIRST = "4242"
 STALE_VALUE_WAIT_MS = 3000
-FILLS_PAGE = "(where no element can be shown full screen, as in Firefox on an iPad, the full-screen button fills the page with the painting)"
-FILLS_PAGE_STEPS = {"before": False, "after the button": True, "after the button again": False, "after the button and Escape": False}
 WAITING_PICTURE = "(a program waiting under its picture ends at the next run)"  # finger_paint before a finger comes
 WAITING_PICTURE_CODE = "use draw\ncanvas(40, 40)\nshow()\nloop { sleep(16ms) }"
 WAITING_PICTURE_NEXT = {"4242": 0, "4343": STALE_VALUE_WAIT_MS}  # its value, and the milliseconds after the picture's run it is asked
