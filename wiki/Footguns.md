@@ -394,8 +394,8 @@ A variable the compiler makes global for such a late read stays read-only to the
 changes a same-named variable of another: `g() := op.call; op = {call: 16}; f(n) := { op = n; op }; f(5) + g() → 21`.  
 A loop variable and a `let` are the function's own, never a global of that name:  
 `global view = 7; cleared() := { for view in [1, 2] { }; 0 }; cleared(); view → 7`. A function changes a global another  
-file declares only where it declares it `global` too; `view = 3` alone is refused, naming both readings (`let view = 3`  
-for its own, `global view` to change the other file's). <!-- Decision: loop-locals. -->  
+file declares only where it declares it `global` too; `view = 3` alone makes the function's own `view`; `global view`  
+changes the other file's. <!-- Decision: loop-locals. -->  
 Loop variables need no declaration: a function created inside a loop captures that iteration's value, so the classic  
 footgun does not apply:  
 `fs = []; for i in 0..3 { fs.add(x => x + i) }; fs#1(0), fs#2(0), fs#3(0) → 0, 1, 2` (Python: 2, 2, 2);  
