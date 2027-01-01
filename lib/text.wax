@@ -257,6 +257,29 @@ percent_decoded(t: text): text := {
 # the number hex digits write (find counts from 1)
 hex_value(digits: text): int := ascii_lower(digits).codepoints.fold(0, (value, c) => value * 16 + find(HEX_DIGITS, "${c}") - 1)
 
-# a text's UTF-8 bytes and back: `from_utf8(to_utf8("é"))` is "é"
+# a text's UTF-8 bytes and back: `from_utf8(to_utf8("é"))` is "é"; bytes that are no UTF-8 raise, naming the first
 to_utf8(t: text): list<int> := t.bytes
-from_utf8(bytes: list<int>): text := bytes_text(bytes)
+from_utf8(bytes: list<int>): text := {
+	at = 0
+	while at < #bytes {
+		first = bytes[at]
+		if first >= 0 and first < 128 { at += 1 } else {
+			size = if first < 194 or first > 244 then 0 else if first < 224 then 2 else if first < 240 then 3 else 4
+			if size == 0 or not character_goes_on(bytes, at, size) { raise "from_utf8: bytes#${at + 1} is ${first}, which begins no character of UTF-8 here" }
+			at += size
+		}
+	}
+	bytes_text(bytes)
+}
+# whether the bytes after a character's first continue it; the second decides that the code is written in no more bytes
+# than it needs, is no half of a surrogate pair and is at most U+10FFFF
+character_goes_on(bytes: list<int>, at: int, size: int): bool := {
+	if at + size > #bytes or bytes[at + 1 .. at + size].any(byte => byte < 128 or byte > 191) { return no }
+	match bytes[at] {
+		224 => bytes[at + 1] >= 160
+		237 => bytes[at + 1] < 160
+		240 => bytes[at + 1] >= 144
+		244 => bytes[at + 1] < 144
+		_ => yes
+	}
+}
