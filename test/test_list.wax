@@ -41,5 +41,7 @@ check("a list of an int, a float and a text keeps each as it is, in any order", 
 check("a map's values may be an int, a float and a text", text({a: 1, b: 0.5, c: "x"}), "{a: 1, b: 0.5, c: \"x\"}")
 third = 3
 check("a slice that starts before the list, ends before it starts or starts past the end is an error", [try [1, 2][-third .. 1] else "error", try [1, 2, 3, 4][third .. 1] else "error", try [1, 2].drop(-third) else "error", try [1, 2][third .. 9] else "error"], ["error", "error", "error", "error"])
+one = 1
+check("take and drop count items, so a count below 0 is an error, never a place from the end", [try [1, 2, 3].take(-one) else "error", try [1, 2, 3].take(-third) else "error", try [1, 2, 3].drop(-one) else "error"], ["error", "error", "error"])
 check("a slice from the end on is empty", [1, 2][2 .. 9], [])
 check("a text's slice that starts before it or ends before it starts is an error, one from its end on is empty", [try "abc"[-third .. 1] else "error", try "abcd"[third .. 1] else "error", "abc"[third .. 9]], ["error", "error", ""])
