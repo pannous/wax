@@ -550,8 +550,9 @@ module_ran(module: int, arguments: list<text>, importer: text, input: text = "",
 /* the laws of a module wax verify compiled (prove/laws.wax trial_caller) run, its verdicts written to the file at `output`:
    its top level started, never its main, then each export whose name starts so, in the module's order, each printing
    its law's start and then its verdict, each with its own trap and its own time cap (in one instance, so laws are assumed pure), so a law that raises or never ends is the only
-   one without a verdict. Returns the verdicts of the laws that trapped, in order */
-laws_ran(module: int, path: text, output: text) as list<text> := {
+   one without a verdict. Returns the verdicts of the laws that trapped, in order; ø where the top level stopped before its end, as
+   a value it sets later is missing then and a true law could fail */
+laws_ran(module: int, path: text, output: text) as list<text>? := {
 	names = export_names_of(module).filter(name => name.starts_with(TRIAL_EXPORT))
 	# a module of no law is not started: its top level is the program's own run, which only a law needs
 	if names is empty { return [] }
@@ -559,7 +560,7 @@ laws_ran(module: int, path: text, output: text) as list<text> := {
 	instance = instance_ran(linker_made(), context, module, path, no)
 	# a check is no run of the program: its modules' ends are never called, here or by a run that follows
 	global finishing_instances = []
-	if instance == 0 { return [] }
+	if instance == 0 { return ø }
 	item = host_block(EXTERN_BYTES)
 	trap_at = host_block(8)
 	trapped: list<text> = []
@@ -573,6 +574,8 @@ laws_ran(module: int, path: text, output: text) as list<text> := {
 }
 # what a verdict says of a trial that ended before the law answered
 PAST_THE_CAP := ", its trial ran past "
+# what an Untested verdict says where the program's top level stopped, by an exit or an error, before any law was tried
+STOPPED_BEFORE := ", the program stopped before its laws were tried"
 /* the verdict on a law whose trial trapped: one that ran out of the run's stack or its time says nothing of the law,
    any other trap breaks it. The code is wasmtime's (trap.h wasmtime_trap_code_enum) */
 TRAP_STACK_OVERFLOW := 0
