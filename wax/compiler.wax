@@ -51,6 +51,7 @@ use extensions.extended
 use extensions.rule_words
 use extensions.reread
 use extensions.usage.unused_values
+use extensions.usage.tasks_in_turn
 use core.type_notation
 use core.errors
 
@@ -69,7 +70,7 @@ optioned = if from_sources then args[1 ..] else args
 shaped_at = int(optioned.index_of(text(CommandOption.Shaped)))
 sourced = if shaped_at == 0 then optioned else optioned[.. shaped_at - 1] + optioned[shaped_at + 1 ..]
 # the switches a compile takes among its words: -g, --stage-costs, --fast
-SWITCHES: list<text> = [Debug, StageCosts, Certified, Fast]
+SWITCHES: list<text> = [Debug, StageCosts, Certified, Fast, Builds]
 given = sourced.filter(word => not word in SWITCHES)
 costs_asked = StageCosts in sourced
 certificate_asked = Certified in sourced
@@ -111,6 +112,7 @@ written_module(file: text) as list := {
 	modules = declared_modules(language, file)
 	typed = typed_modules(language, modules, types, file, only: yes)
 	unused_said(typed, file)
+	if Builds in sourced { tasks_in_turn_said(typed) }
 	module_written(language, program.folder, warm, modules, typed, file)
 }
 # The program in the file becomes a module (extensions/wasm/library.wax module_written).

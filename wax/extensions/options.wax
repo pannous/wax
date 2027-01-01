@@ -46,6 +46,8 @@ enum CommandOption {
 	StageCosts = "--stage-costs",
 	# `--fast` builds every int as a wrapping i64, as `wax fast` does (wiki/fast.md)
 	Fast = "--fast",
+	# `--builds`: compiled for `wax build`, which says what a built program does otherwise than a run (extensions/usage/tasks_in_turn.wax)
+	Builds = "--builds",
 	# `wax format check --since <ref>` checks only the lines git diff shows changed since the ref.
 	Since = "--since",
 	# wax test's test runner waits for a free job slot.
