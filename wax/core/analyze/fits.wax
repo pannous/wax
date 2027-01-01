@@ -343,10 +343,10 @@ way_of(given: Term, wanted: Term, s: TypingState) as Conversion? := {
 	if given_item != ø and wanted_item != ø and reads_as(wanted_item!, given_item!, s) and read_keeps(given_item!, wanted_item!, s) {
 		return Conversion.Read
 	}
-	/* an optional where one is wanted whose value is as it is, a list<int>? where a list? is, or narrowed, each of its
-	   tails, an int? where a nat? is */
+	/* an optional where one is wanted whose value is as it is, a list<int>? where a list? is, or in its box already, an
+	   int? where a number? is, or narrowed, each of its tails, an int? where a nat? is */
 	inner = conversion(base_of_optional(given), optional, s)
-	if inner in [Conversion.Same, Narrowed] { return inner }
+	if inner in [Conversion.Same, Boxed, Narrowed] { return inner }
 	# a new type's base value where one of the new type may be missing, a 5 where a Rung? is: made of it, then held
 	if optional != ø and conversion(given, optional, s) == Subtyped { return Subtyped }
 	if optional != ø and (given == EMPTY_TERM or converts_freely(given, optional, s) or given != ANY_TERM and base_of_optional(given) == ø and held_trait(optional!, s) != ø) { return Wrapped }

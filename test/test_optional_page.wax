@@ -30,6 +30,8 @@ kept(count: int?) := count as int?
 check("an optional value as an optional of its own type stays as it is, missing or not", [kept(3), kept(ø)], [3, ø])
 or_none(n: number?) := if n is missing then "none" else "${n!}"
 check("an optional number takes an int, a float and none", [or_none(3), or_none(2.5), or_none(ø)], ["3", "2.5", "none"])
+half_of(n: float) as float? := if n > 1 then n / 2 else ø
+check("an optional number takes an optional int and an optional float, present or not", [or_none(kept(3)), or_none(kept(ø)), or_none(half_of(5.0)), or_none(half_of(1.0))], ["3", "none", "2.5", "none"])
 halved(x: float?) := (x ?? 1.0) / 2
 check("an optional float takes an int", [halved(3), halved(ø)], [1.5, 0.5])
 class Reading { value: number? }
