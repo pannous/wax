@@ -59,7 +59,7 @@ class Certificate { key: int; kernel: text; digest: text; axioms: list<text>; ty
 resting(given: Certificate) as list<text> := given.axioms + (given.typed + given.computed).map(rest => text(items_of(rest)#1))
 /* The certificates of a run: the wax folder its files' paths are written below, the file the certificates are
    written to, "" for none, the files in the wax folder found signed, whether the run takes none (`--again`), the
-   files read so far, the ones written so far, the own file's, the ones given by their questions' hashes, each
+   files read so far, the first one written for each question, the own file's, the ones given by their questions' hashes, each
    constant's hash once computed, the kernel's hash once asked for (kernel_hash), the lemmas the provers declared in this run, and the certificate each theorem taken
    in this run came in by. */
 class Certificates {
@@ -67,7 +67,7 @@ class Certificates {
 	signed: list<text> = []
 	again: bool = no
 	pulled: map<text, bool> = {}
-	written: list<Certificate> = []
+	written: map<int, Certificate> = {}
 	kernel: text = ""
 	own: map<int, Certificate> = {}
 	lookups: map<text, int> = {}
@@ -161,8 +161,10 @@ searched_for(by: ByHole, answer: (ByHole) -> Term?, statement: Term, asked: text
 	}
 	# asked before what it computes by was declared, it failed then: the next run searches it
 	UNPROVED.found.remove(digest)
+	# asked again in this run: its first certificate stands, as the next run asks as early, before what a later proof may rest on is declared
+	if CERTIFICATES.written.has(question_key(asked)) { return proof }
 	closed = try closed_over(by.c, proof, by.context, yes) catch (e: text) { return proof }
-	CERTIFICATES.written.add(try certificate_made(e, asked, statement, closed) catch (unnamed: text) { return proof })
+	CERTIFICATES.written[question_key(asked)] = try certificate_made(e, asked, statement, closed) catch (unnamed: text) { return proof }
 	proof
 }
 /* The certificate of a closed proof: the kernel checks it again, naming what it rests on. */
@@ -323,7 +325,7 @@ declaration_asked(e: Environment, d: Declaration) as text := {
 declarations_certified(e: Environment) := {
 	for d in CERTIFICATES.checking {
 		made = try declaration_certificate(e, d) catch (unnamed: text) { ø }
-		if made != ø { CERTIFICATES.written.add(made!) }
+		if made != ø { CERTIFICATES.written.setdefault(made!.key, made!) }
 	}
 	CERTIFICATES.checking = []
 }
@@ -349,7 +351,7 @@ certificates_written() := if CERTIFICATES.file != "" and not in_wax(CERTIFICATES
 	declarations_certified(TYPES.environment)
 	pulled_from(CERTIFICATES.file)
 	kept: map<int, Certificate> = CERTIFICATES.own.copy()
-	for c in CERTIFICATES.written { kept[c.key] = c }
+	for key in CERTIFICATES.written.keys() { kept[key] = CERTIFICATES.written[key] }
 	# the program's own certificate only the check that finds no law refused or FAILED writes again (program_certified)
 	kept.remove(PROGRAM_KEY)
 	write(CERTIFICATES.file, pack(data_list(kept.keys().sorted().map(key => certificate_node(kept[key])))))
