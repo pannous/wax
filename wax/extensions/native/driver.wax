@@ -433,8 +433,10 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	time_cap_seconds = trial_cap_seconds
 	run_input = "the laws did not run: ${program}"
 	global trials_sandboxed
-	global sandboxed = trials_sandboxed
-	global tried_program = program
+	global sandboxed
+	global tried_program
+	sandboxed = trials_sandboxed
+	tried_program = program
 	trapped = if laws == 0 then [] else laws_ran(laws, program, ran)
 	sandboxed = no
 	tried_program = ""
