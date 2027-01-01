@@ -283,6 +283,7 @@ library_code_of(language: Language, types: Module, modules: list<Module> = [], r
 typed_modules(language: Language, modules: list<Module>, types: Module, program: text, kept: map<text, list<Node>> = {}, only: bool = no) as Block := {
 	own = library_place(modules.last.file) == library_place(types.file)
 	held = if own then [] else used_modules(language, types.code).map(module => module.file)
+	if not own { record_words_declared(types.signatures) }
 	# a module that comes lowered is bound as the library is, where typing reaches it
 	program_modules = modules.filter(module => not module.file in held)
 	ready = if own then [] else before_last(program_modules).filter(module => language.lowered.has(module_key(module.file)))
