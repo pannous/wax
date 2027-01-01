@@ -87,6 +87,9 @@ Every node has to reach the same verdict, so a limit in seconds is no limit.
   to be counted too, and refused well before the stack ends. The kernel counts it for computing; reading, typing and  
   comparing terms need the same. Whether that takes kernel lines is the first thing to find out.  
 - **Memory** likewise by a fixed heap: running out is a refusal, and the fuel limit is set so low that it comes first.  
+- **The second kernel needs the same counting.** Lean's own is a native program and cannot count alike everywhere. wean's  
+  is WebAssembly and can, once its host counts fuel, which it does not do yet: its limits are seconds and megabytes.  
+  Until then the second kernel's yes is a check for people, not part of what nodes agree on.  
 - Over a limit means refused. There is no "perhaps" for a node; a person may ask again with a higher limit.  
 
 ## The result  
@@ -114,8 +117,8 @@ A law over `fee(n) <= 5` shows `fee`, and if `<=` is the sender's, it says so.
 - **From source to wasm**: the compiler. The proof speaks of terms, the machine runs the module. What Lean has proven of  
   this step so far is in the ledger, [soundness](../../wax/proofs/soundness.md); it is a part, not the whole.  
 - **wasmtime** and the machine below it.  
-- **That one of the two kernels is right** about this proof. They count as two only if they share no code; Lean's own  
-  kernel shares none with wax. Whether wean's does has to be settled before it counts as the second.  
+- **That one of the two kernels is right** about this proof. Wax's kernel and wean's share no file. wean's follows the  
+  design of Lean's own on purpose, so those two count as one design built twice: the pair is wax's and one of them.  
 - **The reader's own laws.**  
 
 ## The order of the work  
