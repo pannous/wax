@@ -778,8 +778,8 @@ reads_seen(s: TypingState) := {
 	# the same reads in view stay the same list, which the ways found are kept for (fits.wax Ways)
 	if seen != s.reads { s.reads = seen }
 }
-# a read is seen in its file and the files using it; the library's, which no program module declares, everywhere
-read_seen(read: Read, s: TypingState) as bool := module_seen(read.module, s)
+# a read is seen in its file and the files using it; the library's, which no program module declares, and one written beside the type it reads, everywhere
+read_seen(read: Read, s: TypingState) as bool := module_seen(read.module, s) or file_of(declared_by(read.given) ?? Empty) == read.module
 # the program's modules, its own file and those it uses, each with the modules it uses
 own_modules(s: TypingState) as map<text, list<text>> := if s.kind_rules == ø then {} else (s.kind_rules!).uses
 module_seen(module: text, s: TypingState) as bool := {
