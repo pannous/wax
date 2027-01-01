@@ -1047,7 +1047,7 @@ called_reads(chosen: TypedFunction, at: Node, s: TypingState, f: TypeFrame) := {
 }
 # what a call sets, by its function's `sets`: what decisions knew of those globals ends, and the function around it sets them too
 globals_set(sets: list<text>, s: TypingState, f: TypeFrame) := {
-	ended = if ANY_GLOBAL in sets then s.changed_globals else sets
+	ended = if sets.any(key => key.starts_with(ANY_GLOBAL)) then s.changed_globals else sets
 	given_anew(ended, f)
 	for key in ended { forgotten(key, f) }
 	if f.typed_function != ø { f.sets += sets.filter(key => not key in f.sets) }

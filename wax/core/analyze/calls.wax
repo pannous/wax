@@ -1385,6 +1385,7 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 }
 # an instance's parameters and body typed, its result the written one, else what the body gives
 body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: Node, body: Node, letters: list<Binding>, written: Term?, s: TypingState) := {
+	typed.sets = ["${ANY_GLOBAL} ${definition.key} ${typed.arguments.map(type_text)}"] # (by its own calls: it adds nothing to itself)
 	frame = TypeFrame()
 	frame.present = (s.found_in.get(definition.key) ?? []).copy()
 	frame.result = typed.result
@@ -1440,7 +1441,7 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	}
 	typed.define = refitted(Define(signed_name(typed, s), with_items(parameters, typed_parameters), typed_body), define_of(definition, s))
 	typed.late = frame.late
-	typed.sets = frame.sets + fact_items(typed.define, SETS).map(text)
+	typed.sets = frame.sets.filter(key => not key in typed.sets) + fact_items(typed.define, SETS).map(text)
 	s.within = enclosing
 	reads_entered(reading, s)
 }
