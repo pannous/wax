@@ -8,6 +8,7 @@ const ERRNO = { SUCCESS: 0, BADF: 8, INVAL: 28, NOENT: 44, NOSYS: 52, NOTDIR: 54
 const FILETYPE = { CHARACTER_DEVICE: 2, DIRECTORY: 3, REGULAR_FILE: 4 };
 const OPEN = { CREATE: 1, DIRECTORY: 2, EXCLUSIVE: 4, TRUNCATE: 8 };
 const FD_FLAG_APPEND = 1;
+const STDIN = 0;
 const ROOT_FD = 3; // ".", the served repository; wasi-libc also resolves relative paths ("/" + path) here
 const INCLUDE_FD = 4; // "/include": the C headers warp reads for FFI signatures, each served by its name (test_in_browser.py)
 const INCLUDE_DIRECTORY = "/include";
@@ -157,8 +158,9 @@ const contentBytes = content => typeof content === "string" ? utf8.encode(conten
 // args: the program's argument list (argv[0] first); output(text, fd) receives stdout (1) and stderr (2); overlay: the
 // changes over the served files, the instance's own unless given; environment: its variables, NAME=value each; folder:
 // the program file's folder, where a relative path names its neighbour when that is there, else the repository's (as
-// natively a test's `../fixtures/unix/poem.txt` reads from its folder; host-files.js besideProgram)
-function wasiImports(memory, args, output, overlay = newOverlay(), environment = ENVIRONMENT, folder = "") {
+// natively a test's `../fixtures/unix/poem.txt` reads from its folder; host-files.js besideProgram); input(): the text of
+// its standard input, asked for when it is first read
+function wasiImports(memory, args, output, overlay = newOverlay(), environment = ENVIRONMENT, folder = "", input = () => "") {
 	const { written, made, removed, kept = () => {}, forgotten = () => {} } = overlay;
 	const descriptors = new Map(); // fd → {path, bytes, position, append} of a file or {path, entries} of a directory
 	let nextFd = ROOT_FD + PREOPENS.size;
@@ -256,6 +258,7 @@ function wasiImports(memory, args, output, overlay = newOverlay(), environment =
 			return ERRNO.SUCCESS;
 		},
 		fd_read: (fd, iovs, count, read) => {
+			if (fd === STDIN && !descriptors.has(fd)) descriptors.set(fd, { bytes: utf8.encode(input()), position: 0 });
 			const file = descriptors.get(fd);
 			let total = 0;
 			if (file?.bytes) {
@@ -265,7 +268,7 @@ function wasiImports(memory, args, output, overlay = newOverlay(), environment =
 					file.position += chunk.length;
 					total += chunk.length;
 				}
-			} else if (fd !== 0) return ERRNO.BADF; // stdin is empty
+			} else return ERRNO.BADF;
 			view().setUint32(read, total, true);
 			return ERRNO.SUCCESS;
 		},
