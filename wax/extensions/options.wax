@@ -27,6 +27,8 @@ enum CommandOption {
 	/* `wax verify --again` trusts no certificate and writes them afresh; `--all` checks the laws of every module used too,
 	   each module the verify tool writes to the `--used <file>`, a line each */
 	Again = "--again", All = "--all", Used = "--used",
+	# `--false` (a run's own check of its laws, native/run.wax laws_begun) prints only the verdicts of the false laws.
+	OnlyFalse = "--false",
 	# `--strict` (wax verify) refuses an obligation left to the run (wiki/strict.md).
 	Strict = "--strict",
 	# The compiler module's `--sources` reads wax's sources instead of the warm state it holds (wax/compiler.wax).

@@ -45,6 +45,7 @@ text_written(n: Node) as text? := text_of(fact_of(n, WRITTEN))
 written_raw(t: text) as bool := not t.contains("»") and (t.contains("\\") or HOLE_OPENERS.any(opener => t.contains(opener)))
 
 written(language: Language, n: Node) as text := match n {
+	Get(subject, Text(field)) => formatted(language, subject) + "." + field
 	Call(called, arguments) => call_text(language, n, called, arguments)
 	# statements, and a bracket written with its items on lines after it, each line of items as written
 	List(items, bracket, separator) => if separator == Newline then statements_text(language, items, bracket) else if has_fact(n, OWN_LINES) then statements_text(language, rows_of(items, separator), bracket, trim(separator_text(separator))) else if bracket == Curly then block_text(language, items, separator) else list_text(language, items, bracket, separator)

@@ -84,6 +84,8 @@ system(command: text): i64 from "c"
 # start the command in the shell, what it says read from the file given back; its end waited for, its wait status given
 popen(command: text, mode: text): i64 from "c"
 pclose(said: i64): i64 from "c"
+# whether files are ready, asked of `count` words of a file and its events, waiting at most the milliseconds: 0 where none was
+poll(files: i64, count: i64, milliseconds: i64): i64 from "c"
 # the next line of a file, at most count - 1 bytes of it, read into the block; 0 at the file's end
 fgets(into: i64, count: i64, file: i64): i64 from "c"
 

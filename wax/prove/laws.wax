@@ -149,11 +149,12 @@ program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "
 # the word that a law's trial caller defines
 trial_word(law: TypedLaw) as text := TRIAL_FUNCTION + law_word(key_word(law.key))
 /* the program as typed, as a module's bytes (extensions/wasm/library.wax module_written), so the laws typing kept run:
-   all its statements, a statement that gives no value (`print`) too, but the trial of a law typing refused, which that
-   law's verdict judges; one whose proof alone is refused is tried, so a false law names its counterexample */
+   all its statements, a statement that gives no value (`print`) too, but a trial typing refused, whose law's
+   verdict judges it; a law whose proof alone is refused is tried, so a false law names its counterexample */
 program_module(typed: LawsTyped, tried: bool = yes, whole: bool = no) as list<int> := {
 	front = typed.front
-	trials = typed.laws.filter(law => not tried or law.refused != ø and not law.refused!.contains(REFUSED + PROOF_REFUSED)).map(trial_word)
+	refused = front.refusals.keys.map(key_word)
+	trials = typed.laws.map(trial_word).filter(word => not tried or refused.contains(word))
 	# the library the module's raises share their tag with, typing having read its source (extensions/wasm/library.wax raise_module)
 	library_held(front.folder, LIBRARY)
 	kept = statements_in(front.typed).filter(statement => not statement is Define or not trials.contains(text(defined_name(statement))))
@@ -508,7 +509,12 @@ trial_caller(law: LawRead, binders: list<Node>, given: list<Node>, language: Lan
 	held = guards.reverse.fold(call, (statement, guard) => "(if ${formatted(language, guard)} then ${statement} else yes)")
 	named = ([if law.proved then law.result! else law.body] + binders).flat_map(nodes_in).map(int_in).compact().unique()
 	name = shown_law_name(law.name)
-	"${TRIAL_FUNCTION}${law_word(law.name)}() := { print ${show(name + LAW_SEPARATOR + STARTED)}; law_tried(${show(name)}, law_trials (${held}) [${named.join(", ")}] [] [${values.map(binder => "${declared_name(binder)}: ${formatted(language, tried_type(binder))}").join(", ")}]) }"
+	"${TRIAL_FUNCTION}${law_word(law.name)}() := { print ${show(name + LAW_SEPARATOR + STARTED)}; law_tried(${show(name)}, law_trials (${held}) [${named.join(", ")}] [] [${values.map(binder => "${declared_name(binder)}: ${formatted(language, tried_type(binder))}").join(", ")}], ${sides_shown(if values is not empty then Empty else if law.proved then law.result! else law.body, language)}) }"
+}
+# what a false equation without binders says, its sides computed: `() => sides_said("double(3)", show(double(3)), show(16))`
+sides_shown(statement: Node, language: Language) as text := {
+	call = (call_written(statement) ?? []).map(part => formatted(language, part))
+	"() => " + (if #call == 3 and call#1 == EQUALITY_WORD then "sides_said(${show(call#2)}, show(${call#2}), show(${call#3}))" else "\"\"")
 }
 # the parent of a binder's type and its condition on the binder, `int` and `m < n` of `m: int where it < n`, where that names another binder
 class Between { parent: Node; condition: Node }

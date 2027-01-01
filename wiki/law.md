@@ -46,9 +46,11 @@ laws and proofs folders beside it. A normal build ignores them; `wax verify` che
 
 - `Proved`: the law holds for every value; wax checked its proof.  
 - `FAILED … counterexample x=1`: a tested value breaks the law.  
+- `FAILED, 2 + 2 is 4, not 5`: a law without parameters is false.  
 - `Tested`: every tested value holds, but no proof was found.  
 
-A plain run prints no verdict and runs no law; only `wax verify` gives them.  
+When you run a file, wax also checks the laws written in it and prints the ones that are false. `wax verify` prints a  
+verdict for every law.  
 
 A law compares the values; it does not promise that both sides finish without an error.  
 

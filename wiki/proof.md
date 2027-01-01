@@ -1,9 +1,8 @@
 A proof shows that a [[proposition]] holds. In wax a proof is a value, and its type is the proposition it proves: a  
 program that has the right type is a proof. A build searches no proof: it compiles and runs the program, and  
 `wax verify` checks the proofs apart from it, alongside or later, so a proof still in the making never stops the  
-program. `wax verify` leaves a certificate of the program beside it. A run of a program with laws looks for that  
-certificate and, where there is none or the program has changed since, says `app.wax is not certified: wax verify  
-app.wax` and runs on.  
+program. `wax verify` leaves a certificate of the program beside it. When you run a file, wax also checks its laws and  
+theorems beside the program and prints the ones that are false; the program runs on.  
 
 # Theorems, laws and axioms  
 
