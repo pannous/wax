@@ -1,12 +1,11 @@
-# The standard module json (wiki/json.md): `use json`. parse_json(t) reads JSON, and JSON5's freedoms too: // and /* */
-# comments, 'single' quotes, trailing commas, bare keys and numbers such as +1 and .5. JSON is YAML's flow style, so
-# the reading is yaml's flow reader on a cursor of C comments. An object reads as a map<text, any>, an array as a
-# list<any>. to_json(x), also `x.json`, writes ø, bools, numbers, texts, lists, maps and instances of a class
-# compactly: `{a: 1}.json` is {"a":1}, a key written as text; ∞ and NaN have no JSON form.
-# parse_json(t) is also written `json.parse t`.
+/* The standard module json (wiki/json.md): `use json`. parse_json(t) reads JSON, and JSON5's freedoms too: // and block
+   comments, 'single' quotes, trailing commas, bare keys and numbers such as +1 and .5. JSON is YAML's flow style, so
+   one reader serves both (yaml.wax), here on a cursor of C comments. An object reads as a map<text, any>, an array as a
+   list<any>. to_json(x), also `x.json`, writes ø, bools, numbers, texts, lists, maps and instances of a class
+   compactly: `{a: 1}.json` is {"a":1}, a key written as text; ∞ and NaN have no JSON form.
+   parse_json(t) is also written `json.parse t`. */
 use text
 use map
-use yaml
 
 parse_json(source: text): any := {
 	s = Cursor(source, 0, c_comments: yes)
@@ -14,6 +13,80 @@ parse_json(source: text): any := {
 	skip_blanks(s)
 	if s.at < #source { raise "${source} is no json: ${rest(s)} after the value" }
 	value
+}
+# where a plain scalar ends: in a value, an item of a flow list, a key and a value of a flow map
+VALUE_ENDS = characters(",]}")
+ITEM_ENDS = characters(",]")
+KEY_ENDS = characters(":,}")
+ENTRY_ENDS = characters(",}")
+# the value at the cursor; a plain scalar ends at one of ends (in flow at a comma or bracket, outside it at the line's end)
+flow_value(s: Cursor, ends: list<text>) as any := {
+	skip_blanks(s)
+	c = peek(s)
+	if c == "\"" then quoted_at(s)
+	else if c == "'" then single_quoted_at(s)
+	else if c == "[" then flow_list(s)
+	else if c == "{" then flow_map(s)
+	else plain_at(s, ends)
+}
+# a 'single-quoted' scalar, '' standing for one quote
+single_quoted_at(s: Cursor) as text := {
+	closing = s.at + 1
+	while closing < #s.source and not (s.source[closing: closing + 1] == "'" and s.source[(closing + 1): closing + 2] != "'") {
+		closing += if s.source[closing: closing + 2] == "''" then 2 else 1
+	}
+	inside = s.source[(s.at + 1): closing]
+	s.at = closing + 1
+	inside.replace("''", "'")
+}
+plain_at(s: Cursor, ends: list<text>) as any := {
+	start = s.at
+	while s.at < #s.source and not ends.contains(peek(s)) and not (s.c_comments and peek(s) == "/") { s.at += 1 }
+	plain_value(trim(s.source[start: s.at]))
+}
+flow_list(s: Cursor) as list<any> := {
+	items: list<any> = []
+	s.at += 1
+	while more_items(s, "]") { items.add(flow_value(s, ITEM_ENDS)) }
+	items
+}
+flow_map(s: Cursor) as map<text, any> := {
+	m: map<text, any> = {}
+	s.at += 1
+	while more_items(s, "}") {
+		key = "${flow_value(s, KEY_ENDS)}"
+		skip_blanks(s)
+		if peek(s) == ":" {
+			s.at += 1
+			m[key] = flow_value(s, ENTRY_ENDS)
+		} else {
+			m[key] = ø
+		}
+	}
+	m
+}
+# the core schema: null, bool, int, float, else the text itself
+NULLS := ["", "~", "null", "Null", "NULL"]
+TRUES := ["true", "True", "TRUE"]
+FALSES := ["false", "False", "FALSE"]
+plain_value(t: text) as any := {
+	number = spelled_number(t)
+	if NULLS.contains(t) then ø
+	else if TRUES.contains(t) then yes
+	else if FALSES.contains(t) then no
+	else if number != ø and not t.contains("_") then number
+	else t
+}
+
+# whether a value has a word of its own in YAML and JSON; any other is written as its text
+is_scalar(value: any) as bool := value == ø or value is bool or value is number
+# ø, a bool or a number as YAML and JSON write them; ∞ and NaN have no form
+scalar_word(value: any) as text := {
+	if value == ø then "null"
+	else if value is bool then (if value == yes then "true" else "false")
+	else if value is int or not value is number then "${value}"
+	else if not is_finite(value as float) then raise("${value} has no JSON form")
+	else "${value as float}"
 }
 # an instance of a class is written as the map of its fields: `User("Ann")` is {"name":"Ann"}
 to_json(value: any): text := {

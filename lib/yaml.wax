@@ -1,11 +1,13 @@
-# The standard module yaml (wiki/library-config-formats.md): the YAML people write for configuration, read into maps
-# and lists and written back. parse_yaml(t) reads one document, parse_yaml_all(t) every document between --- lines.
-# Read: block maps and sequences (also `- key: value` items), one-line [flow] and {flow}, plain, 'single' and "double"
-# quoted scalars, | literal and > folded blocks, # comments, and the core schema: null and ~ for ø, true and false,
-# ints and floats; any other scalar is text. A key twice is refused, naming its line. to_yaml(m) writes block style,
-# quoting a text only where it would read as something else.
+/* The standard module yaml (wiki/library-config-formats.md): the YAML people write for configuration, read into maps
+   and lists and written back. parse_yaml(t) reads one document, parse_yaml_all(t) every document between --- lines.
+   Read: block maps and sequences (also `- key: value` items), one-line [flow] and {flow}, plain, 'single' and "double"
+   quoted scalars, | literal and > folded blocks, # comments, and the core schema: null and ~ for ø, true and false,
+   ints and floats; any other scalar is text. A key twice is refused, naming its line. to_yaml(m) writes block style,
+   quoting a text only where it would read as something else. A value on one line is read by json's reader, which takes
+   YAML's flow style. */
 use text
 use map
+use json
 
 # --- reading
 
@@ -127,11 +129,6 @@ block_scalar(rows: list<Row>, at: int, indent: int, style: text): Read := {
 }
 folded(lines: list<text>): text := lines.fold("", (out, line) => if line == "" then out + "\n" else if out == "" or out.ends_with("\n") then out + line else out + " " + line)
 
-# where a plain scalar ends: in a value, an item of a flow list, a key and a value of a flow map
-VALUE_ENDS = characters(",]}")
-ITEM_ENDS = characters(",]")
-KEY_ENDS = characters(":,}")
-ENTRY_ENDS = characters(",}")
 # a scalar or flow collection written on one line
 scalar_of(t: text): any := {
 	s = Cursor(t, 0)
@@ -139,64 +136,6 @@ scalar_of(t: text): any := {
 	skip_blanks(s)
 	if s.at < #t { raise "yaml: ${rest(s)} after ${t}" }
 	value
-}
-# the value at the cursor; a plain scalar ends at one of ends (in flow at a comma or bracket, outside it at the line's end)
-flow_value(s: Cursor, ends: list<text>): any := {
-	skip_blanks(s)
-	c = peek(s)
-	if c == "\"" then quoted_at(s)
-	else if c == "'" then single_quoted_at(s)
-	else if c == "[" then flow_list(s)
-	else if c == "{" then flow_map(s)
-	else plain_at(s, ends)
-}
-# a 'single-quoted' scalar, '' standing for one quote
-single_quoted_at(s: Cursor): text := {
-	closing = s.at + 1
-	while closing < #s.source and not (s.source[closing:closing + 1] == "'" and s.source[closing + 1:closing + 2] != "'") {
-		closing += if s.source[closing:closing + 2] == "''" then 2 else 1
-	}
-	inside = s.source[s.at + 1:closing]
-	s.at = closing + 1
-	inside.replace("''", "'")
-}
-plain_at(s: Cursor, ends: list<text>): any := {
-	start = s.at
-	while s.at < #s.source and not ends.contains(peek(s)) and not (s.c_comments and peek(s) == "/") { s.at += 1 }
-	plain_value(trim(s.source[start:s.at]))
-}
-flow_list(s: Cursor): list<any> := {
-	items: list<any> = []
-	s.at += 1
-	while more_items(s, "]") { items.add(flow_value(s, ITEM_ENDS)) }
-	items
-}
-flow_map(s: Cursor): map<text, any> := {
-	m: map<text, any> = {}
-	s.at += 1
-	while more_items(s, "}") {
-		key = "${flow_value(s, KEY_ENDS)}"
-		skip_blanks(s)
-		if peek(s) == ":" {
-			s.at += 1
-			m[key] = flow_value(s, ENTRY_ENDS)
-		} else {
-			m[key] = ø
-		}
-	}
-	m
-}
-# the core schema: null, bool, int, float, else the text itself
-NULLS := ["", "~", "null", "Null", "NULL"]
-TRUES := ["true", "True", "TRUE"]
-FALSES := ["false", "False", "FALSE"]
-plain_value(t: text): any := {
-	number = spelled_number(t)
-	if NULLS.contains(t) then ø
-	else if TRUES.contains(t) then yes
-	else if FALSES.contains(t) then no
-	else if number != ø and not t.contains("_") then number
-	else t
 }
 
 # --- writing
@@ -226,16 +165,6 @@ scalar_text(value: any): text := {
 	else if is_list(value) then "[]"
 	else if is_scalar(value) then scalar_word(value)
 	else text_scalar("${value}")
-}
-# whether a value has a word of its own in YAML and JSON; any other is written as its text
-is_scalar(value: any): bool := value == ø or value is bool or value is number
-# ø, a bool or a number as YAML and JSON write them; ∞ and NaN have no form
-scalar_word(value: any): text := {
-	if value == ø then "null"
-	else if value is bool then (if value == yes then "true" else "false")
-	else if value is int or not value is number then "${value}"
-	else if not is_finite(value as float) then raise("${value} has no JSON form")
-	else "${value as float}"
 }
 text_scalar(t: text): text := {
 	plain = t != "" and not SPECIAL_STARTS.contains(t[0:1]) and not t.ends_with(" ") and not SPECIAL_PARTS.any(part => t.contains(part))
