@@ -29,6 +29,8 @@ FETCH_PART := "fetch.wasm"
 FETCH_COMMAND := "fetch"
 PROGRAM_FETCHED := "program"
 PACKAGES_FOLDER := "packages"
+# a crate, `use cargo strsim`, whose words are kept as packages/cargo/strsim.wax
+CRATE_WORD := "cargo"
 PINS_FILE := "packages.wax"
 package_named = no
 # whether the program names files this hash cannot tell, so its machine code is not kept
@@ -152,23 +154,28 @@ named_hashed(hash: int, path: text, bytes: int, size: int, mark: text) as int :=
 		ends = memchr(start, if quoted then QUOTE else NEWLINE, bytes + size - start)
 		end = if ends == 0 then bytes + size else ends
 		written = c_copied(start, end - start)
-		gone_on = sources_hashed(gone_on, if quoted then beside(path, written) else file_named(path, first_word(written)))
+		gone_on = sources_hashed(gone_on, if quoted then beside(path, written) else file_named(path, written))
 		found = memmem(name, bytes + size - name, c_text(mark), byte_count(mark))
 	}
 	gone_on
 }
 /* the file a name without quotes means from a path: the file of that very name beside it, `use helper.wax`, one in a
-   folder above for a name with dots, `use shapes.round`, else a module's */
-file_named(path: text, name: text) as text := {
+   folder above for a name with dots, `use shapes.round`, a crate's words, `use cargo strsim`, else a module's */
+file_named(path: text, written: text) as text := {
 	global folder_named
+	global package_named
+	words = written.trim().split(STATEMENT_END)#1.split(" ")
+	name = words#1
+	if name == CRATE_WORD and #words > 1 {
+		package_named = yes
+		return found_above(path, [PACKAGES_FOLDER, CRATE_WORD, words#2].join("/") + WAX_SUFFIX)
+	}
 	if name == FOLDER_SCOPE { folder_named = yes; return "" }
 	if (name.ends_with(WAX_SUFFIX) or name.ends_with(MODULE_SUFFIX)) and access(beside(path, name), EXISTS) == 0 { return beside(path, name) }
 	file = module_path(name)
 	above = if file.contains("/") then found_above(path, file) else ""
 	if above is empty then module_named(path, file) else above
 }
-# the name a line goes on with, before the next statement or a space
-first_word(written: text) as text := written.trim().split(STATEMENT_END)#1.split(" ")#1
 /* the file a module's name means from a path: beside it, else the package of that name in the nearest folder above, noted
    where the library has none; "" where neither is */
 module_named(path: text, file: text) as text := {
