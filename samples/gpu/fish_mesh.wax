@@ -45,6 +45,8 @@ class Fish {
 	wavelength: float = 1.0
 	frequency: float = 1.0
 	envelope: float[] = [0.0, 0.0, 0.0]
+	skin_normals: list<list<float>> = []
+	skin_colors: list<list<float>> = []
 }
 fish_mesh(text) := {
 	fish = Fish()
@@ -70,7 +72,21 @@ fish_mesh(text) := {
 		}
 		if words#1 == "f" { fish.triangles += [numbers.map(corner => int(corner))] }
 	}
+	# a triangle whose average alpha is below the kit's cutout is dropped
+	fish.triangles = fish.triangles.filter(tri => (fish.colors#(tri#1))#4 + (fish.colors#(tri#2))#4 + (fish.colors#(tri#3))#4 >= 1.5)
+	skinned(fish)
 	fish
+}
+# three normals and three colours a triangle, a corner's normal that of the skin around it. The unposed mesh's serve
+# every pose: the wave bends the skin too little to see
+skinned(fish) := {
+	around = [[0.0, 0.0, 0.0] for i in 1 to #fish.positions]
+	for tri in fish.triangles {
+		facing = cross(fish.positions#(tri#2) .- fish.positions#(tri#1), fish.positions#(tri#3) .- fish.positions#(tri#1))
+		for corner in tri { around#corner = around#corner .+ facing }
+	}
+	fish.skin_normals = fish.triangles.flat_map(tri => tri.map(corner => around#corner))
+	fish.skin_colors = fish.triangles.flat_map(tri => tri.map(corner => (fish.colors#corner)[0..3]))
 }
 
 swim_envelope(envelope, along) := envelope#1 + envelope#2 * along + envelope#3 * along * along
@@ -167,57 +183,60 @@ fish_point(fish, index, time) := {
 	waved(fish, upper_point(point, part, time), pose)
 }
 
-# the mesh posed at each of the times, laid end to end: three corners a triangle, and a colour a triangle, the same at
-# every time. A triangle whose average alpha is below the kit's cutout is dropped. Both are GPU lists, which paint
-# binds as they are
-class FishPose { corners: list<list<float>>, colors: list<list<float>> }
+# the mesh posed at each of the times, laid end to end: three corners a triangle. A GPU list, which paint binds as it is
 fish_pose(fish, times) := {
-	kept = fish.triangles.filter(tri => triangle_color(fish, tri)#4 >= 0.5)
 	corners: list<list<float>> = []
 	for time in times {
 		posed = [fish_point(fish, i, time) for i in 1 to #fish.positions]
-		for tri in kept { for corner in tri { corners.push(posed#corner) } }
+		for tri in fish.triangles { for corner in tri { corners.push(posed#corner) } }
 	}
-	FishPose(corners, kept.map(tri => triangle_color(fish, tri)[0..3]))
+	corners
 }
-triangle_color(fish, tri) := (fish.colors#(tri#1) .+ fish.colors#(tri#2) .+ fish.colors#(tri#3)) ./ 3
 
-# one posed mesh, shared. corners are three a triangle, variants laid end to end; colors one a triangle,
+# one posed mesh, shared. corners are three a triangle, variants laid end to end; normals and colors too,
 # the same for every phase. frames are two vec4 a fish: place and scale, then heading and phase slot.
-# fish_shown 0 draws none. The sphere radius is the posed mesh's, plus a little for the wave.
+# fish_shown 0 draws none. The box is the posed mesh's.
 fish_miss = 1000000000.0
 global fish_corners = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
-global fish_colors = [[1.0, 1.0, 1.0]]
+global fish_normals = [[0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]]
+global fish_colors = [[1.0, 1.0, 1.0], [1.0, 1.0, 1.0], [1.0, 1.0, 1.0]]
 global fish_frames = [[0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 0.0]]
 global fish_shown = 0
 global fish_tris = 1
 global fish_bound = 0.32
+global fish_low = [-1.0, -1.0, -1.0]
+global fish_high = [1.0, 1.0, 1.0]
 
 fish_beside(folder) := {
 	path = folder + "/madai.fish"
 	if exists(path) then path else "madai.fish"
 }
 
-fish_show(corners, colors, frames, bound) := {
+fish_show(fish, corners, frames) := {
 	global fish_corners
+	global fish_normals
 	global fish_colors
 	global fish_frames
 	global fish_tris
 	global fish_shown
 	global fish_bound
+	global fish_low
+	global fish_high
 	fish_corners = corners
-	fish_colors = colors
+	fish_normals = fish.skin_normals
+	fish_colors = fish.skin_colors
 	fish_frames = frames
-	fish_tris = #colors
+	fish_tris = #fish.triangles
 	fish_shown = #frames ÷ 2
-	fish_bound = bound
-}
-
-# the farthest posed corner from the mesh origin, plus a margin so the wave still sits in the sphere
-fish_radius(corners) := {
-	bound = 0.0
-	for p in corners { bound = max(bound, norm(p)) }
-	bound + 0.02
+	low = corners#1
+	high = corners#1
+	for p in corners {
+		low = [min(low#1, p#1), min(low#2, p#2), min(low#3, p#3)]
+		high = [max(high#1, p#1), max(high#2, p#2), max(high#3, p#3)]
+	}
+	fish_low = low
+	fish_high = high
+	fish_bound = max(norm(low), norm(high))
 }
 
 # mesh +X is the heading, mesh +Y is up, mesh +Z is to the right. A heading along +X leaves the mesh unturned.
@@ -253,19 +272,21 @@ triangle_hit(origin, direction, a, b, c) := {
 	t
 }
 
-# near and far t against a sphere at the origin. A miss is negative far.
-ray_sphere(origin, direction, radius) := {
-	a = dot(direction, direction)
-	half = dot(origin, direction)
-	c = dot(origin, origin) - radius * radius
-	disc = half * half - a * c
-	if disc < 0 or a == 0 { return [-1.0, -1.0] }
-	root = sqrt(disc)
-	[(-half - root) / a, (-half + root) / a]
+# near and far t against the box around the posed mesh, which a thin fish fills far better than a sphere. A miss has far < near.
+ray_box(origin, direction) := {
+	entered = -fish_miss
+	left = fish_miss
+	for axis in 0..3 {
+		one = (fish_low[axis] - origin[axis]) / direction[axis]
+		other = (fish_high[axis] - origin[axis]) / direction[axis]
+		entered = max(entered, min(one, other))
+		left = min(left, max(one, other))
+	}
+	[entered, left]
 }
 
 # the nearest triangle among the shown fish. [t, fish, triangle, phase], fish -1 when the ray misses.
-# A fish whose sphere sits behind the ray, or farther than a hit already found, tests no triangles.
+# A fish whose box sits behind the ray, or farther than a hit already found, tests no triangles.
 fish_nearest(origin, direction) := {
 	best = fish_miss
 	which = -1
@@ -281,8 +302,8 @@ fish_nearest(origin, direction) := {
 		up = fish_up(heading)
 		local_o = fish_local(origin, place, heading, up, right, scale)
 		local_d = fish_local(origin .+ direction, place, heading, up, right, scale) .- local_o
-		span = ray_sphere(local_o, local_d, fish_bound)
-		if span#2 >= 0 and span#1 < best {
+		span = ray_box(local_o, local_d)
+		if span#2 >= max(span#1, 0) and span#1 < best {
 			base = int(aim#4) * fish_tris
 			for index in 0..fish_tris {
 				at = (base + index) * 3
@@ -299,27 +320,45 @@ fish_nearest(origin, direction) := {
 	[best, which, tri, slot]
 }
 
-# the hit triangle's normal, turned to face the ray, then into the world. Uniform scale keeps the rotation.
-fish_normal(origin, direction, hit) := {
-	i = int(hit#2)
+# a world point in the space of the i-th fish shown
+fish_space(point, i) := {
 	placed = fish_frames#(i * 2 + 1)
-	aim = fish_frames#(i * 2 + 2)
-	place = fish_vec3(placed)
-	heading = fish_vec3(aim)
-	right = heading_right(heading)
-	up = fish_up(heading)
-	local_d = fish_local(origin .+ direction, place, heading, up, right, placed#4) .- fish_local(origin, place, heading, up, right, placed#4)
-	at = int(hit#4 * fish_tris + hit#3) * 3
-	a = fish_corners#(at + 1)
-	b = fish_corners#(at + 2)
-	c = fish_corners#(at + 3)
-	n = cross(b .- a, c .- a)
-	length = norm(n)
-	if length < 0.000001 { return [0.0, 1.0, 0.0] }
-	n = n ./ length
-	if dot(n, local_d) > 0 { n = [0.0, 0.0, 0.0] .- n }
-	heading .* n#1 .+ up .* n#2 .+ right .* n#3
+	heading = fish_vec3(fish_frames#(i * 2 + 2))
+	fish_local(point, fish_vec3(placed), heading, fish_up(heading), heading_right(heading), placed#4)
+}
+# where the hit triangle's corners start in the lists
+fish_corner(hit) := int(hit#4 * fish_tris + hit#3) * 3
+# how much each corner of the hit triangle counts where the ray meets it: the share of the area across from it
+fish_shares(origin, direction, hit) := {
+	p = fish_space(origin .+ direction .* hit#1, int(hit#2))
+	at = fish_corner(hit)
+	a = fish_corners#(at + 1) .- p
+	b = fish_corners#(at + 2) .- p
+	c = fish_corners#(at + 3) .- p
+	shares = [norm(cross(b, c)), norm(cross(c, a)), norm(cross(a, b))]
+	shares ./ max(shares#1 + shares#2 + shares#3, 0.0000001)
 }
 
-# the hit triangle's baked colour. Phases share it: the cutout does not move.
-fish_tint(hit) := fish_colors#(int(hit#3) + 1)
+fish_mixed(a, b, c, shares) := a .* shares#1 .+ b .* shares#2 .+ c .* shares#3
+
+# the skin's normal at the hit, smooth across the triangles, on the side the ray comes from, then into the world.
+# Uniform scale keeps the rotation.
+fish_normal(origin, direction, hit) := {
+	i = int(hit#2)
+	at = fish_corner(hit)
+	base = int(hit#3) * 3
+	shares = fish_shares(origin, direction, hit)
+	n = fish_mixed(fish_normals#(base + 1), fish_normals#(base + 2), fish_normals#(base + 3), shares)
+	n = n ./ max(norm(n), 0.0000001)
+	facing = cross(fish_corners#(at + 2) .- fish_corners#(at + 1), fish_corners#(at + 3) .- fish_corners#(at + 1))
+	if dot(facing, fish_space(origin .+ direction, i) .- fish_space(origin, i)) > 0 { n = [0.0, 0.0, 0.0] .- n }
+	heading = fish_vec3(fish_frames#(i * 2 + 2))
+	heading .* n#1 .+ fish_up(heading) .* n#2 .+ heading_right(heading) .* n#3
+}
+
+# the skin's baked colour at the hit, mixed from the triangle's corners. Phases share it: the cutout does not move.
+fish_tint(origin, direction, hit) := {
+	at = int(hit#3) * 3
+	shares = fish_shares(origin, direction, hit)
+	fish_mixed(fish_colors#(at + 1), fish_colors#(at + 2), fish_colors#(at + 3), shares)
+}

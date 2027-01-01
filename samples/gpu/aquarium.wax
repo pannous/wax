@@ -23,11 +23,11 @@ global aquarium_time = 0.0
 surface_y = 0
 absorption = [0.1, 0.034, 0.02]
 scattering = 0.016
-ambient_color = [0.26, 0.72, 1.1]
+ambient_color = [0.2, 0.95, 1.5]
 sun_color = [14, 13.2, 11.8]
 exposure = 0.36
 # frame.misc.z thins the fog there; one readable value, the uniform is theirs
-fog_scale = 0.45
+fog_scale = 0.8
 pi_value = 3.14159265
 # The sun, normalized when a pixel asks. A top-level normalize keeps exact roots,
 # and `.y` of that list is "no field y": a swizzle allows only ints and floats.
@@ -46,16 +46,14 @@ wave_tile = 7
 phase_seed = 0.83
 caustic_alpha = 5.5
 field_scale = 0.6
-march_steps = 48
+march_steps = 72
 march_far = 26
-view_width = 320
-view_height = 180
+view_width = 960
+view_height = 540
 camera_at = [0, -3.05, 3.4]
 fish_count = 8
 # four poses of the one mesh, a quarter of a tail-beat apart. Eight fish share them.
 fish_phases = 4
-rock_count = 3
-kelp_count = 2
 bubble_count = 4
 school_wander = 0.22
 
@@ -75,11 +73,15 @@ wave_vector(i) := {
 	span = norm(flat)
 	[flat.x, flat.y, 0.026 / span, √(9.81 * span) * 0.95]
 }
+# the waves never change, so their cosines and roots are taken once, not at every step of every ray
+waves = [wave_vector(i) for i in 0..wave_count]
+# no wave rises higher than all of them together
+wave_most = sum(waves.map(w => w.z))
 wave_angle(w, i, xz, t) := dot(w.xy, xz) - w.w * t + i * 2.39996 + phase_seed
 wave_height(xz, t) := {
 	h = 0.0
 	for i in 0..wave_count {
-		w = wave_vector(i)
+		w = waves#(i + 1)
 		h = h + w.z * cosine(wave_angle(w, i, xz, t))
 	}
 	h
@@ -87,7 +89,7 @@ wave_height(xz, t) := {
 wave_gradient(xz, t) := {
 	grad = [0.0, 0.0]
 	for i in 0..wave_count {
-		w = wave_vector(i)
+		w = waves#(i + 1)
 		grad = grad .- w.xy .* (w.z * sine(wave_angle(w, i, xz, t)))
 	}
 	grad
@@ -95,7 +97,7 @@ wave_gradient(xz, t) := {
 wave_hessian(xz, t) := {
 	hess = [0.0, 0.0, 0.0]
 	for i in 0..wave_count {
-		w = wave_vector(i)
+		w = waves#(i + 1)
 		k = w.xy
 		hess = hess .- [k.x * k.x, k.x * k.y, k.y * k.y] .* (w.z * cosine(wave_angle(w, i, xz, t)))
 	}
@@ -153,7 +155,9 @@ apply_water(color, origin, hit) := {
 	dir = to_hit ./ dist
 	trans = water_transmittance(dist)
 	mid = (origin.y + hit.y) * 0.5
-	color .* trans .+ inscatter_color(mid, dir) .* (1 .- trans)
+	seen = color .* trans .+ inscatter_color(mid, dir) .* (1 .- trans)
+	# the last stretch before the ray ends fades into open water, so the sand has no edge
+	mix(seen, water_backdrop(origin, dir), smoothstep(8, march_far - 2, dist))
 }
 sky_color(dir) := {
 	horizon = [0.55, 0.72, 0.85]
@@ -167,7 +171,9 @@ surface_from_below(direction, xz, t) := {
 		glint = power(clamp(dot(tilted, sun_vector()), 0, 1), 40)
 		return sky_color(tilted) .+ sun_color .* (glint * 0.015)
 	}
-	[0.015, 0.05, 0.07]
+	# too flat to see out: the surface mirrors the lit water below it
+	slope = wave_gradient(xz, t)
+	inscatter_color(surface_y - 2.5, [tilted.x, -tilted.y, tilted.z]) .* (1.1 + 2.5 * (slope.x + slope.y))
 }
 water_backdrop(origin, direction) := inscatter_color(origin.y, direction)
 
@@ -254,39 +260,46 @@ show_school(t) := {
 		frames.push([place#1, place#2, place#3, fish_scale(i)])
 		frames.push([heading#1, heading#2, heading#3, fish_slot(i, t, madai.frequency)])
 	}
-	fish_show(posed.corners, posed.colors, frames, fish_radius(posed.corners))
+	fish_show(madai, posed, frames)
 }
 
 # --- the reef around the school ---
 
 floor_height(xz) := -6.4 + 0.28 * sine(xz.x * 0.31) * cosine(xz.y * 0.27)
 sand_color(xz) := {
-	ripple = 0.5 + 0.5 * sine(xz.x * 9) * cosine(xz.y * 8)
-	mix([0.52, 0.43, 0.26], [0.8, 0.7, 0.44], ripple)
+	ripple = 0.5 + 0.5 * sine(xz.x * 2 + xz.y * 9 + 1.5 * sine(xz.x * 1.3 + xz.y * 0.7))
+	grain = unit_hash(floor(xz.x * 90) + floor(xz.y * 90) * 57)
+	mix([0.36, 0.28, 0.17], [0.56, 0.45, 0.28], ripple * 0.6 + grain * 0.4)
 }
-rock_center(i) := {
-	if i < 1 { return [1.7, -5.9, -0.4] }
-	if i < 2 { return [-1.4, -6.0, 1.4] }
-	[0.2, -6.15, -1.8]
+# a rock a row: its middle and its radius
+rocks = [[1.7, -6.1, -0.4, 0.8], [2.7, -6.3, -0.9, 0.55], [-1.5, -6.2, 1.0, 0.5], [-3.4, -6.1, -2.2, 1.0], [-4.5, -6.3, -1.5, 0.6], [0.5, -6.3, -4.4, 0.9]]
+rock_count = #rocks
+# wider than high, its skin knobbly: two octaves of crossed waves
+rock_bumps(p) := 0.09 * sine(p.x * 3.7 + 1.3 * sine(p.z * 2.9)) * sine(p.y * 4.3 + p.x) * sine(p.z * 4.1) + 0.03 * sine(p.x * 11) * sine(p.y * 12.3 + 1) * sine(p.z * 10.7)
+rock_distance(i, p) := {
+	rock = rocks#(i + 1)
+	gap = norm((p .- rock.xyz) .* [0.8, 1.25, 0.8]) - rock.w
+	if gap < 0.25 { gap = (gap + rock_bumps(p)) * 0.7 }
+	gap
 }
-rock_radius(i) := {
-	if i < 1 { return 0.72 }
-	if i < 2 { return 0.48 }
-	0.58
-}
-kelp_base(i) := {
-	flat = if i < 1 then [-2.2, 0.6] else [2.3, -0.9]
-	[flat.x, floor_height(flat), flat.y]
-}
-kelp_tip(i, t) := {
-	base = kelp_base(i)
-	sway = sine(t * 0.7 + i * 1.4) * 0.4
-	[base.x + sway, base.y + 1.7, base.z + cosine(t * 0.5 + i) * 0.25]
-}
-segment_distance(p, a, b, radius) := {
-	ab = b .- a
-	along = clamp(dot(p .- a, ab) / max(dot(ab, ab), 0.0001), 0, 1)
-	norm(p .- (a .+ ab .* along)) - radius
+# a blade of kelp a row: where it grows, its height and where its sway starts
+kelps = [[-2.3, 0.5, 2.3, 0.3], [-2.55, 0.25, 1.7, 1.9], [-2.05, 0.2, 2.8, 3.1], [-2.7, 0.7, 1.3, 4.4], [2.3, -1.5, 2.9, 0.9], [2.6, -1.8, 2.1, 2.6], [2.05, -1.9, 2.5, 5.0], [-0.9, -3.6, 2.6, 1.2], [-1.2, -3.9, 3.1, 3.6]]
+kelp_count = #kelps
+kelp_top = -3.0 # no blade reaches above it
+# a ribbon that turns as it rises, leaf after leaf, its upper end swaying most
+kelp_distance(i, p, t) := {
+	kelp = kelps#(i + 1)
+	off = [p.x - kelp.x, p.z - kelp.y]
+	if norm(off) > 1.2 { return norm(off) - 0.9 }
+	rise = p.y + 6.5
+	up = clamp(rise / kelp.z, 0, 1)
+	sway = [sine(t * 0.7 + kelp.w + up * 2.2), cosine(t * 0.5 + kelp.w * 1.7 + up * 1.8)] .* (0.32 * up * up)
+	off = off .- sway
+	turn = kelp.w + up * 2.6
+	across = abs(off.x * cosine(turn) + off.y * sine(turn))
+	through = abs(off.y * cosine(turn) - off.x * sine(turn))
+	leaf = (0.03 + 0.1 * abs(sine(rise * 7 + kelp.w))) * (1 - up * up * up)
+	norm([max(across - leaf, 0), through, max(rise - kelp.z, 0)]) * 0.6 - 0.006
 }
 bubble_place(i, t) := {
 	rise = fract(t * 0.12 + i * 0.19)
@@ -299,12 +312,15 @@ cover(p, t) := {
 	kind = 2
 	which = 0
 	for i in 0..rock_count {
-		gap = norm(p .- rock_center(i)) - rock_radius(i)
+		gap = rock_distance(i, p)
 		if gap < best { best = gap; kind = 2; which = i }
 	}
-	for i in 0..kelp_count {
-		gap = segment_distance(p, kelp_base(i), kelp_tip(i, t), 0.055)
-		if gap < best { best = gap; kind = 3; which = i }
+	if p.y > kelp_top + 0.3 { best = min(best, p.y - kelp_top) }
+	else {
+		for i in 0..kelp_count {
+			gap = kelp_distance(i, p, t)
+			if gap < best { best = gap; kind = 3; which = i }
+		}
 	}
 	for i in 0..bubble_count {
 		gap = norm(p .- bubble_place(i, t)) - bubble_radius(i)
@@ -314,8 +330,10 @@ cover(p, t) := {
 }
 scene(p, t) := {
 	floor_span = (p.y - floor_height(p.xz)) * field_scale
-	sheet = (surface_y + wave_height(p.xz, t) - p.y) * field_scale
-	min(min(floor_span, sheet), cover(p, t).x)
+	# well below the waves, how far their lowest trough is does
+	sheet = surface_y - wave_most - p.y
+	if sheet < 0.1 { sheet = surface_y + wave_height(p.xz, t) - p.y }
+	min(min(floor_span, sheet * field_scale), cover(p, t).x)
 }
 scene_normal(p, t) := {
 	e = 0.03
@@ -336,19 +354,28 @@ material(p, t) := {
 	if solids.x < best { return [solids.y, solids.z] }
 	[kind, which]
 }
+# bare stone, and the corals and weeds that grow over it in patches
+rock_color(p) := {
+	patch = sine(p.x * 5.1 + 2 * sine(p.z * 3.3)) * sine(p.y * 6.2 + p.z * 2) * sine(p.z * 4.7 + p.x)
+	other = sine(p.x * 7.9 + 1.7) * sine(p.y * 5.3) * sine(p.z * 8.3 + 0.6)
+	stone = [0.2, 0.18, 0.17] .* (0.8 + 0.4 * unit_hash(floor(p.x * 60) + floor(p.y * 60) * 31 + floor(p.z * 60) * 57))
+	grown = mix(stone, [0.5, 0.15, 0.2], smoothstep(0.1, 0.3, patch))
+	grown = mix(grown, [0.55, 0.3, 0.1], smoothstep(0.15, 0.35, other))
+	mix(stone, mix(grown, [0.14, 0.22, 0.08], smoothstep(0.12, 0.3, -patch)), 0.6)
+}
 albedo_at(p, kind) := {
 	if kind < 0.5 { return sand_color(p.xz) }
-	if kind < 2.5 { return [0.34, 0.33, 0.31] }
-	if kind < 3.5 { return [0.08, 0.32, 0.14] }
+	if kind < 2.5 { return rock_color(p) }
+	if kind < 3.5 { return mix([0.1, 0.2, 0.05], [0.42, 0.5, 0.12], clamp((p.y + 6.4) / 3, 0, 1)) }
 	[0.75, 0.88, 0.92]
 }
 caustic_weight(kind) := {
-	if kind > 3.5 { return 0.45 }
-	1
+	if kind > 3.5 { return 0.3 }
+	0.3
 }
 sunlit(p, n, t, weight, albedo) := {
 	diffuse = clamp(dot(n, sun_vector()), 0, 1)
-	pattern = mix([1.0, 1.0, 1.0], caustic_color(p.xz, t), weight)
+	pattern = mix([1.0, 1.0, 1.0], caustic_color(p.xz .* 0.6, t), weight)
 	sun = sun_at_depth(p.y) .* diffuse .* pattern
 	amb = ambient_at_depth(p.y) .* 0.35
 	albedo .* (sun .+ amb)
@@ -379,24 +406,39 @@ march(origin, direction, t) := {
 	travel = 0.0
 	for i in 0..march_steps {
 		gap = scene(origin .+ direction .* travel, t)
-		if gap < 0.004 or travel > march_far { break }
+		if gap < 0.003 + travel * 0.001 or travel > march_far { break }
 		travel = travel + gap
 	}
 	travel
+}
+# the sun's shafts: brighter where the light that enters at the surface above a place is gathered
+shaft_steps = 10
+shafts(origin, direction, travel, t) := {
+	sun = sun_vector()
+	reach = min(travel, 14)
+	lit = 0.0
+	for i in 0..shaft_steps {
+		p = origin .+ direction .* (reach * (i + 0.5) / shaft_steps)
+		top = p.xz .- sun.xz .* (p.y / sun.y)
+		beam = sine(top.x * 1.9 + t * 0.21 + sine(top.y * 1.1 + t * 0.13)) * sine(top.y * 1.6 - t * 0.17 + top.x * 0.6)
+		lit = lit + smoothstep(0.25, 0.95, abs(beam)) * exponential(p.y * 0.22)
+	}
+	[0.3, 0.62, 0.7] .* (lit * reach * 0.05 / shaft_steps)
 }
 view_color(x, y, t) := {
 	direction = camera_ray(x, y)
 	origin = camera_at
 	travel = march(origin, direction, t)
 	p = origin .+ direction .* travel
-	missed = travel > march_far or scene(p, t) > 0.05
+	missed = travel > march_far or scene(p, t) > 0.05 + travel * 0.01
 	hit = fish_nearest(origin, direction)
+	beams = shafts(origin, direction, travel, t)
 	if hit#2 >= 0 and (missed or hit#1 < travel) {
 		at = origin .+ direction .* hit#1
-		return grade(apply_water(sunlit(at, fish_normal(origin, direction, hit), t, 0.3, fish_tint(hit)), origin, at))
+		return grade(apply_water(sunlit(at, fish_normal(origin, direction, hit), t, 0.3, fish_tint(origin, direction, hit) .^ 2.2), origin, at) .+ beams)
 	}
-	if missed { return grade(water_backdrop(origin, direction)) }
-	grade(shade(origin, direction, p, t))
+	if missed { return grade(water_backdrop(origin, direction) .+ beams) }
+	grade(shade(origin, direction, p, t) .+ beams)
 }
 aquarium_color(x, y) := view_color(x, y, aquarium_time)
 
