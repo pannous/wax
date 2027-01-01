@@ -1870,16 +1870,12 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases none
     rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
     · exact .unsaid give1 much
-    obtain ⟨_, rfl⟩ := one.one_of_object object
-    obtain ⟨_, rfl⟩ := two.one_of_object object'
-    obtain ⟨place, address, _, rfl, rfl, there⟩ := one.placed object
-    obtain ⟨place', address', _, rfl, rfl, there'⟩ := two.placed object'
-    have h := identity_ends h
-    have equals : decide (address = address') = decide (place = place') := by
-      rw [decide_eq_decide]
-      exact ⟨fun is => one_place later1.1 there (is ▸ there'), fun is => by subst is; rw [there] at there'; cases there'; rfl⟩
-    rw [equals] at h
-    exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, .cons .truth .nil, later1, good1, h⟩
+    obtain ⟨_, rfl, ⟨rfl, rfl⟩ | ⟨place, address, _, rfl, rfl, there⟩⟩ := one.identified object <;>
+      obtain ⟨_, rfl, ⟨rfl, rfl⟩ | ⟨place', address', _, rfl, rfl, there'⟩⟩ := two.identified object'
+    iterate 3 · exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, .cons .truth .nil, later1, good1, identity_ends (by simp) h⟩
+    · refine .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, .cons .truth .nil, later1, good1, identity_ends (decide_eq_true_iff.trans ⟨fun is => ?_, fun is => ?_⟩) h⟩
+      · subst is; rw [there] at there'; cases there'; rfl
+      · cases is; exact one_place later1.1 there there'
   | missing _ held ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
