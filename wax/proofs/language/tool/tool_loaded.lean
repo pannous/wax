@@ -22,7 +22,7 @@ theorem tool_places : tool.whole.funcs.all (fun f => decide (f.typeidx_.toNat < 
 theorem tool_first : (tool.whole.globals.map (·.init)).mapM initial = some tool.remains.first := by computed
 /-- The address the tool's own functions stand from. -/
 noncomputable def TOOL_FROM : Nat := HOSTED + library.whole.funcs.length
-theorem tool_pointed : pointed_at (funcsxa tool.remains.given) tool.whole.funcs.length TOOL_FROM = referred (functions_known (library_left given).1 tool.whole tool.remains.given) := pointed_at_is rfl (by computed)
+theorem tool_pointed : pointed_at (funcsxa tool.remains.given) tool.whole.funcs.length TOOL_FROM = referred (functions_known (library_left given).1 tool.whole tool.remains.given) := pointed_at_is rfl ((functions_counted.trans (congrArg (· + _) (by simp [library_host, hosted]))).symm)
 theorem tool_segments : ((tool.whole.elems.map (·.init)).mapM fun es => es.mapM (referred (functions_known (library_left given).1 tool.whole tool.remains.given))) = some tool.remains.segments := by
   rw [← tool_pointed]; computed
 theorem tool_exports (unseen : Unseen) : (allocexports (unseen.bare (library_left given).1 tool.whole tool.remains.given) tool.whole.exports).isSome = true := by computed
