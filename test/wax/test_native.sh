@@ -465,6 +465,10 @@ check "a counterexample is found before a larger trial runs out of stack" "$(cd 
 both: FAILED, counterexample a = 0, b = 1"
 printf '%s\n' 'at(i: int): int := if i > 5 then raise "past" else i' 'law kept(i: int): at(i) == i' >"$stage/raising.wax"
 check "a law whose trial raises is FAILED" "$(cd "$stage" && "$native_wax" verify raising.wax 2>/dev/null | grep -c '^kept: FAILED')" "1"
+# a check that runs out of memory keeps the verdicts before and names the law it was at
+printf '%s\n' 'down(n: int where n ≥ 0) as int := if n == 0 then 0 else down(n - 1)' 'law quick(n: int): n + 0 == n' 'law long(): down(600000) == 0' 'law after(n: int): 0 + n == n' >"$stage/stopping.wax"
+check "a wax verify that runs out of memory keeps the verdicts before and names the law it stopped at" "$(cd "$stage" && "$native_wax" --heap-mb 400 verify stopping.wax 2>&1 | grep -aoE '^quick: Proved|stopped at the law long')" "quick: Proved
+stopped at the law long"
 # a check is no run of the program: what waits for the run's end (`on exit`, events) is not called, and wax proved runs
 # it once, after the program
 printf '%s\n' 'on exit { eprint "left" }' 'law same(n: int): n == n + 0' 'print "runs"' >"$stage/leaving.wax"
