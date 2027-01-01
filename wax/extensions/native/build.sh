@@ -30,6 +30,9 @@ C_COMPILER=cc
 # to a GNU dialect
 C_FLAGS="-O2 -std=gnu2x"
 MODULE_NAME=program
+# the words an int's operation calls past the small ints only (kernel/primitives.wax INT_ROWS) and a raise, as wasm2c declares
+# them: the C compiler is told they are seldom called, so it keeps them off the way a program mostly takes
+SELDOM_CALLED='s/^static .* w2c_program_(carried|raise)_.*;$/__attribute__((cold)) &/'
 WASM2C_RUNTIME=share/wabt/wasm2c
 WABT_HEADERS=include
 STANDALONE_OPTION=--standalone
@@ -114,6 +117,13 @@ compiled() {
 	shift 2
 	"$C_COMPILER" $C_FLAGS -ffunction-sections -fdata-sections -I"$building" -I"$wabt/$WASM2C_RUNTIME" -I"$wabt/$WABT_HEADERS" -I"$library" -c "$file" -o "$object" "$@"
 }
+# written_as_c <wasm2c> <module> [<option>…]: the module's C in the build's folder
+written_as_c() {
+	local wasm2c=$1 module=$2
+	shift 2
+	"$wasm2c" "$@" "$module" -n "$MODULE_NAME" -o "$building/$MODULE_NAME.c"
+	sed -E "$SELDOM_CALLED" "$building/$MODULE_NAME.c" >"$building/told.c" && mv "$building/told.c" "$building/$MODULE_NAME.c"
+}
 # runtime_compiled: the folder of the wabt's runtime compiled, kept for its sources, the C compiler and its flags
 runtime_compiled() {
 	local kept making part
@@ -131,7 +141,7 @@ if [ -n "$module" ]; then
 	wabt=$(wabt_folder "$here/../../..")
 	building="$executable.build"
 	mkdir -p "$building" && building="$(cd -P "$building" && pwd -P)"
-	"$wabt/bin/wasm2c" --enable-gc "$module" -n "$MODULE_NAME" -o "$building/$MODULE_NAME.c"
+	written_as_c "$wabt/bin/wasm2c" "$module" --enable-gc
 	awk -f "$here/glue.awk" "$building/$MODULE_NAME.h" >"$building/glue.c"
 	runtime=$(runtime_compiled)
 	compiled "$building/$MODULE_NAME.c" "$building/$MODULE_NAME.o" $HIDDEN
@@ -154,7 +164,7 @@ mkdir -p "$building" && building="$(cd -P "$building" && pwd -P)"
 # (the library the compiler compiled once, types.wasm, is the GC one: a native build compiles the types module's files
 # anew, from their code in the warm state, its own files for texts and lists among them)
 wax_compiled "$compiler" ${fast[@]+"${fast[@]}"} native "$program" "$building/$MODULE_NAME.wasm"
-"$wasm2c" "$building/$MODULE_NAME.wasm" -n "$MODULE_NAME" -o "$building/$MODULE_NAME.c"
+written_as_c "$wasm2c" "$building/$MODULE_NAME.wasm"
 seed=()
 if [ -n "$standalone" ]; then
 	seeded="$(dirname "$compiler")"
