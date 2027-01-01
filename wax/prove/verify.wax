@@ -175,7 +175,7 @@ try {
 	}
 	certificates_written()
 	if WRITTEN_PROOF.use == Writing and not verdicts.any(shown => shown.fails) { proof_file_written() }
-	lookups_said()
+	if WRITTEN_PROOF.use == Unused { lookups_said() }
 	answers_said()
 	# the build carries the laws proved as theorems, which close the conditions they state in the programs using it
 	TYPES.theorems += proved.map(kernel_name)

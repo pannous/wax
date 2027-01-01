@@ -91,7 +91,10 @@ entry_declared(e: Environment, entry: Entry, levels: list<Level> = []) as Term :
 	}
 	constant(named_id(e, name)!, name, levels)
 }
+/* a term of the file: a constant the file declares is the file's own, but a definition this run has too is the run's,
+   since what a search makes on the way, an enum's course, another part of the program may have made already */
 term_read(e: Environment, written: text) as Term := bytes_term(written, name => {
-	entry = WRITTEN_PROOF.entries.get(if name.starts_with(WRITTEN_PREFIX) then name[#WRITTEN_PREFIX ..] else name)
-	if entry != ø then entry_declared(e, entry!) else constant_lasting(e, name)
+	own = if name.starts_with(WRITTEN_PREFIX) then name[#WRITTEN_PREFIX ..] else name
+	entry = WRITTEN_PROOF.entries.get(own) ?? return constant_lasting(e, name)
+	if entry.kind == DEFINED_WORD and running_id(e, own) != ø then constant_lasting(e, own) else entry_declared(e, entry)
 })
