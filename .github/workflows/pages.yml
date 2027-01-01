@@ -125,6 +125,14 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # api.github.com's limit for samples/web/live_region (console_watch.mjs)
       run: python3 web/playground/test_in_browser.py --examples --part ${{ matrix.part }} --site _site
+    - name: The pictures the graphics samples showed
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: pictures-chrome-${{ strategy.job-index }}
+        path: data/tour-pictures
+        if-no-files-found: ignore
+        retention-days: 3
 
   # a site `wax build --site` makes, opened and clicked in headless Chrome: a blank one is red. The tree's
   # native wax builds it, made with the cloud's toolchain
@@ -184,6 +192,14 @@ jobs:
         stall=$(grep -o "gave no sign for [^:]*" first-attempt.log | head -1 || true)
         echo "::warning title=Firefox tour failed once, running it again::${stall:-the first attempt is in the log above} (card tour-firefox-stall)"
         tour second-attempt.log
+    - name: The pictures the graphics samples showed
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: pictures-firefox-${{ strategy.job-index }}
+        path: data/tour-pictures
+        if-no-files-found: ignore
+        retention-days: 3
 
   # the page in WebKit, Safari's engine, as an iPad in landscape: its menus and its first program
   webkit:
