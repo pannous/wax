@@ -13,6 +13,8 @@
 enum { NOT_BEGUN = 0 };
 // what wax writes between a global's name and its type
 #define TYPE_MARK ": "
+// what the threads' copies of a job's values may take together: fewer threads take a job whose values are large
+#define COPIES_BYTES ((size_t)256 << 20)
 
 typedef struct { uint8_t* begin; size_t size, room; } bytes_held;
 static uint8_t* bytes_added(bytes_held* held, const void* bytes, size_t size) {
@@ -41,6 +43,7 @@ typedef struct job {
 	struct job* next;
 	values_taken* values;
 	wasm_rt_gc_parcel_t *given, *answer;
+	int threads_most; // it is for the first so many threads
 	enum { WAITING, RUNNING, ANSWERED, FAILED } state;
 } job;
 
@@ -48,6 +51,7 @@ static pthread_mutex_t jobs_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t job_added = PTHREAD_COND_INITIALIZER, job_ended = PTHREAD_COND_INITIALIZER;
 static job *first_waiting, **last_waiting = &first_waiting;
 static int threads_started, threads_idle;
+static struct w2c_wasi__snapshot__preview1* program_wasi;
 static _Thread_local bool in_job;
 // the program's thread only
 static values_taken* values_now;
@@ -174,13 +178,22 @@ static wasm_rt_gc_parcel_t* job_answer(worker* worker, job* job) {
 	wasm_rt_gc_copy_free(given);
 	return answer;
 }
-static job* next_job(void) {
+static job* taken_from_waiting(job** at) {
+	job* taken = *at;
+	if (!(*at = taken->next)) last_waiting = at;
+	return taken;
+}
+static job** waiting_for(int thread) {
+	job** at = &first_waiting;
+	while (*at && (*at)->threads_most <= thread) at = &(*at)->next;
+	return at;
+}
+static job* next_job(int thread) {
 	pthread_mutex_lock(&jobs_lock);
 	threads_idle++;
-	while (!first_waiting) pthread_cond_wait(&job_added, &jobs_lock);
+	while (!*waiting_for(thread)) pthread_cond_wait(&job_added, &jobs_lock);
 	threads_idle--;
-	job* next = first_waiting;
-	if (!(first_waiting = next->next)) last_waiting = &first_waiting;
+	job* next = taken_from_waiting(waiting_for(thread));
 	next->state = RUNNING;
 	pthread_mutex_unlock(&jobs_lock);
 	return next;
@@ -192,7 +205,7 @@ static void job_over(job* job, wasm_rt_gc_parcel_t* answer) {
 	pthread_cond_broadcast(&job_ended);
 	pthread_mutex_unlock(&jobs_lock);
 }
-static void* jobs_run(void* program_wasi) {
+static void* jobs_run(void* thread) {
 	wasm_rt_init_thread();
 	in_job = true;
 	static _Thread_local worker* volatile here;
@@ -200,13 +213,13 @@ static void* jobs_run(void* program_wasi) {
 	for (;;) {
 		if (!here) {
 			here = calloc(1, sizeof *here);
-			here->wasi = *(struct w2c_wasi__snapshot__preview1*)program_wasi;
+			here->wasi = *program_wasi;
 			here->wasi.program = &here->program;
 			instantiate(&here->program, &here->wasi);
 			here->wasi.memory = w2c_program_memory(&here->program);
 			running_wasi = &here->wasi;
 		}
-		current = next_job();
+		current = next_job((int)(intptr_t)thread);
 		wasm_rt_trap_t trapped = (wasm_rt_trap_t)wasm_rt_impl_try();
 		if (trapped == WASM_RT_TRAP_NONE) { job_over(current, job_answer(here, current)); continue; }
 		// an error raised is the job's own; anything else may be a value that stayed away
@@ -220,13 +233,21 @@ static void* jobs_run(void* program_wasi) {
 }
 
 static int threads_most(void) { return (int)sysconf(_SC_NPROCESSORS_ONLN); }
+static int threads_most_for(const job* job) {
+	const values_taken* values = job->values;
+	size_t copy = wasm_rt_gc_parcel_size(values->reached) + wasm_rt_gc_parcel_size(values->library) +
+		wasm_rt_gc_parcel_size(job->given) + values->memory.size;
+	size_t most = COPIES_BYTES / (copy + 1);
+	return most < 1 ? 1 : most < (size_t)threads_most() ? (int)most : threads_most();
+}
 static void thread_added(void) {
 	pthread_attr_t attributes;
 	pthread_t thread;
+	program_wasi = running_wasi;
 	pthread_attr_init(&attributes);
 	pthread_attr_setstacksize(&attributes, PROGRAM_STACK_BYTES);
 	pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
-	if (!pthread_create(&thread, &attributes, jobs_run, running_wasi)) threads_started++;
+	if (!pthread_create(&thread, &attributes, jobs_run, (void*)(intptr_t)threads_started)) threads_started++;
 	pthread_attr_destroy(&attributes);
 }
 static void job_begun(w2c_program* program, wasm_rt_anyref_t asked) {
@@ -246,13 +267,14 @@ static void job_begun(w2c_program* program, wasm_rt_anyref_t asked) {
 	wasm_rt_gc_parcel_follow(begun->given, begun->values->library);
 	wasm_rt_gc_pack(begun->given, &asked, sizeof asked, true);
 	wasm_rt_gc_pack_objects(begun->given);
+	begun->threads_most = threads_most_for(begun);
 	if (!(jobs_begun & (jobs_begun + 1))) jobs = realloc(jobs, 2 * (jobs_begun + 1) * sizeof *jobs);
 	jobs[jobs_begun++] = begun;
 	pthread_mutex_lock(&jobs_lock);
 	*last_waiting = begun;
 	last_waiting = &begun->next;
-	if (!threads_idle && threads_started < threads_most()) thread_added();
-	pthread_cond_signal(&job_added);
+	if (!threads_idle && threads_started < begun->threads_most) thread_added();
+	pthread_cond_broadcast(&job_added);
 	pthread_mutex_unlock(&jobs_lock);
 }
 // whether a thread began the job, which is then over; one none took is taken back
@@ -263,7 +285,7 @@ static bool job_awaited(job* awaited) {
 	else {
 		job** at = &first_waiting;
 		while (*at != awaited) at = &(*at)->next;
-		if (!(*at = awaited->next)) last_waiting = at;
+		taken_from_waiting(at);
 	}
 	pthread_mutex_unlock(&jobs_lock);
 	return begun && awaited->state == ANSWERED;
