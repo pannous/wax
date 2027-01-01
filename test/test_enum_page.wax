@@ -120,3 +120,9 @@ enum Slab { Tile(width: int, height: int), Gap }
 laid(make: (int, int) -> Slab) := make(2, 3)
 check("a case is mapped by its name, alone or named by its enum", [[1, 2].map(Ring), [3].map(Mark.Ring)], [[Ring(1), Ring(2)], [Ring(3)]])
 check("a case of two fields is given where a function of two is wanted", laid(Tile), Tile(2, 3))
+# `is` asks for a case by its enum's name as by its own, one with fields too
+heard_voice: Wheel or Voice = Voice.Round("alto")
+voices = [Voice.Round("alto"), Voice.Silent]
+check("is takes a case named by its enum", [voices.map(voice => voice is Voice.Round), voices.map(voice => voice is Voice.Silent)], [[yes, no], [no, yes]])
+check("a case named by its enum is that enum's, where another enum has a case of the name", [heard_voice is Voice.Round, heard_voice is Wheel.Round], [yes, no])
+check("is not takes a case named by its enum", voices.filter(voice => voice is not Voice.Round), [Voice.Silent])

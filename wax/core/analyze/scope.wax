@@ -443,17 +443,18 @@ pattern_variables(pattern: Node, scope: Scope, depth: int) as list<Definition> :
 	_ => refused(pattern, "wax matches literals, names and _")
 }
 
-/* A type test, `x is T`: its value bound, its type a case, which binds as one, or a type's name, which stays a name as
+/* A type test, `x is T`: its value bound, its type a case, `Dot` or `Shape.Dot`, which binds as one, or a type's name, which stays a name as
    in `x: int`; the word stays unbound, so typing reads the test (core/analyze/types.wax). A predicate's word, `xs is
    empty`, and `a is not b` are rules of their own (sugar/types.wax) */
 core_word(called: Node, word: text, scope: Scope) as bool := called is symbol and text(called) == word and definitions_meant(word, scope) is empty
 type_test_bound(n: Node, called: Node, arguments: list, scope: Scope, depth: int) as Node := {
 	tested = arguments#2
-	if names_value(tested, scope) and not stands_as_type(tested, scope) {
+	case = match tested { Get(subject, key) => qualified_case(tested, subject, key, scope); _ => ø }
+	if case == ø and names_value(tested, scope) and not stands_as_type(tested, scope) {
 		return bound(refitted(Call(symbol(EQUALITY_WORD), arguments), n), scope, depth)
 	}
 	applied = applied_written(tested, scope)
-	type = if tested is symbol and names_case(tested, scope) then resolved(tested, scope, depth) else if applied != ø then type_bound(applied!, scope, depth) else type_named_bound(tested, scope)
+	type = case ?? if tested is symbol and names_case(tested, scope) then resolved(tested, scope, depth) else if applied != ø then type_bound(applied!, scope, depth) else type_named_bound(tested, scope)
 	refitted(Call(called, [bound(arguments#1, scope, depth), type]), n)
 }
 # a call's argument: a named one, `by: f`, its value bound and its name the parameter's word
