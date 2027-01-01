@@ -372,7 +372,7 @@ theorem levels_declared_comes (depth : Nat) {level : Level} {state : State} (h :
   have walks (value : Value) : Gives exported (key% "walked (list<text>) -> list<text>") [value] value := by word_does []
   refine Calls.right (function := function% "levels_declared (Checker, Level) -> ø") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
-  onward level_parameters_is level _
+  onward level_parameters_is level _ _
   rintro _ _ ⟨names, ⟨more, list, rfl, rfl, high, there⟩, covers⟩
   have since := h.beside more
   obtain ⟨steps, budget, depth_, fields⟩ := since.stands.reads
