@@ -160,16 +160,16 @@ zero_ended(at: int) as text := {
 	while memory_byte(end) != 0 { end += 1 }
 	memory_text(at, end - at)
 }
-/* Open the file at a path with these flags and rights, relative to the current folder or from the root (/…), else
+/* Open the file at a path with these flags and rights, and file flags (FDFLAGS, 1 to write at the end), relative to the current folder or from the root (/…), else
    from the root by its real path. Return ø for a path that cannot be opened. */
-opened_at(written: text, flags: int, rights: int) as int? := {
+opened_at(written: text, flags: int, rights: int, file_flags: int = 0) as int? := {
 	path = home_expanded(written)
-	opened = if path.starts_with("/") then opened_from_root(path, flags, rights) else opened_in(CURRENT_FOLDER, path, flags, rights)
-	opened ?? opened_from_root(real_path(path) ?? return ø, flags, rights)
+	opened = if path.starts_with("/") then opened_from_root(path, flags, rights, file_flags) else opened_in(CURRENT_FOLDER, path, flags, rights, file_flags)
+	opened ?? opened_from_root(real_path(path) ?? return ø, flags, rights, file_flags)
 }
-opened_from_root(path: text, flags: int, rights: int) as int? := {
+opened_from_root(path: text, flags: int, rights: int, file_flags: int) as int? := {
 	root = root_of(path) ?? return ø
-	opened_in(root.folder, root.inside, flags, rights)
+	opened_in(root.folder, root.inside, flags, rights, file_flags)
 }
 /* Find an absolute path's root folder and the path inside it. Use the first folder the host opens after the current one
    whose name begins the path, "/" (on Windows each drive's, "/c", "/d"). */
@@ -182,8 +182,8 @@ root_of(path: text) as Rooted? := {
 	}
 	ø
 }
-opened_in(folder: int, path: text, flags: int, rights: int) as int? := {
-	if path_open(folder, FOLLOW_LINKS, bytes_placed(path), byte_count(path), flags, rights, 0, 0, cell(HostCell.Moved)) != 0 { return ø }
+opened_in(folder: int, path: text, flags: int, rights: int, file_flags: int) as int? := {
+	if path_open(folder, FOLLOW_LINKS, bytes_placed(path), byte_count(path), flags, rights, 0, file_flags, cell(HostCell.Moved)) != 0 { return ø }
 	memory_word(cell(HostCell.Moved))
 }
 /* Give a path from the root, keeping its links: leave it as it is when it starts there, else put it in the current
@@ -240,7 +240,7 @@ folder_name(folder: int) as text? := {
 	memory_text(at, length)
 }
 # Open the file; raise the refusal and the path when the path cannot be opened.
-opened(path: text, flags: int, rights: int, refusal: text) as int := opened_at(path, flags, rights) ?? raise(refusal + path)
+opened(path: text, flags: int, rights: int, refusal: text, file_flags: int = 0) as int := opened_at(path, flags, rights, file_flags) ?? raise(refusal + path)
 # The host's answer to a read or a seek is 0 when it did it; any other raises, a folder's too.
 host_answered(error: int, path: text) := if error != 0 { raise "cannot read ${path}: the host's error ${error}" }
 # Read a file's bytes into memory from `at` until `total` are read or a read gives none; return the count read.
