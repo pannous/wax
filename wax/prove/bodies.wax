@@ -28,7 +28,6 @@ use core.analyze.letters
 use core.analyze.fits
 use core.analyze.holes
 use core.analyze.unify
-use core.analyze.variables
 use prove.waits
 use prove.statements
 use prove.matches
@@ -418,8 +417,7 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 	/* a proof asked outside every law, a call's `by`, a chain or a proof at another value, is judged here, whoever read it first: its refusal, or
 	   that it stays open, ends the compile, as a function it stands in would only be assumed; a law's is its law's verdict,
 	   a refused function's its refusal */
-	judged = (s.functions.filter(typed => typed.define is Define).flat_map(typed => typed.pending) + s.late).filter(waits => is_judged(waits.node))
-	for asked in judged.filter(waits => not proves_law(waits.gamma.whose, by_key)) {
+	for asked in (s.functions.filter(typed => typed.define is Define).flat_map(typed => typed.pending) + s.late).filter(waits => is_judged(waits.node) and not proves_law(waits.gamma.whose, by_key)) {
 		refusal = unproved(asked, by_key) ?? continue
 		proof = try judged_read(asked.node, proving_reading(asked.gamma, by_key), s) catch (e: text) {
 			# this refusal says the line, so the function's own, kept as its verdict, is not said beside it
@@ -431,15 +429,17 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 		}
 		if refusal != "" { raise refusal }
 	}
-	# a proof in a function that is none of these, as code that acts may hold one, nobody judged
+	# a proof no reading took, in code that acts or that the kernel has no term of, was judged by nobody
 	for typed in s.functions.filter(typed => typed.define is Define and annotation(typed.define, Proof) == ø) {
-		unjudged = nodes_in(body_of(typed)).find(n => is_judged(n) and term_written(n) == ø and not judged.any(asked => same_place(asked.node, n) and is_carried(asked.node) == is_carried(n)))
-		if unjudged != ø { rule_refused(unjudged!, UNPROVED_CONDITION_RULE, "nothing judges this proof: the kernel reads no term of the code around it") }
+		unjudged = nodes_in(body_of(typed)).find(n => is_judged(n) and term_written(n) == ø)
+		if unjudged != ø and not settles_directly(typed, s) { rule_refused(unjudged!, UNPROVED_CONDITION_RULE, "nothing judges this proof: the kernel reads no term of the code around it") }
 	}
 	if TYPES.judged_all { for function in by_key.values() { instance_entered(function, by_key, s) } }
 	for typed in own.filter(typed => TYPES.proving or annotation(typed.define, Proof) == ø) { instance_entered(typed, by_key, s) }
 	if RUN_STEPS.kept { for typed in by_key.values().filter(calls_itself) { step_entered(typed, by_key) } }
 }
+# whether a call of this dispatcher settles as its lone definition's own call, where the proof it passes on is judged
+settles_directly(typed: TypedFunction, s: TypingState) as bool := s.functions.any(caller => nodes_in(caller.define).any(n => settled_node(n) != ø and called_keys([n]).contains(instance_key(typed))))
 # a proof read by itself, of the statement wanted where it stands
 judged_read(n: Node, x: Entering, s: TypingState) as Term? := {
 	proof = answered_read(n, x, s) ?? return ø
