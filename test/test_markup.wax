@@ -182,3 +182,7 @@ check("a title in a block of plain wax is the page's", to_html(html {
 	p { "hi" }
 }), TITLED)
 check("a title below the page's top is its element's", to_html(html{ svg{ title{ "dot" } } }), PAGE_START + "<svg><title>dot</title></svg>" + PAGE_END)
+# attributes stand in braces that touch their word, in a page whose braces touch `html` (card bind-spaced-block)
+check("a link's text follows its address", to_html(html{ a{ href: "/x" "go" } }), PAGE_START + "<a href=\"/x\">go</a>" + PAGE_END)
+bound_name = "Ann"
+check("a field bound beside a paragraph shows its value in both", to_html(html{ div{ input{ bind: bound_name } p{ "Hello " + bound_name } } }), PAGE_START + "<div><input value=\"Ann\"><p>Hello Ann</p></div>" + PAGE_END)
