@@ -336,6 +336,9 @@ SHADER_ERROR_PLACE = "at 6:22"
 SHADER_EXCERPT = "┌─"  # naga's excerpt of the shader (Firefox): the error says why in one line instead
 CANVAS_FAILED = "the page's canvas failed"  # host-gpu.js CANVAS_FAILED: the shader painted through pixels instead
 CANVAS_SETTLE_MS = 300  # the task Worker's frame reaches the page's canvas after its task
+# cards firefox-stop-blank, canvas-empty-once: Firefox emptied the canvas of a finished or stopped run seconds later
+PICTURE_STAYS = "(a GPU picture stays once its program finished or was stopped)"
+PICTURE_STAYS_MS = 4000
 # card webgpu-safari: a paint of the view's size makes the output pane taller; the view's size must not grow with it
 # (it did by ~40 px a frame, until Safari ran out of memory painting samples/graphics/webgpu)
 VIEW_STEADY = "(the view's size stays as paintings of that size are shown)"
@@ -691,18 +694,18 @@ ONE_COLOR = {"sdl_red_square": "the red square fills its window", "finger_paint"
 # runs by frames and shows one picture: {sample: why}
 STANDS_STILL = {**ONE_COLOR, "julia_sliders": "moves with its sliders and the mouse", "million_trees": "moves with the keys and the mouse",
 	"raylib_circle": "the same shapes each frame", "raylib_mouse_circle": "draws where the mouse clicks", "window_size": "changes with the window"}
-# what GitHub's software GPU cannot show, said on the run's page: {(browser, sample): why}
-NOT_CHECKED_HERE = {("Chrome", "gpu_visualizer"): "one frame takes the software GPU as long as its tune of five seconds"}
+# what GitHub's software GPU cannot show, said on the run's page: {sample: why}
+NOT_CHECKED_HERE = {"gpu_visualizer": "one frame can take the software GPU as long as its tune of five seconds"}
 SECOND_PICTURE_SECONDS = 30  # a software GPU paints a heavy frame in seconds
 PICTURES = "data/tour-pictures"
 PICTURE_WIDTH = 960  # a larger picture is kept smaller: whole, its text passes the browser daemon's answer
-# takes the pictures of the sample before off the page, then looks at the newest canvas once the run shows something (aria-busy
-# until then): how many different pictures it
-# showed, and whether the last is one flat color; `end` keeps what it saw (Firefox empties the canvas of a stopped worker)
+# takes the pictures of the sample before off the page, then looks at the newest canvas once the run shows something
+# (aria-busy until then): how many different pictures it showed (an empty canvas is none), and whether the last is one
+# flat color; `end` keeps what it saw (Firefox empties the canvas of a stopped worker)
 WATCH_PICTURES = """{ clearInterval(window.pictureWatch);
 	for (const shown of [document.getElementById("paintings"), document.getElementById("rendered").shadowRoot]) shown?.replaceChildren();
 	const kept = document.createElement("canvas"), drawing = kept.getContext("2d", { willReadFrequently: true });
-	const seen = window.picturesSeen = { count: 0, flat: true, size: "", look, end, url: () => seen.count ? kept.toDataURL("image/png") : "" };
+	const seen = window.picturesSeen = { count: 0, flat: true, size: "", look, end, url: () => seen.size ? kept.toDataURL("image/png") : "" };
 	let last;
 	function look() {
 		if (document.getElementById("output").getAttribute("aria-busy") === "true") return;
@@ -715,7 +718,7 @@ WATCH_PICTURES = """{ clearInterval(window.pictureWatch);
 		const sum = pixels.reduce((sum, pixel) => (Math.imul(sum, 31) + pixel) | 0, 0);
 		if (sum === last) return;
 		last = sum;
-		Object.assign(seen, { count: seen.count + 1, flat: pixels.every(pixel => pixel === pixels[0]), size: `${canvas.width}×${canvas.height}` });
+		Object.assign(seen, { count: seen.count + pixels.some(Boolean), flat: pixels.every(pixel => pixel === pixels[0]), size: `${canvas.width}×${canvas.height}` });
 	}
 	function end() { clearInterval(window.pictureWatch); seen.look = () => {}; }
 	window.pictureWatch = setInterval(look, 200); } "watching";"""
@@ -822,16 +825,15 @@ def pictures_wrong(name, moves):
 	"""what is wrong with the pictures a drawing sample showed, its last one kept in PICTURES"""
 	seen = pictures_seen()
 	picture = browser("eval", PICTURE).strip('"')
-	browser_name = webdriver.NAME if webdriver else DEFAULT_BROWSER
-	file = os.path.join(PICTURES, f"{browser_name}-{name}.png")
+	file = os.path.join(PICTURES, f"{webdriver.NAME if webdriver else DEFAULT_BROWSER}-{name}.png")
 	if picture.startswith("data:"):
 		os.makedirs(os.path.join(REPOSITORY, PICTURES), exist_ok=True)
 		with open(os.path.join(REPOSITORY, file), "wb") as kept:
 			kept.write(base64.b64decode(picture.split(",")[1]))
 	wrong = "drew nothing" if not seen["count"] else "its picture is one flat color" if seen["flat"] and name not in ONE_COLOR else "its picture never changes" if moves and seen["count"] == 1 else ""
 	print(f"     samples/{name}: {seen['count']} different pictures of {seen['size'] or 'no canvas'}")
-	if unchecked := NOT_CHECKED_HERE.get((browser_name, name)):
-		print(f"::warning::not checked here: samples/{name}: {wrong or 'it passes now, take it off NOT_CHECKED_HERE'}: {unchecked}")
+	if name in NOT_CHECKED_HERE:
+		print(f"::warning::not checked here: samples/{name}: {wrong or 'it passed this time'}: {NOT_CHECKED_HERE[name]}")
 		return []
 	return [f"{wrong} ({file})"] if wrong else []
 
@@ -1525,9 +1527,13 @@ def clipboard_read_wrong():
 
 def red_shader_shown():
 	"""the value of painting RED_SHADER and how its canvas shows: drawn by the GPU, its red, why the page canvas failed"""
-	painted = run_code(RED_SHADER)
-	return painted, browser("eval", f"""(async () => {{
-		await new Promise(done => setTimeout(done, {CANVAS_SETTLE_MS}));
+	return run_code(RED_SHADER), canvas_shown(CANVAS_SETTLE_MS)
+
+
+def canvas_shown(after_ms):
+	"""how the last canvas shows then: drawn by the GPU, its red, why the page canvas failed"""
+	return browser("eval", f"""(async () => {{
+		await new Promise(done => setTimeout(done, {after_ms}));
 		const canvas = [...document.querySelectorAll("#paintings canvas")].at(-1);
 		if (!canvas) return "no canvas";
 		const copy = new OffscreenCanvas(canvas.width, canvas.height).getContext("2d");
@@ -1552,6 +1558,23 @@ def gpu_page_wrong():
 	wrong += [] if SHADER_SCALED in shown else [f"painted shader: {shown!r}, expected {SHADER_SCALED!r}: a shader's render scales smoothly"]
 	wrong += [] if painted == "" else [f"painted shader: the page shows the value {painted!r}, expected none: paint gives nothing"]
 	return wrong + ([] if expected in shown else [f"painted shader ({painted!r}): {shown!r}, expected {expected!r}"])
+
+
+def picture_stays_wrong():
+	"""the red of a shader painted once, and of one painted each frame until Stop, still shows seconds later; skipped
+	loudly where shaders don't paint into the page's canvas"""
+	painted, shown = red_shader_shown()
+	if NO_GPU in painted or "gpu true" not in shown:
+		print(f"skip {PICTURE_STAYS}: this browser paints shaders {THROUGH_PIXELS} ({painted!r}, {shown!r})")
+		return []
+	finished = canvas_shown(PICTURE_STAYS_MS)
+	library, paint = RED_SHADER.split("\n")
+	browser("eval", f"playground.runCode({json.dumps(f'{library}{chr(10)}on frame {{ {paint} }}')}); 1")
+	playing = canvas_shown(PICTURE_STAYS_MS)
+	pressed = browser("eval", "(() => { const button = document.getElementById('run'), said = button.textContent; button.click(); return said; })()")
+	stopped = canvas_shown(PICTURE_STAYS_MS)
+	wrong = [] if "Stop" in pressed else [f"the button of the playing shader says {pressed!r}, expected Stop"]
+	return wrong + [f"{when}: {seen!r}, expected red 255" for when, seen in (("finished", finished), ("playing", playing), ("stopped", stopped)) if "red 255" not in seen]
 
 
 def shader_error_wrong():
@@ -2340,7 +2363,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = part_of(guide_snippets(), part) if GUIDE in names or not names else []
 	for name, code, value, printed in snippets:
 		verdict(name, snippet_wrong(code, value, printed, page_url))
-	every_check = [(COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])]
+	every_check = [(COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (GPU_PAGE, gpu_page_wrong), (PICTURE_STAYS, picture_stays_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])]
 	extra_checks = [(check, wrong) for check, wrong in every_check if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
