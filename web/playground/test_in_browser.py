@@ -735,8 +735,8 @@ SECOND_PICTURE_SECONDS = 30  # a software GPU paints a heavy frame in seconds
 PICTURES = "data/tour-pictures"
 PICTURE_WIDTH = 960  # a larger picture is kept smaller: whole, its text passes the browser daemon's answer
 # takes the pictures of the sample before off the page, then looks at the newest canvas once the run shows something
-# (aria-busy until then): how many different pictures it showed (an empty canvas is none), and whether the last is one
-# flat color; `end` keeps what it saw (Firefox empties the canvas of a stopped worker)
+# (aria-busy until then): how many different pictures it showed (not the paper before the first), and whether the last is
+# one flat color; `end` keeps what it saw (Firefox empties the canvas of a stopped worker)
 WATCH_PICTURES = """{ clearInterval(window.pictureWatch);
 	for (const shown of [document.getElementById("paintings"), document.getElementById("rendered").shadowRoot]) shown?.replaceChildren();
 	const kept = document.createElement("canvas"), drawing = kept.getContext("2d", { willReadFrequently: true });
@@ -753,7 +753,9 @@ WATCH_PICTURES = """{ clearInterval(window.pictureWatch);
 		const sum = pixels.reduce((sum, pixel) => (Math.imul(sum, 31) + pixel) | 0, 0);
 		if (sum === last) return;
 		last = sum;
-		Object.assign(seen, { count: seen.count + pixels.some(Boolean), flat: pixels.every(pixel => pixel === pixels[0]), size: `${canvas.width}×${canvas.height}` });
+		seen.flat = pixels.every(pixel => pixel === pixels[0]);
+		if (!seen.flat) seen.count++;
+		if (pixels.some(Boolean)) seen.size = `${canvas.width}×${canvas.height}`;
 	}
 	function end() { clearInterval(window.pictureWatch); seen.look = () => {}; }
 	window.pictureWatch = setInterval(look, 200); } "watching";"""
@@ -865,7 +867,7 @@ def pictures_wrong(name, moves):
 		os.makedirs(os.path.join(REPOSITORY, PICTURES), exist_ok=True)
 		with open(os.path.join(REPOSITORY, file), "wb") as kept:
 			kept.write(base64.b64decode(picture.split(",")[1]))
-	wrong = "drew nothing" if not seen["count"] else "its picture is one flat color" if seen["flat"] and name not in ONE_COLOR else "its picture never changes" if moves and seen["count"] == 1 else ""
+	wrong = "drew nothing" if not seen["size"] else "its picture is one flat color" if seen["flat"] and name not in ONE_COLOR else "its picture never changes" if moves and seen["count"] == 1 else ""
 	print(f"     samples/{name}: {seen['count']} different pictures of {seen['size'] or 'no canvas'}")
 	if name in NOT_CHECKED_HERE:
 		print(f"::warning::not checked here: samples/{name}: {wrong or 'it passed this time'}: {NOT_CHECKED_HERE[name]}")
