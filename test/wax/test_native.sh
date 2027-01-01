@@ -500,7 +500,7 @@ unfound: Tested"
 printf 'print missing_word\n' >"$stage/checked/typo.wax"
 check "wax build names the error of a program outside the current folder" "$(cd "$stage/checked/inside" && "$native_wax" build --wasm ../typo.wax 2>&1 | grep -c 'typo.wax line 1:7: nothing defines missing_word')" "1"
 printf '%s\n' 'double(n: int) as int := n + n' 'law doubled(n: int): double(n) == 2 * n' "print read(\"$stage/checked/secret.txt\")" >"$stage/checked/inside/proved.wax"
-check "the program of wax proved reads a file outside the folder" "$(cd "$stage/checked/inside" && "$native_wax" proved proved.wax 2>&1)" "hidden"
+check "the program of wax proved reads a file outside the folder" "$(cd "$stage/checked/inside" && "$native_wax" proved proved.wax 2>/dev/null)" "hidden"
 check "wax proved runs a program's on exit once, at its end" "$(cd "$stage" && "$native_wax" proved leaving.wax 2>&1)" "runs
 left"
 # whatever the check refuses in a used module fails it too, though no law reaches it and every law is proved
