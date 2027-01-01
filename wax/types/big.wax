@@ -35,19 +35,22 @@ SMALL_SIZE := sum(magnitude(word_difference(SMALL_WORD, 1)), magnitude(1))
 
 # an int's sign and size
 big(x: int) as Big := if small(x) then Big(x < 0, magnitude(x)) else kept_bigs[word_difference(x, SMALL_WORD)]
-# the places of the kept big ints with this one's hash, spread over these lists
-places_of(b: Big, spread: list<list<int>>) as list<int> := spread[b.magnitude.limbs.fold(if b.negative then 1 else 0, (hash, limb) => (hash * HASH_FACTOR + limb) % #spread)]
+# which of `count` lists holds the place of this big int
+hash_of(b: Big, count: int) as int := b.magnitude.limbs.fold(if b.negative then 1 else 0, (hash, limb) => (hash * HASH_FACTOR + limb) % count)
+# spreads the kept ints' places over twice as many lists
+spread_out() := {
+	count = max(FIRST_HASHES, 2 * #kept_places)
+	kept_places.clear()
+	for at in 0 .. count { kept_places.add([]) }
+	for place in 0 .. #kept_bigs { kept_places[hash_of(kept_bigs[place], count)].add(place) }
+}
 /* the int of a sign and a size: its own i64 where it is small, -SMALL_LIMIT included, else the handle of the one kept
    big int equal to it */
 int_of(b: Big) as int := {
 	reach = compared(b.magnitude, SMALL_SIZE)
 	if reach < 0 or reach == 0 and b.negative { return b.magnitude.limbs.reverse().fold(0, (value, limb) => word_sum(word_product(value, LIMB), if b.negative then -limb else limb)) }
-	global kept_places
-	if #kept_bigs == #kept_places {
-		kept_places = (0 .. max(FIRST_HASHES, 2 * #kept_places)).map(at => [] as list<int>)
-		for place in 0 .. #kept_bigs { places_of(kept_bigs[place], kept_places).add(place) }
-	}
-	places = places_of(b, kept_places)
+	if #kept_bigs == #kept_places { spread_out() }
+	places = kept_places[hash_of(b, #kept_places)]
 	kept = places.find(place => kept_bigs[place].negative == b.negative and compared(kept_bigs[place].magnitude, b.magnitude) == 0)
 	if kept != ø { return word_sum(SMALL_WORD, kept!) }
 	places.add(#kept_bigs)
