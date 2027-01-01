@@ -15,6 +15,8 @@ use kernel.environment
 # These messages describe the expected form when a different form reaches its place.
 NOT_A_FIELD := "a field is written name: value"
 NOT_AN_ENTRY := "a map's entry is written key: value"
+# This advice follows the refusal of several values where a word takes one, `print "x is", x` (wiki/string.md).
+SEVERAL_SAID := "several values go in one text, `\"x is \${x}\"`"
 # A message quotes this much of the refused code; its position identifies the rest.
 QUOTED_LENGTH := 80
 QUOTE_CUT := " …"
