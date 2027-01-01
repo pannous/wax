@@ -14,6 +14,7 @@ xs = [1, 2, 3, 4]
 check("a range as an item key slices, open on either side: xs[2 ..]", xs[2 ..], [3, 4])
 check("a range as an item key slices, open on either side: xs[.. 2]", xs[.. 2], [1, 2])
 check("a range as an item key slices, open on either side: xs[1 .. 3]", xs[1 .. 3], [2, 3])
+check("a range written without blanks ends at a list's length as well: 0..#xs", [list(0..#xs), xs[1..#xs]], [list(0 .. #xs), xs[1 .. #xs]])
 check("a range mapped, each int's result in order", text((0 upto 3).map(at => at * 2)) + " " + text((0 upto 3).map(at => at * 2)#2), "[0, 2, 4] 2")
 listed: list<int> = 1 to 3
 base = 10
