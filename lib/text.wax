@@ -88,36 +88,47 @@ format(template: text, values: list): text := {
 # the int or float a text spells, digits and all (a sign, a fraction, an exponent and _ between digits allowed):
 # `spelled_number("1_000")` is 1000, `spelled_number("1.5")` 1.5; ø for any other text
 spelled_number(t: text): any := {
-	plain = t.replace("_", "")
-	if not plain.codepoints.any(c => c >= '0' and c <= '9') { return ø }
-	try int(plain) else try float(plain) else ø
+	digits = digits_in(t)
+	if digits == 0 { return ø }
+	plain = if t.contains("_") then t.replace("_", "") else t
+	signs = if plain.starts_with("-") then 1 else 0
+	if digits + signs == byte_count(plain) then int(plain) else try float(plain) else ø
 }
+digits_in(t: text): int := {
+	count = 0
+	for at in 0 upto byte_count(t) { if is_digit_code(byte_at(t, at)) { count += 1 } }
+	count
+}
+is_digit_code(b: int): bool := b >= ZERO_BYTE and b <= NINE_BYTE
+ZERO_BYTE := 48
+NINE_BYTE := 57
 # the escapes a backslash writes in a double-quoted text, and the character each stands for
 BACKSLASH_ESCAPES := [["\\\\", "\\"], ["\\\"", "\""], ["\\n", "\n"], ["\\t", "\t"], ["\\r", "\r"], ["\\b", text(codepoint(8))], ["\\f", text(codepoint(12))]]
 # and those only read, written as themselves
 READ_ESCAPES := BACKSLASH_ESCAPES + [["\\/", "/"]]
+BACKSLASH := "\\"
 # \u and four hex digits, the character of that code point: `\u00e9` is é
 UNICODE_ESCAPE := "\\u"
 # the escapes written by the two characters, none or one
 escapes_written(two: text): list<list<text>> := READ_ESCAPES.filter(escape => two == escape[0])
 # a double-quoted text's inside with its escapes read: `a\"b\n` is a"b and a line break, `\u00e9` é
 unescaped(t: text): text := {
-	out = ""
-	at = 0
-	while at < #t {
-		pair = escapes_written(t[at:at + 2])
-		if t[at:at + 2] == UNICODE_ESCAPE {
-			out += text(codepoint(hex_value(t[at + 2:at + 6])))
-			at += 6
-		} else if pair is empty {
-			out += t[at:at + 1]
+	pieces = t.split(BACKSLASH)
+	out = [pieces[0]]
+	at = 1
+	while at < #pieces {
+		piece = pieces[at]
+		two = BACKSLASH + piece[0:1]
+		pair = escapes_written(two)
+		if piece == "" and at + 1 < #pieces {
+			# two backslashes stand for one, and what follows them is no escape
+			out.add(BACKSLASH + pieces[at + 1])
 			at += 1
-		} else {
-			out += pair[0][1]
-			at += 2
-		}
+		} else if two == UNICODE_ESCAPE { out.add(text(codepoint(hex_value(piece[1:5]))) + piece[5:]) }
+		else { out.add(if pair is empty then BACKSLASH + piece else pair[0][1] + piece[1:]) }
+		at += 1
 	}
-	out
+	out.join("")
 }
 # the text in double quotes, its quotes, backslashes and control characters escaped
 double_quoted(t: text): text := {
@@ -174,12 +185,22 @@ without_comment(t: text, mark: text): text := {
 	if at is ø then t else t[0:at]
 }
 
+# no byte: the text's end
+NO_BYTE := -1
+COMMA_BYTE := 44
+SLASH_BYTE := 47
+BACKSLASH_BYTE := 92
+
 # a reading position in a text, for scanners and parsers: at is the index of the next character; a cursor of C comments
 # (JSON5's) takes // and /* */ comments for blanks
 class Cursor { source: text, at: int = 0, c_comments: bool = no }
 # the next character without reading it, "" at the end
 peek(c: Cursor): text := c.source[c.at:c.at + 1]
 at_end(c: Cursor): bool := c.at >= #c.source
+# the byte offset of the next character, and its first byte, NO_BYTE at the end
+byte_place(c: Cursor): int := character_offset(c.source, c.at + 1)
+byte_at_cursor(c: Cursor): int := byte_or_none(c.source, byte_place(c))
+byte_or_none(t: text, at: int): int := if at < byte_count(t) then byte_at(t, at) else NO_BYTE
 # the text not read yet
 rest(c: Cursor): text := c.source[c.at:]
 # whether the text goes on with mark at the cursor
@@ -206,9 +227,15 @@ take_while(c: Cursor, test: (text) -> bool): text := {
 skip_while(c: Cursor, test: (text) -> bool): int := #take_while(c, test)
 # the blanks read, and the comments of a cursor of C comments
 skip_blanks(s: Cursor) := {
-	while s.at < #s.source and " \t\n\r".contains(peek(s)) { s.at += 1 }
-	if s.c_comments and looking_at(s, "//") { skip_past(s, "\n") }
-	else if s.c_comments and looking_at(s, "/*") { skip_past(s, "*/") }
+	place = byte_place(s)
+	while place < byte_count(s.source) and is_blank_byte(byte_at(s.source, place)) {
+		place += 1
+		s.at += 1
+	}
+	if s.c_comments and byte_at_cursor(s) == SLASH_BYTE {
+		if looking_at(s, "//") { skip_past(s, "\n") }
+		else if looking_at(s, "/*") { skip_past(s, "*/") }
+	}
 }
 # the cursor after the next end, or at the text's end
 skip_past(s: Cursor, end: text) := {
@@ -219,21 +246,38 @@ skip_past(s: Cursor, end: text) := {
 }
 # the text quoted by the character at the cursor, its escapes read, the cursor after its closing quote
 quoted_at(s: Cursor): text := {
-	quote = peek(s)
-	closing = s.at + 1
-	while closing < #s.source and s.source[closing:closing + 1] != quote { closing += if s.source[closing:closing + 1] == "\\" then 2 else 1 }
-	inside = s.source[s.at + 1:closing]
-	s.at = closing + 1
-	unescaped(inside)
+	quote = byte_at_cursor(s)
+	closing = byte_place(s) + 1
+	last = byte_count(s.source)
+	escaped = no
+	while closing < last and byte_at(s.source, closing) != quote {
+		if byte_at(s.source, closing) == BACKSLASH_BYTE {
+			escaped = yes
+			closing += 1
+		}
+		closing += 1
+	}
+	inside = quoted_inside(s, closing)
+	if escaped then unescaped(inside) else inside
+}
+# the text between the quote at the cursor and the one at a byte offset, the cursor after that one
+quoted_inside(s: Cursor, closing: int): text := {
+	inside = bytes_between(s.source, byte_place(s) + 1, min(closing, byte_count(s.source)))
+	# the cursor counts characters, the two quotes among them
+	s.at += #inside + 2
+	inside
 }
 # whether another item follows in brackets being read, the cursor past the blanks and comma before it; at the
 # closing bracket no, the cursor past it. The cursor starts just inside the opening bracket.
 more_items(s: Cursor, closing: text): bool := {
 	skip_blanks(s)
-	if peek(s) == "," { s.at += 1 }
-	skip_blanks(s)
-	if s.at >= #s.source { raise "${closing} missing in ${s.source}" }
-	if peek(s) != closing { return yes }
+	if byte_at_cursor(s) == COMMA_BYTE {
+		s.at += 1
+		skip_blanks(s)
+	}
+	next = byte_at_cursor(s)
+	if next == NO_BYTE { raise "${closing} missing in ${s.source}" }
+	if next != byte_at(closing, 0) { return yes }
 	s.at += 1
 	no
 }

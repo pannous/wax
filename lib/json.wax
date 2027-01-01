@@ -15,34 +15,41 @@ parse_json(source: text): any := {
 	value
 }
 # where a plain scalar ends: in a value, an item of a flow list, a key and a value of a flow map
-VALUE_ENDS = characters(",]}")
-ITEM_ENDS = characters(",]")
-KEY_ENDS = characters(":,}")
-ENTRY_ENDS = characters(",}")
+VALUE_ENDS = ",]}".bytes
+ITEM_ENDS = ",]".bytes
+KEY_ENDS = ":,}".bytes
+ENTRY_ENDS = ",}".bytes
+# the bytes a value starts with that is no plain scalar, and the one after a key
+DOUBLE_QUOTE_BYTE := 34
+SINGLE_QUOTE_BYTE := 39
+BRACKET_BYTE := 91
+BRACE_BYTE := 123
+COLON_BYTE := 58
 # the value at the cursor; a plain scalar ends at one of ends (in flow at a comma or bracket, outside it at the line's end)
-flow_value(s: Cursor, ends: list<text>) as any := {
+flow_value(s: Cursor, ends: list<int>) as any := {
 	skip_blanks(s)
-	c = peek(s)
-	if c == "\"" then quoted_at(s)
-	else if c == "'" then single_quoted_at(s)
-	else if c == "[" then flow_list(s)
-	else if c == "{" then flow_map(s)
+	c = byte_at_cursor(s)
+	if c == DOUBLE_QUOTE_BYTE then quoted_at(s)
+	else if c == SINGLE_QUOTE_BYTE then single_quoted_at(s)
+	else if c == BRACKET_BYTE then flow_list(s)
+	else if c == BRACE_BYTE then flow_map(s)
 	else plain_at(s, ends)
 }
 # a 'single-quoted' scalar, '' standing for one quote
 single_quoted_at(s: Cursor) as text := {
-	closing = s.at + 1
-	while closing < #s.source and not (s.source[closing: closing + 1] == "'" and s.source[(closing + 1): closing + 2] != "'") {
-		closing += if s.source[closing: closing + 2] == "''" then 2 else 1
+	closing = byte_place(s) + 1
+	while closing < byte_count(s.source) and (byte_at(s.source, closing) != SINGLE_QUOTE_BYTE or byte_or_none(s.source, closing + 1) == SINGLE_QUOTE_BYTE) {
+		closing += if byte_at(s.source, closing) == SINGLE_QUOTE_BYTE then 2 else 1
 	}
-	inside = s.source[(s.at + 1): closing]
-	s.at = closing + 1
-	inside.replace("''", "'")
+	quoted_inside(s, closing).replace("''", "'")
 }
-plain_at(s: Cursor, ends: list<text>) as any := {
-	start = s.at
-	while s.at < #s.source and not ends.contains(peek(s)) and not (s.c_comments and peek(s) == "/") { s.at += 1 }
-	plain_value(trim(s.source[start: s.at]))
+plain_at(s: Cursor, ends: list<int>) as any := {
+	start = byte_place(s)
+	stop = start
+	while stop < byte_count(s.source) and not byte_at(s.source, stop) in ends and not (s.c_comments and byte_at(s.source, stop) == SLASH_BYTE) { stop += 1 }
+	written = bytes_between(s.source, start, stop)
+	s.at += #written
+	plain_value(trim(written))
 }
 flow_list(s: Cursor) as list<any> := {
 	items: list<any> = []
@@ -56,7 +63,7 @@ flow_map(s: Cursor) as map<text, any> := {
 	while more_items(s, "}") {
 		key = "${flow_value(s, KEY_ENDS)}"
 		skip_blanks(s)
-		if peek(s) == ":" {
+		if byte_at_cursor(s) == COLON_BYTE {
 			s.at += 1
 			m[key] = flow_value(s, ENTRY_ENDS)
 		} else {
