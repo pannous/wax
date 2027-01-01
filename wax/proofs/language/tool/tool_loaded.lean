@@ -4,7 +4,7 @@ namespace Language.Wasm
 open _root_.Wasm
 variable [Hosted]
 set_option linter.unusedSectionVars false
-set_option maxRecDepth 100000
+set_option maxRecDepth 1000000
 variable (given : Nat → funcinst)
 /-- Of the host's functions the tool takes these, behind those the library takes. -/
 noncomputable def TOOL_GIVEN : Nat := (funcsxa tool.remains.given).length

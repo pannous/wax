@@ -7,7 +7,7 @@ namespace Language.Wasm
 open _root_.Wasm
 variable [Hosted]
 set_option linter.unusedSectionVars false
-set_option maxRecDepth 100000
+set_option maxRecDepth 1000000
 
 /- The functions the host has, the library's first and then a program's own, and those of them the library takes, which it takes and nothing else. -/
 hosts_counted HOSTED LIBRARY_GIVEN "library.wasm" "verify.wasm"

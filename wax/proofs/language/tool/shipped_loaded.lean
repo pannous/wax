@@ -5,7 +5,7 @@ namespace Language.Wasm
 open _root_.Wasm Language.Forms
 variable [Hosted]
 set_option linter.unusedSectionVars false
-set_option maxRecDepth 100000
+set_option maxRecDepth 1000000
 variable (given : Nat → funcinst)
 theorem shipped_runtime_compiles : compiles exported shipped.runtime.places shipped.runtime.entries = true :=
   compiles_in_parts 1 (by decide) shipped_runtime_compiles_looks (by decide +kernel) (one_part_more (fun _ below => absurd below (Nat.not_lt_zero _)) (by decide +kernel))

@@ -5,7 +5,7 @@ namespace Language.Wasm
 open _root_.Wasm Language.Forms
 variable [Hosted]
 set_option linter.unusedSectionVars false
-set_option maxRecDepth 100000
+set_option maxRecDepth 1000000
 theorem shipped_began : tool_sight.Began shipped.program.places where
   texts := by computed
   few := by computed
