@@ -1,32 +1,72 @@
-# The full suite, by hand: the tree's compiler built once, then every test in one of PARTS shares on a runner of its own,
-# then the outputs of all tests in one file, as test/results.txt holds them, and the sum in the run's page.
+# The tests in the cloud: of a pushed land-cloud-<name> branch the areas its tip's message names (`cloud-areas: <a> <b>`,
+# without that line every test), of main every test and the census, each six hours unless only results were added, or by
+# hand. The tree's compiler is built once, then each part of the tests runs on a runner of its own. What came out:
+# a branch's results.txt and report.md as the one commit of cloud-results/<branch>, main's as test/results.txt and test/census.txt.
+# A branch's red tests are news for its report, not a failed run.
 name: suite
+run-name: suite ${{ github.ref_name }}
 on:
   workflow_dispatch:
+  push:
+    branches: [land-cloud-**]
+  schedule:
+  - cron: '8 */6 * * *'
 
 env:
   # the archive of the built compiler, and the tests' outputs (test/wax/run.sh)
   BUILT: built.tar
   OUTPUTS: data/wax-tests
   MORE_SWAP: 24G
+  # the most runners the tests are spread over, and the subject the results on main are committed under
+  PARTS: 8
+  RESULTS_SUBJECT: 'chore: wax full suite'
   GH_TOKEN: ${{ github.token }}
 
 permissions:
   contents: read
 
+# a branch pushed again leaves its older run
+concurrency:
+  group: suite-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 jobs:
   compiler:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      hello: ${{ steps.hello.outcome }}
     steps:
     - uses: actions/checkout@v4
+    - name: which tests
+      id: plan
+      run: |
+        if [ "$GITHUB_EVENT_NAME" = schedule ] && [[ $(git log -1 --format=%s) == "$RESULTS_SUBJECT"* ]]; then echo "main is unchanged"; exit; fi
+        mkdir plan
+        read -ra areas < <(git log -1 --format=%B | sed -n 's/^cloud-areas: *//p' | grep -oE '[A-Za-z0-9_]+' | tr '\n' ' ') || true
+        test/wax/run.sh --list "${areas[@]}" >plan/tests.txt 2>plan/absent.txt || true
+        sed -i "s|^$PWD/||" plan/tests.txt
+        cat plan/*
+        count=$(wc -l <plan/tests.txt)
+        echo "parts=$(jq -nc --argjson parts "$((count < PARTS ? count : PARTS))" '[range($parts)]')" >>"$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@v4
+      if: steps.plan.outputs.parts
+      with:
+        name: plan
+        path: plan
     - &toolchain
       name: the toolchain and the seed
       run: sudo -E bash scripts/cloud-toolchain.sh "$PWD"
     - name: the tree's compiler and native wax say hello
+      id: hello
+      if: steps.plan.outputs.parts
+      continue-on-error: ${{ github.event_name == 'push' }}
       run: . /etc/profile.d/wax-toolchain.sh && bash test/wax/test_hello.sh
     - run: tar -cf "$BUILT" "$OUTPUTS"
+      if: steps.hello.outcome == 'success'
     - uses: actions/upload-artifact@v4
+      if: steps.hello.outcome == 'success'
       with:
         name: compiler
         path: ${{ env.BUILT }}
@@ -34,20 +74,30 @@ jobs:
 
   tests:
     needs: compiler
+    if: needs.compiler.outputs.hello == 'success' && needs.compiler.outputs.parts != '[]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # above the longest a test may ask for, `# seconds: 7200`
+    timeout-minutes: 240
+    continue-on-error: ${{ github.event_name == 'push' }}
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7]
+        part: ${{ fromJSON(needs.compiler.outputs.parts) }}
     steps:
     - uses: actions/checkout@v4
     - *toolchain
-    - uses: actions/download-artifact@v4
+    - &built
+      uses: actions/download-artifact@v4
       with:
         name: compiler
+    - &plan
+      uses: actions/download-artifact@v4
+      with:
+        name: plan
+        path: plan
     # a runner out of memory is lost with its results: a test that takes too much gets slow instead
-    - name: more swap
+    - &swap
+      name: more swap
       run: sudo fallocate -l "$MORE_SWAP" /mnt/swap && sudo chmod 600 /mnt/swap && sudo mkswap /mnt/swap && sudo swapon /mnt/swap && free -g
     - name: the part's tests
       run: |
@@ -56,8 +106,9 @@ jobs:
         git config --global user.name suite && git config --global user.email suite@localhost
         # test_job_slot needs a landing tree named, as each machine names its own (scripts/lib/platform.sh)
         mkdir -p ~/.config/wax && echo 'MACHINE_LANDING_TREES=(/landing)' >~/.config/wax/machine.sh
+        mapfile -t tests < <(awk -v part=${{ matrix.part }} -v parts=${{ strategy.job-total }} -v root="$PWD" 'NR % parts == part { print root "/" $0 }' plan/tests.txt)
+        rm -r plan
         tar -xf "$BUILT" && rm "$BUILT"
-        mapfile -t tests < <(ls "$PWD"/test/test_*.wax "$PWD"/test/wax/test_*.wax "$PWD"/test/wax/test_*.sh | awk -v part=${{ matrix.part }} -v parts=${{ strategy.job-total }} 'NR % parts == part')
         # a red check is the tests' news, read from the outputs: only a run without its summary fails here
         WARP_WINDOW=0 WARP_SOUND=0 test/wax/run.sh --wait "${tests[@]}" | tee run.txt || true
         grep -q '^wax tests: ' run.txt
@@ -70,23 +121,87 @@ jobs:
           ${{ env.OUTPUTS }}/test_*.txt
           ${{ env.OUTPUTS }}/wax/test_*.txt
 
-  results:
-    needs: tests
-    if: ${{ !cancelled() }}
+  census:
+    needs: compiler
+    if: github.ref_name == 'main' && needs.compiler.outputs.hello == 'success'
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
+    - uses: actions/checkout@v4
+    - *toolchain
+    - *built
+    - *swap
+    - name: the census, its report and then its checks
+      run: |
+        . /etc/profile.d/wax-toolchain.sh
+        tar -xf "$BUILT" && rm "$BUILT"
+        bash test/wax/ratchet_census.sh | tee ratchet.txt || true
+        { cat "$OUTPUTS/census.out"; echo ratchet:; cat ratchet.txt; } >census.txt
+        grep -q '^total' census.txt
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: census
+        path: census.txt
+
+  results:
+    needs: [compiler, tests, census]
+    if: ${{ !cancelled() && needs.compiler.outputs.parts }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      AUTHOR: pannous
+      AUTHOR_EMAIL: pannous@users.noreply.github.com
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 2
+    - *plan
     - uses: actions/download-artifact@v4
       with:
         pattern: outputs-*
         path: outputs
         merge-multiple: true
-    - name: every test's lines under its name
+    - uses: actions/download-artifact@v4
+      if: needs.census.result == 'success'
+      with:
+        name: census
+    - name: the results and the report
       run: |
-        cd outputs
-        for output in test_*.txt wax/test_*.txt; do echo "== ${output%.txt}"; cat "$output"; done >../results.txt
-        count() { grep -c "^$1" ../results.txt || true; }
-        echo "wax tests: $(count ✓) ✓, $(count ✗) ✗, $(count ⊘) ⊘ skipped in $(count '== ') tests" | tee -a ../results.txt "$GITHUB_STEP_SUMMARY"
+        git fetch -q --depth=1 origin main
+        git show FETCH_HEAD:test/results.txt >baseline.txt
+        commit="$GITHUB_REF_NAME, $(git log -1 --format='%h, "%s"; first parent ' | tr -d '\n')$(git rev-parse --short HEAD^1); origin/main $(git rev-parse --short FETCH_HEAD)"
+        python3 scripts/suite-report.py outputs plan/tests.txt plan/absent.txt baseline.txt test/reds.txt "$commit" results.txt report.md | tee summary.txt
+        [ "$HELLO" = success ] || echo "- hello failed: nothing was tested, see $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >>report.md
+        cat report.md >>"$GITHUB_STEP_SUMMARY"
+        git config --global user.name "$AUTHOR" && git config --global user.email "$AUTHOR_EMAIL"
+      env:
+        HELLO: ${{ needs.compiler.outputs.hello }}
+    - name: a branch's results as a branch
+      if: startsWith(github.ref_name, 'land-cloud-')
+      run: |
+        remote=$(git remote get-url origin) login=$(git config --get http.https://github.com/.extraheader)
+        mkdir saved && cp results.txt report.md saved && cd saved && git init -q && git add -A
+        git commit -qm "cloud results: $(cat ../summary.txt) on $GITHUB_REF_NAME ${GITHUB_SHA::8}"
+        git -c "http.https://github.com/.extraheader=$login" push -qf "$remote" "HEAD:refs/heads/cloud-results/$GITHUB_REF_NAME"
+    - name: main's results on main
+      if: github.ref_name == 'main' && needs.tests.result == 'success'
+      run: |
+        cp results.txt test/results.txt
+        [ ! -f census.txt ] || cp census.txt test/census.txt
+        census=$([ -f census.txt ] && sed -n 's/^total\t/total /p' census.txt || echo "failed")
+        git add test/results.txt test/census.txt
+        git commit -qm "$RESULTS_SUBJECT $(sed 's/^wax tests: //' summary.txt), census $census at ${GITHUB_SHA::9}"
+        git fetch -q --unshallow origin main
+        for _ in 1 2 3 4 5; do
+          git rebase -q origin/main && git push -q origin HEAD:main && exit
+          git fetch -q origin main
+        done
+        exit 1
     - uses: actions/upload-artifact@v4
       with:
         name: results
-        path: results.txt
+        path: |
+          results.txt
+          report.md

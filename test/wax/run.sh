@@ -314,11 +314,13 @@ host_missing() {
 wait=no
 built=
 record=no
+list=no
 while [ $# -gt 0 ]; do
 	case $1 in
 		--wait) wait=yes; shift ;;
 		--stage) built=$2; shift 2 ;;
 		--known) record=yes; shift ;;
+		--list) list=yes; shift ;;
 		*) break ;;
 	esac
 done
@@ -344,6 +346,8 @@ export TESTS_ABSENT="${absent[*]}"
 # each test once, though two areas name it, `subtype_lists subtype_lists_wanted`: two runs would write one output
 [ ${#tests[@]} -gt 0 ] && mapfile -t tests < <(printf '%s\n' "${tests[@]}" | awk '!seen[$0]++')
 if [ $# -gt 0 ]; then all=no; set -- "${tests[@]}"; else all=yes; set -- "$programs"/test_*.wax "$here"/test_*.wax "$here"/test_*.sh; fi
+# --list only names the tests a run would take
+[ $list = no ] || { printf '%s\n' "$@"; exit; }
 # an area's native test runs only where a change touches what it sees; named by its own path, it is meant
 if [ $all = no ] && [[ " $* " == *" $NATIVE_TEST "* && $named != *" $NATIVE_TEST "* ]] && native_unseen; then
 	echo "test_native.sh not run: nothing under ${NATIVE_SEEN[*]} changed since origin/main (a run of all tests runs it)"
