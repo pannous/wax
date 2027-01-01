@@ -121,8 +121,8 @@ theorem tags_tested (state : State) (a b : Value) : (∃ t, state.operate "tag_e
   | _ => exact .inr ⟨_, rfl⟩
 theorem objects_tested (state : State) (a b : Value) : (∃ t, state.operate "same_object" [a, b] = (state, .value (.truth t))) ∨ (∃ why, state.operate "same_object" [a, b] = (state, .stuck why)) := by
   cases a with
-  | object => cases b with
-    | object => exact .inl ⟨_, rfl⟩
+  | object | nothing => cases b with
+    | object | nothing => exact .inl ⟨_, rfl⟩
     | _ => exact .inr ⟨_, rfl⟩
   | _ => cases b <;> exact .inr ⟨_, rfl⟩
 theorem Prim.comes {name : String} {given : List Ty} {kind : Kind} {values : List Value} (h : Prim name given kind) (inside : Inside G variables world beside lists state) (each : Each (G.is world (G.shown world (opened lists ++ beside) state.objects)) given values) :

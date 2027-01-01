@@ -411,6 +411,8 @@ theorem viewed_is (h : viewed text start stop = some part) : ∃ before after, t
 /-- What is asked of one word, whether two objects are one, what makes a text of a word or of a part of a text, and the operations on two words. -/
 def of_word : String → List Value → Outcome
   | "same_object", [.object a, .object b] => .value (.truth (a = b))
+  | "same_object", [.nothing, .nothing] => .value (.truth true)
+  | "same_object", [.object _, .nothing] | "same_object", [.nothing, .object _] => .value (.truth false)
   | "same_object", [.case _ _, .case _ _] => .stuck noMeaning
   | "int.small", [.int a] => .value (.truth (inWord a))
   | "int.small", [.bare _] => .value (.truth false)

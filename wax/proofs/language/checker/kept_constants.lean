@@ -217,19 +217,23 @@ theorem worded_stuck (name : String) {values : List Value} (all : values.all Val
       cases a <;> simp [Value.inside] at one <;> cases b <;> simp [Value.inside] at other <;> simp [Value.plain] at all
     · exact ⟨_, rfl⟩
   · exact ⟨_, rfl⟩
-theorem of_word_stuck (name : String) {values : List Value} (all : values.all Value.plain = false) : (∃ why, of_word name values = .stuck why) ∨ name = "same_object" ∧ ∃ a b, values = [.object a, .object b] := by
+theorem of_word_stuck (name : String) {values : List Value} (all : values.all Value.plain = false) : (∃ why, of_word name values = .stuck why) ∨ name = "same_object" ∧ ∃ a b, values = [.object a, .object b] ∨ values = [.object a, .nothing] ∨ values = [.nothing, .object a] := by
   unfold of_word
-  split <;> first | exact .inl (worded_stuck _ all) | exact .inl ⟨_, rfl⟩ | exact .inr ⟨rfl, _, _, rfl⟩ | simp [Value.plain] at all
+  split <;> first | exact .inl (worded_stuck _ all) | exact .inl ⟨_, rfl⟩ | exact .inr ⟨rfl, _, 0, .inr (.inl rfl)⟩ | exact .inr ⟨rfl, _, 0, .inr (.inr rfl)⟩ | exact .inr ⟨rfl, _, _, .inl rfl⟩ | simp [Value.plain] at all
 theorem same_object_like (single : places.Nodup) {a b c d : Nat} (one : places[a]? = some c) (other : places[b]? = some d) : (a = b) = (c = d) :=
   propext ⟨fun same => by subst same; exact Option.some.inj (one.symm.trans other),
     fun same => by subst same; exact (List.Nodup.getElem?_inj (List.getElem?_eq_some_iff.mp one).1 single).mp (one.trans other.symm)⟩
 theorem of_word_like (single : places.Nodup) (name : String) {values others : List Value} (h : AllLike places values others) (all : values.all Value.plain = false) : EndsLike places (of_word name values) (operation name others) := by
-  rcases of_word_stuck name all with ⟨_, is⟩ | ⟨rfl, a, b, rfl⟩
+  rcases of_word_stuck name all with ⟨_, is⟩ | ⟨rfl, a, b, rfl | rfl | rfl⟩
   · rw [is]; exact .stuck _ _
   · cases h with | cons one rest => cases rest with | cons two rest =>
     cases rest
     cases one with | object one => cases two with | object two =>
     simp only [operation, of_word, same_object_like single one two]
+    exact .value (.truth _)
+  all_goals
+    cases h with | cons one rest => cases rest with | cons two rest =>
+    cases rest; cases one; cases two
     exact .value (.truth _)
 theorem operation_like (single : places.Nodup) (name : String) {values others : List Value} (h : AllLike places values others) : EndsLike places (operation name values) (operation name others) := by
   cases all : values.all Value.plain with

@@ -25,6 +25,21 @@ theorem Stands.placed (stands : Stands heap s type value [v]) (object : type.obj
   cases stands with
   | record there | list there | seen there => exact ⟨_, _, _, rfl, rfl, there⟩
   | _ => cases object
+/-- One that may be missing is held by its place too, or by no reference. -/
+theorem Stands.identified (stands : Stands heap s type value vs) (is : type.identified = true) : ∃ r : ref_, vs = [.ref r] ∧
+    (value = .nothing ∧ r = .REF_NULL_ADDR ∨ ∃ (place : Nat) (address : structaddr) (kept : Ty), value = .object place ∧ r = .REF_STRUCT_ADDR address ∧ s.placed[place]? = some (address, kept)) := by
+  have there {type : Ty} {vs : List val} (stands : Stands heap s type value vs) (object : type.object = true) : ∃ r : ref_, vs = [.ref r] ∧
+      (value = .nothing ∧ r = .REF_NULL_ADDR ∨ ∃ (place : Nat) (address : structaddr) (kept : Ty), value = .object place ∧ r = .REF_STRUCT_ADDR address ∧ s.placed[place]? = some (address, kept)) := by
+    obtain ⟨_, rfl⟩ := stands.one_of_object object
+    obtain ⟨place, address, kept, rfl, rfl, placed⟩ := stands.placed object
+    exact ⟨_, rfl, .inr ⟨_, _, _, rfl, rfl, placed⟩⟩
+  cases type with
+  | optional item =>
+    cases stands with
+    | absent => exact ⟨_, rfl, .inl ⟨rfl, rfl⟩⟩
+    | boxed _ _ _ small _ => rcases small with rfl | rfl <;> cases is
+    | present _ stands => exact there stands is
+  | _ => exact there stands is
 
 /-- A list in the store: the struct it is, its span and its items' array. -/
 theorem Held.list_ {objects : List Object} (held : Held heap objects globals world s) (stands : Stands heap s (.list item) value [v]) :
