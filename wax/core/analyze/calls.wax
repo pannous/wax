@@ -367,7 +367,7 @@ call_chosen(n: Node, called: Node, scopes: list, given: list, expected: Term?, s
 	}
 	taken = arguments_fitted(n, meant, given, s, f, written) + defaults_given(meant, given, s, f ?? TypeFrame())
 	call = call_typed_of(meant, called, taken, n, s, f)
-	own = letters_kept(call, meant, given, taken, s)
+	own = if makes_wanted(meant, called, expected, s) then letters_of(meant.result, expected) else letters_kept(call, meant, given, taken, s)
 	if own is not empty {
 		taken = arguments_fitted(n, meant, given, s, f, Written(written.levels, own)) + defaults_given(meant, given, s, f ?? TypeFrame())
 		call = call_typed_of(meant, called, taken, n, s, f)
@@ -385,8 +385,12 @@ passed_over(n: Node, called: Node, meant: Signature, candidates: list<Signature>
    (wiki/subtype.md) */
 letters_kept(call: Node, definition: Signature, given: list, taken: list, s: TypingState) as list<Binding> := {
 	at = (1 to #taken).find(at => has_letters(definition.parameters#at) and has_fact(taken#at, SHARED_AS) and text(fact_of(taken#at, SHARED_AS)!) != type_text(parent_type(value_type(given#at)!)) and writes_into(call, at, s)) ?? return []
-	letters = type_parts(definition.parameters#at) ?? return []
-	held = type_parts(parent_type(value_type(given#at)!)) ?? return []
+	letters_of(definition.parameters#at, parent_type(value_type(given#at)!))
+}
+makes_wanted(definition: Signature, called: Node, expected: Term?, s: TypingState) as bool := expected != ø and type_word(expected!) == text(called) and record_named(s.records, expected) != ø and has_letters(definition.result) and not has_unknowns(expected!, s.el)
+letters_of(written: Term?, type: Term?) as list<Binding> := {
+	letters = type_parts(written) ?? return []
+	held = type_parts(type) ?? return []
 	(1 to #letters).filter(place => is_letter(letters#place)).map(place => Binding(type_text(letters#place), held#place))
 }
 # the type an argument passes: an ø taken as a `T?` still open passes that, so the T the call settles is the ø's too
