@@ -119,6 +119,13 @@ growing() as text := verdicts("fibonacci_grows", FIBONACCI + "law fibonacci(numb
 GROWING := "fibonacci(number) > 0, for every number: nat: Proved\ngrows: Proved"
 check("laws of a recursion are proved by induction from its smaller calls", growing(), GROWING)
 check("laws proved by induction stay proved in a later run", growing(), GROWING)
+# a law of a recursion that hands a changed value on is proved for every such value at once (wiki/proof.md "By induction")
+STEPS := "steps(k: nat, start: int) as int := match k { zero => start; successor(j) => steps(j, start + 2) }\n"
+check("a law of a recursion with a running total is proved for every start", verdicts("running_total", STEPS + "law doubled(k: nat, start: int): steps(k, start) == start + 2 * k\nlaw counted(xs: list<int>, start: int): xs.fold(start, (n, x) => n + 1) == start + #xs"), "doubled: Proved\ncounted: Proved")
+check("a false law of a recursion with a running total fails", verdicts("running_wrong", STEPS + "law stands(k: nat, start: int): steps(k, start) == start").starts_with("stands: FAILED"), yes)
+check("a law of a recursion that also hands a value on unchanged is proved for every start", verdicts("running_step", "grows(k: nat, step: int, start: int) as int := match k { zero => start; successor(j) => grows(j, step, start + step) }\nlaw grown(k: nat, step: int, start: int): grows(k, step, start) == start + grows(k, step, 0)"), "grown: Proved")
+check("a law wrong by a factor fails", verdicts("running_factor", STEPS + "law tripled(k: nat, start: int): steps(k, start) == start + 3 * k").starts_with("tripled: FAILED"), yes)
+check("a list mapped has as many items as before", verdicts("map_count", "law as_many(xs: list<int>): #xs.map(x => x + 1) == #xs"), "as_many: Proved")
 check("a law's call may leave its parentheses out", verdicts("fibonacci_phrase", FIBONACCI + "law fibonacci number > 0 by induction\n"), "fibonacci number > 0, for every number: nat: Proved")
 check("a false law whose proof fails shows its counterexample", verdicts("fibonacci_false", FIBONACCI + "law fibonacci(number) > 1 by induction\n"), "fibonacci(number) > 1, for every number: nat: FAILED, counterexample number = 0")
 check("a law that raises at a value shows the value", verdicts("fibonacci_before", FIBONACCI + "law falls(number: nat): fibonacci(number - 1) > 0\n").split("\n").first, "falls: FAILED, counterexample number = 0")

@@ -101,8 +101,17 @@ arithmetic(goal: Goal, s: Sums, premises: list<Stated>, rounds: list<Stated>, wa
 	# the bounds linked to the goal alone: the others cannot help, and each one more multiplies the laws met and rows made
 	compared = compared_sides(s, wanted)
 	atoms = (compared + relevant(s, given, compared).flat_map(bound_sides)).flat_map(side => atoms_of(s, side)).distinct_terms()
+	# the facts given for every value, what an induction knows of a parameter that changes on the way round
+	for_every = goal.parameters.filter(fact => takes_value(s.c, fact))
+	/* such a fact meets an atom it computes to, `counted_from(rest, start + 1)` of `counted_from([first] + rest, start)`,
+	   and its call is that unknown from then on */
+	fact_meets = (trigger: Term, atom: Term) => {
+		if not unified(goal.el, trigger, atom) { return no }
+		remember(s.read, spine_computed(s.c, filled(goal.el, trigger)), atom)
+		yes
+	}
 	# the instances of the laws atoms meet, each law's at the atoms its trigger heads
-	met = (found: list<Term>) => (goal.named + laws_meeting(goal, s, found)).unique().flat_map(law => found.filter(atom => goal.named.contains(law) or triggered(goal, law, atom)).flat_map(atom => law_instance(goal, s, law, atom)))
+	met = (found: list<Term>) => (goal.named + laws_meeting(goal, s, found)).unique().flat_map(law => found.filter(atom => goal.named.contains(law) or triggered(goal, law, atom)).flat_map(atom => law_instance(goal, s, () => instance_of(goal.el, law), atom, (trigger, part) => matched(goal.el, trigger, part)))) + for_every.flat_map(fact => found.flat_map(atom => law_instance(goal, s, () => general_instance(goal.el, fact), atom, fact_meets)))
 	# Try the bounds first: instances of laws widen the search, which may then give up where the bounds suffice.
 	# what a value read from a subset carries, `fibonacci(n) >= 0` of a nat, where the goal holds it only once unfolded
 	carried = bounded(atoms.map(subset_value).compact().map(value => {
@@ -291,12 +300,17 @@ choice_of(s: Sums, t: Term) as TruthChoice? := truth_choice(s.c, unfolded_until(
    conclusion that holds every value it takes, its premises are answered as a law's are (introduction.wax). So `by
    truncated_identity` bounds `a == truncated_quotient(a, b) * b + truncated_remainder(a, b)` at the a and b of each
    `truncated_quotient(a, b) * b` the goal holds; none where the trigger matches nothing */
-law_instance(goal: Goal, s: Sums, law: Declaration, atom: Term) as list<Bound> := {
+law_instance(goal: Goal, s: Sums, law: () -> LawInstance, atom: Term, meets: (Term, Term) -> bool) as list<Bound> := {
 	if atom.loose > 0 { return [] }
 	stepped(s.c)
 	el = goal.el
-	found = instance_filled(el, () => instance_of(el, law), instance => law_triggers(el, s, instance).any(trigger => attempt(el, () => if matched(el, trigger, atom) then trigger else ø) is not ø), hole => premise_answered(goal, hole)) ?? return []
+	found = instance_filled(el, law, instance => law_triggers(el, s, instance).any(trigger => attempt(el, () => if meets(trigger, atom) then trigger else ø) is not ø), hole => premise_answered(goal, hole)) ?? return []
 	bounds_of(s, found.conclusion, found.proof)
+}
+# whether a fact is stated for every value of a type, not under a premise alone
+takes_value(c: Checker, fact: Term) as bool := match computed(c, type_of(c, fact)).shape {
+	Pi(binder, domain, body) => is_proposition(c, type_of(c, fact)) and not is_proposition(c, domain)
+	_ => no
 }
 # The functions for sums of int, or ø if no int is declared.
 sums_of(c: Checker) as Sums? := {
@@ -766,8 +780,12 @@ sum_unfolded(s: Sums, t: Term, fits: (Term) -> bool = part => no) as Term? := {
 	before = count_before(s, found)
 	if before == ø or integer_value(s, found) != ø then found else added(s, apply(s.i.natural, before!), int_term(s, 1))
 }
-# the count n of a natural int of n's successor, ø for another term
-count_before(s: Sums, t: Term) as Term? := if made_by(t, s.i.natural, 1) and made_by(arguments(t)#1, s.n.successor, 1) then arguments(arguments(t)#1)#1 else ø
+# the count n of a natural int of a count that computes to n's successor, `#xs` of `[first] + rest`; ø for another term
+count_before(s: Sums, t: Term) as Term? := {
+	if not made_by(t, s.i.natural, 1) { return ø }
+	count = computed(s.c, arguments(t)#1)
+	if made_by(count, s.n.successor, 1) then arguments(count)#1 else ø
+}
 /* an unknown's rank, read as its computed spine, so one unknown written two ways ranks once; one a truth value chooses,
    the `a ÷ b` of `a ÷ b * b`, ranks before the others: a product is taken apart at its first factor */
 rank_of(s: Sums, t: Term) as int := hash_rank(unknown_of(s, t)) - (if int_choice(s, t) == ø then 0 else HASH_MASK + 1)
@@ -813,8 +831,8 @@ unknown_of(s: Sums, t: Term) as Term := {
 	remember(s.read, found, matched)
 	matched
 }
-# whether a term is a recursion waiting on its value, headed by no function's name
-is_recursion(c: Checker, t: Term) as bool := match head(t).shape {
+# whether a term is a recursion waiting on its value, headed by no function's name, or the int of a count that is one, `#xs`
+is_recursion(c: Checker, t: Term) as bool := if made_by(t, c.environment.integers!.natural, 1) then is_recursion(c, arguments(t)#1) else match head(t).shape {
 	Projection(structure, field, of) => is_constant(structure, c.environment.products!.pair) or is_recursion(c, of)
 	Constant(name, levels, id) => recursor_facts(c.environment, name) != ø or id in c.environment.courses
 	_ => no

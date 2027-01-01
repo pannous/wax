@@ -46,12 +46,32 @@ along_any(goal: Goal, parameters: list<Term>) as Term? := parameters.first_given
 /* the goal proved along a parameter's type, the parameter its value and the goal over it its motive, the hypotheses
    about the parameter its premises again, so each case has them at its own value alone; ø for a parameter the goal does not
    use, one no recursion takes where the goal calls one, `a` of `double(b) == b or a > 5`, whose cases the recursion
-   never computes at, a type of no enum, of several naming each other, or with indices */
+   never computes at, a type of no enum, of several naming each other, or with indices. A goal whose recursion is also
+   given parameters that change on the way round, `start` of `counted_from(xs, start)`, is proved for every value of
+   those first, then at the ones it has; an induction inside another takes the ones it has */
 along(goal: Goal, value: Term) as Term? := {
+	el = goal.el
+	terms = if goal.depth > 0 then [] else carried_terms(el.c, filled(el, goal.statement), value)
+	carried = goal.parameters.filter(parameter => not same(parameter, value) and not uses(filled_type(el, value), parameter) and terms.any(term => occurs(parameter, term)))
+	(if carried is empty then ø else along_for_every(goal, value, carried)) ?? along_for_every(goal, value, [])
+}
+/* what the recursions of a statement along a value carry on the way round: the arguments their computing leaves after
+   the value, `start` of `counted_from(xs, start)` */
+carried_terms(c: Checker, t: Term, value: Term) as list<Term> := {
+	if t.loose > 0 or not occurs(value, t) { return [] }
+	stuck = computed(c, t)
+	waits = waiting_on(c, stuck)
+	(if waits is not ø and same(waits!, value) then arguments_after(c, stuck) else []) + parts(t).flat_map(part => carried_terms(c, part, value))
+}
+arguments_after(c: Checker, stuck: Term) as list<Term> := match head(stuck).shape {
+	Projection(structure, field, of) => arguments_after(c, of) + arguments(stuck)
+	_ => arguments(stuck).drop(before_major(applied_facts(c, stuck) ?? return []) + 1)
+}
+along_for_every(goal: Goal, value: Term, carried: list<Term>) as Term? := {
 	el = goal.el
 	type = computed(el.c, type_of(el.c, value))
 	recursor = case_recursor(el.c, type) ?? return ø
-	of_value = (parameter: Term) => uses(filled_type(el, parameter), value)
+	of_value = (parameter: Term) => carried.any(other => same(other, parameter)) or ([value] + carried).any(other => uses(filled_type(el, parameter), other))
 	about = binders_among(goal.parameters.filter(of_value))
 	reverted = Goal(el, goal.parameters.filter(parameter => not of_value(parameter)), closed_filled(el, goal.statement, about, no), goal.named, goal.depth)
 	if not uses(reverted.statement, value) or calls_recursion(el.c.environment, reverted.statement) and not recursion_takes(el.c.environment, reverted.statement, value) { return ø }
