@@ -65,6 +65,7 @@ check "no proof is written of a false law" "$(test -e false.proof && echo yes ||
 printf '%s\n' 'axiom rare(n: int): n * n != 15241578750190521' 'theorem fine(n: int): n * n != 15241578750190521 by rare' >trusted.wax
 printf '%s\n' 'use trusted' 'law never(n: int): n * n != 15241578750190521 by fine' >never.laws.wax
 check "a law on the sender's axiom is refused, naming it" "$(said never.laws.wax | grep -c 'never: refused: it rests on rare')" "1"
+check "it is never first said to be proved" "$(said never.laws.wax | grep -c 'never: Proved')" "0"
 check "the reader may accept an axiom by name" "$(ended --accept rare never.laws.wax)" "exit 0"
 "$wax" build --wasm trusted.wax >/dev/null 2>&1
 printf '%s\n' 'use "trusted.wasm"' 'law never(n: int): n * n != 15241578750190521 by fine' >built.laws.wax
