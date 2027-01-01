@@ -33,6 +33,8 @@ MODULE_NAME=program
 # the words an int's operation calls past the small ints only (kernel/primitives.wax INT_ROWS) and a raise, as wasm2c declares
 # them: the C compiler is told they are seldom called, so it keeps them off the way a program mostly takes
 SELDOM_CALLED='s/^static .* w2c_program_(carried|raise)_.*;$/__attribute__((cold)) &/'
+# clang writes a called function out in place up to this size, 225 by itself: a list's read and the checks in it
+INLINED_SIZE=700
 WASM2C_RUNTIME=share/wabt/wasm2c
 WABT_HEADERS=include
 STANDALONE_OPTION=--standalone
@@ -111,6 +113,9 @@ unused_dropped() {
 		*) echo "-Wl,--gc-sections -Wl,-s" ;;
 	esac
 }
+written_in_place() {
+	case $("$C_COMPILER" --version) in *clang*) echo "-mllvm -inline-threshold=$INLINED_SIZE" ;; esac
+}
 # compiled <C file> <object> [<flag>…]
 compiled() {
 	local file=$1 object=$2
@@ -144,7 +149,7 @@ if [ -n "$module" ]; then
 	written_as_c "$wabt/bin/wasm2c" "$module" --enable-gc
 	awk -f "$here/glue.awk" "$building/$MODULE_NAME.h" >"$building/glue.c"
 	runtime=$(runtime_compiled)
-	compiled "$building/$MODULE_NAME.c" "$building/$MODULE_NAME.o" $HIDDEN
+	compiled "$building/$MODULE_NAME.c" "$building/$MODULE_NAME.o" $HIDDEN $(written_in_place)
 	compiled "$here/program.c" "$building/entry.o"
 	"$C_COMPILER" $C_FLAGS $(system_linked) $(unused_dropped) -o "$executable" "$building/$MODULE_NAME.o" "$building/entry.o" "$runtime"/*.o -lm "$@"
 	rm -rf "$building"
