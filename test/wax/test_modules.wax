@@ -109,6 +109,9 @@ check("a program changes a used module's variable", ran("reassign_used", "use \"
 write(staged("pacing.wax"), "pace(made: text) as float := 1.0\n")
 write(staged("paced.wax"), "pace = 5\n")
 check("a program's own variable is read back where one used module has a function of its name and another a variable", ran("own_beside_two", "use \"pacing.wax\"\nuse \"paced.wax\"\npace = 3.0\nprint(2.0 < pace)"), "yes")
+# a word redefined for a used module's class prints through an any as each file says, whichever is asked first
+write(staged("kinds.wax"), "class Kind { n: int }\ntext(k: Kind) as text := \"theirs\"\nshown(x: any) as text := text(x)\n")
+check("a module's text of its class stays its own beside the program's", ran("own_kinds", "use \"kinds.wax\"\ntext(k: Kind) as text := \"mine\"\nk: any = Kind(1)\nprint \"\${shown(k)} \${text(k)} \${shown(k)}\""), "theirs mine theirs")
 # a word's one function is exported under its plain word too
 check("a host calls a word's one function by its plain word", called_export("plain", "twice(x: int) as int := x * 2\nadd(a: int, b: int) as int := a + b\nadd(a: text, b: text) as text := a + b", "twice", ["21"]), "42")
 check("a program uses a compiled module whose one function is exported by its plain word too", ran_using("plain_twice", "twice(x: int) as int := x * 2", "uses_plain_twice", "print(text(twice(21)))"), "42")

@@ -76,7 +76,9 @@ dispatching(called: Node, definitions: list<Signature>, arguments: list<Node>, t
 		}
 	}
 	denoted = denoted_types(arguments)
-	name = dispatcher_name(called, counted, types, s, denoted)
+	named = dispatcher_name(called, counted, types, s, denoted)
+	# the same definitions, met from another file in another order, share one dispatcher
+	name = (s.dispatches.filter(each => text(each.name) == text(named) and #each.order == #counted and each.order.all(definition => counted.any(other => other.key == definition.key))).map(each => each.name) + [named])#1
 	# a dispatcher's own last choice takes the values as they are, never this dispatch again
 	if f != ø and f!.typed_function != ø and f!.typed_function!.function.key == place_key(name) { return ø }
 	dispatching_named(name, called, counted, types, s, denoted)
