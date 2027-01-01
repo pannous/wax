@@ -156,6 +156,8 @@ read_in_own(language: Language, file: text, uses: list<text>, reading: () -> Nod
 	grammar = into ?? Grammar([], [], file: file)
 	# A use back to this file while it is read finds its grammar still growing.
 	language.grammars[file] = grammar
+	# what it includes stands in its code
+	for included in language.operated[file].includes { language.grammars[included] = grammar }
 	joined(grammar, language.base)
 	checked_as(grammar, language.base)
 	declaring = uses.map(used => grammar_of(language, used)).filter(used => used.declares)
