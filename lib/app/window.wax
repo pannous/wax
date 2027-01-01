@@ -17,10 +17,15 @@ called_in_view(module: text, member: text, arguments: list<any>) as any := forei
 
 page_opened(html => called_in_view("globalThis", SHOW_PAGE, [html]))
 
-# the page as it is now in the window, under its own title
+# the address of the page's icon, `link{ rel: "icon" href: "coin.png" }`, empty without one
+icon(page: Page) as text := {
+	links = elements(page.root).filter(made => made.tag == "link" and "${made.attributes.get("rel") ?? ""}".split(" ").contains("icon"))
+	if links is empty then "" else "${links.last.attributes.get("href") ?? ""}"
+}
+# the page as it is now in the window, under its own title and icon
 window_drawn() := {
 	page_shown()
-	called_in_view(APP_WINDOW, "show", [if drawn_last == ø then "" else title(document())])
+	called_in_view(APP_WINDOW, "show", if drawn_last == ø then ["", ""] else [title(document()), icon(document())])
 }
 window_run() := {
 	window_drawn()
