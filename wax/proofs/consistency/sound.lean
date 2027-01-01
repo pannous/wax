@@ -140,7 +140,6 @@ theorem Term.Shut.bare_means {t : Term} (shut : t.Shut []) {given_' : String →
     have := Term.given_meant (M := M) (given_ := given_) (levels := []) (free := free) (bound := fun _ => (.prop : Expr ζ ℓ n)) shut.own rfl
     rwa [Term.given_none] at this
   exact (same.trans same.symm).trans (Term.meant_closed shut.bare shut.whole)
-theorem Term.count_whole {t : Term} {count : Nat} (is : t.count = some count) : t.loose = 0 ∧ t.frees = [] := by cases t <;> simp_all [Term.count, Term.loose, Term.frees]
 theorem Term.count_means {t : Term} {count : Nat} (is : t.count = some count) : t.means M given_ free = (M.number count).wkClosed := by cases t <;> simp_all [Term.count, Term.means, Term.meant, Meanings.literal]
 theorem Term.count_rests {t : Term} {count : Nat} (is : t.count = some count) {counting : Counting} (known : world.counting = some counting) {id : Int} : t.rests world id ↔ counting.number.uses id ∨ counting.zero.uses id ∨ counting.successor.uses id := by
   cases t <;> simp_all [Term.count, Term.rests]
@@ -202,14 +201,6 @@ theorem Backed.quotient {id maker : Int} {declared : Declared} {part : Quotienti
   · exact is.elim (fun is => ⟨_, List.mem_append_left _ among, is⟩) fun is => ⟨_, List.mem_append_right _ (List.mem_singleton_self _), Term.applied_rests.mpr (.inr ⟨value, by simp, is⟩)⟩
   · simp only [Term.call_means, List.map_append, List.map_cons, List.map_nil] at typed ⊢
     exact (Backed.here backed (Term.applied_rests.mpr (.inl rfl))).quotient _ _ _ known kind made good _ _ _ _ _ _ _ _ (by simpa using long) (by rw [List.getElem?_map, at_]; rfl) typed
-/-- What is typed is closed. -/
-theorem Typed.whole {h : Hypotheses} {t type : Term} : Typed world h t type → t.loose = 0
-  | .free _ | .sort | .constant _ _ | .text _ => rfl
-  | .apply f _ _ a _ => by simp [Term.loose, f.whole, a.whole]
-  | .lambda domain _ _ body | .pi domain _ _ body _ _ => by have := Term.loose_placed (by rw [body.whole]); simp [Term.loose, domain.whole]; omega
-  | .letIn type _ value _ body => by have := Term.loose_placed (by rw [body.whole]); simp [Term.loose, type.whole, value.whole]; omega
-  | .number is _ => (Term.count_whole is).1
-  | .field of _ _ _ _ _ _ _ => of.whole
 theorem Term.frees_placed {values : List Term} {t : Term} {id : Int} : ∀ {depth : Nat}, id ∈ t.frees → id ∈ (t.placed values depth).frees := by
   induction t with
   | free => exact fun is => is

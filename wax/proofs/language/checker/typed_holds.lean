@@ -45,21 +45,6 @@ theorem Done.leaves {kind : Kind} {value : Value} {held : List (String × Value)
     obtain ⟨w, l, address, items, rfl, later, inside, each⟩ := h
     have sees : Sees _ _ := closing G w ((address, .list items) :: beside) l after.objects
     exact ⟨w, address, items, rfl, later.grows, Sees.then later.sees sees, inside.fine.later (G.fewer (before := []) inside.fine.good) (G.still _) sees, fun item among => Ground.is_later (each item among) (G.still _) sees⟩
-theorem runAll_after (step : State → Form → State × Outcome) (more : List Form) (forms : List Form) : ∀ state, runAll step state (forms ++ more) = match runAll step state forms with
-    | (now, .inl values) => match runAll step now more with
-      | (last, .inl others) => (last, .inl (values ++ others))
-      | (last, .inr ending) => (last, .inr ending)
-    | (now, .inr ending) => (now, .inr ending) := by
-  induction forms with
-  | nil => intro state; simp only [List.nil_append, runAll]; rcases runAll step state more with ⟨_, _ | _⟩ <;> rfl
-  | cons form forms ih =>
-    intro state
-    simp only [List.cons_append, runAll]
-    rcases step state form with ⟨now, _ | _ | _ | _ | _ | _ | _ | _⟩ <;> try rfl
-    simp only [ih]
-    rcases runAll step now forms with ⟨now', values | _⟩
-    · dsimp only; rcases runAll step now' more with ⟨_, _ | _⟩ <;> rfl
-    · rfl
 /-- A function whose body is typed does what its signature says. -/
 theorem answers {depth : Nat} (hold : ∀ less, less ≤ depth → Hold G program less) {function : Function} {signature : Signature} (single : (variables.map (·.1)).Nodup)
     (within : ∀ one ∈ signature.held ++ function.parameters.zip signature.given, (one.1, Kind.plain one.2) ∈ variables) (body : Body L program variables signature.gives function.body) : Answers G program depth function signature := by

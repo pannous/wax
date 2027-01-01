@@ -22,8 +22,8 @@ theorem caught_type {z : state} (is : z.2.MODULE.TYPES[place.toNat]? = some type
   simp [blocktype_, show type_z z place = some type from is, expands]
 
 /-- A test for the type a struct has says yes. -/
-theorem test_ends {s : Memory} {m : moduleinst} {stack : List val} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (there : s.STRUCTS[address]? = some ⟨type, fields⟩)
-    (h : Within d (s, ⟨locals, m⟩) (pushed (.ref (.REF_STRUCT_ADDR address) :: stack)) (.REF_TEST ⟨.REF (some .NULL) (.typeuse (._IDX place)), rfl⟩ :: rest) after outcome) :
+theorem test_ends {null : Option Null} {s : Memory} {m : moduleinst} {stack : List val} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (there : s.STRUCTS[address]? = some ⟨type, fields⟩)
+    (h : Within d (s, ⟨locals, m⟩) (pushed (.ref (.REF_STRUCT_ADDR address) :: stack)) (.REF_TEST ⟨.REF null (.typeuse (._IDX place)), rfl⟩ :: rest) after outcome) :
     Within d (s, ⟨locals, m⟩) (pushed (number (.I32 1) :: stack)) rest after outcome := by
   obtain ⟨under, held, between, given, shape, ⟨value, r, rfl, is, rfl, more⟩, h⟩ := follows.ends rfl rfl h
   rw [pushed_cons] at shape

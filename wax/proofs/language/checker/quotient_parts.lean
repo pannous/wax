@@ -51,7 +51,7 @@ theorem ListsKept.seen {objects others : List Object} {shared : List (String × 
 /-- A declaration of a part of the quotients. -/
 theorem part_readied {objects : List Object} {address : Nat} {name : String} {names : List String} {levels x part : Value} {type : Term} {kind : Kind} (there : objects[address]? = some (.record "Declaration" [("name", .text name), ("levels", levels), ("type", x), ("kind", .case (case% "Quotient") [part])]))
     (named : Items objects (names.map .text) levels) (hx : Held objects type x) (kinded : Kinded objects (.case (case% "Quotient") [part]) kind) : Readied objects (⟨names, type, kind⟩, none) (.object address) :=
-  ⟨⟨address, name, levels, x, _, rfl, there, named, hx, kinded⟩, fun _ _ => ⟨address, .text name, levels, x, .case (case% "Quotient") [part], rfl, there, fun facts same => absurd (Value.case.inj same).1 (by decide)⟩⟩
+  ⟨⟨address, name, levels, x, _, rfl, there, named, hx, kinded⟩, fun _ _ bare => ⟨address, .text name, levels, x, .case (case% "Quotient") [part], rfl, there, fun facts same => absurd (Value.case.inj same).1 (by decide), fun _ => bare⟩⟩
 
 set_option hygiene false in
 /-- What the last step gave holds from now on. -/

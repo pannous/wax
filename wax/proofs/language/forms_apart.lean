@@ -21,6 +21,11 @@ theorem State.hold_apart (state : State) (held : List (String × Value)) : (stat
   induction held generalizing state with
   | nil => rfl
   | cons one more ih => exact ih _
+theorem State.takes_apart (state : State) (taken : List (String × Taken)) : (state.takes taken).world = state.world := by
+  unfold State.takes
+  induction taken generalizing state with
+  | nil => rfl
+  | cons one more ih => obtain ⟨_, _ | _⟩ := one <;> exact ih _
 theorem State.changed_apart (state : State) (field : String) (values : List Value) : (state.changed field values).1.world = state.world := by
   unfold State.changed; split <;> first | rfl | (split <;> rfl)
 
@@ -59,6 +64,10 @@ theorem run_apart {program : Program} (words : program.room = .words) (depth : N
     case fits subject patterns results =>
       split
       · next is => split <;> first | exact one is | (rw [ih, State.hold_apart]; exact one is)
+      · exact ih _ _
+    case sifts subject sieves results =>
+      split
+      · next is => split <;> first | exact one is | (rw [ih, State.takes_apart]; exact one is)
       · exact ih _ _
     case loop condition body =>
       split

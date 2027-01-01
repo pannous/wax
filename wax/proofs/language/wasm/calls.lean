@@ -2,6 +2,7 @@
    gives, in a heap that holds every whole number a word stands for. -/
 import guards
 import forms
+import index
 namespace Language.Wasm
 open _root_.Wasm Language.Words
 variable [Hosted]
@@ -13,18 +14,35 @@ theorem ends_one {v : val} (h : Within d z stack (val_to_instr v :: rest) after 
   values_within (given := [val_to_instr v]) (values_cons (val_to_instr_is_val _) values_nil) h
 
 /-- `small`: an int whose size needs at most this many bits; `narrow`: an int's lower 32 bits, as the memory and the host take them; `inner`: this one function of the program
-    as the struct of what it keeps, without a place in the table; `never`: the type of a form that ends without a value. -/
-inductive Ty where | int | small (bits : Nat) | narrow | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | optional (item : Ty) | function (kind : String) | inner (key : String) | nothing | never
+    as the struct of what it keeps, without a place in the table; `any`: a value of any type, as a reference, an int in a box; `unsaid`: a type of whose values nothing is said, so that none stands as one; `never`: the type of a form that ends without a value. -/
+inductive Ty where | int | small (bits : Nat) | narrow | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | seen (item : Ty) | optional (item : Ty) | function (kind : String) | inner (key : String) | any | unsaid | nothing | never
 deriving DecidableEq, Repr
 /-- How many values of the stack one of this type is. -/
 def Ty.size : Ty → Nat | .nothing | .never => 0 | _ => 1
 /-- Whether its values are references to structs, so that no reference may stand for a missing one. -/
-def Ty.refers : Ty → Bool | .text | .enum _ | .record _ | .list _ | .function _ => true | _ => false
+def Ty.refers : Ty → Bool | .text | .enum _ | .record _ | .list _ | .seen _ | .function _ => true | _ => false
+/-- This type's values and none: any value may be nothing already. -/
+def Ty.maybe : Ty → Ty | .any => .any | type => .optional type
+/-- Whether no value stands as one of it. -/
+def Ty.empty : Ty → Bool | .never | .unsaid => true | _ => false
+/-- Whether no value of it is a missing one. -/
+def Ty.sure : Ty → Bool | .optional _ | .any => false | _ => true
+theorem Ty.refers_sure {type : Ty} (refers : type.refers = true) : type.sure = true := by cases type <;> first | rfl | cases refers
+/-- Whether a list of these items may be read as one of items that may be missing. -/
+def Ty.seen_as (inner item : Ty) : Prop := inner = .optional item ∨ item.refers = true ∧ inner = item
+instance {inner item : Ty} : Decidable (inner.seen_as item) := by unfold Ty.seen_as; infer_instance
+/-- Whether its values are lists. -/
+def Ty.lists : Ty → Bool | .list _ | .seen _ => true | _ => false
+/-- Whether its values are objects, which have a place. -/
+def Ty.object : Ty → Bool | .record _ | .list _ | .seen _ => true | _ => false
 /-- Every value of the one is one of the wider. -/
 def Ty.fits : Ty → Ty → Prop
   | .small bits, .small more => bits ≤ more
   | .small _, .int => True
+  | .list one, .seen item | .list one, .optional (.seen item) | .optional (.list one), .optional (.seen item) => one.seen_as item
   | one, .optional item => one = .optional item ∨ (item.refers = true ∧ one = item)
+  | .optional item, .any => item = .int ∨ item = .truth ∨ item.refers = true
+  | one, .any => one = .any ∨ one.refers = true
   | one, wider => one = wider
 /-- The type of ints that hold this one's values. -/
 def Ty.plain : Ty → Ty | .small _ => .int | type => type
@@ -92,22 +110,23 @@ structure Signature where
   takes : List Ty
   gives : Ty
 deriving DecidableEq, Repr
-/-- How a module holds a function used as a value: a struct of its place in the table, where it has one, and, where it keeps some of the variables
-    around it, a struct of them; `kind` names what it takes and gives. `own` is the function itself, which is given the second struct first. -/
+/-- How a module holds a function used as a value: a struct of its place in the table, or one of its places, where it has any, and, where it keeps some of the variables
+    around it, a struct of them; each place in the table says for which kind of function it is: what one there takes and gives. `owns` are the function itself and its copies, each given the second struct first. -/
 structure Closure where
-  kind : String
-  slot : Option Nat
+  slots : List (Nat × String)
   captured : List (String × Ty)
   kept : Option typeidx
-  own : Signature
+  owns : List Signature
 deriving DecidableEq, Repr
+/-- The kind a function is as a constant of the module. -/
+def Closure.kind (made : Closure) : String := (made.slots.head?.map (·.2)).getD ""
 
 /-- The types whose structs nobody writes: those of the cases, of the functions as values, of what these keep and of the boxes. -/
-def frozenOf (cases : List (String × Shape)) (closing : Option typeidx) (closures : List (String × Closure)) (boxes : List (Ty × typeidx)) : List typeidx :=
-  cases.map (·.2.place) ++ (closing.toList ++ (closures.filterMap (·.2.kept) ++ boxes.map (·.2)))
+def frozenOf (cases : Table Shape) (closing : Option typeidx) (closures : Table Closure) (boxes : List (Ty × typeidx)) : List typeidx :=
+  cases.items.map (·.2.place) ++ (closing.toList ++ (closures.items.filterMap (·.2.kept) ++ boxes.map (·.2)))
 
 /-- The struct an object of this type is. -/
-def holder (classes : List (String × Class)) (lists : List (Ty × Listing)) : Ty → Option typeidx
+def holder (classes : Table Class) (lists : List (Ty × Listing)) : Ty → Option typeidx
   | .record word => (classes.lookup word).map (·.place)
   | .list item => (lists.lookup item).map (·.place)
   | _ => none
@@ -211,14 +230,14 @@ structure Heap (functions : Array funcinst) where
   /-- the struct a text is and the array of its bytes -/
   spelling : Option Listing
   /-- the program's cases, by their words, and the module's types -/
-  cases : List (String × Shape)
-  classes : List (String × Class)
+  cases : Table Shape
+  classes : Table Class
   lists : List (Ty × Listing)
   types : typeidx → Option deftype
   constants : List Constant
   shared : List (String × Shared)
   /-- the functions used as values, by their keys, the struct each such value is, and where the table starts -/
-  closures : List (String × Closure)
+  closures : Table Closure
   closing : Option typeidx
   base : u32
   /-- the structs that hold an int or a truth where it may be missing, by its type -/
@@ -296,11 +315,11 @@ theorem lookup_mem {κ : Type} [BEq κ] [LawfulBEq κ] {key : κ} {table : List 
     · next same => simp_all
     · exact List.mem_cons_of_mem _ (ih h)
 theorem Heap.case_frozen {heap : Heap functions} (known : heap.cases.lookup word = some made) : made.place ∈ heap.frozen :=
-  List.mem_append_left _ (List.mem_map.mpr ⟨_, lookup_mem known, rfl⟩)
+  List.mem_append_left _ (List.mem_map.mpr ⟨_, Table.mem known, rfl⟩)
 theorem Heap.closing_frozen {heap : Heap functions} (known : heap.closing = some place) : place ∈ heap.frozen :=
   List.mem_append_right _ (List.mem_append_left _ (by simp [known]))
 theorem Heap.kept_frozen {heap : Heap functions} (known : heap.closures.lookup key = some made) (kept : made.kept = some place) : place ∈ heap.frozen :=
-  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, lookup_mem known, kept⟩)))
+  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, Table.mem known, kept⟩)))
 theorem Heap.box_frozen {heap : Heap functions} {item : Ty} (known : heap.boxes.lookup item = some place) : place ∈ heap.frozen :=
   List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, lookup_mem known, rfl⟩)))
 

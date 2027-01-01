@@ -25,8 +25,8 @@ def World.Blocked (world : World) (names : List String) (written : WrittenBlock)
     recursor_ids.length = told.length ∧ recursors = recursor_ids.zip (told.map (Recursor.entry (recursor_levels taken.anywhere names))) ∧ (world.grown added).Opens recursors ∧
     (∀ one ∈ added, one.2.2 = none → world.declared one.1 = none) ∧ ∀ id ∈ recursor_ids, (world.grown added).declared id = none
 /-- The two truths: the cases of a type of no more than these, neither of which holds anything. -/
-def World.Truths (world : World) (yes no : Term) : Prop := ∃ truth one two plain, yes = .constant one [] ∧ no = .constant two [] ∧
-  (world.block truth = some ⟨[], 0, [⟨truth, 0, [⟨one, 0, .constant truth []⟩, ⟨two, 0, .constant truth []⟩]⟩], plain⟩ ∨ world.block truth = some ⟨[], 0, [⟨truth, 0, [⟨two, 0, .constant truth []⟩, ⟨one, 0, .constant truth []⟩]⟩], plain⟩)
+def World.Truths (world : World) (yes no : Term) : Prop := ∃ truth one two indices plain, yes = .constant one [] ∧ no = .constant two [] ∧
+  (world.block truth = some ⟨[], 0, [⟨truth, indices, [⟨one, 0, .constant truth []⟩, ⟨two, 0, .constant truth []⟩]⟩], plain⟩ ∨ world.block truth = some ⟨[], 0, [⟨truth, indices, [⟨two, 0, .constant truth []⟩, ⟨one, 0, .constant truth []⟩]⟩], plain⟩)
 
 /-- Types declared together have joined the world and what its declarations name, and so have the recursors made for them: where they keep promises, nothing they name comes back to one of those. -/
 def Dependences.Blocked (all : Dependences) (world : World) (names : List String) (written : WrittenBlock) (added : List (Int × Entry)) (larger : World) (more : Dependences) : Prop :=
@@ -53,8 +53,8 @@ inductive World.Became (first : World) (before : Dependences) (promised : Int �
   | counts {world : World} {all : Dependences} {waits : Int → Prop} {counting : Counting} : first.Became before promised world all waits → world.counting = none → counting.Of world → (world.numbering counting).Settled → first.Became before promised (world.numbering counting) all waits
   /-- the int's two cases -/
   | signs {world : World} {all : Dependences} {waits : Int → Prop} {natural negative : Term} : first.Became before promised world all waits → world.signs = none → world.Signed natural negative → (world.signing natural negative).Settled → first.Became before promised (world.signing natural negative) all waits
-  /-- a function computed at once, whose equations are declared, and rest on no promise: none waits then -/
-  | binds {world : World} {all : Dependences} {waits : Int → Prop} {id : Int} {kind : Shortcut} : first.Became before promised world all waits → (∀ other, ¬ waits other) → id ≠ 0 → world.Binds id kind → first.Became before promised (world.binding id kind) all waits
+  /-- a function computed at once, whose equations are declared, and rest on no promise: only words for types wait then -/
+  | binds {world : World} {all : Dependences} {waits : Int → Prop} {id : Int} {kind : Shortcut} : first.Became before promised world all waits → (∀ other, waits other → world.Word other) → id ≠ 0 → world.Binds id kind → first.Became before promised (world.binding id kind) all waits
 theorem World.Became.then {one two three : World} {a b c : Dependences} {before between after : Int → Prop} (first : one.Became a before two b between) (next : two.Became b between three c after) : one.Became a before three c after := by
   induction next with
   | same => exact first
@@ -66,6 +66,17 @@ theorem World.Became.then {one two three : World} {a b c : Dependences} {before 
   | counts _ none_ are settled ih => exact .counts ih none_ are settled
   | signs _ none_ are settled ih => exact .signs ih none_ are settled
   | binds _ calm apart binds ih => exact .binds ih calm apart binds
+/-- What the checker declares and binds only adds to the world. -/
+theorem World.Became.within {one two : World} {a b : Dependences} {before after : Int → Prop} (h : one.Became a before two b after) : one.Within two := by
+  induction h with
+  | same => exact .here
+  | declares _ free _ _ _ _ _ ih | promises _ free _ _ _ _ _ ih => exact ih.then (World.with_within free)
+  | block _ _ blocked _ ih => obtain ⟨_, _, -, rfl, ⟨_, _, _, _, _, _, _, _, _, _, -, -, -, opens, -, -, -, -, opens', -⟩, -⟩ := blocked; exact ih.then (opens.within.then opens'.within)
+  | quotients _ none_ _ opens _ _ _ ih => exact ih.then (opens.within.then (World.making_within ((World.grown_made).trans none_) _))
+  | literals _ none_ bare _ _ _ _ _ _ _ ih => exact ih.then ⟨fun is => ⟨_, is, .inr rfl⟩, (·), (·), (·), (·), fun is => absurd (none_.symm.trans is) nofun, fun is => absurd (bare.symm.trans is) nofun, (·)⟩
+  | counts _ none_ _ _ ih => exact ih.then ⟨fun is => ⟨_, is, .inr rfl⟩, (·), (·), fun is => absurd (none_.symm.trans is) nofun, (·), (·), (·), (·)⟩
+  | signs _ none_ _ _ ih => exact ih.then ⟨fun is => ⟨_, is, .inr rfl⟩, (·), (·), (·), fun is => absurd (none_.symm.trans is) nofun, (·), (·), (·)⟩
+  | binds _ _ _ _ ih => exact ih.then (World.binding_within _ _)
 /-- The world where nothing is declared. -/
 def World.empty : World := ⟨fun _ => none, fun _ => none, fun _ _ => False, none, none, none, none, none, 0⟩
 /-- A world that came of nothing by steps the rules license, where these promises are not kept yet. -/
@@ -106,7 +117,7 @@ theorem LetIn.became {world : World} {r : Roll} {waits : Int → Prop} {all : De
 rests_on LetIn.became
 /-- So is a promise. -/
 theorem PromisedIn.became {world : World} {r : Roll} {waits : Int → Prop} {all : Dependences} {id : Int} {d : Value} {declared : Declared} {law : Bool} {offered : Option Term} {state after : State} (axiomatic : Axiomatic (r.seen state.objects) d) (bare : offered = none)
-    (h : PromisedIn world (r.rooted world waits all) id d declared law offered state after) (offers : Offers (r.seen state.objects) declared law offered d) : world.Became all waits (world.with id declared) (all.with id ⟨Uses [declared.type], True⟩) (fun other => waits other ∨ other = id) := by
+    (h : PromisedIn world (r.promising world waits all) id d declared law offered state after) (offers : Offers (r.seen state.objects) declared law offered d) : world.Became all waits (world.with id declared) (all.with id ⟨Uses [declared.type], True⟩) (fun other => waits other ∨ other = id) := by
   obtain ⟨_, rooted, -⟩ := (h.rooted axiomatic bare).enrolled.exactly
   obtain ⟨free, licensed, settled, goes⟩ := h
   obtain ⟨_, ⟨_, _, _, _, room, _⟩, -⟩ := goes.enrolled.exactly

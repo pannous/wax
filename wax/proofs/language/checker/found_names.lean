@@ -17,14 +17,17 @@ theorem Naming.Names.under {fits : String → Int → Prop} {m : MapPlaces} {fie
   refine ⟨keys, values, held, ints, fun name id is' => ⟨each name id is', ?_⟩⟩
   obtain ⟨place, key, value⟩ := is'
   exact ⟨field, one, _, parts, _, _, _, _, _, _, place, rfl, there, is, held.1, held.2.1, held.2.2.1, by simp [key]; rfl, value⟩
-/-- Those that wait are found under their names: so says the record. -/
+/-- What has a name is found under it: so says the record. -/
 theorem Enrolled.under (h : Enrolled world r objects) : Enrolled world { r with means := fun name id => r.means name id ∧ Under objects (.object r.record) name id } objects := by
   obtain ⟨parts, there, is⟩ := h.facts .record
-  have more {name : String} {id : Int} (is : r.Fits name id ∧ Under objects (.object r.record) name id) : Roll.Fits { r with means := fun name id => r.means name id ∧ Under objects (.object r.record) name id } name id := fun waits => ⟨is.1 waits, is.2⟩
+  have more {name : String} {id : Int} (is : r.Fits world name id ∧ Under objects (.object r.record) name id) : Roll.Fits { r with means := fun name id => r.means name id ∧ Under objects (.object r.record) name id } world name id := is.1.imp_right fun known => ⟨known.1, known.2, is.2⟩
   exact h.meaning (((h.facts .ids).under (r := r) (by simp) there is.ids).fit fun _ _ => more) (((h.facts .outer).under (r := r) (by simp) there is.outer).fit fun _ _ => more) (((h.facts .core).under (r := r) (by simp) there is.core).fit fun _ _ => more)
-/-- What is said less of those that wait stands too. -/
-theorem Enrolled.fits {means : String → Int → Prop} (h : Enrolled world { r with means } objects) (more : ∀ name id, means name id → r.means name id) : Enrolled world r objects :=
-  Enrolled.meaning (r := { r with means }) (means := r.means) h ((h.facts .ids).fit fun name id fits waits => more name id (fits waits)) ((h.facts .outer).fit fun name id fits waits => more name id (fits waits)) ((h.facts .core).fit fun name id fits waits => more name id (fits waits))
-theorem Goes.fits {means : String → Int → Prop} {state after : State} (h : Goes world { r with means } state after) (more : ∀ name id, means name id → r.means name id) : Goes world r state after := ⟨h.globals, h.output, h.sees, h.enrolled.fits more⟩
+/-- What follows from what is told of the names of what is declared is told too. -/
+theorem Enrolled.fits {means : String → Int → Prop} (h : Enrolled world { r with means } objects) (more : ∀ name id, world.declared id ≠ none → means name id → r.means name id) : Enrolled world r objects :=
+  Enrolled.meaning (r := { r with means }) (means := r.means) h ((h.facts .ids).fit fun name id fits => fits.imp_right fun known => ⟨known.1, more name id known.1 known.2⟩) ((h.facts .outer).fit fun name id fits => fits.imp_right fun known => ⟨known.1, more name id known.1 known.2⟩) ((h.facts .core).fit fun name id fits => fits.imp_right fun known => ⟨known.1, more name id known.1 known.2⟩)
+theorem Goes.fits {means : String → Int → Prop} {state after : State} (h : Goes world { r with means } state after) (more : ∀ name id, world.declared id ≠ none → means name id → r.means name id) : Goes world r state after := ⟨h.globals, h.output, h.sees, h.enrolled.fits more⟩
+/-- Something else is told of the names. -/
+theorem Goes.meaning {means : String → Int → Prop} {state after : State} (h : Goes world r state after) (more : ∀ name id, world.declared id ≠ none → r.means name id → means name id) : Goes world { r with means } state after :=
+  Goes.fits (r := { r with means }) (means := r.means) h more
 rests_on Enrolled.under
 end Language.Kernel
