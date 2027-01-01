@@ -91,6 +91,17 @@ theorem Inducted.counts (h : Inducted world names written types nesting made pla
   · obtain ⟨_, _, rfl⟩ := List.mem_map.mp among; rfl
   · obtain ⟨_, _, rfl⟩ := List.mem_map.mp among; trivial
   · obtain ⟨_, _, rfl⟩ := List.mem_map.mp among; cases is
+/-- No case of a block is declared as a universe. -/
+theorem Inducted.cases_low (h : Inducted world names written types nesting made plain frame found taken) : ∀ one ∈ written.added names ids frame.indices found taken.plain, one.2.2 = none → one.2.1.type.Low := by
+  intro one among case
+  obtain ⟨place, type, type_is, among⟩ := WrittenBlock.added_among.mp among
+  rcases List.mem_cons.mp among with rfl | among
+  · cases case
+  obtain ⟨case_, case_in, rfl⟩ := List.mem_map.mp among
+  obtain ⟨at_, is⟩ := List.getElem?_of_mem case_in
+  obtain ⟨case', at_is, rfl⟩ := by simpa [WrittenBlock.family, List.getElem?_mapIdx] using is
+  exact ((h.counts (ids := ids) type_is).2 at_ case' at_is).2
+rests_on Inducted.cases_low
 /-- With a block let in the counts hold of it too. -/
 theorem Inducted.counted (h : Inducted world names written types nesting made plain frame found taken) (counted : world.Counted) (enough : ids.length = written.first written.types.length) (within : world.Within larger) (added : world.Added (written.added names ids frame.indices found taken.plain) larger) : larger.Counted := by
   refine counted.grown within added fun id declared block among family family_in => ?_
