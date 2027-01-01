@@ -19,6 +19,10 @@ DEFAULT_TEMP_FOLDER := "/tmp"
 TEMP_NAME := "warp-XXXXXX"
 # a folder made for the Trash is the owner's alone (0700)
 OWNER_ONLY := 448
+# WASI's flag to make a missing file, its right to write, and its flag to put whatever is written at the file's end
+CREATED := 1
+WRITE_RIGHT := 64
+AT_THE_END := 1
 TRASH_DATE := Pattern("yyyy-MM-dd'T'HH:mm:ss")
 
 unlink(path: text): i32 from 'c'
@@ -28,10 +32,11 @@ mkdir(path: text, mode: i32): i32 from 'c'
 mkstemps(template: handle, suffix_length: i32): i32 from 'c'
 mkdtemp(template: handle): handle from 'c'
 
-# the text added at the end of the file, which is made when it is not there
+# the text added at the end of the file, which is made when it is not there; two programs adding at once lose nothing
 append_file(path: text, addition: text) := {
-	file = home_expanded(path)
-	write(file, (if exists(file) then read(file) else "") + addition)
+	file = opened(path, CREATED, WRITE_RIGHT, "append_file: cannot open ", AT_THE_END)
+	write(addition, file, no)
+	fd_close(file)
 }
 # `glob("src/*.wax")`: the paths matching the pattern, sorted; its wildcards * and ? are in its last part and match no
 # leading dot unless the part starts with one (python's glob); a folder that isn't there has none
