@@ -206,7 +206,7 @@ name_for(word: text, definer: Node, at: Node? = ø) as Node := with_fact(placed_
 TYPED_NAMES = Definers(TYPED_FILE)
 # a name typing writes once for the whole program, wherever it is wanted, with an id of its own
 name_once(word: text, at: Node, s: TypingState) as Node := identified(placed_like(symbol(word), at), s.ids)
-/* a function wax refuses: its key, the argument types it is refused for, why, the first reason of its chain, a function it calls refused first, the
+/* a function wax refuses: its key, the argument types and the wanted result it is refused for, why, the first reason of its chain, a function it calls refused first, the
    protocol words a type lacks where that is the reason, which each caller names as its own need, and the function
    refused for a reason of its own the chain ends at, which every refusal names, so `at` has no default, and the refusals
    of the functions typed for it */
