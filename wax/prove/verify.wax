@@ -65,7 +65,7 @@ resting_named(kernel: text, names: map<text, text>, own: bool = yes) as list<tex
 # an axiom's kernel key shown by its law's name, else by its word
 axiom_named(key: text, names: map<text, text>) as text := names.get(key) ?? key_word(key)
 proved_said(law: TypedLaw, unproven: list<text>, names: map<text, text>) as text := {
-	if law.unproved != ø { return "refused by unproved law: it uses ${key_word(law.unproved!)}, which has no proof" }
+	if law.unproved != ø { return refusal_text(UNPROVED_LAW, "it uses ${key_word(law.unproved!)}, which has no proof") }
 	resting = resting_named(kernel_name(law), names)
 	if resting_on(kernel_name(law)).any(axiom => unproven.contains(axiom)) then UNPROVEN else if resting is empty then PROVED else PROVED + RESTS_ON + resting.join(", ")
 }

@@ -73,6 +73,8 @@ UNENTERED := "typing gave the kernel no term of it"
 AXIOMS_OF_WORD := "axioms_of"
 # A proof is refused when verify does not recognize its form.
 PROOF_REFUSED := "proof"
+# A proof is refused when a law it goes by has no proof.
+UNPROVED_LAW := "unproved law"
 # why a law no rule made a function of has no other verdict
 UNREAD := "not checked: write it with a name and its values' types, `law name(x: int): …`"
 
@@ -642,7 +644,7 @@ lemma_proved(e: Environment, name: text, function: (text) -> Term?, split: Split
 }
 /* why a law a `by` names is no lemma: a law stated but not proved, the program's or a used module's, proves nothing,
    and a name nothing defines refuses the proof with its fix-it, a misspelt law never left assumed */
-unproved_refused(law: text) := if declared_constant(LAW_FUNCTION + law) is ø then refused(PROOF_REFUSED, "by ${law}: ${nothing_defines(symbol(law))}; a by names a law the program or the library defines: check its spelling") else refused(PROOF_REFUSED, "refused by unproved law: ${law} is Tested, so it proves nothing")
+unproved_refused(law: text) := if declared_constant(LAW_FUNCTION + law) is ø then refused(PROOF_REFUSED, "by ${law}: ${nothing_defines(symbol(law))}; a by names a law the program or the library defines: check its spelling") else refused(UNPROVED_LAW, "${law} is not proved, so it proves nothing")
 /* A law's statement over its function's binders as the kernel states it: each parameter, a subtype's value carrying
    the proof of its condition, then each hypothesis at the parameters, over `statement == yes`, its function's value at
    them, `Π n: nat, …` */
