@@ -175,7 +175,8 @@ of_type(m: Matcher, n: Node) as bool := {
 is_type_hole(m: Matcher) as bool := spelling_written(m.type) == TYPE_HOLE
 # A type is written with arguments or signs, `list<int>`, `int?`, `position(xs)`, as a union of types, or is a letter no value is named by or a type's name:
 # a type word, a class or an enum, or a type named for another (`type Long = int`) among the declarations in force; one
-# that is an enum's case too, `Equal`, `Type(level)`, is the case where no nearer class has the name.
+# that is an enum's case too, `Equal`, `Type(level)`, is the case where no nearer class has the name. The nearest
+# declaration decides: a program's own `path := "a/b"` is a value, though the library has a type path.
 is_type_name(m: Matcher, n: Node) as bool := {
 	written = ungrouped(n)
 	parts = union_written(written)
@@ -185,8 +186,9 @@ is_type_name(m: Matcher, n: Node) as bool := {
 	is_case = m.declarations.cases.contains(word)
 	declared = m.declarations.by_name.get(word) ?? []
 	if not is_name(written) { return (word is empty or not is_case) and (is_type_written(written) or declared.any(signature => applies_type(m, signature, call.drop(1)))) }
-	is_type_word(word) or not is_case and (if declared is empty then is_letter_text(word) else declared.any(signature => signature.kind == DefinitionKind.Record or universe_level(signature.result) != ø))
+	is_type_word(word) or not is_case and (if declared is empty then is_letter_text(word) else declared.filter(signature => names_type(signature) or signature.parameters is empty).take(1).any(names_type))
 }
+names_type(signature: Signature) as bool := signature.kind == DefinitionKind.Record or universe_level(signature.result) != ø
 /* A type declared with parameters is applied where each that takes a type is given one: `3 * int` is a type, `3 * 4`,
    `not yes` and `3 * N`, whose letter may be a variable, are values. */
 applies_type(m: Matcher, signature: Signature, given: list<Node>) as bool := match fact_of(signature.definer, TYPE_NAMED) ?? Empty {
