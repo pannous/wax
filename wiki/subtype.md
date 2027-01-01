@@ -141,6 +141,8 @@ text(c: Color): text := "color " + (c as int)
 3 is Color           // no, only (3 as Color) is
 ```
 
+A function written `f(n: T) where T is int` takes an int or any type made from int, and keeps the type: a Color stays a Color in it.  
+
 `<` with a condition makes a new type of the values that meet it:  
 
 ```wax
