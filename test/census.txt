@@ -283,8 +283,8 @@ type	as wax/kernel/opcodes.wax, which it holds: this map has no key "192#502 cha
 ok	12 statements, 10 lowered, 10 bound, typed: no, emitted: no
 functions	typed 10 of 10 functions (0 typed by their calls), 0 places typed any
 == wax/extensions/certified.wax
-type	as wax/kernel/opcodes.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
-ok	21 statements, 14 lowered, 14 bound, typed: no, emitted: no
+type	as wax/kernel/forms.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
+ok	22 statements, 14 lowered, 14 bound, typed: no, emitted: no
 functions	typed 13 of 13 functions (1 typed by their calls), 0 places typed any
 == wax/extensions/clauses.wax
 type	as wax/kernel/forms.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
@@ -365,8 +365,8 @@ ok	1 statements, 0 lowered, 0 bound, typed: no, emitted: no
 functions	typed 0 of 0 functions (0 typed by their calls), 0 places typed any
 == wax/extensions/native/c.wax
 type	as lib/foreign.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
-ok	117 statements, 123 lowered, 123 bound, typed: no, emitted: no
-functions	typed 121 of 121 functions (1 typed by their calls), 0 places typed any
+ok	118 statements, 124 lowered, 124 bound, typed: no, emitted: no
+functions	typed 122 of 122 functions (1 typed by their calls), 0 places typed any
 == wax/extensions/native/commands.wax
 type	as lib/foreign.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
 ok	31 statements, 43 lowered, 43 bound, typed: no, emitted: no
@@ -381,8 +381,8 @@ ok	20 statements, 14 lowered, 14 bound, typed: no, emitted: no
 functions	typed 14 of 14 functions (0 typed by their calls), 0 places typed any
 == wax/extensions/native/driver.wax
 type	as lib/foreign.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
-ok	170 statements, 171 lowered, 171 bound, typed: no, emitted: no
-functions	typed 149 of 149 functions (2 typed by their calls), 0 places typed any
+ok	171 statements, 172 lowered, 172 bound, typed: no, emitted: no
+functions	typed 150 of 150 functions (2 typed by their calls), 0 places typed any
 == wax/extensions/native/editing.wax
 type	as lib/foreign.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
 ok	37 statements, 49 lowered, 49 bound, typed: no, emitted: no
@@ -409,8 +409,8 @@ ok	11 statements, 2 lowered, 2 bound, typed: no, emitted: no
 functions	typed 2 of 2 functions (0 typed by their calls), 0 places typed any
 == wax/extensions/native/run.wax
 type	as lib/foreign.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
-ok	137 statements, 151 lowered, 151 bound, typed: no, emitted: no
-functions	typed 124 of 124 functions (4 typed by their calls), 0 places typed any
+ok	145 statements, 158 lowered, 158 bound, typed: no, emitted: no
+functions	typed 129 of 129 functions (4 typed by their calls), 0 places typed any
 == wax/extensions/options.wax
 type	this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
 ok	3 statements, 11 lowered, 11 bound, typed: no, emitted: no
@@ -521,8 +521,8 @@ ok	29 statements, 20 lowered, 20 bound, typed: no, emitted: no
 functions	typed 18 of 18 functions (1 typed by their calls), 0 places typed any
 == wax/extensions/wasm/modules.wax
 type	as wax/kernel/forms.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
-ok	94 statements, 93 lowered, 93 bound, typed: no, emitted: no
-functions	typed 79 of 79 functions (10 typed by their calls), 0 places typed any
+ok	99 statements, 96 lowered, 96 bound, typed: no, emitted: no
+functions	typed 82 of 82 functions (10 typed by their calls), 0 places typed any
 == wax/extensions/wasm/sections.wax
 type	as wax/kernel/opcodes.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
 ok	20 statements, 35 lowered, 35 bound, typed: no, emitted: no
@@ -836,38 +836,38 @@ functions	typed 46 of 46 functions (6 typed by their calls), 0 places typed any
 type	as wax/kernel/forms.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
 ok	35 statements, 16 lowered, 16 bound, typed: no, emitted: no
 functions	typed 16 of 16 functions (0 typed by their calls), 0 places typed any
-closure	6957 ms	wax/extensions/schedule.wax and the 0 modules it reaches, typed: no
-closure	6429 ms	wax/laws/types/prelude.wax and the 0 modules it reaches, typed: no
-closure	6408 ms	wax/kernel/surface.wax and the 0 modules it reaches, typed: no
-closure	6311 ms	wax/extensions/options.wax and the 0 modules it reaches, typed: no
-closure	6214 ms	wax/kernel/forms.wax and the 0 modules it reaches, typed: no
-closure	6212 ms	lib/foreign.wax and the 0 modules it reaches, typed: no
-closure	6201 ms	wax/sugar/conditions.wax and the 0 modules it reaches, typed: no
-closure	6010 ms	wax/extensions/c/foreign.wax and the 0 modules it reaches, typed: no
-closure	4955 ms	wax/kernel/terms.wax and the 0 modules it reaches, typed: no
-closure	4464 ms	wax/core/paths.wax and the 0 modules it reaches, typed: no
-closure	4331 ms	lib/bits.wax and the 0 modules it reaches, typed: no
-closure	4081 ms	wax/core/emit/memory.wax and the 0 modules it reaches, typed: no
-closure	4056 ms	wax/core/analyze/groups.wax and the 0 modules it reaches, typed: no
-closure	4055 ms	wax/types/operators.wax and the 0 modules it reaches, typed: no
-closure	3225 ms	wax/core/sections.wax and the 0 modules it reaches, typed: no
-closure	627 ms	wax/kernel/opcodes.wax and the 0 modules it reaches, typed: no
-closure	223 ms	wax/extensions/schemas.wax and the 0 modules it reaches, typed: no
-closure	161 ms	wax/extensions/static.wax and the 0 modules it reaches, typed: no
-closure	161 ms	wax/laws/types/algebra.wax and the 0 modules it reaches, typed: no
+closure	6289 ms	wax/extensions/options.wax and the 0 modules it reaches, typed: no
+closure	5994 ms	wax/extensions/schedule.wax and the 0 modules it reaches, typed: no
+closure	5781 ms	wax/kernel/surface.wax and the 0 modules it reaches, typed: no
+closure	5654 ms	wax/laws/types/prelude.wax and the 0 modules it reaches, typed: no
+closure	5591 ms	wax/extensions/c/foreign.wax and the 0 modules it reaches, typed: no
+closure	5429 ms	lib/foreign.wax and the 0 modules it reaches, typed: no
+closure	5415 ms	wax/kernel/forms.wax and the 0 modules it reaches, typed: no
+closure	5129 ms	wax/sugar/conditions.wax and the 0 modules it reaches, typed: no
+closure	4155 ms	lib/bits.wax and the 0 modules it reaches, typed: no
+closure	4111 ms	wax/kernel/terms.wax and the 0 modules it reaches, typed: no
+closure	3825 ms	wax/core/paths.wax and the 0 modules it reaches, typed: no
+closure	3467 ms	wax/core/emit/memory.wax and the 0 modules it reaches, typed: no
+closure	3439 ms	wax/core/analyze/groups.wax and the 0 modules it reaches, typed: no
+closure	2915 ms	wax/extensions/all.wax and the 0 modules it reaches, typed: no
+closure	2850 ms	wax/extensions/law_runs.wax and the 0 modules it reaches, typed: no
+closure	743 ms	wax/types/operators.wax and the 0 modules it reaches, typed: no
+closure	580 ms	wax/kernel/opcodes.wax and the 0 modules it reaches, typed: no
+closure	172 ms	wax/extensions/static.wax and the 0 modules it reaches, typed: no
+closure	160 ms	wax/extensions/text_pieces.wax and the 0 modules it reaches, typed: no
 closure	160 ms	wax/extensions/type_keys.wax and the 0 modules it reaches, typed: no
-closure	157 ms	wax/extensions/text_pieces.wax and the 0 modules it reaches, typed: no
-closure	155 ms	wax/extensions/law_statements.wax and the 0 modules it reaches, typed: no
-closure	154 ms	wax/extensions/narrowed.wax and the 0 modules it reaches, typed: no
-closure	153 ms	wax/extensions/fallbacks.wax and the 0 modules it reaches, typed: no
-closure	153 ms	wax/extensions/laws.wax and the 0 modules it reaches, typed: no
-closure	152 ms	wax/extensions/law_runs.wax and the 0 modules it reaches, typed: no
-closure	147 ms	wax/extensions/all.wax and the 0 modules it reaches, typed: no
+closure	158 ms	wax/extensions/schemas.wax and the 0 modules it reaches, typed: no
+closure	157 ms	wax/laws/types/algebra.wax and the 0 modules it reaches, typed: no
+closure	148 ms	wax/core/sections.wax and the 0 modules it reaches, typed: no
+closure	146 ms	wax/extensions/law_statements.wax and the 0 modules it reaches, typed: no
+closure	146 ms	wax/extensions/laws.wax and the 0 modules it reaches, typed: no
+closure	145 ms	wax/extensions/fallbacks.wax and the 0 modules it reaches, typed: no
+closure	143 ms	wax/extensions/narrowed.wax and the 0 modules it reaches, typed: no
 family	1 blocked by year (line 109 of time.wax)	no owner in notes/agents/wax-owner.md	lib/time.wax line 109:41: year is defined in time, which this file does not use: add use time: year(t: DateTime | Zoned): int := t.wall.year
 family	1 blocked by hour (line 110 of time.wax)	no owner in notes/agents/wax-owner.md	lib/time.wax line 110:41: hour is defined in time, which this file does not use: add use time: hour(t: DateTime | Zoned): int := t.wall.hour
 family	1 blocked by minute (line 111 of time.wax)	no owner in notes/agents/wax-owner.md	lib/time.wax line 111:43: minute is defined in time, which this file does not use: add use time: minute(t: DateTime | Zoned): int := t.wall.minute
 family	1 blocked by weekday (line 112 of time.wax)	no owner in notes/agents/wax-owner.md	lib/time.wax line 112:44: weekday is defined in time, which this file does not use: add use time: weekday(t: DateTime | Zoned): int := t.wall.weekday
-total	0 of 204 files typed whole, 7375 of 7375 functions typed, 210 places typed any
+total	0 of 204 files typed whole, 7385 of 7385 functions typed, 210 places typed any
 assumed	494 function instances defined in the kernel, 220 assumed
 effects	 function instances
 meters	walked 5, rejected 359, empty roots 3, by effect 2
@@ -3100,6 +3100,11 @@ defined_in	wax/kernel/
 defined_in	wax/kernel/
 defined_in	wax/kernel/
 defined_in	wax/kernel/
+defined_in	wax/kernel/
+defined_in	wax/kernel/
+defined_in	wax/kernel/
+defined_in	wax/kernel/
+defined_in	wax/kernel/
 defined_in	wax/core/analyze/fits.wax
 defined_in	wax/kernel/
 defined_in	wax/kernel/
@@ -3225,7 +3230,6 @@ defined_in	wax/kernel/
 defined_in	wax/kernel/
 defined_in	wax/core/stage.wax
 defined_in	wax/core/analyze/calls.wax
-defined_in	wax/kernel/
 defined_in	wax/kernel/
 defined_in	wax/kernel/
 defined_in	wax/kernel/
@@ -3962,6 +3966,10 @@ defined_in	wax/kernel/
 defined_in	wax/kernel/
 defined_in	wax/kernel/
 defined_in	wax/kernel/
+defined_in	wax/kernel/
+defined_in	wax/kernel/
+defined_in	wax/kernel/
+defined_in	wax/kernel/
 defined_in	wax/core/emit/emitter.wax
 defined_in	wax/kernel/
 defined_in	wax/kernel/
@@ -4579,8 +4587,6 @@ defined_in	wax/kernel/
 defined_in	wax/kernel/
 defined_in	wax/kernel/
 defined_in	wax/extensions/native/compiler.wax
-defined_in	wax/kernel/
-defined_in	wax/kernel/
 defined_in	wax/kernel/
 defined_in	wax/kernel/
 defined_in	wax/kernel/
@@ -5422,13 +5428,13 @@ front	6 refusals of reading, lowering or binding wax's own source
 wax cannot compile what it is written in: 6 refusals of reading, lowering or binding its own source
 ratchet:
 ✓ the census runs to its total line
-the census took 2530.435 CPU seconds, its cap 5400 s
-measured: theory files typed whole 31, instances defined 4058, enums defined 323
+the census took 2361.861 CPU seconds, its cap 5400 s
+measured: theory files typed whole 31, instances defined 4064, enums defined 323
 meters: walked 5, rejected 359, empty roots 3, by effect 2
 ✗ every node the term maker reads holds its term: got walked 5, rejected 359, empty roots 3, by effect 2, expected walked 0, rejected 0, empty roots 0, by effect 0
-✗ the theory's files typed whole stay at least 42 (0 of 204 files typed whole, 7375 of 7375 functions typed, 210 places typed any; 494 function instances defined in the kernel, 220 assumed): got 31 < 42, expected yes
+✗ the theory's files typed whole stay at least 42 (0 of 204 files typed whole, 7385 of 7385 functions typed, 210 places typed any; 494 function instances defined in the kernel, 220 assumed): got 31 < 42, expected yes
 ✓ the functions wax does not type alone stay at most 0
-✗ wax's size stays at most 351582 nodes: got 416213 > 351582, expected yes
+✗ wax's size stays at most 351582 nodes: got 416921 > 351582, expected yes
 ✓ the theory's function instances the kernel holds defined stay at least 361
 ✓ the theory's enums the kernel holds as blocks stay at least 10 (323 enums defined in the kernel, 2 assumed: 0 with a field of an open type, 2 refused; refused: Language 250 94:7; refused: Build 250 71:7)
 ✓ wax reads, lowers and binds its own source
