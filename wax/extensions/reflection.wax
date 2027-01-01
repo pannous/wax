@@ -28,6 +28,8 @@ KERNEL_WORD := "kernel"
 READS_WORD := "reads"
 # `f.globals`: the names of the program's variables and constants a call of f can reach, none of them asked for its value
 GLOBALS_WORD := "globals"
+# `call_effects(run)`, `call_globals(run)`: the effects and the globals of the function a value holds (lib/tasks.wax)
+VALUE_WORDS := {"call_effects": EFFECTS_WORD, "call_globals": GLOBALS_WORD}
 # the one word an instance answers as its class does, `help(p)`
 INSTANCE_WORD := "help"
 # `f.effects`: what a call of f does besides computing, the answer of `effects of f`
@@ -38,7 +40,7 @@ CLASS_LISTS := ["fields", "methods"]
 PRINT_WORD := "print"
 # `dir(xs)`: the words a value's type has (wiki/reflection.md)
 DIR_WORD := "dir"
-functions_reflected(language: Language) := { REFLECTION.first = [PRINT_WORD]; REFLECTION.of_type[DIR_WORD] = words_taking; REFLECTION.answer = (definition: Signature, word: text, instance: bool, s: TypingState) => if instance and word != INSTANCE_WORD then ø else answer(language, definition, word, s) }
+functions_reflected(language: Language) := { REFLECTION.first = [PRINT_WORD]; REFLECTION.of_type[DIR_WORD] = (of, s) => words_taking(value_type(of), s); for word in VALUE_WORDS.keys { REFLECTION.of_type[word] = (of, s) => value_told(language, VALUE_WORDS[word], of, s) }; REFLECTION.answer = (definition: Signature, word: text, instance: bool, s: TypingState) => if instance and word != INSTANCE_WORD then ø else answer(language, definition, word, s) }
 
 answer(language: Language, definition: Signature, word: text, s: TypingState) as Node? := {
 	if word == KERNEL_WORD { return Text(lines_of(functions_reached(definition, s).map(reached => code(names_quoted(define_of(reached, s)))))) }
@@ -66,6 +68,8 @@ answer(language: Language, definition: Signature, word: text, s: TypingState) as
 	if word == "reflection_words" { return text_list(signature_answers(definition, s).keys + answers.keys) }
 	(answers.get(word) ?? return ø)()
 }
+# a function written where its instance is not the only one is not told: each instance may do something else
+value_told(language: Language, word: text, of: Node, s: TypingState) as Node? := answer(language, definition_keyed(function_value_key(value_type(of)) ?? only(lambda_keys(of, s)) ?? return ø, s)!, word, s)
 # a list of texts whose type is said, so an empty one is a list<text> too
 texts_typed(texts: list<Node>) as Node := marked_typed(with_type_of(data_list(texts.map(each => with_type_of(each, TEXT_TERM))), list_type(TEXT_TERM)))
 # what a function's signature says, also of one compiled into a module, whose source is not at hand

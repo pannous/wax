@@ -48,10 +48,17 @@ export task_answered(job: Job, value: any) := {
 # the effects a call may have and run at once with the others: it changes nothing outside and asks nothing of the host
 AT_ONCE := ["Pure", "Allocation", "Fail", "Div"]
 at_once(effects: text) as bool := effects.replace("(", "").replace(")", "").split(" ").all(effect => effect in AT_ONCE)
-# `go f(x)`: x is found now, f(x) runs at once where its effects let it
-rule go ($f($a)) => { given = $a; begun(() => $f(given), "${effects of $f}", $f.globals) }
+# `go f(x, y)`: x and y are found now, one after the other
+rule go ($f($a)) => { a = $a; go { $f(a) } }
+rule go ($f($a, $b)) => { a = $a; b = $b; go { $f(a, b) } }
+rule go ($f($a, $b, $c)) => { a = $a; b = $b; c = $c; go { $f(a, b, c) } }
+# the block or the call runs at once with the others where its effects let it
+rule go $run: (() -> any) => begun($run, call_effects($run), call_globals($run))
+# what wax says of the function written there (wax/extensions/reflection.wax), and of one not known: it may do anything
+call_effects(run: () -> any) as text := "IO"
+call_globals(run: () -> any) as list<text> := []
 begun(body: () -> any, effects: text, globals: list<text>): Task := {
-	job = go(body)
+	job = task_of(body)
 	if at_once(effects) {
 		job.beside = Job(body, globals.join("\n"))
 		ask(job.beside!)
@@ -76,7 +83,8 @@ unfinished: list<Task> = []
 # whether the run's end runs the tasks nobody awaited, as the first task started asks it to
 global end_awaited = no
 
-go(body: () -> any): Task := {
+go(body: () -> any): Task := task_of(body)
+task_of(body: () -> any): Task := {
 	if not end_awaited {
 		end_awaited = yes
 		listen(RUN_END, ended => while task_ran() {}, yes)
