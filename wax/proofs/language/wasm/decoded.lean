@@ -398,12 +398,19 @@ def tabledOf (m : module_) : List funcidx := (m.elems.flatMap (·.init)).filterM
 def closingOf (m : module_) : Option typeidx := (m.types.flatMap fun ⟨.REC members⟩ => members).findIdx? (fun
   | .SUB _ _ (.STRUCT [.mk _ (.valtype (.numtype (.inn .I32))), .mk _ (.valtype (.reftype (.REF _ (.abs .ANY))))]) => true | _ => false) |>.map UInt32.ofNat
 
+/-- How many functions a module is given. -/
+def givenTo (m : module_) : Nat := m.imports.countP fun i => match i.externtype_ with | .FUNC _ => true | _ => false
+/-- The functions that fill a module's constants before anything else of it runs: its start. One without a start is begun by a function it exports, which may be any. -/
+def startsOf (m : module_) : List func := match m.start_ with
+  | some start => m.funcs[start.funcidx_.toNat - givenTo m]?.toList
+  | none => m.funcs
+
 /-- The globals a module's start fills with its texts: each a stretch of a data segment put into an array and that into a text. One written
     again somewhere is a variable, which only starts as that text. -/
 def textsOf (m : module_) : List (String × globalidx) :=
   let datas := (m.datas.map fun data => ByteArray.mk data.bytes.toArray).toArray
   let written := (m.funcs.flatMap fun f => everywhere (fun | .GLOBAL_SET x :: _ => some x | _ => none) f.body).foldl (init := (∅ : Std.HashMap globalidx Nat)) fun counts x => counts.insert x (counts.getD x 0 + 1)
-  (m.funcs.flatMap fun f => stored datas f.body).filter fun (_, x) => written.getD x 0 = 1
+  ((startsOf m).flatMap fun f => stored datas f.body).filter fun (_, x) => written.getD x 0 = 1
 where stored (datas : Array ByteArray) : List instr → List (String × globalidx)
   | .CONST (.I32 start) :: .CONST (.I32 size) :: .ARRAY_NEW_DATA _ data :: .CONST _ :: .CONST _ :: .CONST _ :: .STRUCT_NEW _ :: .GLOBAL_SET x :: rest =>
     match datas[data.toNat]?.bind fun bytes => String.fromUTF8? (bytes.extract start.toNat (start.toNat + size.toNat)) with
@@ -853,7 +860,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   /- the functions of this name, the program's own first -/
   let all_of (name : String) : List funcidx := (named_so name).reverse.map UInt32.ofNat
   let funcs := m.funcs.toArray
-  let taken := m.imports.countP fun i => match i.externtype_ with | .FUNC _ => true | _ => false
+  let taken := givenTo m
   let program ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr Program (mkConst ``Program) (mkConst `Language.Forms.exported)
   let whole := Std.HashMap.ofList titles
   let short := Std.HashMap.ofList (titles.map Prod.swap)
