@@ -263,6 +263,8 @@ LAWS_SAID = {
 # Stop ends the check of a program that goes on, its laws' trials with it
 ENDLESS_LAWS = "law 1 + 1 == 2\nn = 0\nwhile yes { n += 1 }"
 ENDLESS_LAWS_SAID = ["warning the laws were not checked: stopped"]
+LAWS_TOOL = "/wax-lib/verify.wasm"
+LAWS_TOOL_GONE_SAID = ["warning the laws were not checked: HTTP status 404"]
 CHECKING_LAWS = "note checking the laws…"
 LAWS_WAIT_SECONDS = 150  # past laws.js LAW_CHECK_LIMIT_MS
 BESIDE_BLOCKED = "(a program answers while another tab's program blocks its worker right after writing files)"
@@ -391,6 +393,7 @@ FIREFOX_TERMINATED_PROMISING = ["uncaught exception: undefined"]  # card firefox
 FIREFOX_SKIPPED_SAMPLES = {"warp_compiled_wgsl_shader": "its worker, replaced, logs 'uncaught exception: undefined'"}
 EXPECTED_CONSOLE = {SHADER_ERROR: ["Error while parsing WGSL", "errors while creating shader module", "parsing error"],
 	STOP_BUTTON: FIREFOX_TERMINATED_PROMISING, RESTARTED: FIREFOX_TERMINATED_PROMISING, CLIPBOARD_READ: FIREFOX_TERMINATED_PROMISING,
+	LAWS_CHECKED: ["404"],  # the verifier the server withholds once
 	BUG_BUTTON: ["403"],  # the browser logs the refused wrong token itself
 	BUILD_GONE: ["404", "MIME", "Loading failed", "keywords.js is not built"],  # the gone build's files, asked before the reload
 	BUILT_SITE: ["favicon.ico"], SITE_TIMER: ["favicon.ico"], DEV_VALUES: ["favicon.ico"]}  # which the browser asks of every site, and a built one has none
@@ -536,6 +539,7 @@ delete_file("{OWN_MODULE_FILE}")"""
 # each GET the server began and finished, (seconds since it started, path, finished): shown after a failed tour, which
 # then says whether the browser asked for a stalled worker's scripts at all
 served = []
+unserved = set()  # files the server answers with 404, by the end of their path, as a download that fails (laws_checked_wrong)
 kept_pages = []  # what the server answers next for the page, as a browser gives one it kept (build_gone_wrong)
 SERVED_SHOWN = 400  # the first requests: the page's and its workers' loading
 
@@ -585,6 +589,8 @@ def serve(root=REPOSITORY):
 				self.send_header("Content-Length", str(len(body)))
 				self.end_headers()
 				return self.wfile.write(body)
+			if split.path.endswith(tuple(unserved)):
+				return self.send_error(404)
 			if split.path != STUB_PATH:
 				log_served(self.path, False)
 				super().do_GET()
@@ -1126,25 +1132,41 @@ def laws_said():
 	return json.loads(json.loads(answer)) if answer.startswith('"') else [f"(page gave no answer: {answer or browser_complaint})"]
 
 
-def laws_checked_wrong():
+def laws_settled(each=lambda: None):
+	"""what the page says of the laws once their check ended, `each` called while it goes on"""
+	started = time.monotonic()
+	while CHECKING_LAWS in (said := laws_said()) and time.monotonic() - started < LAWS_WAIT_SECONDS:
+		each()
+	return said
+
+
+def laws_checked_wrong(served):
 	"""what the page says of each program's laws, once its value is shown and the check beside it ended; the time it took and
-	the most memory the browser held meanwhile are printed"""
+	the most memory the browser held meanwhile are printed. Where this process serves the page (`served`), the verifier first
+	fails to arrive; at last a new run and Stop each end a check going on"""
 	wrong = []
+	def expect(what, said, expected):
+		wrong.extend([f"{what}: {said}, expected {expected}"] if said != expected else [])
+	stated = next(iter(LAWS_SAID))
+	if served:
+		unserved.add(LAWS_TOOL)
+		value = run_code(stated)
+		expect("no verifier", [value, *laws_settled()], ["9", *LAWS_TOOL_GONE_SAID])
+		unserved.clear()
 	for code, expected in LAWS_SAID.items():
-		held = most = memory.held(memory.processes())
+		held = [memory.held(memory.processes())]
 		value, started = run_code(code), time.monotonic()
-		said = laws_said()
-		while CHECKING_LAWS in said and time.monotonic() - started < LAWS_WAIT_SECONDS:
-			most = max(most, memory.held(memory.processes()))
-			said = laws_said()
-		print(f"     {LAWS_CHECKED}: {code.splitlines()[-1]} = {value}, its laws {time.monotonic() - started:.1f} s later, the browser at {held / 1e6:.0f} MB, at most {most / 1e6:.0f} MB")
-		wrong += [f"{code!r}: {said}, expected {expected}"] if said != expected else []
+		expect(repr(code), laws_settled(lambda: held.append(memory.held(memory.processes()))), expected)
+		print(f"     {LAWS_CHECKED}: {code.splitlines()[-1]} = {value}, its laws {time.monotonic() - started:.1f} s later, the browser at {held[0] / 1e6:.0f} MB, at most {max(held) / 1e6:.0f} MB")
+	run_code(stated)
+	expect("a check going on", laws_said(), [CHECKING_LAWS])
+	run_code(STALE_VALUE_FIRST)
+	expect("after the next run", laws_said(), [])
 	browser("eval", f"playground.runCode({json.dumps(ENDLESS_LAWS)}); 1")
 	time.sleep(STOP_BUTTON_WAIT_MS / 1000)
-	checking = laws_said()
+	expect("an endless program", laws_said(), [CHECKING_LAWS])
 	browser("eval", "document.getElementById('run').click(); 1")
-	stopped = laws_said()
-	wrong += [f"{ENDLESS_LAWS!r}: {checking}, after Stop {stopped}, expected {[CHECKING_LAWS]} and {ENDLESS_LAWS_SAID}"] if (checking, stopped) != ([CHECKING_LAWS], ENDLESS_LAWS_SAID) else []
+	expect("after Stop", laws_said(), ENDLESS_LAWS_SAID)
 	return wrong
 
 
@@ -2327,7 +2349,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = part_of(guide_snippets(), part) if GUIDE in names or not names else []
 	for name, code, value, printed in snippets:
 		verdict(name, snippet_wrong(code, value, printed, page_url))
-	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (LAWS_CHECKED, laws_checked_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (LETTERS_KEPT, letters_kept_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
+	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (LAWS_CHECKED, lambda: laws_checked_wrong(server)), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (LETTERS_KEPT, letters_kept_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
 		verdict(check, wrong())
