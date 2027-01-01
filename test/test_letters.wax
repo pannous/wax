@@ -53,3 +53,16 @@ listed_missing.add(4)
 listed_words: list<text> = listed_once(ø)
 check("ø given to an optional of a letter that the type wanted settles", [listed_missing, listed_once(3)], [[4], [3]])
 check("and the same function for another type", #listed_words, 0)
+# a letter in the map a function gives is found from the function making the values, where one definition takes a map
+# and one any other value
+each_made(given: map<K, V>, made: (any) -> T) as map<text, T> := {
+	entries: map<text, T> = {}
+	for key in given.keys { entries["${key}"] = made(given[key]) }
+	entries
+}
+each_made(value: any, made: (any) -> T) as map<text, T> := raise "no map"
+halved(value: any) as float := (value cast float) / 2
+halves_of(value: any) as map<text, float> := each_made(value, halved)
+parts: any = {a: 1, b: 4}
+check("the values of a map made from any data have the type its function gives", halves_of(parts)["a"] + halves_of(parts)["b"], 2.5)
+check("and data that is no map goes to the other definition", try "${halves_of(3)}" catch (e: text) { e.message }, "no map")
