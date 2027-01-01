@@ -303,8 +303,10 @@ partial def formsIn (form : Language.Forms.Form) : List Language.Forms.Form := L
   | .put subject _ value => [subject, value]
   | .tried body _ handler => [body, handler]
   | _ => []) ++ [form]
+/-- Where a program writes anything: its own statements, then each function's body. -/
+def bodiesOf (program : Program) : List Language.Forms.Form := program.statements ++ program.functions.map (·.body)
 /-- All a program writes, its own statements and in its functions. -/
-def writtenOf (program : Program) : List Language.Forms.Form := (program.statements ++ program.functions.map (·.body)).flatMap formsIn
+def writtenOf (program : Program) : List Language.Forms.Form := (bodiesOf program).flatMap formsIn
 /-- What names say of types, as the program spells them: of parameters, of fields by their class, and what is first written to each variable. -/
 structure TypesTold where
   given : Std.HashMap String String
@@ -331,7 +333,7 @@ def TypesTold.type (told : TypesTold) : Nat → Language.Forms.Form → Option S
     | _ => none
 /-- The names whose lists the program writes: of variables, of fields after their class, or after a dot alone where the class is not known, and of functions for what they give; every other list is only read. -/
 partial def writtenLists (program : Program) (classes : List Language.Forms.Class) : Std.HashSet String :=
-  let bodies := program.statements ++ program.functions.map (·.body)
+  let bodies := bodiesOf program
   let told := spelledIn program classes (bodies.flatMap formsIn)
   let field_of (subject : Language.Forms.Form) (field : String) : String := dotted ((told.type 12 subject).map presentNamed) field
   let mark := mark field_of
@@ -474,6 +476,14 @@ partial def structsOf (m : module_) (named : List (String × func)) (enums : Lis
 def listsOf (m : module_) (structs : List (String × typeidx)) : List (String × Listing) := structs.filterMap fun (name, place) => match itemsNamed name, (typesOf m)[place.toNat]? with
   | some _, some (.SUB _ _ (.STRUCT (_ :: .mk _ (.valtype (.reftype (.REF _ (.typeuse (._IDX items))))) :: _))) => some (name, ⟨place, items⟩)
   | _, _ => none
+/-- The lists of structs a module has a type for: the items' struct, the list's own and its items' array. -/
+def heldLists (m : module_) : List (typeidx × Listing) :=
+  let types := (typesOf m).toArray
+  types.toList.zipIdx.filterMap fun
+    | (.SUB _ _ (.STRUCT [_, .mk _ (.valtype (.reftype (.REF _ (.typeuse (._IDX items))))), _, _]), place) => match types[items.toNat]? with
+      | some (.SUB _ _ (.ARRAY (.mk _ (.valtype (.reftype (.REF _ (.typeuse (._IDX held)))))))) => some (held, ⟨UInt32.ofNat place, items⟩)
+      | _ => none
+    | _ => none
 /-- The module's own functions for lists of one type, as their names say: `list_item list<int>`. -/
 def helperNamed (named : String → Option Ty) (place : Nat) (name : String) : Option (String × Signature) := do
   let name := name.replace " → " " -> "
@@ -892,6 +902,8 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let lists := (lists.filter fun (name, _) => itemsNamed name ≠ some "number").filterMap fun (name, made) => (named name).bind fun type => match type.owned with | .list item => some (item, made) | _ => none
   /- the cases of all enums stand in lists of one struct, one no name says as well -/
   let lists := lists ++ (lists.find? (·.1 matches .enum _)).toList.flatMap fun (_, made) => (enums.filter fun enum => lists.all (·.1 ≠ .enum enum)).map (.enum ·, made)
+  /- a list only a variable holds is in no function's name either: it holds what its items' struct is -/
+  let lists := lists ++ (heldLists m).filterMap fun (held, made) => ((classes.find? (·.2.place = held)).map (Ty.record ·.1)).bind fun item => if lists.any (·.1 = item) then none else some (item, made)
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].flatMap fun (wanted, said) => ((helpers.reverse.filterMap fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).eraseDupsBy all_alike).map (said, ·)
   let literals := own (literalsOf m).reverse
   let large := once_each ((writtenOf program).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none)
@@ -921,7 +933,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) codes (all_of ∘ inForms) made struct_of
   let otherwise := Std.HashSet.ofList (places.texts.items.map (·.2) ++ places.built.map (·.2) ++ exported.map (·.2.1) ++ bases.map (·.1))
   /- two types may have one struct: what fills a variable and what it is given to say which it is; one given where nothing may be missing is always there -/
-  let filled : Std.HashMap String Ty := .ofList <| (program.statements ++ program.functions.map (·.body)).flatMap fun form => (filledIn form).filterMap fun (key, value) => (made value).map (key, ·)
+  let filled : Std.HashMap String Ty := .ofList <| (bodiesOf program).flatMap fun form => (filledIn form).filterMap fun (key, value) => (made value).map (key, ·)
   let given : Std.HashMap String Ty := (writtenOf program).foldl (init := filled) fun there form => match form with
     | .call word forms => match headed word with
       | some (_, takes, _) => (takes.zip forms).foldl (init := there) fun there (type, form) => match form with
@@ -937,7 +949,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       match (← funcs[place - taken]?).body with
       | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] _] => return (key, ⟨held, some filled, ← named gives⟩)
       | _ => none
-  let places : Places := { places with shared := .of ((once_each (program.functions.flatMap fun f => sharedIn f.body)).filterMap shared) }
+  let places : Places := { places with shared := .of ((once_each ((bodiesOf program).flatMap sharedIn)).filterMap shared) }
   /- a function may stand there several times, each copy an entry of its own -/
   let all := (program.functions.map fun f =>
     let shared := inForms f.key
@@ -970,7 +982,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let functions_built := functionsBuilt bases m
   let body (x : funcidx) : Option func := funcs[x.toNat - taken]?
   let adapters := tabled.zipIdx.filterMap fun (x, slot) => do return (unconditioned (withoutPlaces (← spelled_at[x.toNat]?)), slot, x, ← body x)
-  let used := once_each (program.functions.flatMap fun f => closedIn f.body)
+  let used := once_each ((bodiesOf program).flatMap closedIn)
   let handed_on := adapters.filterMap fun (_, _, _, f) => f.body.findSome? fun | .CALL own => some own | _ => none
   let adapters_named : Std.HashMap String (List (Nat × funcidx × func)) := adapters.foldr (init := {}) fun (word, one) there => there.insert word (one :: there.getD word [])
   /- how many functions of its name stand before each -/
@@ -1023,7 +1035,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let same_type (one other : valtype) : Bool := match one, other with
     | .reftype (.REF _ one), .reftype (.REF _ other) => one == other
     | _, _ => one == other
-  let types_named := once_each ((((once_each (program.functions.map (·.key) ++ program.functions.flatMap fun f => calledIn f.body)).flatMap typesNamed ++ parts_named).map kindNamed).filter (·.startsWith "("))
+  let types_named := once_each ((((once_each (program.functions.map (·.key) ++ (bodiesOf program).flatMap calledIn)).flatMap typesNamed ++ parts_named).map kindNamed).filter (·.startsWith "("))
   let kinds_named : List (String × Kind) := types_named.filterMap fun kind => do
     let (_, takes, gives) ← headed kind
     let takes ← takes.mapM held
