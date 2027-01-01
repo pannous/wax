@@ -433,8 +433,18 @@ async function atlasBytes(spec) {
 }
 
 const isPicture = value => value !== null && typeof value === "object" && !Array.isArray(value) && "pixels" in value;
+// numbers filled with zeros to whole vectors
+function wholeVectors(numbers) {
+	const whole = new Float32Array(Math.ceil(numbers.length / VECTOR_FLOATS) * VECTOR_FLOATS);
+	whole.set(numbers);
+	return whole;
+}
 function valuesLayout(values) {
 	const members = [], floats = [], arrays = [], pictures = [];
+	const arrayAdded = array => {
+		if (arrays.length === MOST_STORAGE_ARRAYS) throw new Error(`${VALUES_NAME}.${array.name} is one list too many: paint's values hold at most ${MOST_STORAGE_ARRAYS}`);
+		arrays.push(array);
+	};
 	const padded = (numbers, alignment) => { while (numbers.length % (alignment / 4)) numbers.push(0); };
 	for (const [name, value] of Object.entries(values ?? {})) {
 		// an index buffer and the depth switch are host draw state, not uniform members
@@ -448,8 +458,12 @@ function valuesLayout(values) {
 		}
 		// a file the host reads into the storage buffer (the baked atlas)
 		if (typeof value === "string") {
-			if (arrays.length === MOST_STORAGE_ARRAYS) throw new Error(`${VALUES_NAME}.${name} is one list too many: paint's values hold at most ${MOST_STORAGE_ARRAYS}`);
-			arrays.push({ name, file: value });
+			arrayAdded({ name, file: value });
+			continue;
+		}
+		// a longer list, its floats as they are (native/gpu.wax list_handed)
+		if (value instanceof Float32Array) {
+			arrayAdded({ name, numbers: value.length % VECTOR_FLOATS ? wholeVectors(value) : value });
 			continue;
 		}
 		// a list of lists: one vec4f per item, its missing coordinates 0
@@ -458,9 +472,8 @@ function valuesLayout(values) {
 		const numbers = vectors ? value.flatMap(item => [...[item].flat(), 0, 0, 0, 0].slice(0, VECTOR_FLOATS)) : [value].flat();
 		if (!numbers.every(number => typeof number === "number")) throw new Error(`${VALUES_NAME}.${name} is a number or a list of numbers, got ${JSON.stringify(value)}${PREVIOUS_WORDS.includes(name) ? "; the shader's own previous frame is $previous(at)" : ""}`);
 		if (vectors || numbers.length > VECTOR_FLOATS) {
-			if (arrays.length === MOST_STORAGE_ARRAYS) throw new Error(`${VALUES_NAME}.${name} is one list too many: paint's values hold at most ${MOST_STORAGE_ARRAYS}`);
 			padded(numbers, UNIFORM_ALIGNMENT);
-			arrays.push({ name, numbers: new Float32Array(numbers.length ? numbers : [0, 0, 0, 0]) });
+			arrayAdded({ name, numbers: new Float32Array(numbers.length ? numbers : [0, 0, 0, 0]) });
 			continue;
 		}
 		const [type, alignment] = VALUE_TYPES[numbers.length] ?? [];
