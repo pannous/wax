@@ -72,8 +72,7 @@ const hooks = {
 	fullScreen: full => post({ type: "full screen", full }), // window.fullscreen = yes (playground.js fullScreen)
 	listen: (holder, events) => {
 		live = holder;
-		startTimers(holder, id => timerShown(holder, id));
-		post({ type: "listening", events: [...events.map(event => `on ${event}`), ...(holder.timers ?? []).map(timer => timerLabel(holder, timer))] });
+		listeningTo(events);
 	},
 	panicked: message => { panicMessage = message; },
 };
@@ -229,17 +228,17 @@ function memberNames(code) {
 }
 
 // a page event (playground.js): the live run's handler
-function handleEvent({ event, detail }) {
-	if (live) return showPageEvent(pageEventHandled(live, event, detail));
+async function handleEvent({ event, detail }) {
+	if (live) return showPageEvent(await pageEventHandled(live, event, detail));
 	post({ type: "handled", value: `on ${event}: no running page handles it`, error: true });
 }
 
 // a request of the page (playground.js servedRequest): the live run's routes answer it
-function handleRequest({ request, referer }) {
+async function handleRequest({ request, referer }) {
 	try {
-		const served = requestAnswered(live, request);
+		const served = await requestAnswered(live, request);
 		post({ type: "served", served, method: request.method, referer });
-		return post({ type: "listening", events: pageEventsOf(served).map(event => `on ${event}`) });
+		return listeningTo(pageEventsOf(served));
 	} catch (failure) {
 		return post({ type: "handled", value: raisedMessage(live.exports, failure), error: true });
 	}
@@ -248,18 +247,25 @@ function handleRequest({ request, referer }) {
 // a page of markup after its handler (driver.js pageEventHandled): the value, the page, the handlers it has now
 function showPageEvent({ value, html, error, events }) {
 	post({ type: "handled", value, html, error });
-	if (events) post({ type: "listening", events: events.map(event => `on ${event}`) });
+	if (events) listeningTo(events);
 }
 
-// a timer fired (driver.js timerFired): what it printed went out meanwhile; a failing one is shown and stops the timers
-function timerShown(holder, id) {
-	const failure = timerFired(holder, id);
-	if (failure === undefined) return;
-	post({ type: "handled", value: failure, error: true });
-	holder.stopTimers();
+// what the live program listens to from now on, the element events of its page and its timers (host-timers.js)
+function listeningTo(events) {
+	live.pageEvents = events;
+	driveTimers(live, timerShown);
+	postListening();
+}
+const postListening = () => post({ type: "listening", events: [...live.pageEvents.map(event => `on ${event}`), ...timerLabels(live)] });
+
+// a timer ran, what it printed went out meanwhile: the page anew, or its failure
+async function timerShown(failure) {
+	const html = failure === undefined ? await pageHtml(live) : undefined;
+	if (html !== undefined) live.pageEvents = pageEventsOf(html);
+	post({ type: "handled", value: failure, html, error: failure !== undefined });
+	postListening();
 }
 
-// the run's timers (host.js addTimer), each running its handler until the next run
 self.onmessage = async ({ data }) => {
 	if (data.pointer) return self.pagePointer = sharedPointer(data.pointer); // host.js system_value
 	if (data.system) return Object.assign(self.pageSystemValues ??= {}, data.system); // host.js system_value

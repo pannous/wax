@@ -1,11 +1,13 @@
 # The standard module timers (wiki/signal.md "Signals from outside"): `on every(500ms) { … }` runs its block at each
 # period. A handler never runs in the middle of main: the timers run once the run's main is over, each at its beat, and
-# keep the run going until one ends it with exit(code).
+# keep the run going until one ends it with exit(code). A page's run ends all the same, else nobody would see the page:
+# the browser asks for the timers from then on (web/playground/host-timers.js).
 use units
 use time
 use c
 use list
 use events
+use lib.host.native.page
 
 # when a timer is due, on the wall clock, and when it is due next once it ran, ø for never again
 class Timing { due: int, next: (due: int, now: int) -> int? }
@@ -76,5 +78,7 @@ timers_due() as int? := {
 	0
 }
 # the run's end: the timers fire in turn, the one due first next
-timers_run() := { while timers is not empty { sleep_ms(timers_due() ?? 0) } }
+timers_run() := { while timers is not empty and not page_stays() { sleep_ms(timers_due() ?? 0) } }
+# the browser page's question: the next timer run, if it is due, and the milliseconds till it asks again, "" without a timer
+export page_timers() := page_answered("${timers_due() ?? ""}")
 listen(RUN_END, ended => timers_run(), yes)

@@ -389,6 +389,3 @@ function withUnlinkedTrapping(descriptors, imports) {
 	}
 	return new Proxy(imports, { get: (modules, module) => module in stubs ? { ...modules[module], ...stubs[module] } : modules[module] });
 }
-
-// the one export a program with timers fires them by, timer_fired(id: int) (host-timers.js, driver.js timerFired)
-const TIMER_FIRED_EXPORT = "timer_fired";

@@ -4,6 +4,8 @@ class BrowserPage { told: text, answer: (text) -> any }
 global browser_page = BrowserPage("{}", answer => ø)
 global in_window = no
 in_browser_page(): bool := in_window
+# whether the page stays once the program is done, and runs its timers
+page_stays(): bool := in_window
 page_told(): text := browser_page.told
 page_answered(answer: text) := { (browser_page.answer)(answer); ø }
 # the page the program runs in from now on: what shows the program's answers

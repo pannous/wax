@@ -96,6 +96,9 @@ addHostPart({
 				return holder.suspendable ? found.then(value => textGiven(holder, JSON.stringify(carried(value)))) : refusedPromise(label, found);
 			}),
 			page_answered: answer => { holder.answered = textAt(answer); },
+			// asked at the end of a run with timers: a site is a page, in the playground a program that shows its markup or
+			// answers requests, whose timers the page then runs (host-timers.js)
+			page_kept: () => BigInt(holder.timed = Boolean(hooks.isPage || holder.answered !== undefined || holder.exports["page_request()"])),
 			samples_sounded: (samples, count, rate, channels) => {
 				holder.sounded(Array.from(cellsAt(samples, Number(count)), sample => sample + SAMPLE_OFFSET), Number(rate), Number(channels));
 			},

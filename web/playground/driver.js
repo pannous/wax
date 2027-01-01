@@ -76,6 +76,9 @@ function withWasi(imports, wasi) {
 	return new Proxy(imports, { get: (modules, module) => module === "wasi_snapshot_preview1" ? wasi : modules[module] });
 }
 
+// an export of a run that `awaits`, whose host words may suspend it, gives a promise
+const enteredOf = (word, awaits) => awaits ? WebAssembly.promising(word) : word;
+
 // a module's entry run: its exit status, 0 when it returned (exitCode: the code its host word exit ended it with); a
 // trap's sentence to stderr. The entry is _start, else main, which prints the program's value itself; a primitive
 // module's main gives it instead. A run that `awaits` enters through WebAssembly.promising, its status then a promise.
@@ -92,7 +95,7 @@ function ranToEnd(exports, output, exitCode = () => undefined, awaits = false, f
 		if (entry === exports.main) printedResult(value, output);
 		return finishers().reduce((before, finisher) => afterwards(before, () => afterwards(entered(finisher)(), () => 0)), 0);
 	};
-	const entered = word => awaits ? WebAssembly.promising(word) : word;
+	const entered = word => enteredOf(word, awaits);
 	try {
 		const value = entered(entry)();
 		return value instanceof Promise ? value.then(ended).catch(failed) : ended(value);
@@ -239,17 +242,6 @@ function codeBuilt(program, encoding, cursor) {
 		return program.new_spelled_list(cells, newGuestText(program, bracket), newGuestText(program, separator));
 	}
 	return newGuestText(program, field);
-}
-
-// a timer's firing (lib/timers.warp): the program's timer_fired(id), what its block prints going out as it goes;
-// the sentence its trap or raise says, as a run's (raisedMessage), undefined when it went well
-function timerFired(holder, id) {
-	const { exports } = holder;
-	try {
-		exports.timer_fired(BigInt(id));
-	} catch (failure) {
-		return failure instanceof WasiExit ? `the timer's block exited (status ${failure.code})` : raisedMessage(exports, failure);
-	}
 }
 
 // the compiler's std_io: warp.module_word runs a lib module's rule word (moduleWord), warp.option answers the run's
@@ -473,13 +465,13 @@ function evaluatedNatively(code, file, hooks) {
 		hooks.module?.(compiled.module);
 		let saysNothing = true;
 		const print = (text, stream) => { saysNothing = false; hooks.print(text, stream); };
-		return afterwards(programRan(compiled.module, source, { ...hooks, print }), ({ status, said, holder }) => {
+		return afterwards(programRan(compiled.module, source, { ...hooks, print }), async ({ status, said, holder }) => {
 			// a program ending in a page opens it (lib/markup.wax print); one with routes that says nothing serves them
 			const html = status === 0 ? holder.answered : undefined;
-			const served = status === 0 && html === undefined && saysNothing ? requestAnswered(holder, requestOf("GET", ROOT_PATH)) : undefined;
+			const served = status === 0 && html === undefined && saysNothing ? await requestAnswered(holder, requestOf("GET", ROOT_PATH)) : undefined;
 			const events = html !== undefined ? pageEventsOf(html) : [];
-			// a page listens after main for its markup's events and its timers (lib/timers.warp, host-timers.js)
-			if (status === 0 && (events.length || holder.timers?.length || served !== undefined)) hooks.listen?.(holder, events);
+			// a page listens after main for its markup's events and its timers (host-timers.js)
+			if (status === 0 && (events.length || holder.timed || served !== undefined)) hooks.listen?.(holder, events);
 			// runtime_warnings: what the host words said once a run (host-gpu.js warnOnce, @gpu on the CPU, `warn`)
 			return { ...report(status === 0 ? "" : said, status, source, code), html, served, warnings, runtime_warnings: holder?.warnings ?? [] };
 		});
@@ -530,12 +522,13 @@ function placeSaid(line, file) {
 // ---- a page of markup (lib/markup.wax) and a program's routes (lib/router.wax): the page tells the program something as
 // JSON and calls the export that answers it, `page_shown()`, `page_event()` or `page_request()`; host-page.js has the words
 
-// what the program answers, undefined for a program without the export or an answer
-function toldProgram(holder, word, told = {}) {
+// what the program answers, undefined for a program without the export or an answer; its handlers may sleep and paint as
+// its main does, which only a promised call allows in Chrome
+async function toldProgram(holder, word, told = {}) {
 	const answering = holder?.exports[`${word}()`];
 	if (!answering) return undefined;
 	Object.assign(holder, { told: JSON.stringify(told), answered: undefined });
-	answering();
+	await enteredOf(answering, holder.run.awaits)();
 	return holder.answered;
 }
 // the HTML of the page the program drew last, drawn anew, each handler numbered as data-warp-<event>="<n>"
@@ -551,9 +544,9 @@ const pageEventsOf = html => [...html.matchAll(HANDLER_ATTRIBUTE)].filter(([, ev
 
 // an element event (click·1) of the page: its handler run with the event's detail, then the page rendered anew:
 // { value, html, events } or { value: the failure, error }
-function pageEventHandled(holder, event, detail) {
+async function pageEventHandled(holder, event, detail) {
 	try {
-		const html = toldProgram(holder, "page_event", { handler: Number(event.slice(event.lastIndexOf("·") + 1)), ids: {}, ...detail });
+		const html = await toldProgram(holder, "page_event", { handler: Number(event.slice(event.lastIndexOf("·") + 1)), ids: {}, ...detail });
 		return { html, events: pageEventsOf(html) };
 	} catch (failure) {
 		return { value: raisedMessage(holder.exports, failure), error: true };

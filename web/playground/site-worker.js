@@ -26,16 +26,11 @@ self.askPageCall = (shared, request) => post({ pageCall: { shared, request } });
 const hooks = {
 	print: (text, stream) => post({ print: { text, stream } }),
 	paint: (frame, width, height, canvas, shaded, scale) => post({ paint: { frame, width, height, shaded, scale } }, frame && [frame.words.buffer]), // shown by the page (site.js)
-	listen: holder => startTimers(holder, id => timerShown(holder, id)), // host-timers.js
+	isPage: true, // host-page.js page_kept
 };
 
-// a timer fired (driver.js timerFired): the page anew, or the failure, which stops the timers
-function timerShown(holder, id) {
-	const failure = timerFired(holder, id);
-	if (failure === undefined) return post({ html: pageHtml(holder) });
-	post({ failure });
-	holder.stopTimers();
-}
+// the program's timers from now on (host-timers.js), each showing the page anew or its failure
+const timersGoOn = () => driveTimers(site, async failure => post(failure === undefined ? { html: await pageHtml(site) } : { failure }));
 
 async function start({ module, stored, session, kept, request }) {
 	Object.assign(storedValues, stored);
@@ -46,22 +41,26 @@ async function start({ module, stored, session, kept, request }) {
 	const { status, said, holder } = programRan(bytes, SITE_PROGRAM, hooks);
 	if (status !== 0) return post({ failure: said || `app.wasm ended with status ${status}` });
 	site = holder;
-	const served = requestAnswered(holder, request);
-	post(served === undefined ? { html: pageHtml(holder) } : { served, method: request.method });
+	const served = await requestAnswered(holder, request);
+	post(served === undefined ? { html: await pageHtml(holder) } : { served, method: request.method });
 	mainRan();
-	if (holder.timers?.length) hooks.listen(holder);
+	timersGoOn();
 }
 
 // an element event (click·1): its handler, then the page anew
-function handleEvent({ event, detail }) {
+async function handleEvent({ event, detail }) {
 	if (!site?.exports["page_event()"]) return post({ failure: `on ${event}: app.wasm handles no page events` });
-	const { html, value, error } = pageEventHandled(site, event, detail);
+	const { html, value, error } = await pageEventHandled(site, event, detail);
 	post(error ? { failure: value } : { html });
+	timersGoOn();
 }
 
 self.onmessage = ({ data }) => {
 	if (data.pointer) return self.pagePointer = sharedPointer(data.pointer); // host.js system_value
 	if (data.start) return start(data.start).catch(failure => post({ failure: String(failure.message ?? failure) }));
 	if (data.event) ranMain.then(() => handleEvent(data));
-	if (data.request) ranMain.then(() => post({ served: requestAnswered(site, data.request), method: data.request.method, referer: data.referer }));
+	if (data.request) ranMain.then(async () => {
+		post({ served: await requestAnswered(site, data.request), method: data.request.method, referer: data.referer });
+		timersGoOn();
+	});
 };

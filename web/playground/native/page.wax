@@ -3,5 +3,8 @@
 use foreign
 
 in_browser_page(): bool := yes
+# whether a page stays once the program is done, and runs its timers; a program that only prints has none in the playground
+page_kept(): i64 from 'page'
+page_stays(): bool := page_kept() != 0
 page_told(): text from 'page'
 page_answered(answer: text): ø from 'page'

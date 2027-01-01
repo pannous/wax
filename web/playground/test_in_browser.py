@@ -278,6 +278,11 @@ html{ div{
 } }"""
 TYPING_KEPT_SHOWN = [["first", False], ["first and more", True], ["set", False]]  # drawn, typed before the answer comes, set
 TYPING_WAIT_MS = 10000
+HANDLER_SLEEPS = "(a click's handler may sleep)"  # card handler-sleeps-chrome: driver.js toldProgram
+HANDLER_SLEEPS_CODE = """use time
+global clicks = 0
+html{ div{ button{ on click { sleep(100 ms); clicks += 1 } "rest" } h1{ "Count " + clicks } } }"""
+HANDLER_SLEEPS_SHOWN = "Count 1"
 # `wax build --site`: a markup program built as a static site, its page loaded and its button clicked; checked last, it
 # leaves the playground's page (.github/workflows/pages.yml's job built-site runs it alone, on a machine with a native wax)
 BUILT_SITE = "(a site wax build --site built shows its page and runs its handlers)"
@@ -285,6 +290,12 @@ BUILT_SITE_CODE = 'count = 0\nhtml{ div{ h1{ "Count " + count } button{ on click
 BUILT_SITE_FOLDER = "data/site-check"
 BUILT_SITE_SHOWN = ["Count 0", "Count 1"]  # the heading after main, after the click
 BUILT_SITE_WAIT_MS = 20000
+# card site-timer-blank: a page with a timer shows, drawn anew at each tick, in the playground and as a built site
+PAGE_TIMER = "(a page with a timer shows and follows it)"
+SITE_TIMER = "(a site with a timer shows its page and follows it)"
+PAGE_TIMER_CODE = 'use markup\nuse timers\nuse units\nticks = 0\non every(200ms) { if ticks < 3 { ticks += 1 } }\nhtml{ div{ h1{ "Count " + ticks } } }\n'
+PAGE_TIMER_FOLDER = "data/site-timer-check"
+PAGE_TIMER_SHOWN = "Count 3"
 # what Deploy to pannous.com sends (deploy.js, worker.js hostedModules), run as the hosting runs it
 HOSTED = "(a program deployed from the page answers under wax --sandbox)"
 HOSTED_CODE = 'use router\nget "/" { "hello" }\nget "/square/:n:int" { {n: it.n, square: it.n * it.n} }\n'
@@ -366,7 +377,7 @@ EXPECTED_CONSOLE = {SHADER_ERROR: ["Error while parsing WGSL", "errors while cre
 	STOP_BUTTON: FIREFOX_TERMINATED_PROMISING, RESTARTED: FIREFOX_TERMINATED_PROMISING, CLIPBOARD_READ: FIREFOX_TERMINATED_PROMISING,
 	BUG_BUTTON: ["403"],  # the browser logs the refused wrong token itself
 	BUILD_GONE: ["404", "MIME", "Loading failed", "keywords.js is not built"],  # the gone build's files, asked before the reload
-	BUILT_SITE: ["favicon.ico"], DEV_VALUES: ["favicon.ico"]}  # which the browser asks of every site, and a built one has none
+	BUILT_SITE: ["favicon.ico"], SITE_TIMER: ["favicon.ico"], DEV_VALUES: ["favicon.ico"]}  # which the browser asks of every site, and a built one has none
 # card safari-shared-buffers: a task's answer buffer, like a GPU job's, is reused once read
 MANY_TASKS = "(many tasks in one run)"
 MANY_TASKS_CODE = """use tasks
@@ -1310,16 +1321,56 @@ def typing_kept_wrong():
 	return [] if shown == TYPING_KEPT_SHOWN else [f"the fields held {shown!r}, expected {TYPING_KEPT_SHOWN!r}"]
 
 
-def built_site_wrong(folder=BUILT_SITE_FOLDER, options=(), reloads=False, expected=BUILT_SITE_SHOWN):
-	"""the site's heading after main and after a click on its button (and after a reload of the page)"""
+PLAYGROUND_PAGE = 'document.getElementById("rendered").shadowRoot'
+
+
+def page_timer_wrong():
+	"""the page once its timer counted to the end"""
+	run_code(PAGE_TIMER_CODE)
+	return heading_wrong(PLAYGROUND_PAGE, PAGE_TIMER_SHOWN)
+
+
+def handler_sleeps_wrong():
+	"""the page once the handler that sleeps is over"""
+	run_code(HANDLER_SLEEPS_CODE)
+	browser("eval", f'{PLAYGROUND_PAGE}.querySelector("button").click()')
+	return heading_wrong(PLAYGROUND_PAGE, HANDLER_SLEEPS_SHOWN)
+
+
+def heading_wrong(root, expected):
+	"""the heading of the page in the root, once it is the expected one or the time is over"""
+	shown = browser("eval", f"""(async () => {{
+		const heading = () => {root}?.querySelector("h1")?.textContent ?? "no heading";
+		const deadline = Date.now() + {BUILT_SITE_WAIT_MS};
+		while (heading() !== {json.dumps(expected)} && Date.now() < deadline) await new Promise(done => setTimeout(done, 50));
+		return heading();
+	}})()""")
+	shown = json.loads(shown) if shown.startswith('"') else f"(page gave no answer: {shown or browser_complaint})"
+	return [] if shown == expected else [f"heading {shown!r}, expected {expected!r}"]
+
+
+def site_timer_wrong():
+	"""the same page as a built site"""
+	return site_opened(PAGE_TIMER_FOLDER, PAGE_TIMER_CODE) or heading_wrong('document.getElementById("warp-root")', PAGE_TIMER_SHOWN)
+
+
+def site_opened(folder, code, options=()):
+	"""the program's site built in the folder and opened in the browser, or what the build said"""
 	program = os.path.join(REPOSITORY, folder, "app.wax")
 	os.makedirs(os.path.dirname(program), exist_ok=True)
 	with open(program, "w") as file:
-		file.write(BUILT_SITE_CODE)
+		file.write(code)
 	built = subprocess.run(["wax", "build", "--site", *options, program], capture_output=True, text=True)
 	if built.returncode:
 		return [f"wax build --site failed: {(built.stderr or built.stdout).strip()[-300:]}"]
 	browser("open", f"http://127.0.0.1:{PORT}/{folder}/site/index.html")
+	return []
+
+
+def built_site_wrong(folder=BUILT_SITE_FOLDER, options=(), reloads=False, expected=BUILT_SITE_SHOWN):
+	"""the site's heading after main and after a click on its button (and after a reload of the page)"""
+	if unbuilt := site_opened(folder, BUILT_SITE_CODE, options):
+		return unbuilt
 	shown = browser("eval", f"""(async () => {{
 		{SITE_HEADING}
 		const first = await heading(undefined);
@@ -2211,7 +2262,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = part_of(guide_snippets(), part) if GUIDE in names or not names else []
 	for name, code, value, printed in snippets:
 		verdict(name, snippet_wrong(code, value, printed, page_url))
-	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (TYPING_KEPT, typing_kept_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
+	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
 		verdict(check, wrong())
