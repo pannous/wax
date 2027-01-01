@@ -412,9 +412,9 @@ converted(n: Node, wanted: Term, s: TypingState, at: Node, place: text, f: TypeF
 	holders_widened(n, wanted, at, s, f)
 	# A function value converts by its function, typed for the wanted function type; where that fails, its body's own refusal is said.
 	fit = conversion(given, wanted, s)
-	/* the provers carry a proof over equal indices once every function is typed (TermMaker carries): the
-	   proof itself, not the block or the arms giving it, which may act and so have no term to judge */
-	if fit == ø and TERMS.carries != ø and proofs_at_indices(given, wanted, s) { return termed(with_type_of(at_tails(n, fitted) ?? placed_like(Block([n]), n), wanted), s, f) }
+	/* the provers carry a proof over equal indices once every function is typed (TermMaker carries), never one of a value
+	   its name no longer holds: the proof itself, not the block or the arms giving it, which may act and so have no term to judge */
+	if fit == ø and TERMS.carries != ø and proofs_at_indices(given, wanted, s) and changed_said(given, wanted, at, s) is empty { return termed(with_type_of(at_tails(n, fitted) ?? placed_like(Block([n]), n), wanted), s, f) }
 	if fit == ø and function_value_parts(given) != ø { adapted_name(given, base_of_optional(wanted) ?? wanted, s) }
 	way = fit ?? rule_refused(at, VALUE_TYPE, "this gives ${type_text(given)}, ${place} ${said ?? type_text(wanted)}" + (if counted(given, wanted) then ": a bool counts as 1 or 0 only in a call, write it `as int`" else maybe_empty_said(given, wanted, place) + changed_said(given, wanted, at, s) + widened_said(at, s) + unread_said([given, wanted], s) + wider_said(given, wanted, at, s)))
 	# a value that settles an optional's type is held by it as any other, `x = ø; x = 3`
