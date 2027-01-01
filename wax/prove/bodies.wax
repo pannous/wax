@@ -242,7 +242,9 @@ anew(x: Entering) as Entering? := {
 /* Γ as a proof reads it where its function changes a value in place or calls what may (effects.wax changes_values),
    the top level too: each name of a value a call can change entered again, so nothing known of the value is known of
    it; a reading that is no function's Γ, a prover's own or one read anew already, is as it is */
-after_changes(x: Entering) as Entering := if x.whose == ø or not changes_values((x.whose!)(), effects_joined(x.s)) then x else again(x, (1 to #x.binders).filter(at => changeable(x.c, x.variables#at)).map(at => x.binders#at))
+after_changes(x: Entering) as Entering := if x.whose == ø or not may_change((x.whose!)(), x) then x else again(x, (1 to #x.binders).filter(at => changeable(x.c, x.variables#at)).map(at => x.binders#at))
+# whether a function's code changes a value in place, or calls a function given, which may
+may_change(key: text, x: Entering) as bool := changes_values(key, effects_joined(x.s)) or runs(x.by_key.get(key), x.s) and names_of_functions([body_of(x.by_key[key])], x.s).any(name => function_value_key(value_type(name)) == ø)
 # whether a binder holds a value a call can change in place: any but one no call changes, a type and a proof
 changeable(c: Checker, variable: Term) as bool := {
 	type = if variable_id(variable) == 0 then return no else hypothesis_of(c, variable_id(variable)).type
