@@ -47,6 +47,10 @@ others look things up here when a task needs them.
   origin/cloud-results/<branch> (report.md, results.txt), then delete land-cloud-<branch>, cloud-results/<branch>  
   and cloud-claim/<branch> (the cloud run cannot delete its claim). A name with a  
   claim or a result is never run again: push a new tip under a new name (`land-cloud-<branch>-2`).  
+  Cloud runs cost tokens: one run per finished branch, never per step, never split, never repeated for a red you have  
+  not looked at. A worker has one run going at a time, the fleet at most four; `checker_proof` and `language_proof`  
+  only when the change reaches the types library, the kernel, typing, the emitter or what is proved. Branches that  
+  land together are tested together, by the integrator's one run.  
   Speed and size (test_self,  
   census) stay on the Mac.  
 - Speed is the instruction count test_self reports. Counts of one build differ by 1 to 2 % from run to run on a busy  
