@@ -63,3 +63,6 @@ last = 1
 picked = sheet[last]
 start(picked)
 check("a function writes into a row a name holds", sheet, [[0.1, 0.2], [9.5, 0.4]])
+counts = [[1], [2]]
+for row in counts { row.add(2.5) }
+check("a row a loop gives takes a decimal, and its table holds decimals", counts, [[1, 2.5], [2, 2.5]])

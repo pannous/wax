@@ -44,7 +44,7 @@ assigned_variables(set: Node, place: Node, scope: Scope, depth: int) as list<Def
 	declared = declares_global(set)
 	if not place is symbol or declared and depth != PROGRAM_DEPTH { return [] }
 	name = text(place)
-	if not is_kind_word(fact_of(set, Fact.Assigns), DefinitionKind.Local) {
+	if not assigns_own(set) {
 		if seen_in_function(name, scope, depth) { return [] }
 		outer = outer_variable(name, scope, depth)
 		# A plain `x = …` writes a variable the program declared `global x` in any function of its file.
