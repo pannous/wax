@@ -187,6 +187,9 @@ fields_known(value: any, names: list<text>) as map<text, any> := {
 	for key in held.keys { if not key in names { held.remove(key) } }
 	held
 }
+# the same two for a class with a function of its own making it from a text, which a text is given to
+text_or_held(value: any, names: list<text>, read: (text) -> T, made: (map<text, any>) -> T) as T := if value is text then read("${value}") else made(fields_held(value, names))
+text_or_known(value: any, names: list<text>, read: (text) -> T, made: (map<text, any>) -> T) as T := if value is text then read("${value}") else made(fields_known(value, names))
 # A field's value made into its type; one left out is required.
 entry_made(m: map<text, any>, name: text, made: (any) -> T) as T := {
 	if not m.has(name) { raise "${name} is required" }
