@@ -745,12 +745,12 @@ owned_first(called: Node, given: list, scopes: list, s: TypingState) as list := 
 	own = own_words(called, given, scopes, s)
 	with_last_scope([own] + (if own is empty then scopes else scopes.map(scope => scope.filter(definition => not own.any(word => word.key == definition.key)))), boxed_words(called, given, s))
 }
-/* An any, a number or a union may hold a value of a record, so the words taking a record there are tested for it too, outermost: the
-   library's show of a list<any> finds a program's show(p: P) */
+/* An any, a number or a union may hold a value of a record, and a class's place one of a class extending it, so the words taking a
+   record there are tested for it too, outermost: the library's show of a list<any> finds a program's show(p: P) */
 boxed_words(called: Node, given: list, s: TypingState) as list<Signature> := {
 	boxed = (1 to #given).filter(at => value_type(given#at) == NUMBER_TERM or held_boxed(value_type(given#at)))
-	if boxed is empty or is_closed_word(called) { return [] }
-	definitions_named(text(called), s).filter(definition => #given <= #definition.parameters and not s.lambdas.has(definition.key) and boxed.any(at => record_named(s.records, base_or_self(definition.parameters#at)) != ø))
+	if boxed is empty and s.records.extending is empty or is_closed_word(called) { return [] }
+	definitions_named(text(called), s).filter(definition => #given <= #definition.parameters and not s.lambdas.has(definition.key) and (boxed.any(at => record_named(s.records, base_or_self(definition.parameters#at)) != ø) or (1 to #given).any(at => definition.parameters#at != ø and value_type(given#at) != ø and extends_class(definition.parameters#at!, value_type(given#at)!, s.records))))
 }
 # a name bound to one choice, or to a variable holding a function value, which no word of a type joins
 is_closed_word(called: Node) as bool := has_fact(called, CLOSED_CHOICE) or LEXICAL_KINDS.any(kind => is_bound(called, kind))
