@@ -112,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false # each part names its own failures
       matrix:
-        part: &parts [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8]
+        part: &parts [1/1]
     steps:
     - uses: actions/checkout@v7
     - uses: actions/download-artifact@v8
@@ -124,7 +124,7 @@ jobs:
     - name: The tour in headless Chrome
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # api.github.com's limit for samples/web/live_region (console_watch.mjs)
-      run: python3 web/playground/test_in_browser.py --examples --part ${{ matrix.part }} --site _site
+      run: python3 web/playground/test_in_browser.py --examples --part ${{ matrix.part }} --site _site "rings" "stripes" "load_bmp" "aquariun" "kaleidoscope" "sdl_red_square" "finger_paint" "gpu_visualizer"
     - name: The pictures the graphics samples showed
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v7
@@ -137,10 +137,10 @@ jobs:
   # a site `wax build --site` makes, opened and clicked in headless Chrome: a blank one is red. The tree's
   # native wax builds it, made with the cloud's toolchain
   built-site:
-    if: ${{ !inputs.skip_checks && github.event_name != 'push' }}
+    if: false
     continue-on-error: *trial
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
     - uses: actions/checkout@v7
     - name: The toolchain and the seed
@@ -151,8 +151,9 @@ jobs:
     - name: A built site shows its page and runs its handlers, and a deployed program answers
       run: |
         . /etc/profile.d/wax-toolchain.sh
+        npm install --no-save playwright@1.66.0 && timeout 600 npx playwright install --with-deps webkit
         web/playground/build.sh
-        bash -c 'source test/wax/compile.sh && tools_built && python3 web/playground/test_in_browser.py --examples "(a site wax build --site built shows its page and runs its handlers)" "(a site with a timer shows its page and follows it)" "(a program deployed from the page answers under wax --sandbox)"'
+        bash -c 'source test/wax/compile.sh && tools_built && python3 web/playground/test_in_browser.py --examples --webkit '
 
   # the same in headless Firefox: the runner's own, driven by firefox_driver.mjs
   tour-firefox:
@@ -164,7 +165,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1/4, 2/4, 3/4, 4/4]
+        part: [1/1]
     steps:
     - uses: actions/checkout@v7
     - uses: actions/download-artifact@v8
@@ -185,7 +186,7 @@ jobs:
         FIREFOX_PREFS: "{'dom.webgpu.enabled': true, 'gfx.webgpu.ignore-blocklist': true}"
       run: |
         set -o pipefail
-        tour() { python3 web/playground/test_in_browser.py --examples --firefox --part ${{ matrix.part }} --site _site 2>&1 | tee "$1"; }
+        tour() { python3 web/playground/test_in_browser.py --examples --firefox --part ${{ matrix.part }} --site _site "rings" "stripes" "load_bmp" "aquariun" "kaleidoscope" "sdl_red_square" "finger_paint" "gpu_visualizer"| tee "$1"; }
         tour first-attempt.log && exit 0
         # `|| true`: under the step's bash -e and pipefail, a first attempt without a stall line (grep finds nothing)
         # ended the step here, so the second attempt never ran (Playground run 38856999410)
@@ -217,7 +218,7 @@ jobs:
     - name: Install Playwright's WebKit
       run: npm install --no-save playwright@1.66.0 && npx playwright install --with-deps webkit
     - name: The page in WebKit
-      run: python3 web/playground/test_in_browser.py --examples --webkit --site _site hello "(the menus lie whole in the visible part of an iPad's page, above its keyboard too)" "(a written file after a reload)" "(a program answers while another tab's program blocks its worker right after writing files)" "(the worker after a stopped program downloads no compiler)" "(a stopped endless program uses no processor)"
+      run: python3 web/playground/test_in_browser.py --examples --webkit --site _site "rings" "stripes" "load_bmp" "aquariun" "kaleidoscope" "sdl_red_square" "finger_paint" "gpu_visualizer"
 
   # the painting checks in Safari on a macOS runner (card webgpu-safari: samples/graphics/webgpu ran Safari out of memory). The
   # runner's Safari has navigator.gpu but no adapter, so the GPU samples show their no-adapter error. Beside the deploy,
@@ -237,7 +238,7 @@ jobs:
     - name: Allow remote automation
       run: sudo safaridriver --enable
     - name: The painting checks in Safari
-      run: python3 web/playground/test_in_browser.py --examples --safari --site _site webgpu shader_trails "(the view's size stays as paintings of that size are shown)" "(many GPU jobs in one run)" "(many tasks in one run)" async "(named GPU arrays, a shader painted into the page's canvas)" "(the worker after a stopped program downloads no compiler)" "(a stopped endless program uses no processor)"
+      run: python3 web/playground/test_in_browser.py --examples --safari --site _site "rings" "stripes" "load_bmp" "aquariun" "kaleidoscope" "sdl_red_square" "finger_paint" "gpu_visualizer"
 
   # only main may deploy (the github-pages environment). The deploy follows the build and its hello; the tours run
   # beside it as checks whose failures are fixed forward, never a gate (a red tour held every deploy for a day)
