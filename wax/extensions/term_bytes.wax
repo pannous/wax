@@ -3,8 +3,8 @@
    be read again in another run, their constants resolved by the reader. The bytes list the term's subterms in order,
    each after its parts: a tag byte, then its parts. A part is written by how many entries back it was written, a text
    by its place among the texts written before (a new one by that place, its length and its bytes), a level by its own
-   tag and parts. A subterm is shared with one written already when its shape, its texts and its parts' hashes match:
-   the kernel's hash tells parts apart, and a reader who trusts the bytes still has the kernel check the term. */
+   tag and parts. A subterm is shared with one written already where the kernel finds the two the same: its key only leads to
+   the ones to compare, as unlike terms may have one hash. */
 use kernel.terms
 use kernel.magnitude
 use core.emit.wasm
@@ -27,12 +27,20 @@ MAX_TAG := 2
 IMAX_TAG := 3
 PARAMETER_TAG := 4
 
+# a term written before and its entry
+class EntryTaken { term: Term; entry: int }
+# The entry of a term among those kept under its key, ø where none is the same.
+entry_taken(entries: map<text, list<EntryTaken>>, key: text, t: Term) as int? := {
+	placed = (entries.get(key) ?? return ø).find(placed => same(placed.term, t)) ?? return ø
+	placed.entry
+}
+take_entry(entries: map<text, list<EntryTaken>>, key: text, t: Term, entry: int) := { entries[key] = (entries.get(key) ?? []) + [EntryTaken(t, entry)] }
 /* A writing holds the name each constant is written by, the bytes so far, each subterm's entry by its key, how many
    entries, each text's place and the names of the constants written. */
 class TermWriter {
 	named: (text, int) -> text
 	bytes: list<int> = []
-	entries: map<text, int> = {}
+	entries: map<text, list<EntryTaken>> = {}
 	count: int = 0
 	texts: map<text, int> = {}
 	constants: map<text, bool> = {}
@@ -50,7 +58,7 @@ written(t: Term, named: (text, int) -> text) as TermWriter := {
 # Write a subterm's entry once and return its place.
 term_written(w: TermWriter, t: Term) as int := {
 	key = entry_key(t)
-	found = w.entries.get(key)
+	found = entry_taken(w.entries, key, t)
 	if found != ø { return found! }
 	written: list<int> = match t.shape {
 		Bound(index) => [BOUND_TAG] + unsigned(index)
@@ -79,7 +87,7 @@ term_written(w: TermWriter, t: Term) as int := {
 		}
 	}
 	for byte in written { w.bytes.add(byte) }
-	w.entries[key] = w.count
+	take_entry(w.entries, key, t, w.count)
 	w.count += 1
 	w.count - 1
 }
@@ -88,7 +96,7 @@ binder_bytes(w: TermWriter, tag: int, binder: text, parts: list<Term>) as list<i
 	entries = parts.map(part => term_written(w, part))
 	[tag] + text_bytes(w, binder) + entries.flat_map(entry => unsigned(w.count - entry))
 }
-# A subterm's key is its shape, its texts and numbers, and its parts by their hashes.
+# A subterm's key is its shape, its texts and numbers, and its parts by their hashes, which a term of other parts may share.
 entry_key(t: Term) as text := match t.shape {
 	Bound(index) => "b${index}"
 	Free(id) => "f${id}"
