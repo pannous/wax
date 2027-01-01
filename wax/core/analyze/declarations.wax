@@ -163,7 +163,7 @@ modules_used(program: Node, read_file: function) as list<Node> := {
 	reached.codes
 }
 modules_reached(code: Node, read_file: function, reached: Reached) := {
-	for file in used_files(code) {
+	for file in (if has_fact(code, USES) then uses_of(code) else used_files(code)) {
 		if not reached.files.contains(file) {
 			reached.files += [file]
 			module = read_file(file)
