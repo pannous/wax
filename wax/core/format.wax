@@ -238,7 +238,7 @@ rows_of(items: list, separator: Separator) as list<Node> := {
 	rows: list<Node> = []
 	row: list<Node> = []
 	for item in items {
-		if row is not empty and first_line(item) != line_of(row.last) and not lays_out_lines(row.last) {
+		if row is not empty and first_line(item) != (line_of(row.last) ?? first_line(row.last)) and not lays_out_lines(row.last) {
 			rows.add(phrase_of(row, separator))
 			row = []
 		}
