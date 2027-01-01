@@ -4,18 +4,12 @@
 use math
 include "extra/real_field.wax"
 
-# the circle's and growth's constants are exact (wiki/number.md), each the float nearest it where a float is wanted
+# the circle's and growth's constants are exact (wiki/number.md)
 π := exact_pi
 pi := π
 τ := exact_tau
 tau := τ
 ℯ := exact_e
 euler := ℯ
-rule float(π) => PI_FLOAT
-rule float(pi) => PI_FLOAT
-rule float(τ) => TAU_FLOAT
-rule float(tau) => TAU_FLOAT
-rule float(ℯ) => EULER_FLOAT
-rule float(euler) => EULER_FLOAT
 # the number a text writes: real("2/3"), real("0.3̅")
 real(written: text): real := rational(written)

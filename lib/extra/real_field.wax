@@ -185,15 +185,11 @@ fraction(above: list<Term>, below: list<Term>): real := {
 	real(each_times(above, lead), each_times(below, lead))
 }
 # an int or a decimal beside a real is the real it is
-@read real(x: rational): real := real(summed([Term(x, rational(0), ZERO, 1, [])]), [])
+@read real(x: rational): real := if x == 0 then ZERO else real([with_coefficient(ONE_TERM, x)], [])
 @read real(n: int): real := real(rational(n))
 @read number(x: real): number := x
-# a real made from data is the rational it writes
-converted_made(value: any, made: (any) -> real, type: text): real := {
-	if value is real { return value }
-	from_data: (any) -> rational = held => rational(held)
-	converted_made(value, from_data, type)
-}
+# a real made from data, whose numbers are floats, is the one they write
+real(value: any): real := if value is real then value else if value is float then as_written(value) else rational(value)
 exact_pi := real([Term(rational(1), rational(1), ZERO, 1, [])], [])
 exact_tau := 2 * exact_pi
 # ℯ^x, for every real x: ℯ^(q·log(b)) of a rational q is b^q
@@ -223,8 +219,16 @@ rational_value(x: real): rational? := {
 	fraction(summed(multiplied(a.terms, lines(b)) + multiplied(b.terms, lines(a))), below_product(a, b))
 }
 -(a: real, b: real): real := a + -b
-*(a: real, b: real): real := fraction(multiplied(a.terms, b.terms), below_product(a, b))
-/(a: real, b: real): real := fraction(multiplied(a.terms, lines(b)), multiplied(lines(a), b.terms))
+# by a number of ℚ the terms stay as they are, each coefficient scaled
+*(a: real, b: real): real := {
+	if factor(b) != ø { return scaled(a, factor(b)!) }
+	if factor(a) != ø { return scaled(b, factor(a)!) }
+	fraction(multiplied(a.terms, b.terms), below_product(a, b))
+}
+/(a: real, b: real): real := if factor(b) != ø then scaled(a, 1 / factor(b)!) else fraction(multiplied(a.terms, lines(b)), multiplied(lines(a), b.terms))
+scaled(x: real, by: rational): real := real(x.terms.map(term => scaled(term, by)), x.below)
+# a number of ℚ but 0 as its one term writes it, ø for any other real
+factor(x: real): rational? := if #x.terms == 1 and x.below is empty and is_rational(x.terms[0]) then x.terms[0].coefficient else ø
 # a whole power by squaring: √3² is 3, π² is π², (√2 + √3)² is 5 + 2√6; a negative one the reciprocal's
 ^(x: real, k: int): real := if k < 0 then real(1) / x ^ (0 - k) else if k == 0 then real(1) else power(x, k)
 sum(xs: list<real>): real := xs.fold(real(0), (total, x) => total + x)
@@ -576,8 +580,8 @@ exp_bounds(r: rational, c: Constants): Bounds := {
 
 float(t: Term): float := float(t.coefficient) * sqrt(float(t.radicand)) * float_power(PI_FLOAT, t.pi_power) * float_power(EULER_FLOAT, t.e_power) * t.powers.map(p => float(p.root) ^ p.exponent).fold(1.0, (product, f) => product * f)
 # a float to a real power: its whole part by multiplying, as exact as floats go, the rest by ^
-float_power(base: float, power: rational): float := base ^ int(floor(power)) * (if is_whole(power) then 1.0 else base ^ float(power - floor(power)))
-float_power(base: float, power: real): float := if has_roots(power) or rational_value(power) == ø then base ^ float(power) else float_power(base, rational_value(power)!)
+float_power(base: float, power: rational): float := if is_whole(power) then base ^ int(numerator(power)) else base ^ int(floor(power)) * base ^ float(power - floor(power))
+float_power(base: float, power: real): float := if power.terms is empty then 1.0 else if has_roots(power) or rational_value(power) == ø then base ^ float(power) else float_power(base, rational_value(power)!)
 float(terms: list<Term>): float := terms.map(term => float(term)).sum
 @read float(x: real): float := if x.below is empty then float(x.terms) else float(x.terms) / float(x.below)
 # the middle of the root's bounds, narrowed to a float's precision; a function value's the function's of its argument
