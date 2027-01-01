@@ -204,7 +204,7 @@ verified(words: list<text>) := {
 	given = words.filter(word => not VERIFY_FLAGS.any(flag => flag == word))
 	answers = option_taken(given, [Answers])
 	forwarded = forwarded_options(given, VERIFY_FORWARDED)
-	stray = given.drop(1).find(word => word.starts_with(OPTION_START))
+	stray = stray_option(given)
 	if stray != ø or #given < 2 or #given > 3 { usage_refused(Action.Verify, stray) }
 	/* a module path after the program, `wax verify app.wax out.wasm`: the program built there by the check, without the
 	   run checks of the conditions it proved */
@@ -240,6 +240,38 @@ false_laws_said(program: text) := {
 	checked = laws_checked(program, certificates: certificates_given([]))
 	for verdict in verdicts_of(checked.verdicts).filter(verdict => verdict.said.starts_with(FAILED)) { print verdict.law + LAW_SEPARATOR + verdict.said }
 	if checked.refused and checked.verdicts is empty { exit(1) }
+}
+/* `wax proof [--accept <axiom>] [--again] <fees.laws.wax>` (notes/design/hardened-certificates.md): the laws checked by the proof
+   written beside them, fees.proof, in which nothing is believed; one missing is found and written first, one that is wrong
+   or outdated is refused. No law is tried, so no line of the program runs. */
+LAWS_ENDING := ".laws" + WAX_SUFFIX
+PROOF_ENDING := ".proof"
+proof_ran(words: list<text>) := {
+	accepted = options_taken(words, Accept).flat_map(named => named.split(",")).map(axiom => "${CommandOption.Accept} ${quoted(axiom)}")
+	given = words.filter(word => word != text(Again))
+	stray = stray_option(given)
+	if stray != ø or #given != 2 { usage_refused(Action.Proof, stray) }
+	laws = given#2
+	if not laws.ends_with(LAWS_ENDING) { proof_refused("the laws are in a file of their own, fees${LAWS_ENDING}, and ${laws} is none") }
+	if is_missing(laws) { proof_refused("${laws} is missing") }
+	proof = laws[.. #laws - #LAWS_ENDING] + PROOF_ENDING
+	checking = "${quoted(tool_command(VERIFY_PART))} </dev/null ${certificates_given([])} ${CommandOption.Proof} ${quoted(proof)} ${accepted.join(" ")} ${quoted(laws)}"
+	if #given < #words or is_missing(proof) {
+		eprint("wax proof: the proof is searched for and written to ${proof}")
+		found = temporary_made(VERDICTS_TEMPLATE)
+		failed = system("${checking} ${CommandOption.Again} >${quoted(found)}") != 0
+		if failed { print file_text(found) }
+		unlink(found)
+		if failed { exit(1) }
+	}
+	exit(if system(checking) == 0 then 0 else 1)
+}
+# the first word after the action that is an option it does not take
+stray_option(given: list<text>) as text? := given.drop(1).find(word => word.starts_with(OPTION_START))
+is_missing(file: text) as bool := system("test -f ${quoted(file)}") != 0
+proof_refused(why: text) := {
+	eprint("wax proof: ${why}")
+	exit(1)
 }
 # The options among the words, each as the verify tool is handed it; they leave the words.
 forwarded_options(words: list<text>, options: list<CommandOption>) as text := options.map(option => {
@@ -736,6 +768,7 @@ ran(action: Action, words: list<text>) := match action {
 	Action.App => if #words == 2 and words#2 != CHECK_WORD then page_ran(WINDOW_MODULE, IN_WINDOW, words) else library_command_ran(APP_COMMAND, "app", words)
 	Action.Test => tested(words)
 	Verify => verified(words)
+	Action.Proof => proof_ran(words)
 	Format => formatted(words)
 	Uses => usage_ran(action, words)
 	Action.Rename => usage_ran(action, words)
