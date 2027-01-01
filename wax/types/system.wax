@@ -154,6 +154,13 @@ folder_of(file: text) as text := {
 	parts = file.split("/")
 	if #parts == 1 then "." else parts[.. #parts - 1].join("/")
 }
+# the last path asked for outside the folders the host opens, told once; "" where none
+refused_path() as text := {
+	global unopened
+	path = unopened
+	unopened = ""
+	path
+}
 # the bytes of the file at a path, NULs and all, as write_bytes writes them
 read_bytes(path: text) as list<int> := read(path).bytes
 /* the file at a path moved to another in one step, replacing the file there: a file written whole under a passing
