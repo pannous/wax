@@ -622,11 +622,11 @@ theorem LicensedBlock.any_order {block : WrittenBlock} {frame : Frame} {found : 
     refine ⟨header, _, by rw [List.getElem?_map, cases_is]; rfl, (List.length_map _).trans cases_long, fun at_ case facts case_is facts_is => ?_⟩
     rw [List.getElem?_map] at facts_is
     obtain ⟨before, before_is, rfl⟩ := Option.map_eq_some_iff.mp facts_is
-    obtain ⟨lies, ⟨after, entered, rest, made, indices, takes, opens, apart, size, becomes, names, fields⟩, counts⟩ := cased at_ case before case_is before_is
+    obtain ⟨lies, ⟨after, entered, rest, made, indices, takes, opens, apart, size, becomes, names, fields⟩, counts, low⟩ := cased at_ case before case_is before_is
     obtain ⟨fields_, determined, recursive⟩ := same before
-    refine ⟨lies, ⟨after, entered, rest, made, indices, takes, opens, apart, size.trans fields_.symm, becomes, names, fun at_ key field is => ?_⟩, by rw [fields_]; exact counts⟩
-    obtain ⟨level, ranks, low, positive, proof⟩ := fields at_ key field is
-    exact ⟨level, ranks, low, by rw [decide_eq_decide.mpr (recursive _)]; exact positive, by rw [determined]; exact proof⟩
+    refine ⟨lies, ⟨after, entered, rest, made, indices, takes, opens, apart, size.trans fields_.symm, becomes, names, fun at_ key field is => ?_⟩, by rw [fields_]; exact counts, low⟩
+    obtain ⟨level, ranks, under, positive, proof⟩ := fields at_ key field is
+    exact ⟨level, ranks, under, by rw [decide_eq_decide.mpr (recursive _)]; exact positive, by rw [determined]; exact proof⟩
   anywhere := fun is => (licensed.anywhere is).imp_right (Or.imp (fun none_ => by rw [none_]; rfl) fun ⟨facts, one, determined⟩ => ⟨turn facts, by rw [one]; rfl, (same facts).2.1.trans determined⟩)
   plain := fun is => let ⟨facts, one, bare, none_⟩ := licensed.plain is; ⟨turn facts, by rw [one]; rfl, bare, List.eq_nil_iff_forall_not_mem.mpr fun field inside => by have := ((same facts).2.2 field).mp inside; rw [none_] at this; cases this⟩
   k := fun is => let ⟨facts, one, zero, none_⟩ := licensed.k is; ⟨turn facts, by rw [one]; rfl, zero, (same facts).1.trans none_⟩
