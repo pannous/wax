@@ -250,6 +250,17 @@ list(xs: list<T>, as_given: bool) as list<U> := {
 	for x in xs { item: U = x; out.add(item) }
 	out
 }
+# a map as the map of another value type, a copy, each value as a list's items are: `{a: 1} as map<text, float>`
+map(m: map<K, V>) as map<K, U> := {
+	out: map<K, U> = {}
+	for key, value in m { out[key] = U(value) }
+	out
+}
+map(m: map<K, V>, as_given: bool) as map<K, U> := {
+	out: map<K, U> = {}
+	for key, value in m { item: U = value; out[key] = item }
+	out
+}
 # a value as an any, the maker `x as any` calls as every type's: the value held boxed
 any(value: T) as any := value
 # the largest index an open range reaches, the largest small int (kernel/magnitude.wax SMALL_LIMIT), where a range left open ends: `xs[2 ..]` is Range(2, LAST_INT), every item from the place 2 on

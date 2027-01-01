@@ -33,3 +33,12 @@ total_keys(records: list<map<text, V>>): int := records.map(record => #record.ke
 machines = [{name: "a", cpu: 1}, {name: "b", cpu: 2.5}]
 check("records with an int in one and a decimal in the other are maps of one type", total_keys(machines), 4)
 check("each number stays as written", machines.map(machine => "${machine["cpu"]}"), ["1", "2.5"])
+# a map a name holds goes where a map of any values is wanted, and `as` makes a map of another value type, a copy
+described(values: map<text, any>): text := show(values)
+person = {name: "Ann"}
+check("a map of texts where a map of any values is wanted", described(person), "{name: \"Ann\"}")
+widths = {a: 1}
+wider_widths = widths as map<text, float>
+wider_widths.a = 2.5
+check("a map of ints as a map of floats is a copy", [show(widths), show(wider_widths)], ["{a: 1}", "{a: 2.5}"])
+check("a record of texts alone beside one with a number", total_keys([{name: "a", cpu: 1}, {name: "b"}]), 3)

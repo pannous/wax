@@ -113,7 +113,7 @@ counted_for(candidates: list<Signature>, types: list, s: TypingState) as list<Si
 	counted.filter(definition => (not refined_at(definition, types, s.el) or not tested_places(definition, types, s).any(at => subset_condition(definition.parameters#at!) != ø)) and not (1 to #types).any(at => items_tested(types#at, definition.parameters#at, s)))
 }
 # whether each item of a list is tested when the list is given to this parameter, a list<any> to a list<int>
-items_tested(given: Term?, wanted: Term?, s: TypingState) as bool := given != wanted and item_type(given) != ø and not has_letters(wanted) and conversion(given, wanted, s) == Conversion.Held and (conversion(item_type(given), item_type(wanted), s) in [Conversion.Checked, Narrowed] or items_tested(item_type(given), item_type(wanted), s))
+items_tested(given: Term?, wanted: Term?, s: TypingState) as bool := given != wanted and content_type(given) != ø and not has_letters(wanted) and conversion(given, wanted, s) == Conversion.Held and (conversion(content_type(given), content_type(wanted), s) in [Conversion.Checked, Narrowed] or items_tested(content_type(given), content_type(wanted), s))
 # A parameter naming a letter, `T` of `walked(T: Type)`, is a type the call writes, never a value an any holds.
 names_type_letter(parameter: Node) as bool := is_type_parameter(parameter) and is_letter_text(name_text(parameter))
 # A definition can test for a refinement only where its argument has another type.
