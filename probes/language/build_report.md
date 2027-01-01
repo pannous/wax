@@ -542,3 +542,11 @@ With `put_back.lean` and the two definitions it takes of the checker (2541 jobs)
 ```
 info: put_back.lean:49:0: 'Language.Kernel.Equal.put_back' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
+
+`licensed_containers.lean` is checked by Lean 4.34.1 against the definitions it uses, taken out of the checker's modules, with `Inducted.inside` (plain_closed.lean) assumed and the field `fits` of `Unwound` left out: exit code 0. Against the modules themselves it is not checked.
+
+```
+'Language.Kernel.Nesting.Says.equal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Nesting.Says.fields_equal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Inducted.back' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
