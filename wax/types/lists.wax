@@ -159,6 +159,11 @@ remove_at(xs: list<T>, at: int) as T := {
 	xs.pop()
 	removed
 }
+# Removing an item takes the first one equal to it out of the list itself; a list holding none stays as it is.
+remove(xs: list<T>, item: T) := {
+	at = xs.index_of(item)
+	if at > 0 { xs.remove_at(index(at)) }
+}
 # Inserting an item at a place counting from 0 moves later items up one: `xs.insert(v, at: 0)` puts v first.
 insert(xs: list<T>, item: T, at: int) := {
 	if at < 0 or at > #xs { raise "this list has no place \(at) to insert at" }
