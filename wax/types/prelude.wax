@@ -14,6 +14,8 @@ use types.big
 RELATIVE_TOLERANCE: float := 0.000000001
 ROUGH_TOLERANCE: float := 0.01
 ABSOLUTE_TOLERANCE: float := 0.000000000001
+# a product of floats, one of them a power of ten, is off by less than this part of it, 2^-51
+PRODUCT_ROUNDING := power_of_two(-51)
 # how many values a word of 32 bits holds, 2^32: its unsigned reading is its signed one plus this where negative
 WORD32_VALUES := 4294967296
 
@@ -301,14 +303,16 @@ round(x: float) as int := if x < 0 then 0 - trunc(0.5 - x) else trunc(x + 0.5)
    neighbours on that grid the nearer one wins, measured against x itself: x * 100 is 234.49999999999997 */
 round_to(x: float, places: int) as float := {
 	if x < 0 then 0.0 - round_to(0.0 - x, places)
-	else nearest_on_grid(x, 10.0 ^ places)
+	else nearest_on_grid(x, places)
 }
 round(x: float, decimals: int) as float := round_to(x, decimals)
-nearest_on_grid(x: float, scale: float) as float := {
+nearest_on_grid(x: float, places: int) as float := {
+	scale = 10.0 ^ places
 	steps = floor(x * scale)
-	below = steps / scale
-	above = (steps + 1.0) / scale
-	if above - x <= x - below then above else below
+	past = x * scale - steps
+	# as close to the half as x * scale is rounded, only x's exact value tells its side
+	if abs(past - 0.5) <= x * scale * PRODUCT_ROUNDING { return float(exact(round(exact(x) * exact(10) ^ places)) / exact(10) ^ places) }
+	(if past > 0.5 then steps + 1.0 else steps) / scale
 }
 # an int is read as a float wherever a float is wanted, a new value, so no any's test for a float passes an int
 @read float(n: int) as float := if small(n) then word_float(n) else float_of_big(n)

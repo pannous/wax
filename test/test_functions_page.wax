@@ -64,6 +64,8 @@ square_piped(n: float) := n * n
 check("a value piped through functions, with | or |>", [2.0 | square_piped | sqrt, 3.0 |> square_piped], [2.0, 9.0])
 check("a text's words", words("ab  cd\tef"), ["ab", "cd", "ef"])
 check("a number rounded to places, a half away from zero", [round_to(2.345, 2), round_to(-2.5, 0), round_to(2.0, 1)], [2.35, -3.0, 2.0])
+stored_below: float = 44.224835
+check("a float a little below the half is rounded down", [round(stored_below, 5), round(-stored_below, 5), round(2.675 as float, 2)], [44.22483, -44.22483, 2.67])
 check("round takes the places too, without `use math`", [round(3.14159, 2), round(3.14159, decimals: 1), 2.345.round(2)], [3.14, 3.1, 2.35])
 check("a text backwards, by its characters", ["abc".reverse, "zoë".reverse], ["cba", "ëoz"])
 
