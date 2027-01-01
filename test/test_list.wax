@@ -33,6 +33,10 @@ check("last_n", last_n([1, 2, 3], 2), [2, 3])
 check("fill makes n copies", fill(3, 0), [0, 0, 0])
 check("minmax", minmax([3, 1, 2]), [1, 3])
 check("concat is a new list", concat([1], [2, 3]), [1, 2, 3])
+left = [3, 5, 3]
+left.remove(3)
+left.remove(9)
+check("remove takes the first equal item out of the list itself, and nothing where it holds none", left, [5, 3])
 check("a list of an int, a float and a text keeps each as it is, in any order", text([1, 0.5, "x"]) + text(["x", 0.5, 1]), "[1, 0.5, \"x\"][\"x\", 0.5, 1]")
 check("a map's values may be an int, a float and a text", text({a: 1, b: 0.5, c: "x"}), "{a: 1, b: 0.5, c: \"x\"}")
 third = 3
