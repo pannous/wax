@@ -8,6 +8,7 @@ permissions:
   contents: read
 env:
   WASMTIME: v49.0.2
+  BINARYEN: version_133
   MAIN: a9e69a031b44e5f108f5f9d43214ad8d200bf1e8
 jobs:
   build:
@@ -24,11 +25,13 @@ jobs:
     - uses: actions/checkout@v7
       with:
         ref: ${{ matrix.page == 'before' && env.MAIN || github.sha }}
-    - name: wasmtime, the seed and a wax that runs modules on wasmtime
+    - name: wasmtime, wasm-opt, the seed and a wax that runs modules on wasmtime
       run: |
         native="$RUNNER_TEMP/native" && mkdir -p "$native/wax-seed" && cd "$RUNNER_TEMP"
         gh release download "$WASMTIME" --repo bytecodealliance/wasmtime --pattern "wasmtime-$WASMTIME-x86_64-linux.tar.xz"
         tar -xJf "wasmtime-$WASMTIME-x86_64-linux.tar.xz" && echo "$RUNNER_TEMP/wasmtime-$WASMTIME-x86_64-linux" >>"$GITHUB_PATH"
+        bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/binaryen-$BINARYEN-x86_64-linux.tar.gz" "binaryen-$BINARYEN-x86_64-linux.tar.gz"
+        tar -xzf "binaryen-$BINARYEN-x86_64-linux.tar.gz" && echo "$RUNNER_TEMP/binaryen-$BINARYEN/bin" >>"$GITHUB_PATH"
         cd "$native/wax-seed"
         gh release download "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/wax-seed.lock")" --repo pannous/wax --pattern wax.wasm --pattern wax-seed-beside.tar.gz
         tar -xzf wax-seed-beside.tar.gz && rm wax-seed-beside.tar.gz
