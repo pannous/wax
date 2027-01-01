@@ -87,6 +87,8 @@ BOOL_TYPE := "bool"
 MAP_TYPE := "map"
 # These type words name values that hold other values, typed by their parts.
 COLLECTION_WORDS := [LIST_TYPE, MAP_TYPE]
+# the word copying a map given as one of another value type (types/prelude.wax): of its own, as code naming `it` is a function only where every `map` takes one
+MAP_GIVEN := "map_given"
 # Every enum fits the bare type of an enum's values.
 ENUM_TYPE := "enum"
 /* A function value's type, its own for each `x => …` the program writes: the word of the function it calls, `fn` and
