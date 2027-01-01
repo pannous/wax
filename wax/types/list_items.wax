@@ -9,10 +9,7 @@ pop(xs: list<T>) as T := prim list_pop(xs)
 # A list's item at a place counting from 1 is set to a given value, `xs#2 = 5`.
 set(to: T, of: list<T>, at: int) := prim list_set(of, if at < 0 then at + #of else at - 1, to)
 # A list's items are returned at the places of a range, counting from 0, up to its end: `[1, 2, 3][1 .. 9]` is [2, 3].
-slice(xs: list<T>, r: Range) as list<T> := {
-	part = from_start(r, #xs)
-	prim list_slice(xs, part.from, slice_end(xs, part) - part.from)
-}
+excerpt(xs: list<T>, r: Range) as list<T> := prim list_slice(xs, r.from, slice_end(xs, r) - r.from)
 /* Each list item takes its type's width in bytes (as in memory_lists.wax, which a native build takes in place
    of this file). */
 item_bytes(xs: list<T>) as int := prim item.bytes(xs)
