@@ -482,7 +482,7 @@ const windowOpen = () => (navigator.webdriver ? !beforeUserActivation() : docume
 function tellSystemValues() {
 	const view = viewSize();
 	shareView(view);
-	worker.postMessage({ system: { "dark mode": darkMode.matches, window_open: Number(windowOpen()), window_fullscreen: Number(document.fullscreenElement === $("painted")), heard: Number(!beforeUserActivation()), ...displayValues(), ...view } });
+	worker.postMessage({ system: { "dark mode": darkMode.matches, window_open: Number(windowOpen()), window_fullscreen: Number(isFullScreen()), heard: Number(!beforeUserActivation()), ...displayValues(), ...view } });
 }
 darkMode.addEventListener("change", tellSystemValues);
 document.addEventListener("visibilitychange", () => worker && tellSystemValues());
@@ -501,7 +501,7 @@ document.addEventListener("fullscreenchange", () => worker && tellSystemValues()
 // firefox-tour-resize). In full screen (⛶) the view is the screen, so a shader
 // painted at the view's size renders at the screen's
 function viewSize() {
-	if (document.fullscreenElement === $("painted")) return { view_width: innerWidth, view_height: innerHeight };
+	if (isFullScreen()) return { view_width: innerWidth, view_height: innerHeight };
 	const pane = $("output"), style = getComputedStyle(pane), painted = $("painted").getBoundingClientRect();
 	const width = Math.floor(pane.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - PAINTING_BORDERS);
 	const room = innerHeight - (painted.top + scrollY) - PAINTING_MARGIN - PAINTING_BORDERS - roomBelowPaintings(style);
@@ -1195,6 +1195,7 @@ function submitForm(submitted) {
 
 function showPaintings(paintings) {
 	$("full-screen").hidden = paintings.length === 0;
+	if (!paintings.length) $("painted").classList.remove(FILLS_PAGE);
 	$("paintings").replaceChildren(...paintings.map(paintingCanvas));
 }
 
@@ -1238,11 +1239,19 @@ function keepGpuPictures(paintings = []) {
 // on ⛶ is no click of the program's `on click`
 function toggleFullScreen(click) {
 	click.stopPropagation();
-	fullScreen(!document.fullscreenElement);
+	fullScreen(!isFullScreen());
+}
+// (a browser that shows no element full screen, Firefox on an iPad and every browser on an iPhone: they fill the page instead)
+const FILLS_PAGE = "fills-page";
+const isFullScreen = () => document.fullscreenElement === $("painted") || $("painted").classList.contains(FILLS_PAGE);
+function fillPage(full) {
+	$("painted").classList.toggle(FILLS_PAGE, full);
+	if (worker) tellSystemValues();
 }
 // the paintings full screen or back, by ⛶ or the program's window.fullscreen = yes (the browser grants it only right
 // after the viewer's click or key, so a program's key handler can, a timer cannot: said, not thrown)
 function fullScreen(full) {
+	if (!document.fullscreenEnabled) return fillPage(full);
 	if (!full) return document.fullscreenElement && document.exitFullscreen();
 	if (!document.fullscreenElement) $("painted").requestFullscreen().catch(refusal => console.warn("full screen:", refusal.message));
 }
@@ -1604,7 +1613,9 @@ function startBugButton() {
 	const openMenus = () => [...document.querySelectorAll("details.tools[open]")];
 	addEventListener("pointerdown", press => openMenus().filter(menu => !menu.contains(press.target)).forEach(menu => menu.open = false));
 	addEventListener("keydown", key => {
-		if (key.key === "Escape") openMenus().forEach(menu => menu.open = false);
+		if (key.key !== "Escape") return;
+		openMenus().forEach(menu => menu.open = false);
+		if ($("painted").classList.contains(FILLS_PAGE)) fillPage(false);
 	});
 	// ⌘ Enter (Ctrl Enter elsewhere) in the comment sends the report, as the send button does
 	$("bug-comment").addEventListener("keydown", key => {
