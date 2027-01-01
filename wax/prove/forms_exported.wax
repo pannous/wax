@@ -35,7 +35,7 @@ HOLDING_TYPES := ["any", "number"]
 # Lean reads a large program's functions each by a name of its own, and in lists of so many
 FUNCTIONS_IN_LIST := 300
 
-quoted(value: text) as text := "\"${value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")}\""
+quoted(value: text) as text := "\"${value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\0", "\\x00")}\""
 bracketed(parts: list<text>) as text := "[${parts.join(", ")}]"
 listed(forms: list<Node>) as text := bracketed(forms.map(form_lean))
 word(case: Node) as text := quoted(place_key(definer_of(case)!))
