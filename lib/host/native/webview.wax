@@ -56,6 +56,10 @@ APPLICATION_DEFINED := 15
 LONGEST_WAIT_MS := 60000
 # the Edit menu of the app's window: each item's name, the message it sends to what has the focus, its key with Cmd
 EDIT_ITEMS := [["Cut", "cut:", "x"], ["Copy", "copy:", "c"], ["Paste", "paste:", "v"], ["Select All", "selectAll:", "a"]]
+# the app's shown name: its key, what sets it and macOS' number for the login session of the caller
+APP_NAME_KEY := "_kLSDisplayNameKey"
+APP_NAME_CALLS := [APP_NAME_KEY, "_LSGetCurrentApplicationASN", "_LSSetApplicationInformationItem"]
+CURRENT_SESSION := -2
 # a global block (Clang's block layout): its isa, flags, invoke and descriptor, the descriptor's size
 BLOCK_IS_GLOBAL := 1 << 28
 BLOCK_BYTES := 32
@@ -342,6 +346,16 @@ menu_bar_made(closed: int) := {
 	for item in EDIT_ITEMS { item_added(edit, item#1, item#2, item#3) }
 	sent(application(), "setMainMenu:", [bar])
 }
+# the name the Dock and Cmd-Tab show for the app, else its program file's. macOS documents no call for it, so one without
+# these keeps the old name
+_LSGetCurrentApplicationASN(): i64 from 'CoreServices'
+_LSSetApplicationInformationItem(session: i32, app: i64, key: i64, value: i64, given: i64): i32 from 'CoreServices'
+app_named(name: text) := {
+	missing = [called for called in APP_NAME_CALLS if not library_has("CoreServices", called)]
+	if no missing {
+		_LSSetApplicationInformationItem(CURRENT_SESSION, _LSGetCurrentApplicationASN(), framework_object("CoreServices", APP_NAME_KEY), ns_string(name), 0)
+	}
+}
 window_shown(shown: int, shown_view: int) := {
 	sent_with_floats(shown_view, "setFrame:", [], APP_WINDOW_FRAME)
 	sent(shown_view, "setAutoresizingMask:", [SIZES_WITH_WINDOW])
@@ -368,7 +382,9 @@ window_answered(called: text, member: text, arguments: any): any? := {
 			waits_for_people()
 		}
 		title = if arguments is list and #arguments > 0 then "${arguments#1}" else ""
-		sent(web.app_window, "setTitle:", [ns_string(if title is empty then run_option("program") ?? "wax" else title)])
+		if title is empty { title = run_option("program") ?? "wax" }
+		sent(web.app_window, "setTitle:", [ns_string(title)])
+		app_named(title)
 		return ø
 	}
 	if member != "next" { raise called + ": the window has no " + member + ": show or next" }
