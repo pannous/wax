@@ -8,6 +8,7 @@ INDEXED_FROM := 8
 # spread over a map's slots instead of filling one run of them
 SLOT_SPREAD := 2654435769
 SLOT_FOLD := 16
+FLOAT_FOLD := 32
 
 /* held_keys, held_values and held_slots of list_items.wax, the list file a build may swap, give a map's keys,
    values and slots without copying them. Each entry has the same place in the keys and values.
@@ -43,9 +44,9 @@ hashed(n: int, size: int) as int := (n % size + size) % size
 hashed(xs: list<T>, size: int) as int := xs.fold(0, (hash, x) => hashed(hash * 31 + slot_of(x, size), size))
 hashed(key: T, size: int) as int := hashed(text(key), size)
 # a key's slot in a map's power-of-two table: an int's spread, a whole float's the one of the int it equals, another
-# float's by its bits, any other key's hash
+# float's by its bits, the high ones folded in as a short fraction's low ones are all 0, any other key's hash
 slot_of(n: int, size: int) as int := word_and(high_folded(word_product(n, SLOT_SPREAD), SLOT_FOLD), size - 1)
-slot_of(x: float, size: int) as int := slot_of(if is_finite(x) and floor(x) == x then int(x) else bits_of(x), size)
+slot_of(x: float, size: int) as int := slot_of(if is_finite(x) and floor(x) == x then int(x) else high_folded(bits_of(x), FLOAT_FOLD), size)
 slot_of(key: T, size: int) as int := hashed(key, size)
 /* A map with this many keys holds no slots for a few keys, or a power of two at least twice the count, so that
    the slots follow from the keys alone. */
