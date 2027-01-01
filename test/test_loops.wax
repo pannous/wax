@@ -156,3 +156,8 @@ round = "last"
 check("a loop's own name is given a text after it", round, "last")
 chosen(given: bool) := { if given { part = 1 }; part = "a"; part = part + "b"; part }
 check("a name an if gives a number is given a text after it", [chosen(yes), chosen(no)], ["ab", "ab"])
+# a loop variable is the function's own, never a global of its name (wiki/Footguns.md)
+global viewed = 7
+cleared() := { for viewed in [1, 2] { }; for viewed in 1 to 2 { }; 0 }
+cleared()
+check("a function's loop variable named as a global leaves the global as it is", viewed, 7)
