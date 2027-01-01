@@ -94,10 +94,10 @@ value_call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: Type
 # whether a name means a yes/no function of one value, `failed`, `empty`, or one of one value that writes no result, `large(n) := n > 10`
 names_test(name: Node, s: TypingState) as bool := name is symbol and names_function(name) and scoped_definitions(name, s).any(scope => scope.any(each => #each.parameters == 1 and (each.result ?? BOOL_TERM) == BOOL_TERM))
 /* a call of a word nothing defines on a value, `twice 3` read `3.twice()` (core/analyze/scope.wax field_called): its
-   value and arguments typed once, offered to the typed rules first (`rule twice $x: int => $x + $x`), else the field's */
+   value and arguments typed once, those given by name once their function is known, offered to the typed rules first (`rule twice $x: int => $x + $x`), else the field's */
 word_call_offered(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node? := match called {
 	Get(subject, key) => if not key is text or typed_already(subject) or not definitions_named(text(key), s) is empty then ø else {
-		held = ([subject] + arguments).map(part => marked_typed(typed_form(part, s, f)))
+		held = ([subject] + arguments).map(part => if is_named(part) then part else marked_typed(typed_form(part, s, f)))
 		offered = refitted(Call(refitted(symbol(text(key)), called), held), n)
 		fired = kind_rewritten(offered, s, f, expected)
 		if fired != offered then fired else value_call_typed(n, refitted(Get(held#1, key), called), held.drop(1), s, f, expected)

@@ -13,6 +13,7 @@ write(staged("greet.wax"), "use \"speak.wax\"\ngreeting = \"hi\"\nwelcome() := s
 check("a used module's function, its statements run first", ran("use_one", "use \"speak.wax\"\nsay(\"Hello\")"), "loaded\nHello")
 check("a module uses its own modules and variables", ran("use_nested", "use \"greet.wax\"\nwelcome()"), "loaded\nhi")
 check("a module used twice runs once", ran("use_twice", "use \"greet.wax\"\nuse \"speak.wax\"\nwelcome()\nsay(\"both\")"), "loaded\nhi\nboth")
+check("a library word takes its arguments by name beside a class with a field of its name", ran("field_group", "class Bit { group: int }\nprint [1, 1, 2].group(by: n => n)"), "{1: [1, 1], 2: [2]}")
 write(staged("family.wax"), "class Base { n: int }\nclass Kid < Base { m: int }\nclass Grandkid extends Kid { o: int }\ntwice(k: Kid) := k.m * 2\n")
 check("a used module's class that extends another is made, named as a type and extended", ran("use_extending", "use \"family.wax\"\nk: Kid = Kid(1, 2)\nprint k\nprint family.Kid(3, 4).n\nclass Own < Grandkid { p: int }\nprint twice(Own(1, 5, 3, 4))"), "Kid{n: 1, m: 2}\n3\n10")
 write(staged("boxes.wax"), "class Crate { size: int }\nmade_crate() := Crate(3)\n")
