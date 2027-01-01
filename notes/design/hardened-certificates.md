@@ -131,6 +131,18 @@ A law over `fee(n) <= 5` shows `fee`, and if `<=` is the sender's, it says so.
 
 Each attack above becomes a test of the reader's command as its part is built.  
 
+## Measured  
+
+Two small laws, `doubles` and `ordered`, written as Lean by wax and checked as text files of 780 and 470 KB, on an M2 Pro:  
+
+| Second kernel | Processor time | Memory |  
+|---|---|---|  
+| wean's, in WebAssembly | 1.0 to 1.3 s | 490 MB |  
+| Lean's own | 0.5 s | 67 MB |  
+
+So two small laws fit Tally's 10 seconds and 1 GB; what a ledger's laws take is open. Instructions of the processor vary  
+by about 10% from run to run and are no basis for a shared limit; counted WebAssembly steps are.  
+
 ## Not measured yet  
 
 - How large a proof file is, and how long checking it takes beside finding it. Tally asks for 10 seconds and 1 GB.  
