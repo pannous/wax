@@ -939,7 +939,7 @@ name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, 
 	key = variable_key(name)
 	if is_bound(name, Global) and f.typed_function != ø and not key in f.sets { f.sets += [key] }
 	if declared != ø and not has_fact(n, INFERRED) or is_kind_word(fact_of(n, Fact.Assigns), DefinitionKind.Local) { s.fixed.add(key) }
-	wanted = if declared != ø then shaped(declared, s) else variable_type(name, s, f) ?? widened_type(name, s)
+	wanted = if declared != ø then shaped(declared, s) else variable_type(name, s, f) ?? widened_type(name, s) ?? read_before_given(name, s, f)
 	# a type written where the name holds another is a binding of its own, as a value of another type is
 	if declared != ø and not is_definer(name) and not key in s.unset and (variable_type(name, s, f) ?? wanted!) != wanted! { rebound(name, s, f) }
 	signalled = if declared == ø and wanted != ø and not is_definer(name) then signal_set(n, typed_form(name, s, f), value, s, f) else ø
@@ -1120,7 +1120,7 @@ name_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 }
 # whether a definition is a law, its result a statement written: `law hard: 1 == 2`
 is_law(definition: Signature, s: TypingState) as bool := match define_of(definition, s) { Define(name, parameters, body) => is_statement_written(declared_type(name)) }
-/* a global a function reads before the statement that gives it its value is read when the function is called
+/* a global a function reads or sets before the statement that gives it its value is read when the function is called
    (wiki/Footguns.md: free variables are read at call time): of a type its statement settles */
 read_before_given(n: Node, s: TypingState, f: TypeFrame) as Term? := {
 	if not is_bound(n, Global) or f.typed_function == ø { return ø }
