@@ -296,14 +296,16 @@ word_known(type: Node, scope: Scope) as Node := {
 	undefined_refused(standard_word_bound(word, scope))
 }
 /* a type a standard module defines, `u32`, or among a type's parts, `list<u32>`, brings the modules that have its word,
-   as a call does (wiki/use.md) */
+   as a call does (wiki/use.md); a function of the word, `exact(1, 3)`, is no type */
 type_brought(type: Node, scope: Scope) as Node := match type {
-	Symbol(name) => if scope.standard.has(name) and not names_type_word(name, type, scope) then standard_word_bound(type, scope) else type
+	Symbol(name) => if scope.standard.has(name) and not named_in(scope, name).any(definition => definition.types or names_type(definition) or has_fact(definition.definer, PATTERN_TAKEN) or not is_function(definition)) and not names_type_of_all(name, type, scope) then standard_word_bound(type, scope) else type
 	List(items, bracket, separator) => with_items(type, items.map(item => type_brought(item, scope)))
 	Key(head, Op.None, parts) => refitted(Key(head, Op.None, type_brought(parts, scope)), type)
 	_ => type
 }
-names_type_word(name: text, type: Node, scope: Scope) as bool := named_in(scope, name) is not empty or scope.letters.contains(name) or case_owner(scope, name) != ø or core_place(name) != ø or WORD_LAYOUTS.has(name) or word_aliased(name) != name or universe_written(type) != ø or TYPES.names.has(name) or TYPES.environment.ids.has(name) or TYPES.environment.outer.has(name) or is_letter_text(name)
+names_type_word(name: text, type: Node, scope: Scope) as bool := named_in(scope, name) is not empty or names_type_of_all(name, type, scope)
+# whether a word names a type without a definition in scope: a letter, a case, a word of core, a layout, an alias or a universe
+names_type_of_all(name: text, type: Node, scope: Scope) as bool := scope.letters.contains(name) or case_owner(scope, name) != ø or core_place(name) != ø or WORD_LAYOUTS.has(name) or word_aliased(name) != name or universe_written(type) != ø or TYPES.names.has(name) or TYPES.environment.ids.has(name) or TYPES.environment.outer.has(name) or is_letter_text(name)
 /* A call in a type's place is a type where a type's notation writes it, `int | text`, `3 * int`, `int where it > 0`,
    or its head makes types, a record or a function giving a universe, `Even(n)`, `vector(int, 3)`, or the kernel's
    family, `Equal(…)`; a call of any other function in scope is code, a statement or a value a type names, `a + 0 == a`,

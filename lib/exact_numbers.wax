@@ -11,5 +11,7 @@ pi := π
 tau := τ
 ℯ := exact_e
 euler := ℯ
+type Exact = exact
+exact(x: exact): exact := x
 # the number a text writes: real("2/3"), real("0.3̅")
 real(written: text): real := rational(written)

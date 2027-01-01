@@ -5,10 +5,8 @@
 # a class of number's, so a number holds one, as a list a Range (prelude.wax)
 class @extends(number) rational { top: int; bottom: int; decimal: bool }
 type fraction = rational
-# every exact number, π, ℯ and roots among them: `exact x = π / 3` (lib/reals.wax); exact(1, 3), exact("0.1") and
-# exact(0.5) make the rational they write
-type exact = real
-type Exact = real
+# exact(1, 3), exact("0.1") and exact(0.5) make the rational they write; the type exact holds every exact number, π, ℯ
+# and roots among them: `exact x = π / 3` (lib/exact_numbers.wax)
 exact(n: int) as rational := rational(n)
 exact(n: int, d: int) as rational := rational(n, d)
 exact(x: float) as rational := rational(x)

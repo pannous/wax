@@ -283,8 +283,7 @@ typed_modules(language: Language, modules: list<Module>, types: Module, program:
 	prepared = modules_prepared(language, program_modules, modules, if own then modules.last else types, program, kept)
 	# a program of uses alone has no last value of its own to show
 	whole = if top_level_statements(modules.last.code).all(is_use) then prepared else with_fact(prepared, SCRIPT, True)
-	# a statement's module sees each word its types name, `real` of `type exact = real` too, which another file writes
-	named = statements_in(whole).flat_map(statement => standard_named(statement).map(name => with_fact(name, SOURCE_FILE, fact_of(statement, SOURCE_FILE) ?? fact_of(name, SOURCE_FILE)!)))
+	named = standard_named(whole)
 	/* a pass again with the standard words' modules: bringing a module in changes only the binding of the modules that
 	   name its words, so they and the brought modules are prepared anew, every other module's statements kept */
 	if named is not empty {

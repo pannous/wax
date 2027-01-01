@@ -1,4 +1,5 @@
 # What a program gets only by its use of an exact module (lib/reals.wax, lib/exact_reals.wax): words that take no real.
+use exact_numbers
 # a whole number over another is exact: 2/3 is the real 2/3
 /(a: int, b: int): real := real(a) / real(b)
 ^(x: int, y: real): real := real(x) ^ y

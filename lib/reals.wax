@@ -37,11 +37,11 @@ VALUES := Made_values([], [])
 function_value(function: Function, name: text, x: real): real := {
 	written = name + "(" + text(x) + ")"
 	at = VALUES.written.index_where(w => w == written)
-	if at > 0 { return real([power_term(VALUES.roots#at, 1)], []) }
+	if at > 0 { return exact([power_term(VALUES.roots#at, 1)], []) }
 	root = Root(depth_over(x.terms + x.below), [], rational(0), rational(0), yes, written, function, x, yes)
 	VALUES.written = VALUES.written + [written]
 	VALUES.roots = VALUES.roots + [root]
-	real([power_term(root, 1)], [])
+	exact([power_term(root, 1)], [])
 }
 # sin and cos of a whole number of half π are exact: sin(π) is 0, cos(π) -1; of any other real a function value
 sin(x: real): real := {
