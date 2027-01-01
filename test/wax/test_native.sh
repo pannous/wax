@@ -480,6 +480,18 @@ printf 'hidden' >"$stage/checked/secret.txt"
 printf '%s\n' "seen(n: int) as bool := read(\"$stage/checked/secret.txt\") == \"hidden\"" 'law secret(n: int): seen(n)' >"$stage/checked/inside/reads.wax"
 read_outside() { (cd "$stage/checked/inside" && "$native_wax" verify "$@" reads.wax 2>/dev/null | grep -c '^secret: Tested'); }
 check "a law reads a file outside the folder only with wax verify --unsandboxed" "$(read_outside) $(read_outside --unsandboxed)" "0 1"
+# such a law was not judged: no counterexample, the file named; one of a file missing in the folder is judged
+cat >"$stage/checked/inside/refused.wax" <<PROGRAM
+puts(n: int) as bool := { write("$stage/checked/law.txt", "x"); yes }
+seen(n: int) as bool := read("$stage/checked/secret.txt") == "hidden"
+missing(n: int) as bool := not exists("nowhere.txt")
+law secret(n: int): seen(n)
+law puts_true(n: int): puts(n)
+law unfound(n: int): missing(n)
+PROGRAM
+check "a law whose file the sandbox refused is Untested, naming the file and the option that grants it" "$(cd "$stage/checked/inside" && "$native_wax" verify refused.wax 2>/dev/null | grep -v '^rests on: ')" "secret: Untested, its trial needs $stage/checked/secret.txt, which wax verify --unsandboxed grants
+puts_true: Untested, its trial needs $stage/checked/law.txt, which wax verify --unsandboxed grants
+unfound: Tested"
 check "wax proved runs a program's on exit once, at its end" "$(cd "$stage" && "$native_wax" proved leaving.wax 2>&1)" "runs
 left"
 # whatever the check refuses in a used module fails it too, though no law reaches it and every law is proved
