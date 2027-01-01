@@ -11,6 +11,9 @@ const COMPILER_LIBRARY = `${REPOSITORY_DIRECTORY}/${COMPILER_FOLDER}`;
 const COMPILER_URL = `../../${COMPILER_FOLDER}/wax.wasm`;
 const SOURCES_URL = `../../${COMPILER_FOLDER}/sources.json`; // its library sources in one file (build.sh write_sources)
 const COMPILED_PATH = "/tmp/wax-program.wasm";
+// the compiler's option for a module that leaves the page: it names none of the library's modules beside the page but the
+// types module
+const WHOLE_LIBRARY = "--whole-library";
 // the program typed in the page when it is no sample's file: at the repository root, as `warp playground.warp` there
 const TYPED_FILE = "playground.wax";
 // the run options (core/host_io.warp run_option, host-files.js warp.option), as the native warp gives them: the
@@ -331,8 +334,8 @@ function compilerRan(words, print) {
 
 // warp.wasm compiles the file: { module } the bytes it wrote, else { failure, overflowed } what it said and whether the
 // compile overflowed this thread's stack
-function compiledProgram(file, print) {
-	const { status, said } = compilerRan([file, COMPILED_PATH], print);
+function compiledProgram(file, print, options = []) {
+	const { status, said } = compilerRan([...options, file, COMPILED_PATH], print);
 	const module = programFiles.written.get(COMPILED_PATH);
 	programFiles.written.delete(COMPILED_PATH);
 	if (status !== 0 || !module?.length) return { failure: said || `wax.wasm wrote no module of ${file} (status ${status})`, overflowed: status === STACK_OVERFLOW_STATUS };
@@ -399,12 +402,12 @@ function giveFirstCompile(code, file) {
 }
 
 // the file compiled, with what the compiler said meanwhile: { said, compiled }
-function compiledSaying(file, print = () => {}) {
+function compiledSaying(file, print = () => {}, options = []) {
 	const said = [];
 	const compiled = compiledProgram(file, (text, stream) => {
 		said.push([text, stream]);
 		print(text, stream);
-	});
+	}, options);
 	return { said, compiled };
 }
 
