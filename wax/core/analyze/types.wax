@@ -874,17 +874,19 @@ setter_called(n: Node, held: Node, key: Node, value: Node, s: TypingState, f: Ty
 	if gives_field(held, key, s, f) { return word_called(n, SET_WORD, [with_type_of(refitted(Block([set_typed(n, Get(got(held, s, f), key), value, s, f, ø), got(held, s, f)]), n), value_type(got(held, s, f))), held], ø, s, f) }
 	word_called(n, text(key), [held, typed_form(value, s, f)], ø, s, f)
 }
-# A value given to a name: its type the one the name holds, written or given before; the value expected it
+# A value given to a name: its type the one the name holds, written or given before; the value expected it. A field is read as declared, at no path: what conditions found of it is for its new value, `a.count = a.count + 1`
 set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := match place {
 	Get(subject, key) => {
-		forgotten(path_key(place) ?? "", f)
 		held = typed_form(subject, s, f)
-		setter_called(n, held, key, value, s, f) ?? signal_set(n, part_got(place, held, key, s, f, ø), value, s, f) ?? varying_set(n, held, key, value, s, f) ?? item_set_typed(n, part_got(place, held, key, s, f, ø), value, s, f)
+		at = placed_like(Empty, place)
+		given = setter_called(n, held, key, value, s, f) ?? signal_set(n, part_got(at, held, key, s, f, ø), value, s, f) ?? varying_set(n, held, key, value, s, f) ?? item_set_typed(n, part_got(at, held, key, s, f, ø), value, s, f)
+		forgotten(path_key(place) ?? "", f)
+		given
 	}
 	Item(subject, key) => item_set_typed(n, typed_form(place, s, f), value, s, f)
 	# read already, by the typed rule that sets it: `m["k"].sort!`
 	Call(called, arguments) => item_set_typed(n, place, value, s, f)
-	_ => if is_bound(place, DefinitionKind.Field) then varying_set(n, typed_form(receiver_of(place), s, f), Text(text(place)), value, s, f) ?? item_set_typed(n, typed_form(receiver_field(place), s, f), value, s, f) else name_set_typed(n, place, value, s, f, expected)
+	_ => if is_bound(place, DefinitionKind.Field) then set_typed(n, receiver_field(place), value, s, f, expected) else name_set_typed(n, place, value, s, f, expected)
 }
 # a variable or field holding a signal is written by its set, `count += 1`; ø for one given another signal and any other
 signal_set(n: Node, read: Node, value: Node, s: TypingState, f: TypeFrame) as Node? := {
@@ -1170,7 +1172,7 @@ unboxed(read: Node, type: Term, at: Node) as Node := with_type_of(placed_like(Pr
    a written place, `types#1`, and the place a condition gives its value, `(x = v) is int`; ø for any other form. A path
    is found until something gives it, or a path it is part of, a new value. */
 path_key(n: Node) as text? := match n {
-	Symbol(name) => if is_variable(n) then variable_key(n) else ø
+	Symbol(name) => if is_bound(n, DefinitionKind.Field) then path_key(receiver_field(n)) else if is_variable(n) then variable_key(n) else ø
 	Get(subject, key) => "${path_key(subject) ?? return ø}${path_step(key) ?? return ø}"
 	Set(place, value) => path_key(place)
 	_ => ø

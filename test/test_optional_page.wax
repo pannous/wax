@@ -102,3 +102,12 @@ check("a name given a value in a loop's round may still be missing after it", [l
 letter_given: codepoint? = codepoint("a")
 letter_missing: codepoint? = ø
 check("an optional codepoint is shown, given or missing", [show(letter_given), show(letter_missing)], ["\"a\"", "ø"])
+# a field known present gives its own new value, after its object's name and bare in a method
+class Gauge { level: int?; raised() := { if level != ø { level = level + 1 } }; cleared() := { if level != ø { level = ø } } }
+gauge = Gauge(5)
+if gauge.level != ø { gauge.level = gauge.level + 1 }
+check("a field found present counts up from its own value", gauge.level, 6)
+gauge.raised()
+check("a method counts up its field found present", gauge.level, 7)
+gauge.cleared()
+check("a method empties its field found present", gauge.level ?? 0, 0)
