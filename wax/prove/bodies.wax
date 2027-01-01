@@ -52,12 +52,16 @@ RUN_STEP := "·step"
 class RunSteps { kept: bool = no }
 RUN_STEPS: RunSteps = RunSteps()
 
+# how a proof reads the locals of the function it stands in: each as its name, or each as its value
+class LocalsRead { as_values: bool = no }
+LOCALS_READ: LocalsRead = LocalsRead()
+
 # the term maker's parts, each made here
 terms_made() := {
 	TERMS.writes = body_termed
 	TERMS.reads = written_read
 	TERMS.forms = body_read
-	TERMS.defines = body_defined
+	TERMS.defines = value_defined
 	TERMS.closes = define_closed
 	TERMS.judges = typing_settled
 	TERMS.proves = (goal: Term, reading: Entering) => stated_proof(goal, reading)
@@ -155,7 +159,24 @@ closed_term(typed: TypedFunction, x: Entering) as Term? := {
 	term = lambdas(typed.locals, read ?? return ø)
 	if free_variables(term) is empty then term else ø
 }
-/* a function's value as its constant is entered (TermMaker defines), the function of its parameters its body computes:
+/* a function's value as its constant is entered (TermMaker defines). Each local is read as its name, which
+   keeps the terms short, and where a proof is refused so once more as its value, `k` as 1 in `{ k = 1; same(k, 1, refl) }`;
+   the first refusal is the one said */
+value_defined(typed: TypedFunction, body: Node, given: Term, wanted: Term, inside: Entering) as Term? := {
+	as_values = LOCALS_READ.as_values
+	read = (values: bool) => {
+		LOCALS_READ.as_values = values
+		found = try body_defined(typed, body, given, wanted, inside) catch (e: text) { LOCALS_READ.as_values = as_values; raise e.message }
+		LOCALS_READ.as_values = as_values
+		found
+	}
+	refusal = ""
+	found = try read(no) catch (e: text) { refusal = e.message; ø }
+	if found == ø and (refusal != "" or holds_proof(body)) { found = try read(yes) catch (e: text) { ø } }
+	if found == ø and refusal != "" { raise refusal }
+	found
+}
+/* a function's value, the function of its parameters its body computes:
    the term its close wrote, else its body read once more, and one calling itself the course of the value it takes
    apart or of its measure (recursion.wax); ø for any other, which the kernel then assumes */
 body_defined(typed: TypedFunction, body: Node, given: Term, wanted: Term, inside: Entering) as Term? := {
@@ -235,14 +256,16 @@ anew(x: Entering) as Entering? := {
 		if given and free_variables(type!).any(id => ids.count(id) > 1) { return ø }
 		restated = if type == ø then ø else renamed(type!, before, read)
 		spoken = (earlier: Term) => occurs(was, if variable_id(earlier) == 0 then earlier else hypothesis_of(x.c, variable_id(earlier)).type)
-		read += [if given and before.any(spoken) or restated != type then hypothesis(x.c, hypothesis_of(x.c, ids#at).binder, restated!) else was]
+		read += [if given and before.any(spoken) or restated != type then hypothesis(x.c, hypothesis_of(x.c, ids#at).binder, restated!) else if type == ø then renamed(was, before, read) else was]
 	}
 	Entering(x.binders, read, x.entered, x.c, x.by_key, x.s, x.lets_unfolded, x.typing)
 }
 /* Γ as a proof reads it where its function changes a value in place or calls what may (effects.wax changes_values),
    the top level too: each name of a value a call can change entered again, so nothing known of the value is known of
    it; a reading that is no function's Γ, a prover's own or one read anew already, is as it is */
-after_changes(x: Entering) as Entering := if x.whose == ø or not may_change((x.whose!)(), x) then x else again(x, (1 to #x.binders).filter(at => changeable(x.c, x.variables#at)).map(at => x.binders#at))
+after_changes(x: Entering) as Entering := if keeps_values(x) then x else again(x, (1 to #x.binders).filter(at => changeable(x.c, x.variables#at)).map(at => x.binders#at))
+# whether the function read, if it is one's Γ, changes no value in place, nor calls what may
+keeps_values(x: Entering) as bool := x.whose == ø or not may_change((x.whose!)(), x)
 # whether a function's code changes a value in place, or calls a function given, which may
 may_change(key: text, x: Entering) as bool := changes_values(key, effects_joined(x.s)) or runs(x.by_key.get(key), x.s) and names_of_functions([body_of(x.by_key[key])], x.s).any(name => function_value_key(value_type(name)) == ø)
 # whether a binder holds a value a call can change in place: any but one no call changes, a type and a proof
@@ -281,7 +304,12 @@ chain_term(called: Node, steps: list<Node>, x: Entering) as Term? := {
 /* a let of a name: its body read with the name a free variable of the type, closed over it again, under the key of
    the binding the name holds, so an assignment to a name bound before binds it again (statements.wax); a statement
    read inside unfolds the name to its value */
-let_read(x: Entering, name: Node, type: Term, given: Term, body: TermUnder) as Term? := let_keyed(x, text(name), binding_key(name), type, given, body, name)
+let_read(x: Entering, name: Node, type: Term, given: Term, body: TermUnder) as Term? := {
+	# a name stays one where the function changes values, and where it names a proof, known by its statement alone
+	if x.typing or not LOCALS_READ.as_values or not keeps_values(x) or is_proposition(x.c, type) { return let_keyed(x, text(name), binding_key(name), type, given, body, name) }
+	local = Local(text(name), type, beta(head(given), arguments(given)))
+	body(x.under([local], [binding_key(name)], standing: [made_standing(local, name)]))
+}
 let_keyed(x: Entering, binder: text, key: text, type: Term, given: Term, body: TermUnder, made: Node? = ø) as Term? := {
 	local = entered(x.c, binder, type)
 	inside = x.under([local], [key], standing: [made_standing(local, made)])
