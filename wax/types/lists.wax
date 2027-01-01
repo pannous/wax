@@ -250,7 +250,10 @@ join(xs: list<text>, separator: text) as text := {
 take(xs: list<T>, n: int) as list<T> := xs[(0) .. n]
 drop(xs: list<T>, n: int) as list<T> := xs[(min(n, #xs)) .. #xs]
 # the items in the order of their keys, equal keys in the list's order: `["bb", "a"].sorted(by: t => #t)` is ["a", "bb"]
-@on_items(xs) sorted(xs: list<T>, by: (T) -> K) as list<T> := xs.sorted(before: (a, b) => by(a) < by(b))
+@on_items(xs) sorted(xs: list<T>, by: (T) -> K) as list<T> := {
+	keys = xs.map(by)
+	(1 to #xs).sorted(before: (a, b) => keys#a < keys#b).map(place => xs#place)
+}
 /* Sorting uses a comparison, with `before(a, b)` yes when a goes first, and keeps equal items in the list's order:
    `[3, 1, 2].sorted(before: (a, b) => a > b)` is [3, 2, 1]. */
 sorted(xs: list<T>, before: (T, T) -> bool) as list<T> := {
@@ -282,7 +285,7 @@ merged(a: list<T>, b: list<T>, before: (T, T) -> bool) as list<T> := {
    `[3, 1, 2].sorted(compare: (a, b) => b - a)` is [3, 2, 1]. */
 sorted(xs: list<T>, compare: (T, T) -> int) as list<T> := xs.sorted(before: (a, b) => compare(a, b) < 0)
 # Sorting puts items in their own order and keeps equal items in the list's order: `["b", "a"].sorted()` is ["a", "b"].
-sorted(xs: list<T>): list<T> where T is Comparable := xs.sorted(by: x => x)
+sorted(xs: list<T>): list<T> where T is Comparable := xs.sorted(before: (a, b) => a < b)
 
 # A list's last item raises an error if the list is empty: `[1, 2].last` is 2.
 last(xs: list<T>) as T := xs#(#xs)
