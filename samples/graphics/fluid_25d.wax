@@ -123,9 +123,9 @@ push(x, y) := {
 	v = velocity(p) .+ curl_noise(uv, [5, 4], [seconds() * 0.07, -seconds() * 0.05]) .* gust()
 	if torch() {
 		near = tongue(uv)
-		puff = curl_noise(uv, [30, 42], [1, -seconds() * 0.9])
+		puff = curl_noise(uv, [16, 14], [1, -seconds() * 0.9])
 		wag = sin(seconds() * 6.5) * 0.45 + sin(seconds() * 2.7) * 0.2
-		v = v .+ [0, -0.0005] .+ puff .* (0.006 + near * 0.02) .+ [wag, -1] .* (near * 0.00105)
+		v = v .+ [0, -0.0005] .+ puff .* (0.002 + near * 0.007) .+ [wag, -1] .* (near * 0.00105)
 	}
 	away = (uv .- pointer_at ./ view) .* [aspect, 1]
 	spin = [-away.y, away.x] ./ [aspect, 1]
@@ -298,8 +298,8 @@ shade(x, y) := {
 	}
 	color = (if torch() then torch_behind(uv) else ground(uv)) .* transmittance .+ rgb
 	if torch() {
-		spark = uv .* [18, 42] .+ [0, -frame_i * 0.95]
-		ember = step(0.984, hash(floor(spark))) * smoothstep(0.42, 0, norm(fract(spark) .- 0.5))
+		spark = uv .* [64, 36] .+ [0, frame_i * 0.3]
+		ember = step(0.984, hash(floor(spark))) * smoothstep(0.28, 0, norm(fract(spark) .- 0.5))
 		plume = smoothstep(0.16, 0, abs((uv.x - 0.5) * aspect))
 		color = color .+ [1, 0.62, 0.22] .* (ember * plume * smoothstep(0.68, 0.12, uv.y) * 0.85)
 	}
