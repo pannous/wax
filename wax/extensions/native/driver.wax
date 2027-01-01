@@ -471,7 +471,7 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	time_cap_seconds = run_cap
 	run_input = run_named
 	engine_back(run_engine)
-	trials = run_verdicts(lines_of(file_text(ran)), trapped)
+	trials = run_verdicts(lines_of(file_text(ran)), trapped ?? [])
 	for trial in trials.filter(trial => trial.said.starts_with(FAILED)) { fputs(trial.law + "\n", telling) }
 	fclose(telling)
 	shown: list<text> = []
@@ -491,7 +491,9 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 		trial = if at == ø then ø else trials#(at!)
 		if at != ø { trials = trials.take(at! - 1) + trials.drop(at!) }
 		# a law whose proof is refused was tried too: a counterexample is its verdict, said beside the refusal, a value that holds is none
-		if read != ø { judged(Verdict(law, if trial == ø then read!.said else verdict_beside(read!, trial!))) }
+		# an Untested law of a program that ended before the trials says so
+		stopped = trapped == ø and read != ø and read!.said.starts_with(UNTESTED)
+		if read != ø { judged(Verdict(law, if trial != ø then verdict_beside(read!, trial!) else if stopped then read!.said + STOPPED_BEFORE else read!.said)) }
 		else {
 			if trial != ø and trial!.said.starts_with(FAILED) { judged(trial!) }
 			said.add(line!)
