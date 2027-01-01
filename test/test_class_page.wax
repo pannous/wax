@@ -44,7 +44,7 @@ by_default(n: int) as Animal := puppy_at(n) ?? Kitten("Tom", n)
 by_none(n: int) as Animal? := if n == 1 then Puppy("Rex", n) else if n == 2 then Kitten("Tom", n) else ø
 check("an if's arms of two classes are the wanted class both extend", names([by_if(1), by_if(2)]), ["Rex", "Tom"])
 check("so are a match's, and ?? with its default", names([by_match(1), by_match(2), by_default(1), by_default(2)]), ["Rex", "Tom", "Rex", "Tom"])
-check("and where none is wanted too", [text(by_none(2)), text(by_none(3))], ["Kitten{name: \"Tom\", lives: 2}", "ø"])
+check("and where none is wanted too", [names([by_none(1)!, by_none(2)!]), by_none(3) == ø], [["Rex", "Tom"], yes])
 class Unit { size: int }
 check("a class of the program may take any name, Unit too", Unit(3).size, 3)
 class Oak { height: int }
