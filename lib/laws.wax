@@ -42,7 +42,14 @@ trial_shown(binder: text, value: T): text := "${binder} = ${show(value)}"
    binder's type gives no values to try. The trials are judged one by one up to the first that breaks, the shortest
    written values first, so a value too large to compute with hides no smaller counterexample */
 UNTRIED := "Untested, no values of its binders' types to try"
+# what a law's trial says before it runs; a path refused before it is not the law's
+law_started(said: text) := {
+	refused_path()
+	print said
+}
+/* a law that asked for a file the run's sandbox refuses was not judged: Untested, naming the file */
 law_tried(name: text, trials: list<LawTrial>) := {
 	broken = trials.sorted(by: trial => #trial.values.join("")).find(trial => not (try trial.holds() catch (raised: text) { no }))
-	print "${name}: " + (if trials is empty then UNTRIED else if broken is ø then "Tested" else if broken!.values is empty then "FAILED" else "FAILED, counterexample " + broken!.values.join(", "))
+	refused = refused_path()
+	print "${name}: " + (if refused != "" then "Untested, its trial needs ${refused}" else if trials is empty then UNTRIED else if broken is ø then "Tested" else if broken!.values is empty then "FAILED" else "FAILED, counterexample " + broken!.values.join(", "))
 }

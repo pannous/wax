@@ -10,6 +10,8 @@ FAILED := "FAILED"
 STARTED := UNTESTED + ", its trial started"
 # what follows the verdict of a law whose proof search ended at its limit, a trial's verdict too
 SEARCH_ENDED := ", its proof search ended at its limit"
+# what follows Untested where the sandbox refused the law's trial a file or a function, which is named after it (lib/laws.wax law_tried)
+NEEDED := ", its trial needs "
 # the name a law's trial is exported by, no name a program can write
 TRIAL_EXPORT := "wax/tried/"
 # what the verify tool says once the module its laws' trials run in is written, before it reads which of them failed

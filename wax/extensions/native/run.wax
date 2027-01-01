@@ -551,7 +551,7 @@ TRAP_INTERRUPT := 10
 TRAP_WITHOUT_CODE := 255
 trap_verdict(trap: int) as text := {
 	global capability_lacked
-	if capability_lacked != "" { return UNTESTED + ", its trial needs ${capability_lacked}, which wax verify ${CommandOption.Unsandboxed} grants" }
+	if capability_lacked != "" { return UNTESTED + NEEDED + capability_lacked }
 	code_at = host_block(8)
 	set_long_at(code_at, TRAP_WITHOUT_CODE)
 	if trap != 0 { wasmtime_trap_code(trap, code_at) }
