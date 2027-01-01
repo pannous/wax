@@ -63,7 +63,8 @@ memory_of(s: TypingState) as MemoryLayout? := (s.kind_rules ?? return ø).langua
 fast_of(s: TypingState) as bool := (s.kind_rules ?? return no).language.build.fast
 /* An instance made from a map, built field by field, each field made into its type (wiki/conversion.md "Made from a
    map"): `person({name: "Ann", age: "40"})` calls the function the typing stage writes once for the record,
-   from_map(person)(m) := person{name: entry_made(m, "name", made(text)), age: …}, a default given to entry_made last;
+   from_map(person)(m) := person{name: entry_made(m, "name", made(text)), age: …}, a field with a
+   default or an optional one `if m.has("age") then entry_made(…) else` that default or ø;
    the words are the types module's (types/maps.wax)
    DEBT: a local named like a method shadows it, so `fields_of(record).map(...)` cannot call the method while a
      parameter `map` is in scope; the parameter is named `source` here. Fix: `xs.map(...)` finds the list's method past such a local. */
@@ -74,8 +75,9 @@ instance_from_map(n: Node, record: Node, source: Node, casting: bool, expected: 
 		fields = fields_of(record).map(field => {
 			type = field_type_in(field, made, record)
 			default = defaulting(record, field, s)
-			left_out = if default != ø then [parameter_default(default!)] else if base_of_optional(type) != ø then [Empty()] else []
-			placed_like(Key(declared_name(field), Colon, types_call("entry_made", [reads#1, Text(name_text(field)), made_into(type, n, casting, s)] + left_out, n, s)), n)
+			left_out = if default != ø then parameter_default(default!) else if base_of_optional(type) != ø then Empty() else ø
+			entry = types_call("entry_made", [reads#1, Text(name_text(field)), made_into(type, n, casting, s)], n, s)
+			placed_like(Key(declared_name(field), Colon, if left_out == ø then entry else placed_like(If(types_call("has", [reads#1, Text(name_text(field))], n, s), entry, left_out!), n)), n)
 		})
 		placed_like(Key(written_of(made), Op.None, List(fields, Curly, Comma)), n)
 	}, s)
@@ -83,12 +85,13 @@ instance_from_map(n: Node, record: Node, source: Node, casting: bool, expected: 
 	word_called(n, text(name), [word_called(n, if casting then "fields_known" else "fields_held", [source, names], ø, s, ø)], made, s, ø)
 }
 types_call(word: text, given: list, at: Node, s: TypingState) as Node := named_call(word, definitions_named(word, s), given, at, s)
-/* The function making a value into a type, written once for it, as its name: a list item by item, an optional unless
-   it is ø, any other type by its own word, a class by its from_map as typing reaches the call. Whether a value is
-   converted or only checked is said in its last line alone. */
+/* The function making a value into a type, written once for it, as its name: a list item by item, a map with text keys
+   value by value, an optional unless it is ø, any other type by its own word, a class by its from_map as typing
+   reaches the call. Whether a value is converted or only checked is said in its last line alone. */
 made_into(type: Term, at: Node, casting: bool, s: TypingState) as Node := made_named(if casting then "made_cast" else "made", type, at, s, value => {
 	items = only_term(parts_of_type(LIST_TYPE, type))
 	if items != ø then types_call("items_made", [value, made_into(items!, at, casting, s)], at, s)
+	else if key_type(type) == TEXT_TERM then types_call("entries_made", [value, made_into(held_type(type)!, at, casting, s)], at, s)
 	else if base_of_optional(type) != ø then types_call("present_made", [value, made_into(base_of_optional(type)!, at, casting, s)], at, s)
 	else if type == ANY_TERM then value
 	else if made_by_fields(type, s) != ø then types_call(if casting then CAST_WORD else type_word(type), [value], at, s)

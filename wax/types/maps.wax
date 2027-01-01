@@ -168,31 +168,39 @@ found_in(value: any, take: (any) -> any?, parts: list<any>) as list<any> := {
 
 /* The words an instance made from a map is written with (wiki/conversion.md "Made from a map"): the typing stage writes
    `made`, the function making a value into one type, once for each type (core/analyze/data.wax made_into). */
-# The map an instance is made from, its values of any type, its keys none but the fields' names.
-fields_held(given: map<K, V>, names: list<text>) as map<text, any> := {
+# a map with its keys as texts, its values of any type
+text_keyed(given: map<K, V>) as map<text, any> := {
 	held: map<text, any> = {}
-	for key in given.keys {
-		if not "${key}" in names { raise UNKNOWN_FIELD + "${key}" }
-		held["${key}"] = given[key]
-	}
+	for key in given.keys { held["${key}"] = given[key] }
 	held
 }
-fields_held(value: any, names: list<text>) as map<text, any> := raise of_another_type("a map", value)
+text_keyed(value: any) as map<text, any> := raise of_another_type("a map", value)
+# The map an instance is made from, its keys none but the fields' names.
+fields_held(value: any, names: list<text>) as map<text, any> := {
+	held = text_keyed(value)
+	for key in held.keys { if not key in names { raise UNKNOWN_FIELD + key } }
+	held
+}
 # the same for a map cast into a class, `reply cast Quake`: a key that is no field is dropped
-fields_known(given: map<K, V>, names: list<text>) as map<text, any> := {
-	held: map<text, any> = {}
-	for key in given.keys { if "${key}" in names { held["${key}"] = given[key] } }
+fields_known(value: any, names: list<text>) as map<text, any> := {
+	held = text_keyed(value)
+	for key in held.keys { if not key in names { held.remove(key) } }
 	held
 }
-fields_known(value: any, names: list<text>) as map<text, any> := raise of_another_type("a map", value)
-# A field's value made into its type; one left out is required or takes its default.
+# A field's value made into its type; one left out is required.
 entry_made(m: map<text, any>, name: text, made: (any) -> T) as T := {
 	if not m.has(name) { raise "${name} is required" }
 	try made(m[name]) catch (e: text) { raise placed_error(name, e.message) }
 }
-entry_made(m: map<text, any>, name: text, made: (any) -> T, left_out: T) as T := if m.has(name) then entry_made(m, name, made) else left_out
 items_made(items: list<I>, made: (any) -> T) as list<T> := (0 upto #items).map(at => try made(items[at]) catch (e: text) { raise placed_error("[${at}]", e.message) })
 items_made(value: any, made: (any) -> T) as list<T> := raise of_another_type("a list", value)
+# a map's values made one by one, an error in one named by its key
+entries_made(value: any, made: (any) -> T) as map<text, T> := {
+	given = text_keyed(value)
+	entries: map<text, T> = {}
+	for key in given.keys { entries[key] = try made(given[key]) catch (e: text) { raise placed_error(key, e.message) } }
+	entries
+}
 present_made(value: any, made: (any) -> T) as T? := if value == ø then ø else made(value)
 # A value converted by its type's own word; one it does not take is refused, naming the type.
 converted_made(value: any, made: (any) -> T, type: text) as T := try data_made([] as list<T>, value, made) catch (e: text) { raise of_another_type(type, value) }
