@@ -1,0 +1,7 @@
+#!/usr/bin/env wax
+# Rust crates from crates.io: `use cargo <crate>` builds the crate once with cargo and calls its free functions, which
+# take and give numbers and texts
+
+use cargo strsim
+print strsim.levenshtein("kitten", "sitting")
+print strsim.jaro_winkler("martha", "marhta") > 0.96
