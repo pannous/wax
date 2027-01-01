@@ -168,12 +168,17 @@ library_exports(modules: list<Module>, open: list<text>) as list<Signature> := {
    compiles its own, for a module knows none of the program's types */
 open_functions(code: list<Node>) as list<text> := {
 	defines = code.filter(statement => statement is Define)
-	calls = defines.map(define => called_keys([define]))
+	callers: map<text, list<text>> = {}
+	for define in defines {
+		caller = function_key(define)
+		for key in called_keys([define]) { callers.setdefault(key, []).add(caller) }
+	}
 	open: map<text, bool> = {}
-	reached = defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES))
+	reached = defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES)).map(function_key)
 	while reached {
-		for define in reached { open[function_key(define)] = yes }
-		reached = (1 to #defines).filter(at => not open.has(function_key(defines#at)) and calls#at.any(key => open.has(key))).map(at => defines#at)
+		opened = reached
+		reached = []
+		for key in opened { if not open.has(key) { open[key] = yes; reached += callers.get(key) ?? [] } }
 	}
 	defines.filter(define => open.has(function_key(define))).map(define => definition_key(defined_name(define)))
 }
