@@ -1,6 +1,8 @@
 // Programs run by the playground's own worker code, in node, without a browser: compiled, answered and printed as the page
 // does. A program that paints ends after its first FRAMES_SEEN frames; a GPU, sound and task Workers are not there.
 // node test/wax/page_programs.mjs <repository root, its page built> <samples folder> <program.wax or samples/x/y.wax>…
+// node test/wax/page_programs.mjs --waiting <the same words>: each program compiled by a compiler that waited for it, as the
+// page compiles an edit
 // node test/wax/page_programs.mjs --site <folder of a built site> [event…]: its own worker, each page it shows printed: the
 // first, then the one after each event of an element (click·1)
 import vm from "node:vm";
@@ -9,7 +11,8 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { webcrypto } from "node:crypto";
 const siteAsked = process.argv[2] === "--site";
-const [root, samples, ...programs] = siteAsked ? [process.argv[3], "", ...process.argv.slice(4)] : process.argv.slice(2);
+const waits = process.argv[2] === "--waiting";
+const [root, samples, ...programs] = siteAsked ? [process.argv[3], "", ...process.argv.slice(4)] : process.argv.slice(waits ? 3 : 2);
 const FRAMES_SEEN = 6, PAINTING_MS = 20000;
 const ORIGIN = "http://page.test/";
 const diskPath = url => {
@@ -67,8 +70,10 @@ for (const program of programs) {
 	const stop = Date.now() + PAINTING_MS;
 	const hooks = { print: t => { printed += t; }, paint: () => { if (++frames >= FRAMES_SEEN || Date.now() > stop) throw new Error("ENOUGH FRAMES"); }, resizeWindow() {}, fullScreen() {}, sound() {}, sleeping() {}, notify() {}, dispatch() {}, listen() {}, savePicture() {}, gpuCanvas() {}, waits: true };
 	page.hooksNow = hooks; page.codeNow = readFileSync(existsSync(program) ? program : diskPath(ORIGIN + program), "utf8"); page.fileNow = program.startsWith("samples/") ? program : undefined;
+	if (waits && !vm.runInContext("compilerPrepared(fileNow ?? TYPED_FILE), waitingCompiler", page)) throw new Error(`no compiler waits for ${program}`);
 	let told;
 	try { told = await vm.runInContext("evaluatedNatively(codeNow, fileNow, hooksNow)", page); } catch (e) { told = { error: true, value: "crashed: " + e.stack }; }
+	if (waits && vm.runInContext("waitingCompiler", page)) throw new Error(`${program} was compiled by another compiler than the waiting one`);
 	const bad = told.error && !String(told.value).includes("ENOUGH FRAMES");
 	failed += bad ? 1 : 0;
 	console.log(`${bad ? "FAIL" : "ok  "} ${program}  frames ${frames}\n  value: ${String(told.value).slice(0, 700)}  served: ${String(told.served ?? told.html ?? "").slice(0, 200)}\n  printed: ${printed.slice(-600).replaceAll("\n", "\n    ")}`);
