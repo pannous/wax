@@ -143,5 +143,13 @@ tested_kept(start: T) as Kept<T> := {
 converted_kept(start: T) as Kept<T> := held_any(Kept(start)) as Kept<T>
 check("an any tested to be of a class with the function's letter is that instance", tested_kept(5).value + 1, 6)
 check("an any converted to a class with the function's letter stays that instance", converted_kept(5).value + 1, 6)
+# a class made where its type is stated takes that type's letters
+told: Kept<text> = Kept(held_any("a"))
+check("a class made of an any where its type is stated holds a value of that type", told.value + "b", "ab")
+check("a value held as any becomes a class with a letter", (held_any(5) as Kept<int>).value + 1, 6)
+class Pile<T> { items: list<T> = [] }
+mixed: Pile<any> = Pile([1])
+mixed.items.add("a")
+check("a class made where a wider one is stated holds the wider items", text(mixed.items), "[1, \"a\"]")
 steps = [x => x + 1]
 check("a function held in a list is no int", [steps[0] is function, steps[0] is int], [yes, no])
