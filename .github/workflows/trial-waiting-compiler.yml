@@ -1,0 +1,84 @@
+# a trial: an edit's time to its picture with a compiler that waits for it (web/playground/driver.js compilerPrepared),
+# against the page of the commit of main this branch starts from. It ends green, its result in the logs
+name: trial-waiting-compiler
+on:
+  push:
+    branches: [wip-waiting-compiler]
+permissions:
+  contents: read
+env:
+  WASMTIME: v49.0.2
+  MAIN: a9e69a031b44e5f108f5f9d43214ad8d200bf1e8
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        page: [before, site]
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ matrix.page == 'before' && env.MAIN || github.sha }}
+    - name: wasmtime, the seed and a wax that runs modules on wasmtime
+      run: |
+        native="$RUNNER_TEMP/native" && mkdir -p "$native/wax-seed" && cd "$RUNNER_TEMP"
+        gh release download "$WASMTIME" --repo bytecodealliance/wasmtime --pattern "wasmtime-$WASMTIME-x86_64-linux.tar.xz"
+        tar -xJf "wasmtime-$WASMTIME-x86_64-linux.tar.xz" && echo "$RUNNER_TEMP/wasmtime-$WASMTIME-x86_64-linux" >>"$GITHUB_PATH"
+        cd "$native/wax-seed"
+        gh release download "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/wax-seed.lock")" --repo pannous/wax --pattern wax.wasm --pattern wax-seed-beside.tar.gz
+        tar -xzf wax-seed-beside.tar.gz && rm wax-seed-beside.tar.gz
+        source "$GITHUB_WORKSPACE/scripts/lib/wax-host.sh" && wasmtime_wax_written "$native/wax"
+        echo "$native" >>"$GITHUB_PATH"
+    - run: scripts/sample-assets.sh fetch
+    - name: The page
+      run: time web/playground/build.sh && web/playground/build.sh site _site
+    - uses: actions/upload-artifact@v7
+      with: { name: "${{ matrix.page }}", path: _site, retention-days: 3 }
+  measure:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1, 2, 3]
+    runs-on: macos-26
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with: { name: before, path: before }
+    - uses: actions/download-artifact@v8
+      with: { name: site, path: after }
+    - name: Playwright
+      working-directory: probes/prepared
+      run: npm install --no-save playwright@1.66.0 && npx playwright install --with-deps chromium
+    - name: The edits, both pages in turns on this machine
+      continue-on-error: true
+      run: |
+        port=8701
+        for site in before after; do
+          python3 probes/prepared/patch.py $site
+          python3 -c "import sys, time; sys.path.insert(0, 'web/playground'); import test_in_browser as t; t.PORT = $port; t.serve('$PWD/$site'); time.sleep(3600)" &
+          port=$((port + 1))
+        done
+        sleep 3
+        cd probes/prepared
+        for _ in 1 2; do for site in before:8701 after:8702; do
+          echo "split-site ${site%:*}"
+          page=http://127.0.0.1:${site#*:}
+          edits() { node split.mjs "$@" || echo "no measure"; } # <page> <sample> <from> <to>…: with a pause after each edit
+          edits "$page" --said hello world one two three
+          edits "$page" julia "-.8 +" "-.79 +" "-.78 +" "-.77 +"
+          edits "$page" --said counter "count = 0" "count = 1" "count = 2" "count = 3"
+          edits "$page" --said html "'Submit'" "'Send'" "'Post'" "'Mail'"
+          edits "$page" --said todo_app '"☐"' '"○"' '"□"' '"◇"'
+          node split.mjs --soon "$page" julia "-.8 +" "-.79 +" "-.78 +" "-.77 +" || echo "no measure"
+        done; done 2>&1 | tee measured.log
+        python3 sum.py measured.log
+        python3 per_edit.py measured.log
+        node quick.mjs 5 before=http://127.0.0.1:8701 after=http://127.0.0.1:8702 # last: a wrong answer shows as a failed step, the run ends green

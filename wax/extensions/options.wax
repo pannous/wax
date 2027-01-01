@@ -34,6 +34,9 @@ enum CommandOption {
 	Proof = "--proof", Accept = "--accept",
 	# `--strict` (wax verify) refuses an obligation left to the run (wiki/strict.md).
 	Strict = "--strict",
+	/* The compiler module's `--waiting` reads all it reads before a program and stops: its host has the program compiled
+	   later (wax/compiler.wax given_compiled), so an editor's next compile starts there. */
+	Waiting = "--waiting",
 	# The compiler module's `--sources` reads wax's sources instead of the warm state it holds (wax/compiler.wax).
 	Sources = "--sources",
 	# `--shaped <stem>`: used modules are taken shaped from the files of this stem, and kept there (extensions/shaped.wax).

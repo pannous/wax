@@ -39,6 +39,7 @@ use extensions.c.functions
 use extensions.wasm.library
 use core.stage
 use core.analyze.types
+use core.analyze.library
 use core.bindings
 use core.paths
 use extensions.warm
@@ -68,8 +69,8 @@ optioned = if from_sources then args[1 ..] else args
 # the stem the used modules are kept shaped at, after its option
 shaped_at = int(optioned.index_of(text(CommandOption.Shaped)))
 sourced = if shaped_at == 0 then optioned else optioned[.. shaped_at - 1] + optioned[shaped_at + 1 ..]
-# the switches a compile takes among its words: -g, --stage-costs, --fast, --whole-library
-SWITCHES: list<text> = [Debug, StageCosts, Certified, Fast, Ready, WholeLibrary]
+# the switches a compile takes among its words: -g, --stage-costs, --fast, --whole-library, --waiting
+SWITCHES: list<text> = [Debug, StageCosts, Certified, Fast, Ready, WholeLibrary, Waiting]
 given = sourced.filter(word => not word in SWITCHES)
 costs_asked = StageCosts in sourced
 ready_made = Ready in sourced
@@ -107,6 +108,8 @@ source_file(named: text) as text := {
 	if file.starts_with("/") { RULE_WORDS.source = folder_of(file) + "/" }
 	file
 }
+# A waiting compiler binds the library before it waits; the types module compiled as the program has none.
+library_waiting: Library? = if Waiting in sourced and not is_library(program.folder, given#1) then library_code_of(language, types, used_modules(language, types.code)) else ø
 written_module(file: text) as list := {
 	if warm.library == LIBRARY_MODULE {
 		library_files_placed(language, program.folder, types)
@@ -114,7 +117,7 @@ written_module(file: text) as list := {
 	}
 	modules = declared_modules(language, file)
 	if ready_made { ready_parts(language, file) }
-	typed = typed_modules(language, modules, types, file, only: not ready_made)
+	typed = typed_modules(language, modules, types, file, only: not ready_made, library: library_waiting)
 	unused_said(typed, file)
 	module_written(language, program.folder, warm, modules, typed, file, ready_made)
 }
@@ -180,6 +183,11 @@ optimized(file: text) := {
 	write(file, formatted(file, gone.map(signature => signature.definer) + uses))
 	for name in gone.map(signature => signature.name) + uses.map(statement => statements_text(language, [statement], Bracket.None)) { print "removed: ${name}" }
 }
+# The program the words name is compiled by the start, or with `--waiting` by the host that calls this once the program is written.
+export given_compiled() := {
+	write_bytes(given#2, compiled(source_file(given#1)))
+	held_written()
+}
 # `format --comments <file>` prints the file with each run of two or more comment lines in one block.
 if given#1 == FORMAT_COMMAND {
 	print (if Comments == given#2 then comments_laid(given#3) else formatted(source_file(given#2))).trim()
@@ -194,8 +202,5 @@ else if given#1 == WARM_COMMAND {
 	write_bytes(given#2, bytes(warm_state(language, program.folder, types, language.operated.keys.filter(file => not file in common), if #given > 2 then given#3 else "")))
 }
 else if given#1 == NATIVE_COMMAND { write_bytes(given#3, compiled(source_file(given#2))) }
-else {
-	write_bytes(given#2, compiled(source_file(given#1)))
-	held_written()
-}
+else if Waiting in sourced { held_written() } else { given_compiled() }
 if costs_asked { costs_said() }
