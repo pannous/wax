@@ -14,6 +14,12 @@ DISTANCE_BASE := [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257
 DISTANCE_EXTRA := [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13]
 CODE_LENGTH_ORDER := [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
 LONGEST_CODE := 15
+# a code of at most this many bits is read at one look in a table, a longer one bit by bit
+TABLE_BITS := 10
+# a table's entry is a symbol and below it its code's length in this many bits
+LENGTH_BITS := 4
+# fewer bits held than this take another byte, which still fits an int's 64
+HELD_BITS := 48
 END_OF_BLOCK := 256
 LONGEST_MATCH := 258
 SHORTEST_MATCH := 3
@@ -38,29 +44,35 @@ adler32(bytes: list<int>): int := {
 }
 adler32(t: text): int := adler32(t.bytes)
 
-# reading bits, least significant first, and canonical Huffman codes (as zlib's puff reads them)
+# reading bits, least significant first: the next `left` bits of the input are held in the buffer, the bits past the
+# input's end read as zeros until one is taken
 class BitReader { input: list<int>, at: int, buffer: int, left: int, out: list<int> }
-next_byte(r: BitReader): int := {
-	if r.at >= #r.input { raise "inflate: the input is truncated at byte ${r.at}" }
-	r.at += 1
-	r.input[r.at - 1]
-}
-next_bit(r: BitReader): int := {
-	if r.left == 0 {
-		r.buffer = next_byte(r)
-		r.left = 8
+held(r: BitReader) := {
+	while r.left < HELD_BITS and r.at < #r.input {
+		r.buffer += r.input[r.at] << r.left
+		r.at += 1
+		r.left += 8
 	}
-	b = r.buffer % 2
-	r.buffer = r.buffer >> 1
-	r.left -= 1
-	b
+}
+dropped(r: BitReader, n: int) := {
+	if n > r.left { raise "inflate: the input is truncated at byte ${r.at}" }
+	r.buffer = r.buffer >> n
+	r.left -= n
 }
 take_bits(r: BitReader, n: int): int := {
-	v = 0
-	for i in 0 upto n { v += next_bit(r) << i }
+	if r.left < n { held(r) }
+	v = low_bits(r.buffer, n)
+	dropped(r, n)
 	v
 }
-class Huffman { counts: list<int>, symbols: list<int> }
+# the whole bytes held given back, the bits before them passed over
+to_next_byte(r: BitReader) := {
+	r.at -= r.left ÷ 8
+	r.left = 0
+	r.buffer = 0
+}
+# canonical Huffman codes: how many there are of each length, and their symbols in the codes' order
+class Huffman { counts: list<int>, symbols: list<int>, table: list<int> }
 huffman_of(lengths: list<int>): Huffman := {
 	counts: list<int> = (0 to LONGEST_CODE).map(n => 0)
 	for n in lengths { counts[n] += 1 }
@@ -70,14 +82,41 @@ huffman_of(lengths: list<int>): Huffman := {
 		if spare < 0 { raise "inflate: an over-subscribed Huffman code (corrupt input)" }
 	}
 	symbols = (1 to LONGEST_CODE).flat_map(n => (0 upto #lengths).filter(s => lengths[s] == n))
-	Huffman(counts, symbols)
+	Huffman(counts, symbols, short_codes(counts, symbols))
+}
+# what the next bits of the input begin with, for each value of TABLE_BITS bits: a short code's symbol and length, else 0
+short_codes(counts: list<int>, symbols: list<int>): list<int> := {
+	table: list<int> = (0 upto 1 << TABLE_BITS).map(bits => 0)
+	code = 0
+	index = 0
+	for n in 1 to TABLE_BITS {
+		for i in 0 upto counts[n] {
+			entry = (symbols[index] << LENGTH_BITS) + n
+			place = reversed_bits(code, n)
+			while place < #table {
+				table[place] = entry
+				place += 1 << n
+			}
+			code += 1
+			index += 1
+		}
+		code = code * 2
+	}
+	table
 }
 decode(r: BitReader, h: Huffman): int := {
+	if r.left < LONGEST_CODE { held(r) }
+	entry = h.table[low_bits(r.buffer, TABLE_BITS)]
+	if entry == 0 { return decode_long(r, h) }
+	dropped(r, low_bits(entry, LENGTH_BITS))
+	entry >> LENGTH_BITS
+}
+decode_long(r: BitReader, h: Huffman): int := {
 	code = 0
 	first = 0
 	index = 0
 	for n in 1 to LONGEST_CODE {
-		code += next_bit(r)
+		code += take_bits(r, 1)
 		c = h.counts[n]
 		if code - c < first { return h.symbols[index + code - first] }
 		index += c
@@ -108,14 +147,14 @@ inflate_codes(r: BitReader, literals: Huffman, distances: Huffman) := {
 		symbol = decode(r, literals)
 	}
 }
-two_bytes(r: BitReader): int := next_byte(r) + (next_byte(r) << 8)
 inflate_stored(r: BitReader) := {
-	r.left = 0
-	length = two_bytes(r)
-	inverse = two_bytes(r)
+	to_next_byte(r)
+	length = take_bits(r, 16)
+	inverse = take_bits(r, 16)
+	to_next_byte(r)
 	if length + inverse != LARGEST_STORED { raise "inflate: a stored block's length ${length} does not match its complement ${inverse}" }
 	if r.at + length > #r.input { raise "inflate: the input is truncated inside a stored block" }
-	r.out = r.out + r.input[r.at : r.at + length]
+	for i in 0 upto length { r.out.add(r.input[r.at + i]) }
 	r.at += length
 }
 inflate_dynamic(r: BitReader) := {
@@ -148,14 +187,14 @@ inflate_from(input: list<int>, start: int): BitReader := {
 	r = BitReader(input, start, 0, 0, [])
 	final_block = 0
 	while final_block == 0 {
-		final_block = next_bit(r)
+		final_block = take_bits(r, 1)
 		kind = take_bits(r, 2)
 		if kind == 0 { inflate_stored(r) }
 		else if kind == 1 { inflate_codes(r, fixed_literals, fixed_distances) }
 		else if kind == 2 { inflate_dynamic(r) }
 		else { raise "inflate: block type 3 is invalid" }
 	}
-	r.left = 0
+	to_next_byte(r)
 	r
 }
 inflate(bytes: list<int>): list<int> := inflate_from(bytes, 0).out

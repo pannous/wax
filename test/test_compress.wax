@@ -2,6 +2,7 @@
 use compress
 use text
 use hash
+use encoding
 use test.check
 
 check("gzip and back", from_utf8(gunzip(gzip("hello"))), "hello")
@@ -14,3 +15,15 @@ check("zlib's own bytes for hello", compress("hello"), [120, 156, 203, 72, 205, 
 repeated = "abcabcabcabcabcabcabcabcabcabc" * 20
 check("repeats shrink and come back", [#deflate(repeated) < 30, from_utf8(inflate(deflate(repeated))) == repeated], [yes, yes])
 check("corrupt input raises", try from_utf8(decompress([120, 156, 1, 2])) else "refused", "refused")
+# zlib's own stream of letters so unevenly frequent that the codes of the rare ones have up to 13 bits
+LONG_CODES := base64_decode_bytes("BcFBAsMwDMOwt25rE1si/38doIOKWEODJYsGqSrriV+Bbalm0UAoKtB2dJOOQkVZIs1LltRtveOKV1RkjkTdTvX4JkhQpKqToTXCRYwVVuKVtWSteVSpLS6IU9UNpYqutfohqqEKpxbtzYLioXoRZ19aAzKqKsXUrN31vQYoWjHt42qdKrttVZDj1IIAF0hsq6jgora2F3QPPyMaZaNFMgCJV3f6opdoppWKsYiUaoVolcdrJa5VVEdYKK5FqSmYrqhOrYLpL5GqM1XNBStWe0CwqtGkrKt2hD8=")
+letters = from_utf8(inflate(LONG_CODES))
+check("short and long codes of one table are read", [#letters, adler32(letters)], [609, 1657929602])
+check("a letter of the longest code comes once", letters.characters.count("a"), 1)
+# a block of fixed codes, two stored ones, the first empty, and fixed codes again
+MIXED_BLOCKS := [202, 72, 205, 201, 201, 87, 200, 64, 34, 1, 0, 0, 0, 255, 255, 0, 5, 0, 250, 255, 98, 121, 116, 101, 115, 83, 72, 204, 75, 81, 72, 204, 83, 72, 205, 75, 1, 0]
+check("a stream goes from codes to stored bytes and back", from_utf8(inflate(MIXED_BLOCKS)), "hello hello hello bytes and an end")
+check("two gzip members are read one after the other", from_utf8(gunzip(gzip("one, ") + gzip("two"))), "one, two")
+cut(bytes: list<int>, kept: int): text := try from_utf8(inflate(bytes.take(kept))) catch e { e.message }
+check("a stream cut off is refused, naming its end", [cut(LONG_CODES, 100), cut(MIXED_BLOCKS, 7), cut(MIXED_BLOCKS, 22)], ["inflate: the input is truncated at byte 100", "inflate: the input is truncated at byte 7", "inflate: the input is truncated inside a stored block"])
+check("a distance before the start is refused", try from_utf8(inflate([75, 4, 18, 0])) catch e { e.message }, "inflate: distance 5 reaches before the start of the output (1 bytes)")
