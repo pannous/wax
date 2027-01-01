@@ -118,6 +118,13 @@ check("a name given a call's value is one value, tested once", given_checked("gi
 check("a field that holds no function is known beside one that does", given_checked("given_plain_field", "class Counted { next: () -> int; count: int }\ng(s: Counted): positive := if s.count > 0 then s.count else 1"), "")
 check("a field of what a function given gives is not the same value twice", given_checked("given_call_field", "class Counted { count: int }\ng(f: () -> Counted): int := same_as(f().count, f().count)"), GIVEN_KEEPS)
 check("a function given leaves what is known of other values", given_checked("given_beside", "taken(p: positive): int := p\ng(f: () -> int, k: int): int := if k > 0 then f() + taken(k) else 0"), "")
+# what a function given may change in place, a list or an object, is known only after it ran (wiki/effect.md "A function has the effects of everything it calls")
+FIRST := "first(xs: list<int>, at: int where 1 <= it and it <= #xs): int := xs#at\n"
+check("a test of a list knows nothing of it once a function given ran", given_checked("given_shrinks", FIRST + "g(f: () -> int, xs: list<int>): int := if #xs > 0 then { f(); first(xs, 1) } else 0"), GIVEN_KEEPS)
+check("nor once the last item was taken off", given_checked("given_popped", FIRST + "g(xs: list<int>): int := if #xs > 0 then { xs.pop(); first(xs, 1) } else 0"), GIVEN_KEEPS)
+check("nor once a helper ran it", given_checked("given_through", FIRST + "ran(f: () -> int): int := f()\ng(f: () -> int, xs: list<int>): int := if #xs > 0 then { ran(f); first(xs, 1) } else 0"), GIVEN_KEEPS)
+check("nor of an object's field", given_checked("given_object", "class Holder { count: int }\ng(f: () -> int, h: Holder): positive := if h.count > 0 then { f(); h.count } else 1"), GIVEN_KEEPS)
+check("a test of a list holds where no function given runs", given_checked("given_none_runs", FIRST + "g(xs: list<int>): int := if #xs > 0 then first(xs, 1) else 0"), "")
 
 # a new type's values are its base's, so laws compute with them. Source: wiki/subtype.md "A new type from an old one"
 AGES := "type Age < int\nolder(a: Age) as Age := int(a) + 1\nyears(a: Age) as int := int(a)\n"

@@ -21,7 +21,7 @@ use prove.matches
 # the reading of an obligation with what the matches around its argument make known, from its function's body inwards
 known_there(obligation: Obligation, x: Entering) as Entering := {
 	typed = obligation.within ?? return x
-	changing = changes_values(instance_key(typed), effects_joined(x.s))
+	changing = may_change(instance_key(typed), x)
 	known = x
 	around = body_of(typed)
 	# code written once and typed as several, `0 | 1 => f(n)`, is one obligation: no single place tells what is known of it
