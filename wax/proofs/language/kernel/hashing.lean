@@ -28,46 +28,69 @@ theorem limbs_are {limbs : List Nat} (bounded : Bounded limbs) (topped : Topped 
     rw [limbsOf, dite_eq_right (by simpa [worth] using some_worth)]
     simp only [worth]
     rw [show (limb + 1000000000 * worth limbs) % 1000000000 = limb by omega, show (limb + 1000000000 * worth limbs) / 1000000000 = worth limbs by omega, ← rest]
-theorem factor_does : Gives inWords (key% "HASH_FACTOR () -> int" ∈ "λ (fn λ, int, int) -> int") [] (.int 31) := by small_does []
-theorem hashes_does : Gives inWords (key% "HASHES () -> int") [] (.int 4096) := by small_does []
-/-- The number of the list a big int's place is kept in. -/
-def hashed (negative : Bool) (limbs : List Nat) : Nat := limbs.foldl (fun hash limb => (hash * 31 + limb) % 4096) (if negative then 1 else 0)
-theorem hash_low (negative : Bool) (limbs : List Nat) : hashed negative limbs < 4096 := by
-  have : ∀ start, start < 4096 → limbs.foldl (fun hash limb => (hash * 31 + limb) % 4096) start < 4096 := by
+theorem factor_does : Gives inWords (key% "HASH_FACTOR () -> int" ∈ "λ (fn λ<int>, int, int) -> int") [] (.int 31) := by small_does []
+/-- The number of the list, of so many, a big int's place is kept in. -/
+def hashed (count : Nat) (negative : Bool) (limbs : List Nat) : Nat := limbs.foldl (fun hash limb => (hash * 31 + limb) % count) (if negative then 1 else 0)
+theorem hash_low {count : Nat} (some_lists : 2 ≤ count) (negative : Bool) (limbs : List Nat) : hashed count negative limbs < count := by
+  have : ∀ start, start < count → limbs.foldl (fun hash limb => (hash * 31 + limb) % count) start < count := by
     induction limbs with
     | nil => intro start low; exact low
-    | cons limb limbs ih => intro start _; exact ih _ (Nat.mod_lt _ (by decide))
-  exact this _ (by cases negative <;> decide)
-theorem hash_is {negative : Bool} {limbs : List Nat} {address : Nat} {state : State} (there : state.objects[address]? = some (.list (digits limbs))) (bounded : Bounded limbs) (few : limbs.length < 2 ^ 30) (post : Post) :
-    Calls inWords (key% "fold (list<int>, int, (int, int) -> int) -> int") [.object address, .int (if negative then 1 else 0), .function (key% "λ (fn λ, int, int) -> int" ∈ "int_of (Big) -> int") []] state post ↔ post (.value (.int (hashed negative limbs))) state := by
+    | cons limb limbs ih => intro start _; exact ih _ (Nat.mod_lt _ (by omega))
+  exact this _ (by cases negative <;> simp <;> omega)
+theorem hash_is {count : Nat} {negative : Bool} {limbs : List Nat} {address : Nat} {state : State} (some_lists : 2 ≤ count) (few_lists : count ≤ 2 ^ 30) (there : state.objects[address]? = some (.list (digits limbs))) (bounded : Bounded limbs) (few : limbs.length < 2 ^ 30) (post : Post) :
+    Calls inWords (key% "fold (list<int>, int, (int, int) -> int) -> int") [.object address, .int (if negative then 1 else 0), .function (key% "λ (fn λ<int>, int, int) -> int" ∈ "hash_of (Big, int) -> int") [(variable% "count" ∈ "hash_of (Big, int) -> int", .int count)]] state post ↔
+      post (.value (.int (hashed count negative limbs))) state := by
   have length : (limbs.map fun limb : Nat => (limb : Int)).length = limbs.length := by simp
   have numbers_are : numbers (limbs.map fun limb : Nat => (limb : Int)) = digits limbs := by simp [numbers, digits]
-  have := folded (fun done => (hashed negative (limbs.take done) : Int)) (numbers_are ▸ there) (by omega) (fun item is => by
+  have := folded (fun done => (hashed count negative (limbs.take done) : Int)) (numbers_are ▸ there) (by omega) (fun item is => by
       obtain ⟨limb, held, rfl⟩ := List.mem_map.mp is
-      exact limb_small (bounded _ held)) (fun done within now post same => ?_) post (key := key% "λ (fn λ, int, int) -> int" ∈ "int_of (Big) -> int") (held := [])
+      exact limb_small (bounded _ held)) (fun done within now post same => ?_) post (key := key% "λ (fn λ<int>, int, int) -> int" ∈ "hash_of (Big, int) -> int") (held := [(variable% "count" ∈ "hash_of (Big, int) -> int", .int count)])
   · rw [length, List.take_length] at this
     cases negative <;> simpa [hashed] using this
   rw [length] at within
   have limb_low := bounded _ (List.getElem_mem within)
-  have before := hash_low negative (limbs.take done)
-  have next : hashed negative (limbs.take (done + 1)) = (hashed negative (limbs.take done) * 31 + limbs[done]) % 4096 := by
+  have before := hash_low some_lists negative (limbs.take done)
+  have next : hashed count negative (limbs.take (done + 1)) = (hashed count negative (limbs.take done) * 31 + limbs[done]) % count := by
     rw [List.take_succ_eq_append_getElem within]; simp only [hashed, List.foldl_append, List.foldl_cons, List.foldl_nil]
   simp only [List.getElem_map, next]
-  generalize hashed negative (limbs.take done) = hash at *
+  generalize hashed count negative (limbs.take done) = hash at *
   generalize limbs[done] = limb at *
+  have lower : (hash * 31 + limb) % count < count := Nat.mod_lt _ (by omega)
   refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
-  limbs_do [↓factor_does.calls, ↓hashes_does.calls]
+  clear next
+  have big : ((hash : Int) * 31 + limb) % count = ((hash * 31 + limb) % count : Nat) := by simp
+  generalize (hash * 31 + limb) % count = rest at *
+  have product := small_product (a := hash) (b := 31) (by omega) (by omega) small
+  limbs_do [↓factor_does.calls, ↓product.calls, big]
 rests_on hash_is
 /-- The number of the list an int's place is kept in. -/
-def hashOf (n : Int) : Nat := hashed (n < 0) (limbsOf n.natAbs)
+def hashOf (count : Nat) (n : Int) : Nat := hashed count (n < 0) (limbsOf n.natAbs)
+/-- `hash_of` of a Big that is an int. -/
+theorem hash_of_is {count b : Nat} {n : Int} {among : Nat → Prop} {state : State} (some_lists : 2 ≤ count) (few_lists : count ≤ 2 ^ 30) (this : Signed state.objects (n < 0) n.natAbs (.object b) among) (fits : Fits n.natAbs) (post : Post) :
+    Calls inWords (key% "hash_of (Big, int) -> int") [.object b, .int count] state post ↔ post (.value (.int (hashOf count n))) state := by
+  obtain ⟨_, _, ⟨⟩, record, limbs, ⟨limbs_at, list, ⟨⟩, limbs_record, limbs_there, _⟩, worth_is, bounded, topped⟩ := this
+  have limbs_few := fits_few topped (worth_is ▸ fits)
+  have limbs_there : state.objects[list]? = some (.list (digits limbs)) := limbs_there
+  have same : hashed count (n < 0) limbs = hashOf count n := by rw [hashOf, limbs_are bounded topped, worth_is]
+  have folds := fun (now : State) (there : now.objects[list]? = some (.list (digits limbs))) => hash_is (negative := decide (n < 0)) some_lists few_lists there bounded (by omega)
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
+  rw [← same]
+  by_cases negative : n < 0
+  · have below := Int.not_le.mpr negative
+    simp only [negative, decide_true, ite_true] at folds record ⊢
+    limbs_do [State.part, Object.fields, record, limbs_record, ↓folds, limbs_there]
+  · have at_least := Int.not_lt.mp negative
+    simp only [negative, decide_false, Bool.false_eq_true, ite_false] at folds record ⊢
+    limbs_do [State.part, Object.fields, record, limbs_record, ↓folds, limbs_there]
+rests_on hash_of_is
 /-- The places of the ints with this hash. -/
-def members (bigs : List Int) (hash : Nat) : List Int := ((List.range bigs.length).filter fun place => hashOf (bigs.getD place 0) = hash).map Int.ofNat
-theorem members_more (bigs : List Int) (n : Int) (hash : Nat) : members (bigs ++ [n]) hash = members bigs hash ++ if hashOf n = hash then [(bigs.length : Int)] else [] := by
-  have before : (List.range bigs.length).filter (fun place => decide (hashOf ((bigs ++ [n]).getD place 0) = hash)) = (List.range bigs.length).filter fun place => hashOf (bigs.getD place 0) = hash := by
+def members (count : Nat) (bigs : List Int) (hash : Nat) : List Int := ((List.range bigs.length).filter fun place => hashOf count (bigs.getD place 0) = hash).map Int.ofNat
+theorem members_more (count : Nat) (bigs : List Int) (n : Int) (hash : Nat) : members count (bigs ++ [n]) hash = members count bigs hash ++ if hashOf count n = hash then [(bigs.length : Int)] else [] := by
+  have before : (List.range bigs.length).filter (fun place => decide (hashOf count ((bigs ++ [n]).getD place 0) = hash)) = (List.range bigs.length).filter fun place => hashOf count (bigs.getD place 0) = hash := by
     apply List.filter_congr; intro place is
     rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left (List.mem_range.mp is)]
   simp only [members, List.length_append, List.length_singleton, List.range_succ, List.filter_append, List.map_append, before]
-  by_cases same : hashOf n = hash <;> simp [same]
+  by_cases same : hashOf count n = hash <;> simp [same]
 /-- The big ints the program keeps: each once, its place in the list its hash names. The lists are the program's own, no limbs stand in them. -/
 structure Keeping (state : State) (bigs : List Int) (list places : Nat) (values buckets : List Nat) : Prop where
   list_is : state.globals.lookup (shared% "kept_bigs") = some (.object list)
@@ -78,7 +101,7 @@ structure Keeping (state : State) (bigs : List Int) (list places : Nat) (values 
   each : ∀ (place : Nat) (n : Int), bigs[place]? = some n → ∃ big, values[place]? = some big ∧ inWord n = false ∧ Signed state.objects (n < 0) n.natAbs (.object big) (· ∉ list :: places :: buckets)
   fits : ∀ n ∈ bigs, Fits n.natAbs
   once : bigs.Nodup
-  spread : buckets = [] ∧ bigs = [] ∨ buckets.length = 4096 ∧ ∀ (hash : Nat) bucket, buckets[hash]? = some bucket → state.objects[bucket]? = some (.list (numbers (members bigs hash)))
+  spread : buckets = [] ∧ bigs = [] ∨ (2 ≤ buckets.length ∧ buckets.length ≤ max 64 (2 * bigs.length)) ∧ ∀ (hash : Nat) bucket, buckets[hash]? = some bucket → state.objects[bucket]? = some (.list (numbers (members buckets.length bigs hash)))
   apart : (list :: places :: buckets).Nodup
   sizes : Sizes state (· ∉ list :: places :: buckets)
 /-- The word an int is, where these are the big ints kept: its own where it is small, else 2^62 and its place among them. -/

@@ -103,10 +103,12 @@ big_is rests on Classical.choice, Quot.sound, propext
 folded rests on Classical.choice, Quot.sound, propext
 found rests on Classical.choice, Quot.sound, propext"
 check "the compiled kernel keeps each int past the small ones once, at a place that stands for it" \
-"$(theorems_said kept hashing handles told_digits)" \
+"$(theorems_said kept hashing spreading handles told_digits)" \
 "small_int_is rests on Classical.choice, Quot.sound, propext
 small_size_is rests on Classical.choice, Quot.sound, propext
 hash_is rests on Classical.choice, Quot.sound, propext
+hash_of_is rests on Classical.choice, Quot.sound, propext
+spread_out_is rests on Classical.choice, Quot.sound, propext
 int_of_is rests on Classical.choice, Quot.sound, propext
 int_of_digits_is rests on Classical.choice, Quot.sound, propext"
 check "the compiled kernel's functions for ints past the machine's words add, multiply, divide and compare as ints" "$(theorems_said carried)" \
