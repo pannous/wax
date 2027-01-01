@@ -14,6 +14,8 @@ use core.analyze.calls
 use core.analyze.declarations
 use core.analyze.effects
 use core.emit.functions
+use core.emit.primitives
+use core.emit.values
 use kernel.opcodes
 use core.emit.wasm
 use extensions.wasm.sections
@@ -164,9 +166,28 @@ library_exports(modules: list<Module>, open: list<text>) as list<Signature> := {
 	}
 	exported + marked(modules.last).filter(signature => open.contains(definition_key(signature.definer)))
 }
-/* The functions that test an any for each list and map type a program boxes, themselves or by what they call: each program
-   compiles its own, for a module knows none of the program's types */
+/* whether the code asks which classes there are: it compares two values that hold an any, whose class may be the
+   program's, or tests or casts to a class, which one of the program's may extend */
+asks_classes(n: Node, records: Records) as bool := match n {
+	Prim(operation, given) => Primitive.TagEqual == text(operation) and holds_any(first_operand_type(n), records, {}) or Primitive.BoxedTest == text(operation) and extendable(type_fact_of(n, TESTED), records) or Primitive.Cast == text(operation) and extendable(valued_type(n), records)
+	_ => no
+}
+# whether a value of the type may be of a class extending one it names
+extendable(type: Term?, records: Records) as bool := type != ø and union_parts(type!).any(part => {
+	record = record_named(records, part)
+	record != ø and cases_of(record!) is empty
+})
+# whether a value of the type may hold an any, in a field of its class too; `seen` keeps the classes looked at
+holds_any(type: Term, records: Records, seen: map<int, bool>) as bool := occurs(ANY_TERM, type) or constants_in(type).any(word => {
+	record = record_named(records, word)
+	if record == ø or seen.has(constant_id(word)) { return no }
+	seen[constant_id(word)] = yes
+	(fields_of(record!) + cases_of(record!).flat_map(case_fields)).any(field => holds_any(field_declared(field, record!), records, seen))
+})
+/* The functions whose answer depends on the classes and the boxed types a program has, themselves or by what they call:
+   each program compiles its own, for a module knows none of the program's types */
 open_functions(code: list<Node>) as list<text> := {
+	records = added_records(Records(), code)
 	defines = code.filter(statement => statement is Define)
 	callers: map<text, list<text>> = {}
 	for define in defines {
@@ -174,7 +195,7 @@ open_functions(code: list<Node>) as list<text> := {
 		for key in called_keys([define]) { callers.setdefault(key, []).add(caller) }
 	}
 	open: map<text, bool> = {}
-	reached = defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES)).map(function_key)
+	reached = defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES) or anywhere(define, part => asks_classes(part, records))).map(function_key)
 	while reached {
 		opened = reached
 		reached = []
