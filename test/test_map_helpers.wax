@@ -43,3 +43,27 @@ wider_widths.a = 2.5
 check("a map of ints as a map of floats is a copy", [show(widths), show(wider_widths)], ["{a: 1}", "{a: 2.5}"])
 check("a record of texts alone beside one with a number", total_keys([{name: "a", cpu: 1}, {name: "b"}]), 3)
 check("code of it is given to a list's map as to its filter", [1, 2, 3].map(it * 10), [10, 20, 30])
+# an any holding a map of one type of values goes where a map of any values is read, as such a map itself does, and
+# where the map was chosen when the program ran
+key_count(values: map<text, any>) as int := #values.keys()
+key_count_of(held: any) as int := key_count(held)
+check("an any holding a map of ints or of texts where a map of any values is read", [key_count_of(widths), key_count_of(person), key_count_of({a: 1, b: "x"})], [1, 1, 2])
+class Box { size: int }
+parts(held: any) as map<text, any> := {a: "x", b: 2}
+parts(box: Box) as map<text, int> := {size: box.size}
+part_count(held: any) as int := key_count(parts(held))
+check("the map a definition chosen by the value gives", [part_count(3), part_count(Box(5))], [2, 1])
+noted_in(values: map<text, any>) := { values["note"] = "new" }
+noted_any(held: any) as text := try { noted_in(held); "written" } catch (e: text) { "refused" }
+check("a function writing texts into it takes no map of ints", [noted_any(widths), show(widths)], ["refused", "{a: 1}"])
+numbered: map<int, int> = {}
+numbered[1] = 2
+check("nor does one reading it take a map with other keys", try "${key_count_of(numbered)}" catch (e: text) { "refused" }, "refused")
+# a class keeps a map or a list it may change later, so an any holding a narrower one elsewhere in the program leaves
+# its maker as it is
+class Kept { fields: map<text, any>; items: list<any> = [] }
+told: map<text, any> = {fields: {who: "Ann", age: 3}, items: ["a", 1]}
+counts: any = [1, 2]
+kept = Kept(told.get("fields") ?? {}, told.get("items") ?? [])
+kept.fields["new"] = key_count_of(widths)
+check("a class is made from the map and the list an any holds", "${kept.fields} ${kept.items} ${counts}", "{who: \"Ann\", age: 3, new: 1} [\"a\", 1] [1, 2]")
