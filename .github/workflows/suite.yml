@@ -190,15 +190,15 @@ jobs:
     - name: main's results on main
       if: github.ref_name == 'main' && needs.tests.result == 'success'
       run: |
-        cp results.txt test/results.txt
-        [ ! -f census.txt ] || cp census.txt test/census.txt
         census=$([ -f census.txt ] && sed -n 's/^total\t/total /p' census.txt || echo "failed")
-        git add test/results.txt test/census.txt
-        git commit -qm "$RESULTS_SUBJECT $(sed 's/^wax tests: //' summary.txt), census $census at ${GITHUB_SHA::9}"
-        git fetch -q --unshallow origin main
+        # a fresh commit on main's newest tip each time: another run's results may have come in between
         for _ in 1 2 3 4 5; do
-          git rebase -q origin/main && git push -q origin HEAD:main && exit
-          git fetch -q origin main
+          git fetch -q --depth=1 origin main && git checkout -qf FETCH_HEAD
+          cp results.txt test/results.txt
+          [ ! -f census.txt ] || cp census.txt test/census.txt
+          git add test/results.txt test/census.txt
+          git commit -qm "$RESULTS_SUBJECT $(sed 's/^wax tests: //' summary.txt), census $census at ${GITHUB_SHA::9}"
+          git push -q origin HEAD:main && exit
         done
         exit 1
     - uses: actions/upload-artifact@v4
