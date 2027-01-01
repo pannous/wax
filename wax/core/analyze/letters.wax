@@ -153,9 +153,9 @@ definer_settled(definer: Node, s: TypingState) as Node := {
 	settled = facts_settled(definer, s)
 	s.settled_calls.get(place_key(settled)) ?? settled
 }
-# Settle the unknowns in a node's type and signature.
+# Settle the unknowns in a node's type and signature, and in the own type of a function value, which holds its captures' types.
 facts_settled(n: Node, s: TypingState) as Node := {
-	for fact in [TYPE, SIGNATURE] {
+	for fact in [TYPE, SIGNATURE, FUNCTION_VALUE] {
 		type = type_fact_of(n, fact)
 		if type != ø and has_unknowns(type, s.el) { n = with_fact(n, fact, type_fact(filled(s.el, type!))) }
 	}

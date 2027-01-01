@@ -388,3 +388,7 @@ check("a function changing its list<any> changes the one an any holds", text(gro
 check("a list of other items it would change stops the call, naming the copy", (try text(grow_held([1, 2])) catch (e: text) { e.contains("as list<any>") ? "stopped" : e }), "stopped")
 is_that_list(held: any, xs: list<any>) as bool := same_object(held, xs)
 check("a list an any holds is itself beside a list<any>, never a copy", [is_that_list(own_items, own_items), is_that_list([1], own_items)], [yes, no])
+# a list that gets its type from what is added to it is read by a function value written in a call (wiki/list.md)
+counted(f: () -> int) as int := f()
+read_back(n: int) := { found = []; found.add(n); found.add(n + 1); [1, 2].map(at => found#at) + [counted(() => #found)] }
+check("a list started empty is read in a block after items are added", read_back(3), [3, 4, 2])
