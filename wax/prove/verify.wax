@@ -120,6 +120,9 @@ try {
 	names: map<text, text> = {}
 	for law in laws { names[kernel_name(law)] = law.name }
 	barred = barred_axioms(typed.front.modules)
+	# a law asked for is judged first: judging enters the proof whose axioms its answer lists
+	for law in laws.filter(law => typed.asked.contains(law.name)) { verdict(law, typed.unproven, names, barred) }
+	for answer in typed.answers + typed.asked.map(name => axioms_said(name, typed, names)) { print answer }
 	# each printed as it is judged, so a check that stops keeps those before
 	verdicts = laws.map(law => {
 		if arguments.unsearched { print "${law.name}: ${JUDGING}" }
@@ -127,7 +130,6 @@ try {
 		print shown.said
 		shown
 	})
-	for answer in typed.answers + typed.asked.map(name => axioms_said(name, typed, names)) { print answer }
 	for carried in CARRIED.found.filter(carried => names.has(carried.whose)).map(carried => "${USES}${carried.equation}, for ${names[carried.whose]}").unique() { print carried }
 	if unran != "" and verdicts.any(shown => shown.said.contains(": ${UNTESTED}")) {
 		eprint "the laws did not run: ${unran}"
