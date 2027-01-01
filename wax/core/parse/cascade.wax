@@ -1,5 +1,5 @@
 /* Pass 2 of the reader (core/parse/reader.wax) turns tokens → notation with the separator cascade, splitting at the
-   loosest separator first. It handles glued runs, keys, typed holes, `@annotations` and duplicate key warnings. */
+   loosest separator first. It handles glued runs, keys, typed holes and `@annotations`. */
 
 use core.errors
 use folder
@@ -32,7 +32,7 @@ body_read(tokens: list<Lexeme>, at: int) as Body := {
 	Body{ parts: parts, at: at }
 }
 
-# A bracket's list splits its items at the loosest separator inside and warns about duplicate keys in `{…}`.
+# A bracket's list splits its items at the loosest separator inside.
 bracket_list(parts: list<Lexeme>, opener: Lexeme) as Node := {
 	items = if opener.bracket == Curly and loosest_separator(parts) == Space then pairs_of(runs_of(parts)).flat_map(phrase_annotated) else level_items(parts)
 	# `()` is Empty; `[]` and `{}` keep their brackets as an empty list and an empty map (wiki/node.md).
@@ -43,7 +43,7 @@ bracket_list(parts: list<Lexeme>, opener: Lexeme) as Node := {
 	if opener.indented { written = with_fact(written, INDENTED, True) }
 	own_lines = opener.indented or parts is not empty and parts[0].line > opener.line
 	if own_lines { written = with_fact(written, OWN_LINES, True) }
-	if opener.bracket == Curly then with_duplicates_warned(written, items) else written
+	written
 }
 
 listed(items: list, bracket: Bracket, separator: Separator) as Node := positioned_like(List(items, bracket, separator), items#1)
@@ -246,23 +246,6 @@ annotation_of(n: Node) as Node := match n {
 	List(items, Bracket.None, Separator.None) => phrase_of(items.drop(1), Separator.None)
 	List(items, Bracket.None, Space) => listed(items.map(annotation_of), Bracket.None, Space)
 	_ => n
-}
-
-# ── duplicate keys: the reader keeps both and warns, a later stage decides ──
-
-with_duplicates_warned(written: Node, items: list) as Node := {
-	seen: map<text, bool> = {}
-	for item in items {
-		match item {
-			Key(key, Colon, value) => {
-				name = text(key)
-				if seen.has(name) { return with_fact(written, "warning", Text("the key " + name + " is given twice")) }
-				seen[name] = yes
-			}
-			_ => ø
-		}
-	}
-	written
 }
 
 /* The program's statements are its lines, `;` statements, or its one statement; a run
