@@ -431,7 +431,14 @@ reaches_function(type: Term?, records: Records, seen: map<int, bool> = {}) as bo
    statement proved at every value of the parameters under what the code around it makes known (around.wax), or a
    block's value at each value its paths end with
    (statements.wax block_meets) */
-open_met(obligation: Obligation, statement: Term, reading: Entering) as bool := TYPES.proving and (obligation_proof(obligation, statement, known_there(obligation, reading)) != ø or block_meets(obligation, reading))
+open_met(obligation: Obligation, statement: Term, reading: Entering) as bool := {
+	if not TYPES.proving { return no }
+	known = known_there(obligation, reading)
+	if same_object(known, reading) { return obligation_proof(obligation, statement, reading) != ø or block_meets(obligation, reading) }
+	# read again, so a value the known facts let into a subtype on the way is in it there, `i` as a nat; what was known of a name speaks of its value too
+	again = obligation_statement(obligation, known, term_of(obligation.argument, known) ?? return no) ?? return no
+	obligation_proof(obligation, again, premises_unfolded(known), Arithmetic) != ø or block_meets(obligation, reading)
+}
 /* once every function is typed (TermMaker judges): the nodes still waiting are read where every unknown is settled,
    then the kernel judges what asks for it: the program's own functions, which its module carries
    (extensions/wasm/modules.wax kernel_entry), its theorems and laws and the obligations where the provers answer; a
