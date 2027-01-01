@@ -49,3 +49,7 @@ class Page<T> { items: list<T>; value: T }
 page = parse("{\"items\": [1, 2], \"value\": 5}")
 of_page(page: any) := "${page.value} ${page.items}"
 check("data and an instance give what a class with a letter calls its fields", [of_page(page), of_page(Page([3], 4))], ["5 [1, 2]", "4 [3]"])
+# a character below the space is written by its letter or its code, never as it is (wiki/json.md)
+controls = from_utf8((0 to 31).list)
+check("control characters are written as escapes", to_json("a${from_utf8([1])}\n\"b\\${from_utf8([31])}é"), "\"a\\u0001\\n\\\"b\\\\\\u001fé\"")
+check("every control character is read back as written", [parse_json(to_json(controls)) == controls, to_json(controls).bytes.min], [yes, 34])

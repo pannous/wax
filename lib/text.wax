@@ -119,8 +119,29 @@ unescaped(t: text): text := {
 	}
 	out
 }
-# the text in double quotes, its quotes, backslashes and line breaks escaped
-double_quoted(t: text): text := "\"" + BACKSLASH_ESCAPES.fold(t, (out, escape) => out.replace(escape[1], escape[0])) + "\""
+# the text in double quotes, its quotes, backslashes and control characters escaped
+double_quoted(t: text): text := {
+	parts = ["\""]
+	written = 0
+	for at in 0 upto byte_count(t) { if needs_escape(byte_at(t, at)) {
+		parts.add(bytes_between(t, written, at))
+		parts.add(escape_of(byte_at(t, at)))
+		written = at + 1
+	} }
+	parts.add(bytes_between(t, written, byte_count(t)) + "\"")
+	parts.join("")
+}
+# the bytes below the space are the control characters, which no quoted text holds as they are
+SPACE_BYTE := 32
+is_control(b: int): bool := b < SPACE_BYTE
+needs_escape(b: int): bool := is_control(b) or b == QUOTE_BYTE or b == BACKSLASH_BYTE
+QUOTE_BYTE := 34
+BACKSLASH_BYTE := 92
+# a byte's escape, by its letter or by its code: \n, \u0001
+escape_of(b: int): text := {
+	lettered = BACKSLASH_ESCAPES.filter(escape => escape[1] == byte_text(b))
+	if lettered is empty then UNICODE_ESCAPE + "00" + HEX_DIGITS[b ÷ 16:b ÷ 16 + 1] + HEX_DIGITS[b % 16:b % 16 + 1] else lettered[0][0]
+}
 # where part first comes at or after from outside '…' and "…" (a backslash escaping inside "…"), 0-based; ø for none
 place_outside_quotes(t: text, part: text, from: int): int? := {
 	quote = ""

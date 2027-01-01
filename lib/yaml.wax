@@ -158,7 +158,7 @@ item_text(value: any, indent: text): text := {
 }
 # characters that make a text read as something else at its start, or anywhere
 SPECIAL_STARTS = characters("-?:,[]{}#&*!|>'\"%@` ")
-SPECIAL_PARTS := [": ", " #", "\n", "\t"]
+SPECIAL_PARTS := [": ", " #"]
 scalar_text(value: any): text := {
 	if value is text then text_scalar("${value}")
 	else if is_map(value) then "{}"
@@ -167,6 +167,6 @@ scalar_text(value: any): text := {
 	else text_scalar("${value}")
 }
 text_scalar(t: text): text := {
-	plain = t != "" and not SPECIAL_STARTS.contains(t[0:1]) and not t.ends_with(" ") and not SPECIAL_PARTS.any(part => t.contains(part))
+	plain = t != "" and not SPECIAL_STARTS.contains(t[0:1]) and not t.ends_with(" ") and not SPECIAL_PARTS.any(part => t.contains(part)) and not t.bytes.any(is_control)
 	if plain and plain_value(t) is text then t else double_quoted(t)
 }
