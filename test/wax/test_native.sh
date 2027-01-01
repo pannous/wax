@@ -721,6 +721,9 @@ trimmed=$(module_bytes app.wasm)
 check "wax build --wasm --trim=none keeps the linked module whole, the default trims it" "$([ "$(module_bytes app.wasm)" -ge "$(module_bytes app.full.wasm)" ] && [ "$trimmed" -lt "$(module_bytes app.full.wasm)" ] && $WASMTIME_RUN "$stage/linked/app.wasm" 2>&1)" "Hello 3"
 printf '%s\n' 'twice(n: int) as int := n * 2' 'law even: twice(2) == 4' 'print twice(21)' >"$stage/linked/debugged.wax" && (cd "$stage/linked" && "$native_wax" build --wasm -g debugged.wax >/dev/null 2>&1)
 check "wax build --wasm -g builds a program of laws" "$($WASMTIME_RUN "$stage/linked/debugged.wasm" 2>&1)" "42"
+# its laws tried in a sandbox, the compile after them reads files outside the current folder again
+mkdir -p "$stage/linked/below" && printf '%s\n' 'twice(n: int) as int := n * 2' >"$stage/linked/doubling.wax" && printf '%s\n' 'use "../doubling.wax"' 'law even: twice(2) == 4' 'print twice(21)' >"$stage/linked/below/climbing.wax"
+check "wax build --wasm -g reads a file above the current folder" "$(cd "$stage/linked/below" && "$native_wax" build --wasm -g climbing.wax >/dev/null 2>&1; $WASMTIME_RUN climbing.wasm 2>&1)" "42"
 # the same program is the same module wherever it and the compiler stand
 same='xs: list<any> = [1, "a"]
 f(x: any) as int := x as int
