@@ -90,6 +90,8 @@ parse_toml(source: text): map<text, any> := {
 	root
 }
 
+# only its `use` brings in toml's value_of: a bare value_of is another module's or the program's (wiki/use.md)
+USED_ONLY := ["value_of"]
 # the value at the cursor, the cursor after it
 value_of(s: Cursor): any := {
 	skip_blanks(s)
