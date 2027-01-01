@@ -288,7 +288,8 @@ text(n: int) as text := if not small(n) then big_text(n) else if n < 0 then "-" 
    might have meant 8: once a run, so a loop joining such texts says it once */
 +(t: text, x: T) as text := number_spelled_noted(t) + text(x)
 +(t: text, f: function) as text := raise("a function is no text: call it to join what it gives")
-+(n: int, t: text) as text := text(n) + number_spelled_noted(t)
++(n: T, t: text) as text where T is int := text(n) + number_spelled_noted(t)
++(b: bool, t: text) as text := text(b) + number_spelled_noted(t)
 +(x: float, t: text) as text := text(x) + number_spelled_noted(t)
 number_spelled_hinted = no
 number_spelled_noted(t: text) as text := {

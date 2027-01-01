@@ -84,7 +84,8 @@ dispatching(called: Node, definitions: list<Signature>, arguments: list<Node>, t
 /* a definition whose letter an argument of a known type binds, wanting that type where an any is given, `==(a: T, b: T)`
    given an any and a Light is ==(Light, Light), `#(m: map<K, V>, key: K)` of a map<text, int> and an any takes a text,
    whose any a test chooses, the definition itself taking the other values; a ø or a function
-   without written types beside the any binds none; and one wanting a subtype that writes letters, `list<T> where #it > 0`,
+   without written types beside the any binds none; a letter bound to a type, `n: T where T is int`, is that type to an
+   any; and one wanting a subtype that writes letters, `list<T> where #it > 0`,
    whose condition is tested at the types given */
 known_instance(definition: Signature, types: list, s: TypingState) as list<Signature> := {
 	parameters = definition.parameters
@@ -92,10 +93,12 @@ known_instance(definition: Signature, types: list, s: TypingState) as list<Signa
 	narrowing = parameters.any(type => subset_condition(type) != ø and has_letters(type))
 	if boxed is empty and not narrowing { return [definition] }
 	known = (1 to #types).map(at => if held_boxed(types#at) or not valued(types#at) or function_value_key(types#at) != ø then unknown_type(s) else types#at)
-	bound = (taken_back(s.el, () => letters_unbounded(definition, known, s)) ?? []).filter(letter => not letter.type.holds_free)
+	limit = bound_letter(definition, s)
+	limited = limit != ø and protocol_named(s.records, limit!.type) == ø
+	bound = if limited then [limit!] else (taken_back(s.el, () => letters_unbounded(definition, known, s)) ?? []).filter(letter => not letter.type.holds_free)
 	if not narrowing and boxed.all(at => held_boxed(type_keyed(type_text(parameters#at), bound) ?? ANY_TERM)) { return [definition] }
 	given = (type: Term?) => letters_given(type ?? return ø, bound)
-	[Signature(definition.name, definition.key, definition.kind, definition.definer, parameters.map(given), given(definition.result), definition.module, definition.record, definition.shaped, definition.member)] + (if boxed is empty then [] else [definition])
+	[Signature(definition.name, definition.key, definition.kind, definition.definer, parameters.map(given), given(definition.result), definition.module, definition.record, definition.shaped, definition.member)] + (if boxed is empty or limited then [] else [definition])
 }
 /* the definitions taking as many arguments as given; where one takes them without a test when the program runs, none
    wanting a refinement of an argument's type, or a list of tested items, is tested then: two ints, or two nats, take int's `-`, never i64's, whose

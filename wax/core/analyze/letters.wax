@@ -171,13 +171,20 @@ letters_bound(definition: Signature, types: list, s: TypingState, denoted: list<
 	letters = letters_unbounded(definition, types, s, denoted, written) ?? return ø
 	if bound_lacking(definition, letters, s) is empty then letters else ø
 }
-/* the words the class a call binds a trait-bound letter to lacks, `where T is minting`: none where it does the trait,
-   nor for an any, whose value is asked by the calls of those words when the program runs */
-bound_lacking(definition: Signature, letters: list<Binding>, s: TypingState) as list<Lack> := {
+# the letter a definition binds, `where T is minting`, as the bound it writes
+bound_letter(definition: Signature, s: TypingState) as Binding? := {
 	bound = annotated_all(s.defines.get(definition.key) ?? definition.definer, Bound)
-	if bound is empty { return [] }
-	given = filled(s.el, type_keyed(text(bound#1), letters) ?? return [])
-	if given == ANY_TERM or conforms(given, type_term(bound#2), s) then [] else words_lacking(given, protocol_named(s.records, type_term(bound#2)) ?? return [], s)
+	if bound is empty then ø else Binding(text(bound#1), type_term(bound#2))
+}
+/* the words the class a call binds a trait-bound letter to lacks, `where T is minting`: none where it does the trait,
+   nor for an any, whose value is asked by the calls of those words when the program runs; a letter bound to a type
+   that is no trait, `where T is int`, takes that type and the types made of it, and lacks no word but the type */
+bound_lacking(definition: Signature, letters: list<Binding>, s: TypingState) as list<Lack> := {
+	bound = bound_letter(definition, s) ?? return []
+	given = filled(s.el, type_keyed(bound.key, letters) ?? return [])
+	protocol = protocol_named(s.records, bound.type)
+	does = if protocol == ø then converts_freely(given, bound.type, s) else given == ANY_TERM or conforms(given, bound.type, s)
+	if does then [] else if protocol == ø then [Lack(type_text(given), type_text(bound.type), "")] else words_lacking(given, protocol!, s)
 }
 letters_unbounded(definition: Signature, types: list, s: TypingState, denoted: list<Term?> = [], said: Written = UNWRITTEN) as list<Binding>? := {
 	levels = level_letters(definition, s, said.levels) ?? return ø
