@@ -105,6 +105,10 @@ print "first"')" $'first\nlast'
 check "a built program collects its garbage" "$(built_ran garbage 'length = 0
 for i in 1 .. 300000 { length = length + #("item ${i}".split(" ")) }
 print length')" "599998"
+# a build proves nothing: a law, a false one too, is only said to be unchecked (`wax verify` checks it)
+check "wax build says that a program's laws are unchecked, and checks none" "$(built_ran unproved 'twice(n: int) as int := n * 3
+law even: twice(2) == 4
+print twice(21)') $(sed "s,$stage/built here/,,g" "$stage/unproved.log")" "63 unproved.wax is not certified: wax verify unproved.wax"
 check "a built program leaves no build folder" "$(ls "$stage/built here" | grep -c build)" "0"
 # its wasm2c (wax/extensions/native/wabt.sh): beside the native wax where a release of wax carries it, else downloaded once
 # into the user's cache folder; one whose checksum is not wax's is refused, and nothing of it stays
@@ -711,6 +715,8 @@ module_bytes() { wc -c <"$stage/linked/$1" | tr -d ' '; }
 trimmed=$(module_bytes app.wasm)
 (cd "$stage/linked" && "$native_wax" build --wasm --trim=none app.wax >/dev/null 2>&1)
 check "wax build --wasm --trim=none keeps the linked module whole, the default trims it" "$([ "$(module_bytes app.wasm)" -ge "$(module_bytes app.full.wasm)" ] && [ "$trimmed" -lt "$(module_bytes app.full.wasm)" ] && $WASMTIME_RUN "$stage/linked/app.wasm" 2>&1)" "Hello 3"
+printf '%s\n' 'twice(n: int) as int := n * 2' 'law even: twice(2) == 4' 'print twice(21)' >"$stage/linked/debugged.wax" && (cd "$stage/linked" && "$native_wax" build --wasm -g debugged.wax >/dev/null 2>&1)
+check "wax build --wasm -g builds a program of laws" "$($WASMTIME_RUN "$stage/linked/debugged.wasm" 2>&1)" "42"
 # the same program is the same module wherever it and the compiler stand
 same='xs: list<any> = [1, "a"]
 f(x: any) as int := x as int

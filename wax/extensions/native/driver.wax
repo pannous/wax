@@ -654,7 +654,8 @@ built(words: list<text>) := {
 	wasm_built(program, linked, trim_passes(options), [], certified, certified != "")
 	script_ran(quoted([seed_part(BUILD_PART), MODULE_OPTION, linked + MODULE_SUFFIX, base]))
 }
-/* the program compiled into app.mod.wasm, as a run compiles it or, where its laws are checked, by that check (with the compiler options given, `-g`), linked with the modules it uses into app.full.wasm, trimmed into app.wasm */
+/* the program compiled into app.mod.wasm (with the compiler options given, `-g`), by the check of its laws or, without
+   it, as a run compiles it; linked with the modules it uses into app.full.wasm, trimmed into app.wasm */
 wasm_built(program: text, base: text, passes: text, compiling: list<text>, certificates: text, checks_laws: bool) := {
 	module = base + MOD_ENDING
 	/* A module compiled for others to use carries its laws' verdicts, checked once here: a use never checks them again.
