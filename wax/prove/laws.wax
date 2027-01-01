@@ -112,6 +112,7 @@ program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "
 	front = extended_language()
 	RULE_WORDS.said = yes
 	shown_by(front)
+	own_grammar(front, program, wax_folder)
 	# verify's own warm state first, which numbers the files as the run that kept it did
 	verify_warm_brought(front, wax_folder)
 	warm = warmed(front, wax_folder, WARM_STATE, VERIFY_RULES, "", program)
@@ -582,7 +583,7 @@ statement_proved(e: Environment, name: text, statement: Term) as bool := {
 	asked = if QUESTIONS.kept then theorem_asked(e, name, statement) else ø
 	if asked != ø { asked_openly(asked!, Question(statement, law: name)) }
 	el = elaboration(e)
-	proof = lemmas_kept(e, () => proof_found(el, statement, []))
+	proof = written_or(e, name, statement, () => lemmas_kept(e, () => proof_found(el, statement, [])))
 	if proof == ø and at_limit(el.c) { ENDED_SEARCHES.names[name] = yes }
 	if proof == ø and not record_answers(e, name, statement) { return no }
 	if asked != ø { answered(asked!) }
