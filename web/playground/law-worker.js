@@ -16,6 +16,9 @@ const [PROVED, TESTED, UNTESTED, FAILED] = ["Proved", "Tested", "Untested", "FAI
 const VERDICT_WORDS = [PROVED, TESTED, UNTESTED, "Unproven", "Axiom", FAILED];
 const STARTED = `${UNTESTED}, its trial started`;
 
+// laws are never judged by an empty file, and a check the page ended asks for no further ones
+fileLost = (url, why) => { throw new Error(`${url} did not arrive: ${why}`); };
+
 self.onmessage = ({ data: { code, file = TYPED_FILE, files, libraries, kept } }) => {
 	takeLoaded({ files, libraries }); // driver.js
 	takeKept(kept); // host-files.js

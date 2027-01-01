@@ -417,8 +417,7 @@ FILLS_PAGE_STEPS = {"before": False, "after the button": True, "after the button
 EXPECTED_CONSOLE = {FILLS_PAGE: ["AudioContext was not allowed to start"],  # the Escape a script presses is no gesture to Chrome
 	SHADER_ERROR: ["Error while parsing WGSL", "errors while creating shader module", "parsing error"],
 	STOP_BUTTON: FIREFOX_TERMINATED_PROMISING, RESTARTED: FIREFOX_TERMINATED_PROMISING, CLIPBOARD_READ: FIREFOX_TERMINATED_PROMISING,
-	# the verifier the server withholds once, and what Chrome says of the files a check ended by the next run still asked for
-	LAWS_CHECKED: ["404", "did not arrive and is read as empty: Failed to execute 'send'"],
+	LAWS_CHECKED: ["404"],  # the verifier the server withholds once
 	BUG_BUTTON: ["403"],  # the browser logs the refused wrong token itself
 	BUILD_GONE: ["404", "MIME", "Loading failed", "keywords.js is not built"],  # the gone build's files, asked before the reload
 	BUILT_SITE: ["favicon.ico"], SITE_TIMER: ["favicon.ico"], DEV_VALUES: ["favicon.ico"]}  # which the browser asks of every site, and a built one has none

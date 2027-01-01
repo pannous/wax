@@ -62,7 +62,7 @@ function requestSync(method, url, failed = () => {}) {
 		request.overrideMimeType("text/plain; charset=x-user-defined");
 		request.send();
 		if (request.status === 200) return request;
-		failed(`HTTP ${request.status}`);
+		throw new Error(`HTTP ${request.status}`);
 	} catch (failure) {
 		failed(failure.message);
 	}
@@ -119,12 +119,15 @@ function preloadSources(sources, folder) {
 const libraryRead = folder => new Map([...servedFiles].filter(([path, file]) => path.startsWith(`${folder}/`) && file.isRead)
 	.map(([path, { bytes }]) => [path, { bytes, size: bytes.length }]));
 
+// what becomes of a file the server lists and does not send: a check says so instead (law-worker.js)
+let fileLost = (url, why) => console.error(`${url} did not arrive and is read as empty: ${why}`);
+
 // a served file, read only when its bytes are wanted: a directory walk stats every file of the repository
 function lazyFile(url) {
 	let bytes;
 	return {
 		get isRead() { return bytes !== undefined; },
-		get bytes() { return bytes ??= bytesOf(requestSync("GET", url, why => console.error(`${url} did not arrive and is read as empty: ${why}`)) ?? { responseText: "" }); },
+		get bytes() { return bytes ??= bytesOf(requestSync("GET", url, why => fileLost(url, why)) ?? { responseText: "" }); },
 		get size() { return bytes?.length ?? Number(requestSync("HEAD", url)?.getResponseHeader("Content-Length") ?? 0); },
 	};
 }
