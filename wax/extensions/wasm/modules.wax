@@ -211,12 +211,12 @@ foreign_value(path: text, header: text) as text := "${header_code(header)} = pri
    values, each a global the modules using it share; the rest of its code travels as packed code in its wax section,
    every statement of a phrase (a class, its constructor, its show) together. The library's functions run on the one
    memory every program calling it imports (core/emit/wasm.wax), so a text placed for a C call is where that call reads it */
-compiled_once(module: Module, typed_code: list<Node>, open: list<text>) as list<Signature> := {
+compiled_once(module: Module, typed_code: list<Node>, open: map<text, bool>) as list<Signature> := {
 	records = added_records(Records(), typed_code)
 	statements = top_level_statements(module.code)
 	defining: map<text, Node> = {}
 	for statement in statements.filter(statement => declaration_of(statement) != ø) { defining[place_key(declaration_name(declaration_of(statement)!))] = statement }
-	typed = module.signatures.filter(signature => is_function(signature) and all_typed(signature, records) and not BLOCK_TERM in signature.parameters and compiled_body(defining[signature.key]) and not definition_key(signature.definer) in open)
+	typed = module.signatures.filter(signature => is_function(signature) and all_typed(signature, records) and not BLOCK_TERM in signature.parameters and compiled_body(defining[signature.key]) and not open.has(definition_key(signature.definer)))
 	ids = typed.map(signature => definer_id(signature.definer))
 	kept = statements.filter(statement => not defined_by(statement, ids)).map(statement => line_place(statement_place(statement)))
 	typed.filter(signature => not kept.contains(line_place(defining[signature.key]))) + module.signatures.filter(is_value)
@@ -252,11 +252,13 @@ holds_any(type: Term, records: Records, seen: map<int, bool>) as bool := occurs(
 })
 /* The functions whose answer depends on the classes and the boxed types a program has, themselves or by what they call:
    each program compiles its own, for a module knows none of the program's types */
-open_functions(code: list<Node>, callers: map<text, list<text>>) as list<text> := {
+open_functions(code: list<Node>, callers: map<text, list<text>>) as map<text, bool> := {
 	records = added_records(Records(), code)
 	defines = code.filter(statement => statement is Define)
-	open = calling(callers, defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES) or anywhere(define, part => asks_classes(part, records))).map(function_key))
-	defines.filter(define => open.has(function_key(define))).map(define => definition_key(defined_name(define)))
+	reached = calling(callers, defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES) or anywhere(define, part => asks_classes(part, records))).map(function_key))
+	open: map<text, bool> = {}
+	for define in defines { if reached.has(function_key(define)) { open[definition_key(defined_name(define))] = yes } }
+	open
 }
 # a statement by its key, a definition's own; the others, which no code calls, share one
 statement_key(statement: Node) as text := if statement is Define then function_key(statement) else ""
@@ -289,14 +291,14 @@ defined_by(statement: Node, ids: list<text>) as bool := declaration_of(statement
    header line, so the statements keep their order and their ids; then each file it carries, and the kernel's
    declarations of the functions compiled once. Each path in them, a place's or a use's, and each id is written
    inside the module, so a use reads no file beside it and keys each definition as the module did */
-module_section(language: Language, file: text, module: Module, exports: list<ModuleExport>, carried: list<text>, typed: list, callers: map<text, list<text>>, open: list<text>, types: Module, ready: bool) as text := {
+module_section(language: Language, file: text, module: Module, exports: list<ModuleExport>, carried: list<text>, typed: list, callers: map<text, list<text>>, open: map<text, bool>, types: Module, ready: bool) as text := {
 	claims = claims_by_header(typed)
 	placed = (statement: Node) => place_of_code(statement_place(statement))
 	values = exports.filter(item => item.kind == GLOBAL_KIND)
-	defines = typed.filter(statement => statement is Define)
-	compiled_anew = defines.filter(define => open.contains(definition_key(defined_name(define)))).map(header_line)
-	items = exports.filter(item => item.kind != GLOBAL_KIND and not compiled_anew.contains(item.header))
-	compiled = items.map(item => defines.find(define => header_line(define) == item.header) ?? raise "${item.header}: a module exports no typed function of this header")
+	defined = by_header(typed, statement => statement)
+	defined_as = (item: ModuleExport) => defined.get(item.header) ?? raise "${item.header}: a module exports no typed function of this header"
+	items = exports.filter(item => item.kind != GLOBAL_KIND and not open.has(definition_key(defined_name(defined_as(item)))))
+	compiled = items.map(defined_as)
 	annotated = annotations_by_header(typed)
 	boxing: map<text, map<text, bool>> = if carried is not empty then {} else boxed_by(typed, callers, written_files(file) + module.uses, types)
 	boxed_in = (key: text) => boxing.keys.filter(type => boxing[type].has(key))
@@ -505,8 +507,8 @@ declared_line(signature: Signature) as text := if is_function(signature) then "$
 statement_place(statement: Node) as Node := if line_of(statement) == ø and declaration_of(statement) != ø then declaration_name(declaration_of(statement)!) else statement
 
 # Each typed definition has a value under its header line; definitions without a value are left out.
-by_header(typed: list, value: (Node) -> text?) as map<text, text> := {
-	found: map<text, text> = {}
+by_header(typed: list, value: (Node) -> T?) as map<text, T> := {
+	found: map<text, T> = {}
 	for statement in typed {
 		given = if statement is Define then value(statement) else ø
 		if given != ø { found[header_line(statement)] = given! }
