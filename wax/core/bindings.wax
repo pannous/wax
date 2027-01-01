@@ -52,6 +52,8 @@ is_kind_word(word: Node?, kind: DefinitionKind) as bool := match word { Symbol(n
 with_binding(n: Node, kind: DefinitionKind) as Node := with_fact(n, BINDING, symbol(kind_word(kind)))
 # a name of this kind bound to the name that defines it
 with_definer(n: Node, kind: DefinitionKind, definer: Node) as Node := with_fact(with_binding(n, kind), DEFINED_AT, definer)
+# whether an assignment makes a variable of its own: a let's, which keeps its type, or a loop's item, whose type grows as its list's does
+assigns_own(set: Node) as bool := [DefinitionKind.Local, DefinitionKind.Parameter].any(kind => is_kind_word(fact_of(set, Fact.Assigns), kind))
 is_bound(n: Node, kind: DefinitionKind) as bool := is_kind_word(fact_of(n, BINDING), kind)
 # A name names a function when it refers to a function in the program or the library.
 names_function(n: Node) as bool := is_bound(n, DefinitionKind.Function) or is_bound(n, DefinitionKind.Library)

@@ -42,6 +42,11 @@ rule def ($head as $type) $body: Braces => ($head: $type := $body)
 pattern Bodied = $type $body
 rule def ($head -> $result) => def $head: $result
 rule def $head: Bodied($type, $body: Braces) => ($head: $type := $body)
+# The reader gives def what follows its colon as a block, `def f(x): int := n` too, and takes an optional result's ? before
+# a block, `def f(x) as int? { … }`, for a choice.
+rule (def $head { $type } := $body) => ($head: $type := $body)
+rule def (($head as $type) ? $body: Braces) => ($head: $type? := $body)
+rule def $head: ($type ? $body: Braces) => ($head: $type? := $body)
 # rule def $head : $body: Braces => ($head := $body) todo this block pattern should be caught by parser, same as indent!?
 enum Immutable { const, val, final }
 rule $word: Immutable ($name = $value) => ($name := $value) # todo lost semantics!

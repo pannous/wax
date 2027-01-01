@@ -52,6 +52,8 @@ short_option(options: list<Option>, letter: text): Option? := {
 	}
 	ø
 }
+# only its `use` brings in cli's value_of: a bare value_of is another module's or the program's (wiki/use.md)
+USED_ONLY := ["value_of"]
 # a value text as the option's kind wants it, one of its choices when it has them
 value_of(o: Option, t: text): any := {
 	value = converted(o, t)

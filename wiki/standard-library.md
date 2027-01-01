@@ -859,9 +859,10 @@ float, digits(x, count) its first count significant digits, exact. The number se
 
 The standard module regex (wiki/library-regex.md): regular expressions in plain wax, one engine everywhere. The  
 syntax is POSIX extended with the classes everybody writes: . [abc] [^a-z] * + ? {n} {n,} {n,m} | (group) (?:group)  
-^ $ \d \w \s (and \D \W \S outside brackets) \b, a backslash taking any other character literally. A pattern is  
-parsed into a tree, compiled into a small program and run by backtracking, the leftmost match first and the  
-alternatives in their order (as Perl and JavaScript do). No look-around, no backreferences. The words are  
+^ $ \d \w \s \D \W \S \b, a backslash taking any other character literally, and *? +? ?? {n,m}? taking as few as they  
+can. \w and \b know the letters of every script. A pattern is parsed into a tree, compiled into a small program and  
+run by backtracking, the leftmost match first and the alternatives in their order (as Perl and JavaScript do).  
+Look-around `(?=…)` `(?!…)` `(?<=…)` `(?<!…)`, `(?i)` at the start to ignore case; no backreferences. The words are  
 matches(subject, pattern), first_match(subject, pattern), find_all(subject, pattern) and  
 replace_all(subject, pattern, replacement).  
 

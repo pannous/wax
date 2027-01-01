@@ -19,6 +19,29 @@ check("classes, counts, choices, boundaries", find_all("cat catalog bobcat dog",
 check("more than nine groups", replace_all("abcdefghijk", "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)", "\${11}\${10}"), "kj")
 check("$0 is the whole match", replace_all("a1 b2", "[0-9]", "<$0>"), "a<1> b<2>")
 
+# what stands before and after a match, without being part of it
+found(pattern: text, texts: list<text>): text := texts.map(t => find_all(t, pattern).join("+")).join("|")
+check("a word after another one is left out", found("(?<!wild )\\bdogs?\\b", ["a wild dog", "two dogs", "dogs and a wild dog"]), "|dogs|dogs")
+check("a word before another one is left out", found("\\bdogs?\\b(?!fish| house)", ["dogfish", "dog house", "a dog, a dog house"]), "||dog")
+check("digits after a unit", found("(?<=km)\\d+", ["km5 mm7 km12"]), "5+12")
+check("what follows is no part of the match", found("apple(?=s| pie)", ["apples", "apple tree"]), "apple|")
+check("a whole line without a word", found("^(?!.*\\b(red|blue)\\b).*car", ["a red car", "a green car", "a car, redder"]), "|a green car|a car")
+check("a boundary inside a look-behind", found("(?<=\\b[dl])\\?(?=\\w)", ["l?eau", "al?eau", "d? eau"]), "?||")
+check("groups inside a look-ahead are kept", match_groups("price 42", "(?=.*?(\\d+))price")!.join(","), "42")
+check("a look-behind of several lengths is refused", try "${matches("ab", "(?<=a|bc)b")}" else "refused", "refused")
+# letters of every script, and case
+check("words of every script", found("\\w+", ["Crème brûlée 42", "Ελλάδα 日本", "“dog”—cat"]), "Crème+brûlée+42|Ελλάδα+日本|dog+cat")
+check("a boundary knows é and ä", found("caf\\b|\\bäpfel", ["café", "zwei äpfel", "bratäpfel"]), "|äpfel|")
+check("all but letters and digits", found("\\W+", ["é, ä"]), ", ")
+check("(?i) ignores case, past ASCII too", found("(?i)\\bäpfel|élan|straße|[à-ö]{3}|σ", ["Zwei ÄPFEL", "ÉLAN", "Straße STRASSE", "ÀÉÖ", "ς"]), "ÄPFEL|ÉLAN|Straße|ÀÉÖ|ς")
+check("case counts without (?i)", found("äpfel", ["ÄPFEL"]), "")
+check("(?i) stands at the start", try "${matches("a", "a(?i)b")}" else "refused", "refused")
+# classes in brackets, repeats that take as few as they can, and repeats of nothing
+check("classes in brackets", found("[^\\W\\d]+|[\\d.]+", ["room12 été_3 7."]), "room+12+été_+3+7.")
+check("a lazy repeat takes as few as it can", found("<b.*?</b>|x{1,3}?", ["<b>one</b> and <b>two</b>", "xx"]), "<b>one</b>+<b>two</b>|x+x")
+check("a repeat of what may be empty ends", found("(a*)*b|(x|y?)+z", ["aab", "xyz"]), "aab|xyz")
+check("a long text is matched whole", #first_match("a" * 100000, "(a|b)*")!, 100000)
+
 # an event reaches its handler in a program that uses regex (wiki/signal.md)
 global alarms = 0
 on alarm { global alarms += event.level }

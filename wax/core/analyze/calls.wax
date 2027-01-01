@@ -763,9 +763,9 @@ is_closed_word(called: Node) as bool := has_fact(called, CLOSED_CHOICE) or LEXIC
    module's word, and a function value's own function (its λ) is no word of a type. Another module's words come in
    only where the call's own scopes have none taking the record, so a program's own word still beats a library's */
 own_words(called: Node, given: list, scopes: list, s: TypingState) as list<Signature> := {
-	if is_closed_word(called) { return [] }
 	placed = records_placed(given.map(value_type), s)
 	records = placed.compact()
+	if is_closed_word(called) or records is empty { return [] }
 	# a word taking as many arguments, a record at its own place, by its signature alone (a library word has no Define)
 	taking = (definition: Signature) => not s.lambdas.has(definition.key) and #given <= #definition.parameters and takes_placed(definition, placed, s)
 	words = definitions_named(text(called), s).filter(taking)
@@ -834,7 +834,7 @@ chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Te
 	if fitting is empty {
 		lacking = words_missing(candidates, types, s, written)
 		missing = written_span(given.find(argument => path_key(argument) != ø and base_of_optional(value_type(argument)) != ø) ?? Empty)
-		why = if lacking is empty then "no ${called} takes (${types_text(types)}); the nearest:${candidates_text(nearest(candidates, given, s), s)}\n" + (if missing == ø then "define ${called}(${parameters_proposed(types)}) to take them" else "${missing!} may be missing here: test it first, `if ${missing!} != ø { … }`, or keep it in a local") else lacks_text(lacking, "${called}")
+		why = if lacking is empty then "no ${called} takes (${types_text(types)}); the nearest:${candidates_text(nearest(candidates, given, s), s)}\n" + (if #types > 1 and candidates.any(one => one.parameters == [TEXT_TERM]) and candidates.all(one => #one.parameters < 2) then SEVERAL_SAID else if missing == ø then "define ${called}(${parameters_proposed(types)}) to take them" else "${missing!} may be missing here: test it first, `if ${missing!} != ø { … }`, or keep it in a local") else lacks_text(lacking, "${called}")
 		if given is not empty { items_widened(given#1, candidates.map(definition => item_given(definition, types, has_fact(n, COMPOUND))).find(item => item != ø) ?? ø, n, s) }
 		said = rule_text(ARGUMENT_TYPE, why)
 		s.lacked = Lacked(warning_of(n, said), lacking)

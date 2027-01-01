@@ -85,6 +85,7 @@ ns = nano(s)
 min = unit("min", "minute", 60.0, DURATION)
 h = unit("h", "hour", 3600.0, DURATION)
 day = unit("day", "day", 86400.0, DURATION)
+week = unit("week", "week", 604800.0, DURATION)
 K = unit("K", "kelvin", 1.0, TEMPERATURE)
 °C = unit("°C", "celsius", 1.0, TEMPERATURE, 273.15)
 °F = unit("°F", "fahrenheit", 5.0 / 9.0, TEMPERATURE, (459.67 as float) * 5.0 / 9.0)
@@ -108,6 +109,7 @@ minutes = min
 hour = h
 hours = h
 days = day
+weeks = week
 
 # the quantity's amount counted in its own unit
 shown(q: Quantity): float := round((q.si - q.unit.zero) / q.unit.size, SHOWN_DIGITS)
@@ -170,8 +172,8 @@ quantity(d: Duration): Quantity := d.ms * ms
 Duration(q: Quantity): Duration := Duration(round(q / ms))
 +(i: Instant, time: Quantity): Instant := i + Duration(time)
 -(i: Instant, time: Quantity): Instant := i - Duration(time)
-# days keep the zone's wall clock across a clock change, any other time is counted out: `+ 1day` and `+ 24hours`
-+(z: Zoned, time: Quantity): Zoned := if time.unit == day.unit then zoned(DateTime(z.wall + time), z.zone) else in_zone(Instant(z) + time, z.zone)
+# days and weeks keep the zone's wall clock across a clock change, any other time is counted out: `+ 1day` and `+ 24hours`
++(z: Zoned, time: Quantity): Zoned := if time.unit == day.unit or time.unit == week.unit then zoned(DateTime(z.wall + time), z.zone) else in_zone(Instant(z) + time, z.zone)
 -(z: Zoned, time: Quantity): Zoned := z + -1 * time
 # the whole days of a duration, rounded down: `days(Duration("36h"))` is 1
 days(d: Duration): int := d.ms ÷ DAY_MS
@@ -187,6 +189,8 @@ whole_days(time: Quantity): int := {
 class Months { count: int; rest: Quantity }
 month = Months(1, 0day)
 months = month
+year = Months(12, 0day)
+years = year
 *(n: int, span: Months): Months := Months(n * span.count, n * span.rest)
 *(span: Months, n: int): Months := n * span
 +(span: Months, time: Quantity): Months := Months(span.count, span.rest + time)
@@ -203,7 +207,7 @@ text(span: Months): text := "${span.count}month" + (if span.rest == 0s then "" e
 enum Overflow { refuse, clamp }
 add(d: Date, span: Months, overflow: Overflow = refuse): Date := {
 	from_zero = d.year * 12 + d.month - 1 + span.count
-	year = from_zero ÷ 12
+	let year = from_zero ÷ 12
 	month_number = from_zero % 12 + 1
 	last = days_in_month(year, month_number)
 	if d.day > last and overflow == refuse { raise "${year}-${padded(month_number, 2)}-${padded(d.day, 2)} does not exist: use add(…, overflow: clamp) for ${text(Date(year, month_number, last))}" }

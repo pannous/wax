@@ -1,5 +1,6 @@
 # The GPU in the page: what lib/host/native/gpu.wax does over wgpu, answered by the browser's WebGPU
-# (web/playground/host-gpu.js), which build.sh lays over it. A shader's values cross as JSON
+# (web/playground/host-gpu.js), which build.sh lays over it. A shader's values cross as JSON, their longer lists as
+# 32-bit floats
 use foreign
 use color
 use json
@@ -10,6 +11,7 @@ use lib.host.native.window
 
 VALUES_NAME := "values"
 ARRAYS_NAME := "arrays"
+VECTOR_NUMBERS := 4
 FIELD_PREFIX := "field_"
 NAME_BYTES := "_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 # the start of a text made of the allowed characters
@@ -31,8 +33,32 @@ no_pixels(width: int, height: int): list<int32> := {
 	pixels
 }
 color_words(pixels: list<int32>): list<int> := pixels.map(word => (word as int) & 0xFFFFFFFF)
-# a shader's values as JSON for host-gpu.js, a picture a texture there; one no shader reads is refused by its name
-values_json(values: ShaderValues, all: text = VALUES_NAME) as text := "{" + values.keys.map(name => "${double_quoted(name)}:${value_json(values[name], "${all}.${name}")}").join(",") + "}"
+# values as JSON for host-gpu.js, a picture a texture there; one no shader reads is refused by its name
+values_json(values: ShaderValues, all: text, json: (ShaderValue, text) -> text = value_json) as text := "{" + values.keys.map(name => "${double_quoted(name)}:${json(values[name], "${all}.${name}")}").join(",") + "}"
+# the same for a shader, each storage array handed over as it is: written as digits, a splat scene took a second a frame
+shader_values_json(values: ShaderValues) as text := values_json(values, VALUES_NAME, (value, name) => list_handed(value, name) ?? value_json(value, name))
+# a list's floats copied by the page, which answers the number it keeps them under
+floats_handed(floats: list<float32>, count: i64): i64 from 'page'
+# a list of numbers, or of vectors each filled to four; ø for a value that is no such list
+list_handed(value: ShaderValue, name: text) as text? := {
+	floats: list<float32> = []
+	add(number: float) := floats.push(float32(if is_finite(number) then number else raise refused_value(name)))
+	match value {
+		Items(numbers) => {
+			if #numbers <= VECTOR_NUMBERS { return ø }
+			for number in numbers { add(number) }
+		}
+		Vectors(rows) => {
+			if #rows == 0 or rows.any(row => #row > VECTOR_NUMBERS) { return ø }
+			for row in rows {
+				for number in row { add(number) }
+				for missing in #row ..< VECTOR_NUMBERS { add(0) }
+			}
+		}
+		_ => return ø
+	}
+	"{\"handed\":${floats_handed(floats, #floats)}}"
+}
 value_json(value: ShaderValue, name: text) as text := match value {
 	Scalar(number) => number_json(number, name)
 	Vectors(rows) => listed(rows.map(row => row_json(row, name)))
@@ -54,12 +80,12 @@ picture_shown(picture: Picture): int := {
 }
 host_shader_shown(shader: text, width: int, height: int, values: ShaderValues): int := {
 	events_taken()
-	shader_painted(shader, width, height, values_json(values))
+	shader_painted(shader, width, height, shader_values_json(values))
 	1
 }
 host_gpu_render(shader: text, width: int, height: int, values: ShaderValues): list<int> := {
 	pixels = no_pixels(width, height)
-	shader_rendered(shader, width, height, values_json(values), pixels)
+	shader_rendered(shader, width, height, shader_values_json(values), pixels)
 	color_words(pixels)
 }
 
@@ -71,15 +97,15 @@ fields_pictured(shader: text, fields: i64, width: i64, height: i64, values: text
 fields_narrow(): i64 from 'page'
 host_gpu_fields_format(): text := if fields_narrow() != 0 then "rgba8unorm" else "rgba16float"
 host_gpu_fields(width: int, height: int, given: list<text>) as int := fields_made(width, height, listed(given.map(name => double_quoted(name)))) as int
-host_gpu_pass_recorded(shader: text, id: int, name: text, given: ShaderValues) as int := pass_recorded(shader, id, name, values_json(given)) as int
+host_gpu_pass_recorded(shader: text, id: int, name: text, given: ShaderValues) as int := pass_recorded(shader, id, name, shader_values_json(given)) as int
 host_gpu_show_sized(shader: text, id: int, width: int, height: int, given: ShaderValues): int := {
 	events_taken()
-	fields_shown(shader, id, width, height, values_json(given))
+	fields_shown(shader, id, width, height, shader_values_json(given))
 	1
 }
 host_gpu_picture_sized(shader: text, id: int, width: int, height: int, given: ShaderValues): list<int> := {
 	pixels = no_pixels(width, height)
-	fields_pictured(shader, id, width, height, values_json(given), pixels)
+	fields_pictured(shader, id, width, height, shader_values_json(given), pixels)
 	color_words(pixels)
 }
 

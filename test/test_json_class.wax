@@ -85,3 +85,13 @@ check("a list is cast to a list of ints, of floats and of texts", "${(parse("[2,
 items_cast(json: text) := try "${parse(json) cast list<int>}" catch (e: text) { e.message }
 check("a list's item that cannot be cast is named by its place", items_cast("[1, \"x\"]"), "[1] must be int, received text \"x\"")
 check("a cast to exact values holds the decimals the JSON writes", ["${(parse("[0.1, 2]") cast list<exact>).sum * 3}", "${(parse("{\"tea\": 0.1}") cast map<text, exact>)["tea"] * 3}"], ["6.3", "0.3"])
+# a class with a function of its own making it from a text is made by that from a text in the data
+class Weekday { number: int }
+Weekday(written: text) := Weekday(int(written))
+class Visit { day: Weekday; days: list<Weekday> = [] }
+visit := Visit(parse("{\"day\": \"7\", \"days\": [\"1\", {\"number\": 2}]}"))
+check("a class with its own function of a text is made by it from a text in the data", [visit.day.number, visit.days#1.number, visit.days#2.number], [7, 1, 2])
+check("a text alone is cast to such a class", (parse("\"6\"") cast Weekday).number, 6)
+class Nick { name: text }
+class Player { nick: Nick }
+check("a class of one text without such a function is made from a map alone", try "${Player(parse("{\"nick\": \"Ann\"}"))}" catch (e: text) { e.message }, "nick must be a map, received text \"Ann\"")

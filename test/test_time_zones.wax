@@ -16,3 +16,4 @@ check("a skipped wall time is an error unless you choose", try { "${zone_instant
 check("a date with a time and Z is an instant", date 2024-07-01T12:00Z, Instant("2024-07-01T12:00:00Z"))
 check("a date with a time is a wall time", (date 2024-01-31T10:30).minute, 30)
 check("a date with a time and a zone is that place's time", text(date 2024-01-31T10:00[Europe/Berlin]), "2024-01-31T10:00+01:00[Europe/Berlin]")
+check("a week keeps the zone's wall clock across a clock change", text((date 2024-03-29T10:00[Europe/Berlin]) + 1week), "2024-04-05T10:00+02:00[Europe/Berlin]")

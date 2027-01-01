@@ -37,6 +37,11 @@ now(): Instant := Instant(wall_clock_ms())
 class LocalTime { hour: int; minute: int }
 local_time(hour: int, minute: int): LocalTime := if hour < 24 and minute < 60 then LocalTime(hour, minute) else raise("${hour}:${minute} is no time of a day")
 text(t: LocalTime): text := padded(t.hour, 2) + ":" + padded(t.minute, 2)
+# "15:00" as a LocalTime
+LocalTime(t: text): LocalTime := {
+	since_midnight = parse(t, Pattern("HH:mm")).ms
+	LocalTime(since_midnight ÷ HOUR_MS, since_midnight % HOUR_MS ÷ MINUTE_MS)
+}
 # a day and a time of day on no zone's clock yet, `date 2024-01-31T10:30`: the instant whose UTC clock shows it
 class DateTime { wall: Instant }
 # an instant as a zone's clock shows it, that clock's offset in seconds east of UTC
@@ -49,6 +54,7 @@ class Date { year: int, month: int, day: int }
 rule date ($year - $month - $day) => Date($year, $month, $day)
 rule (date($year - $month - $day)) => Date($year, $month, $day)
 rule date ($year - $month - $day + $time) => Date($year, $month, $day) + $time
+rule date ($year - $month - $day - $time) => Date($year, $month, $day) - $time
 rule date ($year - $month - $day is $kind) => Date($year, $month, $day) is $kind
 # a date's kind, `date 2024-06-01 is date`
 type date = Date
@@ -62,6 +68,8 @@ compare(a: Date, b: Date): int := compare(day_number(a), day_number(b))
 weekday(d: Date): int := weekday_of(day_number(d))
 day_of_year(d: Date): int := d - Date(d.year, 1, 1) + 1
 text(d: Date): text := date(Instant(day_number(d) * DAY_MS))
+# "2026-10-07" as a Date
+Date(t: text): Date := date_of(Instant(t))
 # Howard Hinnant's days_from_civil and civil_from_days
 days_from_civil(year: int, month: int, day: int): int := {
 	y = if month <= 2 then year - 1 else year
@@ -125,13 +133,13 @@ offset_text(seconds: int): text := (if seconds < 0 then "-" else "+") + text(Loc
 # one part of a pattern: a field, its letter written run times, or literal text
 enum PatternPart { Field(letter: text, run: int), Literal(written: text) }
 # an instant's fields by their pattern letters: y M d, the weekday E, H m s and the millisecond S
-fields_of(i: Instant): map<text, int> := {
+letter_fields(i: Instant): map<text, int> := {
 	date = date_of(i)
 	of_day = i.ms % DAY_MS
 	{y: date.year, M: date.month, d: date.day, E: weekday(i), H: of_day ÷ HOUR_MS, m: of_day % HOUR_MS ÷ MINUTE_MS, s: of_day % MINUTE_MS ÷ SECOND_MS, S: of_day % SECOND_MS}
 }
 # the fields of 1970-01-01 00:00:00.000, which a parsed text lacking a field takes
-EPOCH_FIELDS = fields_of(Instant(0))
+EPOCH_FIELDS = letter_fields(Instant(0))
 pattern_parts(pattern: text): list<PatternPart> := {
 	parts: list<PatternPart> = []
 	i = 0
@@ -167,7 +175,7 @@ name_at(names: Names, place: int, run: int): text := if run > NAMED_RUN then nam
 is_short_year(letter: text, run: int): bool := letter == "y" and run == 2
 CENTURY := 2000
 format(i: Instant, pattern: Pattern): text := {
-	fields = fields_of(i)
+	fields = letter_fields(i)
 	pattern_parts(pattern.written).map(part => part_text(part, fields)).join("")
 }
 part_text(part: PatternPart, fields: map<text, int>): text := match part {
@@ -195,7 +203,7 @@ name_found(t: text, at: int, names: Names, run: int): int? := {
 	ø
 }
 parse(t: text, pattern: Pattern): Instant := {
-	given = fields_of(Instant(0))
+	given = letter_fields(Instant(0))
 	at = 0
 	for part in pattern_parts(pattern.written) {
 		at = match part {

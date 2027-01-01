@@ -347,6 +347,10 @@ misfit = verified("carried_not", TWICE + "law off(a: nat, h: Even(a)): Even(a + 
 check("a proof at another value is refused naming the equality missing", refused_by(misfit) == "refused by value type" and misfit.contains("a == a + 1"), yes)
 # a match on a number proves each case at its own value, the recursion's proof fitted too
 check("a law by induction on a number, its cases zero and successor", lines_with(verified("number_induction", TWICE + DOUBLE_EVEN), "double_even: Proved"), 1)
+check("an equation by induction on a number, each case's own equation given", lines_with(verified("equation_induction", "double(n: nat): nat := match n { zero => 0; successor(k) => double(k) + 2 }\nlaw step(k: nat, below: double(k) == k + k): double(k) + 2 == (k + 1) + (k + 1) := by arithmetic\ntheorem doubles(n: nat): double(n) == n + n := match n { zero => refl; successor(k) => step(k, doubles(k)) }"), "doubles: Proved"), 1)
+check("an equation by induction on an enum, each case's own equation given", lines_with(verified("equation_enum", "enum count { start, more(n: count) }\nplus(n: count, m: count): count := match n { start => m; more(k) => more(plus(k, m)) }\nlaw lifted(k: count, below: plus(k, count.start) == k): more(plus(k, count.start)) == more(k) := by auto\ntheorem right(n: count): plus(n, count.start) == n := match n { start => refl; more(k) => lifted(k, right(k)) }"), "right: Proved"), 1)
+check("a proof of an equation fits one with equal sides", lines_with(verified("equation_carried", "theorem moved(a: int, b: int, c: int, h: a == b, i: b == c): a == c := h"), "moved: Proved"), 1)
+check("a proof of an equation is refused for one whose side nothing proves equal", refused_by(verified("equation_not", "theorem off(a: int, b: int, c: int, h: a == b): a == c := h")), "refused by value type")
 check("a law resting on one by induction", lines_with(verified("number_induction_used", TWICE + DOUBLE_EVEN + "law next(n: nat): Even(double(n) + 2) := Even.step(double_even(n))"), "next: Proved"), 1)
 check("a false law by induction is refused", refused_by(verified("number_induction_false", TWICE + "law odd(n: nat): Even(double(n) + 1) := match n { zero => Even.zero; successor(k) => Even.step(odd(k)) }")).contains("refused by value type"), yes)
 check("a proof missing a case is refused", lines_with(verified("case_missing", TWICE + "law missing(n: nat): Even(double(n)) := match n { zero => Even.zero }"), "refused by covering"), 1)
@@ -430,6 +434,19 @@ check("a function nothing calls is checked where a parameter is a proof of one b
 SAME := "same(a: int, b: int, p: a == b): int := a\n"
 check("a function the kernel refuses is said where nothing calls it", lines_with(verified("uncalled_refused", SAME + "f(): int := same(1, 2, refl)"), "1 == 2 is wanted"), 1)
 check("a function the kernel refuses is said beside a law that is Proved", lines_with(verified("refused_beside", SAME + "f(): int := same(1, 2, refl)\nlaw four(): 2 + 2 == 4"), "1 == 2 is wanted"), 1)
+# a proof knows what a local's name stands for, as the value it holds where the proof is asked
+check("a proof knows a local's value", lines_with(verified("local_value", SAME + "f(x: int): int := { k = x + 1; m = k + 1; same(m, x + 2, by arithmetic) }"), "refused"), 0)
+check("refl is taken for a local and its value", lines_with(verified("local_refl", SAME + "f(x: int): int := { k = 1; same(k, 1, refl) }"), "refused"), 0)
+check("a proof knows a list a local holds", lines_with(verified("local_list", "one(xs: list<int>, p: #xs == 1): int := 7\nf(x: int): int := { xs = [x]; one(xs, by auto) }"), "refused"), 0)
+check("a proof of a value a local held before is refused", lines_with(verified("local_changed", SAME + "f(x: int): int := { k = 1; if x > 0 { k = 2 }; same(k, 1, by auto) }"), "k == 1 is left to prove"), 1)
+check("a proof of what a list was before it grew is refused", lines_with(verified("local_grown", "one(xs: list<int>, p: #xs == 1): int := 7\nf(x: int): int := { xs = [x]; ys = xs; ys.add(2); one(xs, by auto) }"), "is left to prove"), 1)
+check("a list's size read before it grew is not its size after", lines_with(verified("local_stale", SAME + "f(x: int): int := { xs = [x]; n = #xs; xs.add(x); same(n, #xs, refl) }"), "nothing proves"), 1)
+GIVEN_RUN := SAME + "g(f: () -> int, xs: list<int>): int := { n = #xs; f(); same(n, #xs, "
+check("a list's size read before a function given ran is not its size after", lines_with(verified("local_given", GIVEN_RUN + "refl) }"), "nothing proves"), 1)
+check("nor is it proved so", lines_with(verified("local_given_auto", GIVEN_RUN + "by auto) }"), "is left to prove"), 1)
+BEFORE := "before(n: nat, m: nat, p: n == m + 1): int := m\nf(k: nat): int := match k { zero => 0; successor(m) => before(k, m, by arithmetic) }"
+check("a proof in the arm of successor(m) knows the number is m + 1", lines_with(verified("arm_successor", BEFORE), "refused"), 0)
+check("a false proof in the arm of successor(m) is refused", lines_with(verified("arm_successor_false", BEFORE.replace("m + 1", "m + 2")), "is left to prove"), 1)
 ORDERINGS := "orderings(xs: list<int>): list<list<int>> := if #xs <= 1 then [xs] else xs.flat_map(x => orderings(xs.filter(y => y != x)).map(rest => [x] + rest))\n"
 check("a function calling itself on a list from inside a function value is not refused", lines_with(verified("inner_list", ORDERINGS + "print #orderings([1, 2, 3])"), "refused"), 0)
 # `refl` proves a == a alone, and says so wherever it stands
@@ -446,6 +463,18 @@ check("a proof of another value is refused in the arms of an if that ends a func
 check("a proof of another value is refused under a name given before a function prints", lines_with(verified("acting_named", GIVEN + "c) := { kept = h; print a; kept }"), "nothing judges this proof"), 1)
 check("a proof of an equal value is taken as the result of a function that prints", lines_with(verified("acting_equal", GIVEN + "b) := { print a; h }"), "refused"), 0)
 check("a proof of another value is refused where another definition has the same name", lines_with(verified("overloaded", HALVED + "halved(n: text, p: Even(2)): int := 7\nsum(k: nat, q: Even(k + 2)): int := halved(3 + k, q)"), "refused"), 1)
+check("a proof of another equation is refused in a function's body", lines_with(verified("body_equation", SAME + "g(a: int, b: int, c: int, h: a == b): int := same(a, c, h)"), "refused by value type"), 1)
+check("a proof of an equation is taken in a function's body where a condition makes the sides equal", lines_with(verified("body_equation_equal", SAME + "g(a: int, b: int, c: int, h: a == b): int := if b == c then same(a, c, h) else 0"), "refused"), 0)
+# an equation is judged wherever it is given, in code that acts too
+EQUATED := SAME + "g(a: int, b: int, c: int, h: a == b): "
+check("a proof of another equation is refused as the result of a function that prints", lines_with(verified("equation_acting", EQUATED + "a == c := { print a; h }"), "nothing proves b == c"), 1)
+check("a proof of another equation is refused under a name in a function that prints", lines_with(verified("equation_named", EQUATED + "int := { kept: a == c = h; print a; same(a, c, kept) }"), "nothing proves b == c"), 1)
+check("a proof of another equation is refused in a loop", lines_with(verified("equation_loop", EQUATED + "int := { total = 0; for i in 1 to 3 { print i; total += same(a, c, h) }; total }"), "nothing proves b == c"), 1)
+check("a proof of an equation with equal sides is taken in a function that prints", lines_with(verified("equation_printed", SAME + "g(a: int, b: int, c: int, h: a == b, i: b == c): int := { print a; same(a, c, h) }"), "refused"), 0)
+# a parameter given a value anew is not the one the result speaks of
+NOUGHT := "match n { zero => refl; successor(k) => refl } }"
+check("a proof about a parameter set before its match is refused", lines_with(verified("equation_set", "nought(n: nat): n == 0 := { n = 0; " + NOUGHT), "nothing proves n == 0"), 1)
+check("a proof about a parameter set before its match is refused in a function that prints", lines_with(verified("equation_set_printed", "nought(n: nat): n == 0 := { print 1; n = 0; " + NOUGHT), "nothing proves n == 0"), 1)
 check("a proof is taken in a function's body where a condition or the provers make the values equal", lines_with(verified("body_equal", HALVED + "same(k: nat, j: nat, q: Even(j)): int := if k == j then halved(k, q) else 7\nsum(k: nat, q: Even(k + 2)): int := halved(2 + k, q)"), "refused"), 0)
 check("a program stating a sum as a nat builds", ran("stated_builds", TWICE + "law next(k: nat, h: Even(double(k))): Even(double(k + 1)) := Even.step(h)\nprint \"ends\""), "ends")
 # a function whose calls the provers do not show falling holds up no law beside it

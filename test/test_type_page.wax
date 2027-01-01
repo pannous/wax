@@ -49,6 +49,10 @@ described(n: int) := "number"
 described(t: text) := "text"
 check("a call on a union picks the definition that takes the value", described(either), "number")
 check("a call on a union picks the definition that takes the value, a text", described(worded), "text")
+size_said(x: float) := "${x + 0.5}"
+size_said(t: text) := t
+check("a call on a union gives a number to the definition taking a float", [3, 2.5, "a"].map(x => size_said(x)), ["3.5", "3", "a"])
+check("a number in a list whose items differ joins a text", [2.5, 3, "a"].map(x => x + "!"), ["2.5!", "3!", "a!"])
 # a field every class of a union has with one type is of that type
 class Wall { at: Moment }
 class Zoned { at: Moment; zone: text }

@@ -14,6 +14,8 @@
 # - camel_case(t): "hello_world" → "helloWorld"
 # - indent(t, n): each line indented by n spaces
 # - is_numeric(t): a whole or decimal number, optionally signed: "12.5", "-3"
+# - is_date(t): an ISO 8601 day or an instant, nothing after it: "2026-12-29"
+# - is_time(t): a time of day by hour and minute: "15:00"
 # - between(t, opening, closing): the text between the first opening and the next closing after it, "" when either is
 #   missing
 # - wrap(t, width): the words in lines of at most width characters
@@ -50,6 +52,11 @@ is_numeric(t: text): bool := {
 	parts = remove_prefix(t.trim, "-").split(".")
 	#parts <= 2 and parts.all(is_digits)
 }
+# a day as ISO 8601 writes it, or an instant, with nothing after it: "2026-12-29", "2026-12-29T10:30:00Z"
+is_date(t: text): bool := #t >= 10 and is_day(t[0:10]) and (#t == 10 or t[10:11] == "T" and is_time(t[11:16]) and not t.contains(" "))
+is_day(t: text): bool := t[4:5] == "-" and t[7:8] == "-" and is_digits(t[0:4] + t[5:7] + t[8:10])
+# a time of day by its hour and minute: "15:00"
+is_time(t: text): bool := #t == 5 and t[2:3] == ":" and is_digits(t[0:2] + t[3:5])
 # the text between the first opening and the next closing after it, "" where either is missing
 between(t: text, opening: text, closing: text): text := {
 	opened = split_once(t, opening) ?? return ""

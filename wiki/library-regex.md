@@ -3,7 +3,7 @@
 Matching, finding and replacing with regular expressions, and the capture groups of a match. One engine in plain wax  
 ([lib/regex.wax](https://github.com/pannous/wax/blob/main/lib/regex.wax)), the same natively and in a page: POSIX  
 extended syntax (`.` `[abc]` `[^a-z]` `*` `+` `?` `{n,m}` `|` `( )` `^` `$`) with `\d \w \s \b` and non-capturing  
-`(?:…)`; no look-around, no backreferences.  
+`(?:…)`; look-around `(?=…)` `(?!…)` `(?<=…)` `(?<!…)`, `(?i)` at the start to ignore case; no backreferences.  
 
 ```wax
 use regex

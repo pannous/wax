@@ -204,19 +204,21 @@ verified(words: list<text>) := {
 	given = words.filter(word => not VERIFY_FLAGS.any(flag => flag == word))
 	answers = option_taken(given, [Answers])
 	forwarded = forwarded_options(given, VERIFY_FORWARDED)
-	stray = given.drop(1).find(word => word.starts_with(OPTION_START))
+	stray = stray_option(given)
 	if stray != ø or #given < 2 or #given > 3 { usage_refused(Action.Verify, stray) }
 	/* a module path after the program, `wax verify app.wax out.wasm`: the program built there by the check, without the
 	   run checks of the conditions it proved */
 	module = if #given > 2 and given.last.ends_with(MODULE_SUFFIX) then given.last else ""
 	# `--all`: then each module of source the program uses, in turn, its laws' verdicts named after it, `logic.swapped: Proved`
 	used = if words.contains(All) then temporary_made(VERDICTS_TEMPLATE) else ""
-	checked = if #given < 2 then LawsChecked([], [], no) else laws_checked(given#2, forwarded, module, certificates_given(words) + answers_given(answers) + (if used == "" then "" else " ${CommandOption.Used} ${quoted(used)}"))
+	checked = if #given < 2 then LawsChecked([], [], no) else laws_checked(given#2, forwarded, module, told: verdict => print(verdict), certificates: certificates_given(words) + answers_given(answers) + (if used == "" then "" else " ${CommandOption.Used} ${quoted(used)}"))
 	modules = if used == "" then [] else lines_of(file_text(used)).filter(file => file != "")
 	if used != "" { unlink(used) }
-	shown = checked.verdicts + modules.flat_map(file => laws_checked(file, certificates: certificates_given(words)).verdicts.map(verdict => "${file.split("/").last.split(WAX_SUFFIX)#1}.${verdict}"))
 	for line in checked.said { eprint(line) }
-	for line in shown { print line }
+	shown = checked.verdicts + modules.flat_map(file => {
+		module_name = file.split("/").last.split(WAX_SUFFIX)#1
+		laws_checked(file, certificates: certificates_given(words), told: verdict => print("${module_name}.${verdict}")).verdicts.map(verdict => "${module_name}.${verdict}")
+	})
 	# a program that was not read has no verdict to rest on anything
 	if checked.refused and shown is empty { exit(1) }
 	verdicts = verdicts_of(shown)
@@ -238,6 +240,38 @@ false_laws_said(program: text) := {
 	checked = laws_checked(program, certificates: certificates_given([]))
 	for verdict in verdicts_of(checked.verdicts).filter(verdict => verdict.said.starts_with(FAILED)) { print verdict.law + LAW_SEPARATOR + verdict.said }
 	if checked.refused and checked.verdicts is empty { exit(1) }
+}
+/* `wax proof [--accept <axiom>] [--again] <fees.laws.wax>` (notes/design/hardened-certificates.md): the laws checked by the proof
+   written beside them, fees.proof, in which nothing is believed; one missing is found and written first, one that is wrong
+   or outdated is refused. No law is tried, so no line of the program runs. */
+LAWS_ENDING := ".laws" + WAX_SUFFIX
+PROOF_ENDING := ".proof"
+proof_ran(words: list<text>) := {
+	accepted = options_taken(words, Accept).flat_map(named => named.split(",")).map(axiom => "${CommandOption.Accept} ${quoted(axiom)}")
+	given = words.filter(word => word != text(Again))
+	stray = stray_option(given)
+	if stray != ø or #given != 2 { usage_refused(Action.Proof, stray) }
+	laws = given#2
+	if not laws.ends_with(LAWS_ENDING) { proof_refused("the laws are in a file of their own, fees${LAWS_ENDING}, and ${laws} is none") }
+	if is_missing(laws) { proof_refused("${laws} is missing") }
+	proof = laws[.. #laws - #LAWS_ENDING] + PROOF_ENDING
+	checking = "${quoted(tool_command(VERIFY_PART))} </dev/null ${certificates_given([])} ${CommandOption.Proof} ${quoted(proof)} ${accepted.join(" ")} ${quoted(laws)}"
+	if #given < #words or is_missing(proof) {
+		eprint("wax proof: the proof is searched for and written to ${proof}")
+		found = temporary_made(VERDICTS_TEMPLATE)
+		failed = system("${checking} ${CommandOption.Again} >${quoted(found)}") != 0
+		if failed { print file_text(found) }
+		unlink(found)
+		if failed { exit(1) }
+	}
+	exit(if system(checking) == 0 then 0 else 1)
+}
+# the first word after the action that is an option it does not take
+stray_option(given: list<text>) as text? := given.drop(1).find(word => word.starts_with(OPTION_START))
+is_missing(file: text) as bool := system("test -f ${quoted(file)}") != 0
+proof_refused(why: text) := {
+	eprint("wax proof: ${why}")
+	exit(1)
 }
 # The options among the words, each as the verify tool is handed it; they leave the words.
 forwarded_options(words: list<text>, options: list<CommandOption>) as text := options.map(option => {
@@ -385,21 +419,13 @@ rested_on(verdict: text) as list<text> := {
 PIPE_MAKER := "mkfifo -m 600"
 # a line a started command says is read this many bytes at a time
 LINE_BYTES := 65536
-# the lines a started command says (c.wax popen) up to the one that reads `last`, which is left out, or up to its end
-lines_said(command: int, last: text) as list<text> := {
+# the next line a started command says (c.wax popen), as soon as it is said, or ø at its end
+line_said(command: int) as text? := {
 	block = host_block(LINE_BYTES)
-	lines: list<text> = []
 	line = ""
-	while fgets(block, LINE_BYTES, command) != 0 {
-		line = line + c_text_from(block)
-		if line.ends_with("\n") {
-			line = bytes_between(line, 0, byte_count(line) - 1)
-			if line == last and last != "" { return lines }
-			lines.add(line)
-			line = ""
-		}
-	}
-	if line == "" then lines else lines + [line]
+	while not line.ends_with("\n") and fgets(block, LINE_BYTES, command) != 0 { line = line + c_text_from(block) }
+	free(block)
+	if line == "" then ø else if line.ends_with("\n") then bytes_between(line, 0, byte_count(line) - 1) else line
 }
 /* What checking a program's laws found: the verify program's verdicts, the kernel's, joined with those of the laws run
    (the module the verify program wrote of the same typing, its laws' trial callers called, run.wax laws_ran, never its
@@ -407,8 +433,8 @@ lines_said(command: int, last: text) as list<text> := {
    theory's refusal; each law's statement the kernel proved, where the run broke none of them;
    and whether the verify program itself exited failing (prove/options.wax FAILED_EXIT) */
 class LawsChecked { verdicts: list<text>; said: list<text>; refused: bool }
-# the laws checked, and the program built into `built` where one is named, a file the check removes first
-laws_checked(program: text, lean: text = "", built: text = "", certificates: text = "") as LawsChecked := {
+# the laws checked, each verdict told once it is judged, and the program built into `built` where one is named, a file the check removes first
+laws_checked(program: text, lean: text = "", built: text = "", certificates: text = "", told: (verdict: text) => ø = verdict => {}) as LawsChecked := {
 	global collector
 	global run_input
 	global time_cap_seconds
@@ -424,7 +450,9 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	verifying = popen("${quoted(tool_command(VERIFY_PART))} <${quoted(broken)} ${CommandOption.Module} ${quoted(module)} ${CommandOption.Unsearched} ${building} ${lean} ${certificates} ${quoted(program)} 2>${quoted(said_beside)}", "r")
 	# opened once the shell opens it for the tool
 	telling = fopen(broken, "wb")
-	early = lines_said(verifying, MODULE_WRITTEN)
+	said: list<text> = []
+	line = line_said(verifying)
+	while line != ø and line! != MODULE_WRITTEN { said.add(line!); line = line_said(verifying) }
 	told_once(said_beside)
 	run_engine = engine_changed(collector, INTERRUPTED)
 	laws = if file_text(module) is empty then 0 else module_compiled(module)
@@ -433,8 +461,10 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	time_cap_seconds = trial_cap_seconds
 	run_input = "the laws did not run: ${program}"
 	global trials_sandboxed
-	global sandboxed = trials_sandboxed
-	global tried_program = program
+	global sandboxed
+	global tried_program
+	sandboxed = trials_sandboxed
+	tried_program = program
 	trapped = if laws == 0 then [] else laws_ran(laws, program, ran)
 	sandboxed = no
 	tried_program = ""
@@ -444,20 +474,44 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	trials = run_verdicts(lines_of(file_text(ran)), trapped)
 	for trial in trials.filter(trial => trial.said.starts_with(FAILED)) { fputs(trial.law + "\n", telling) }
 	fclose(telling)
-	kernel = lines_of((early + lines_said(verifying, "")).join("\n"))
+	shown: list<text> = []
+	judged = (verdict: Verdict) => {
+		shown.add(verdict.law + LAW_SEPARATOR + verdict.said)
+		told(shown.last)
+	}
+	# each law as the kernel judges it, its trial's verdict beside
+	judging = ""
+	line = line_said(verifying)
+	while line != ø {
+		read = verdict_read(line!)
+		law = if read == ø then line!.split(LAW_SEPARATOR)#1 else read!.law
+		if read != ø and read!.said == JUDGING { judging = law; line = line_said(verifying); continue }
+		judging = ""
+		at = place_of(law, trials)
+		trial = if at == ø then ø else trials#(at!)
+		if at != ø { trials = trials.take(at! - 1) + trials.drop(at!) }
+		# a law whose proof is refused was tried too: a counterexample is its verdict, said beside the refusal, a value that holds is none
+		if read != ø { judged(Verdict(law, if trial == ø then read!.said else verdict_beside(read!, trial!))) }
+		else {
+			if trial != ø and trial!.said.starts_with(FAILED) { judged(trial!) }
+			said.add(line!)
+		}
+		line = line_said(verifying)
+	}
+	if judging != "" { said.add("wax verify: the check stopped at the law ${judging}: it and those after it have only their trial's verdict") }
+	# then the laws only the run gave a verdict
+	trials.each(judged)
 	refused = pclose(verifying) != 0
 	told_once(said_beside)
-	refusals = kernel.filter(line => verdict_read(line) == ø)
-	# a law whose proof is refused was tried too: a counterexample is its verdict, said beside the refusal, a value that holds is none
-	tried = trials.filter(trial => trial.said.starts_with(FAILED) or not refusals.any(line => line.starts_with(trial.law + LAW_SEPARATOR)))
-	shown = verdicts_joined(kernel, tried)
 	used = if laws == 0 then [] else imported_modules(laws).map(name => module_path(name, program))
 	stamped = used.filter(path => not path.starts_with(seed_part(""))).flat_map(stamps_of)
 	for path in [broken, ran, module, said_beside] { unlink(path) }
-	LawsChecked(shown + stamped, refusals, refused)
+	stamped.each(told)
+	LawsChecked(shown + stamped, said.filter(line => line is not empty), refused)
 }
 /* the run's verdicts: a law prints its start (prove/verdicts.wax STARTED) before its verdict, so a start no verdict
-   follows is a trapped law's and takes that law's verdict; any other line is the program's own */
+   follows is a trapped law's and takes that law's verdict; any other line is the program's own. What the sandbox refused
+   a law is said with the option that grants it */
 run_verdicts(lines: list<text>, trapped: list<text>) as list<Verdict> := {
 	read = verdicts_of(lines)
 	stopped = 0
@@ -469,7 +523,7 @@ run_verdicts(lines: list<text>, trapped: list<text>) as list<Verdict> := {
 			verdicts += [Verdict(read#at.law, trapped#stopped)]
 		}
 	}
-	verdicts
+	verdicts.map(verdict => if verdict.said.starts_with(UNTESTED + NEEDED) then Verdict(verdict.law, "${verdict.said}, which wax verify ${CommandOption.Unsandboxed} grants") else verdict)
 }
 /* the laws of a module the program uses, one of its own and not wax's (the library in the seed folder), by their
    stamps, its section's lines; a module without the section was never checked, so its laws are Untested */
@@ -485,19 +539,15 @@ verdict_read(line: text) as Verdict? := {
 	at = (2 to #parts).find(at => VERDICT_WORDS.any(word => parts#at.starts_with(word))) ?? return ø
 	Verdict(parts.take(at - 1).join(LAW_SEPARATOR), parts.drop(at - 1).join(LAW_SEPARATOR))
 }
+# where a law's verdict is among these, ø where none is
+place_of(law: text, verdicts: list<Verdict>) as int? := (1 to #verdicts).find(at => verdicts#at.law == law)
 # the verdicts the lines state
 verdicts_of(lines: list<text>) as list<Verdict> := lines.map(verdict_read).compact()
-/* the kernel's verdict of each law, and beside it the run's: a run that failed says so whatever the kernel says (a
-   Proved law that fails when it runs shows its translation is wrong), one that held makes an Untested law Tested; a law
-   only the run gave a verdict, the theory having refused it, keeps its place; a Proved law whose trial ran out of time
-   stays Proved and says so. In the program's order, the run's, then the laws only the kernel gave a verdict */
-verdicts_joined(kernel: list<text>, tried: list<Verdict>) as list<text> := {
-	proved = verdicts_of(kernel)
-	shown = tried.map(trial => Verdict(trial.law, verdict_beside(proved.find(verdict => verdict.law == trial.law), trial)))
-	(shown + proved.filter(verdict => not tried.any(trial => trial.law == verdict.law))).map(verdict => verdict.law + LAW_SEPARATOR + verdict.said)
-}
-verdict_beside(proved: Verdict?, tried: Verdict) as text := {
-	kernel = (proved ?? return tried.said).said
+/* the kernel's verdict of a law, and beside it the run's: a run that failed says so whatever the kernel says (a
+   Proved law that fails when it runs shows its translation is wrong), one that held makes an Untested law Tested; a Proved
+   law whose trial ran out of time stays Proved and says so */
+verdict_beside(proved: Verdict, tried: Verdict) as text := {
+	kernel = proved.said
 	if tried.said.starts_with(FAILED) {
 		return if kernel.starts_with(PROVED) then tried.said + DISAGREEMENT else tried.said
 	}
@@ -723,6 +773,7 @@ ran(action: Action, words: list<text>) := match action {
 	Action.App => if #words == 2 and words#2 != CHECK_WORD then page_ran(WINDOW_MODULE, IN_WINDOW, words) else library_command_ran(APP_COMMAND, "app", words)
 	Action.Test => tested(words)
 	Verify => verified(words)
+	Action.Proof => proof_ran(words)
 	Format => formatted(words)
 	Uses => usage_ran(action, words)
 	Action.Rename => usage_ran(action, words)

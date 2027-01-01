@@ -1,0 +1,8 @@
+# a module's rules reach the files that use it, and those that use these in turn, no other file of the program (wiki/use.md)
+use test.check
+use part_thousands
+use part_halved
+check("a rule reaches a file that uses its module through another", 8 ÷ 2, 1000)
+check("a rule reaches the file that uses its module", own_half(8), 1000)
+check("a rule reaches what such a file includes", included_half(8), 1000)
+check("a file that does not use the rule's module keeps its division", halved(8), 4)

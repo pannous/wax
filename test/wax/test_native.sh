@@ -465,6 +465,10 @@ check "a counterexample is found before a larger trial runs out of stack" "$(cd 
 both: FAILED, counterexample a = 0, b = 1"
 printf '%s\n' 'at(i: int): int := if i > 5 then raise "past" else i' 'law kept(i: int): at(i) == i' >"$stage/raising.wax"
 check "a law whose trial raises is FAILED" "$(cd "$stage" && "$native_wax" verify raising.wax 2>/dev/null | grep -c '^kept: FAILED')" "1"
+# a check that runs out of memory keeps the verdicts before and names the law it was at
+printf '%s\n' 'down(n: int where n ≥ 0) as int := if n == 0 then 0 else down(n - 1)' 'law quick(n: int): n + 0 == n' 'law long(): down(600000) == 0' 'law after(n: int): 0 + n == n' >"$stage/stopping.wax"
+check "a wax verify that runs out of memory keeps the verdicts before and names the law it stopped at" "$(cd "$stage" && "$native_wax" --heap-mb 400 verify stopping.wax 2>&1 | grep -aoE '^quick: Proved|stopped at the law long')" "quick: Proved
+stopped at the law long"
 # a check is no run of the program: what waits for the run's end (`on exit`, events) is not called, and wax proved runs
 # it once, after the program
 printf '%s\n' 'on exit { eprint "left" }' 'law same(n: int): n == n + 0' 'print "runs"' >"$stage/leaving.wax"
@@ -480,6 +484,23 @@ printf 'hidden' >"$stage/checked/secret.txt"
 printf '%s\n' "seen(n: int) as bool := read(\"$stage/checked/secret.txt\") == \"hidden\"" 'law secret(n: int): seen(n)' >"$stage/checked/inside/reads.wax"
 read_outside() { (cd "$stage/checked/inside" && "$native_wax" verify "$@" reads.wax 2>/dev/null | grep -c '^secret: Tested'); }
 check "a law reads a file outside the folder only with wax verify --unsandboxed" "$(read_outside) $(read_outside --unsandboxed)" "0 1"
+# such a law was not judged: no counterexample, the file named; one of a file missing in the folder is judged
+cat >"$stage/checked/inside/refused.wax" <<PROGRAM
+puts(n: int) as bool := { write("$stage/checked/law.txt", "x"); yes }
+seen(n: int) as bool := read("$stage/checked/secret.txt") == "hidden"
+missing(n: int) as bool := not exists("nowhere.txt")
+law secret(n: int): seen(n)
+law puts_true(n: int): puts(n)
+law unfound(n: int): missing(n)
+PROGRAM
+check "a law whose file the sandbox refused is Untested, naming the file and the option that grants it" "$(cd "$stage/checked/inside" && "$native_wax" verify refused.wax 2>/dev/null | grep -v '^rests on: ')" "secret: Untested, its trial needs $stage/checked/secret.txt, which wax verify --unsandboxed grants
+puts_true: Untested, its trial needs $stage/checked/law.txt, which wax verify --unsandboxed grants
+unfound: Tested"
+# only the trials are held to the folder: what follows them, a build's compile and the program of wax proved, is not
+printf 'print missing_word\n' >"$stage/checked/typo.wax"
+check "wax build names the error of a program outside the current folder" "$(cd "$stage/checked/inside" && "$native_wax" build --wasm ../typo.wax 2>&1 | grep -c 'typo.wax line 1:7: nothing defines missing_word')" "1"
+printf '%s\n' 'double(n: int) as int := n + n' 'law doubled(n: int): double(n) == 2 * n' "print read(\"$stage/checked/secret.txt\")" >"$stage/checked/inside/proved.wax"
+check "the program of wax proved reads a file outside the folder" "$(cd "$stage/checked/inside" && "$native_wax" proved proved.wax 2>/dev/null)" "hidden"
 check "wax proved runs a program's on exit once, at its end" "$(cd "$stage" && "$native_wax" proved leaving.wax 2>&1)" "runs
 left"
 # whatever the check refuses in a used module fails it too, though no law reaches it and every law is proved
@@ -916,4 +937,9 @@ check "wax build --help shows each form of it" "$("$native_wax" build --help | g
 mkdir -p "$words/another" && printf '%s\n' '#!/bin/sh' 'echo "another wax"' >"$words/another/wax" && chmod +x "$words/another/wax"
 printf '%s\n' 'use os' 'print command(wax_command("spaced.wax")).trim()' >"$words/starting.wax"
 check "a program's wax command is the wax that runs it" "$(cd "$words" && PATH="$words/another:$PATH" "$native_wax" starting.wax 2>&1)" "3"
+# lib/file.wax append_file adds at the file's end, so programs adding to one file at once keep every line
+printf '%s\n' 'use file' 'for i in 1 to 1000 { append_file("both.txt", "${args#1} ${i}\n") }' >"$words/adding.wax"
+check "two programs adding 1000 lines each to one file at once leave 2000" "$(cd "$words" && { "$native_wax" adding.wax a & "$native_wax" adding.wax b & wait; } 2>&1; grep -cE '^[ab] [0-9]+$' both.txt)" "2000"
+printf '%s\n' 'use file' 'append_file("fresh.txt", "one\n")' 'append_file("fresh.txt", "two\n")' 'print file_lines("fresh.txt")' >"$words/adding_twice.wax"
+check "append_file makes a missing file and adds to it, under --sandbox too" "$(cd "$words" && "$native_wax" --sandbox adding_twice.wax 2>&1)" '["one", "two"]'
 exit $((failures > 0))
