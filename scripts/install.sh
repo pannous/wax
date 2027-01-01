@@ -63,6 +63,7 @@ if [ "${1-}" = --staged ]; then
 		stamped_seed=$scratch/wax-seed
 		mkdir -p "$standalone.$$" "$stamped_seed" && (cd "$seed_folder" && cp -R "${WAX_PARTS[@]}" $WAX_LIBRARY_LINKED "$stamped_seed/") &&
 			stamped "$stamped_seed/wax.wasm" "$(git -C "$TREE" rev-parse HEAD)" || { echo "the compiler was not stamped" >&2; rm -rf "$standalone.$$"; exit 1; }
+		wax_library_ready "$stamped_seed/wax.wasm" >&2
 		"$TREE/$BUILD" --standalone --fast --wax "$wax" "$stamped_seed/wax.wasm" "$TREE/$DRIVER" "$standalone.$$/wax" "${WAX_LINKED[@]}" >"$standalone.$$/build.log" 2>&1 \
 			|| { echo "the standalone wax did not build: $(tail -3 "$standalone.$$/build.log")" >&2; rm -rf "$standalone.$$"; exit 1; }
 		placed "$standalone.$$" "$standalone" wax -x || exit 1

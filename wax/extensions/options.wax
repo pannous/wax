@@ -43,6 +43,8 @@ enum CommandOption {
 	StageCosts = "--stage-costs",
 	# `--fast` builds every int as a wrapping i64, as `wax fast` does (wiki/fast.md)
 	Fast = "--fast",
+	# `--ready`: the module holds its code declared and lowered too, so a program using its source takes the module beside it as ready-made (extensions/wasm/modules.wax sources_ready)
+	Ready = "--ready",
 	# `wax format check --since <ref>` checks only the lines git diff shows changed since the ref.
 	Since = "--since",
 	# wax test's test runner waits for a free job slot.
@@ -55,7 +57,8 @@ enum CommandOption {
 	Rules = "--rules", Check = "--check",
 	# wax build's: a wasm module instead of a native program, its trimming written `--trim=<level>`
 	Wasm = "--wasm", Trim = "--trim=",
-	# and `--whole-library`: the module holds the types library itself in place of linking types.wasm (prove/laws.wax program_module)
+	/* and `--whole-library`: the module holds the types library itself in place of linking types.wasm (prove/laws.wax
+	   program_module); a compile's: it links no library module made ready, so a site ships only what its program uses */
 	WholeLibrary = "--whole-library",
 	# and `--site=<folder>`: the page as a static site (lib/site/command.wax)
 	Site = "--site",
