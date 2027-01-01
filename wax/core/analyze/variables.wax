@@ -13,9 +13,11 @@ use kernel.forms
    block; `global x` names the program's x, which the block then reads and changes as its own. */
 named_variables(block: Node, scope: Scope, depth: int) as list<Definition> := fact_items(block, VARIABLES).map(naming => named_variable(naming, scope, depth))
 named_variable(naming: Node, scope: Scope, depth: int) as Definition := match naming {
-	Key(name, Colon, kind) => if is_kind_word(kind, Global) then Definition(text(name), Global, program_variable(name, scope).definer, depth) else Definition(text(name), local_kind(depth), name, depth)
+	Key(name, Colon, kind) => if is_kind_word(kind, Global) then program_named(name, scope, depth) else Definition(text(name), local_kind(depth), name, depth)
 	_ => refused(naming, "a variable is named name: kind")
 }
+# the program's variable, which a function that says `global x` or `global x = …` then reads and changes as its own
+program_named(name: Node, scope: Scope, depth: int) as Definition := Definition(text(name), Global, program_variable(name, scope).definer, depth)
 program_variable(name: Node, scope: Scope) as Definition := named_in(scope, text(name)).find(definition => definition.depth <= PROGRAM_DEPTH and definition.kind == Global) ?? refused(name, "the program has no variable of this name")
 
 # `global x = …` sees the definitions of the program and the library.
@@ -37,12 +39,13 @@ definitions_made_by(n: Node, scope: Scope, depth: int) as list<Definition> := ma
 	_ => if n is Block or n is Fn then [] else defined_in(form_parts(n) ?? [], scope, depth)
 }
 /* An assignment makes a new variable for `let x = …` and for a name its function sees no variable of.
-   It makes none for `global x = …`, the program's, a variable its function has, or one its file declared `global x`.
+   `global x = …` names the program's from there on. It makes none for a variable its function has, or one its file declared `global x`.
    A name defined earlier as a variable of the program or an enclosing function reads two ways, so the assignment
    is refused naming both; a name defined only later is no variable yet, so the assignment makes its own. */
 assigned_variables(set: Node, place: Node, scope: Scope, depth: int) as list<Definition> := {
 	declared = declares_global(set)
-	if not place is symbol or declared and depth != PROGRAM_DEPTH { return [] }
+	if not place is symbol { return [] }
+	if declared and depth != PROGRAM_DEPTH { return [program_named(place, scope, depth)] }
 	name = text(place)
 	if not assigns_own(set) {
 		if seen_in_function(name, scope, depth) { return [] }
