@@ -169,6 +169,15 @@ check "the native wax keeps the compiler's machine code beside it, one for each 
 check "a program runs again from its kept machine code, compiled anew when a file it uses changes" "$(cd "$stage" && printf '%s\n' 'word() as text := "hi"' >used.wax && printf '%s\n' 'use "used.wax"' 'print word()' >using.wax && "$native_wax" using.wax && "$native_wax" using.wax && printf '%s\n' 'word() as text := "ho"' >used.wax && "$native_wax" using.wax 2>&1)" "hi
 hi
 ho"
+# every spelling of a use names a file whose change compiles the program again, several on a line too (wiki/use.md)
+kept_anew() { # <the line using second.wax after first.wax> — what the program says before and after second.wax changes
+	(mkdir -p "$stage/anew" && cd "$stage/anew" && printf '%s\n' 'one() as int := 1' >first.wax && printf '%s\n' 'two() as int := 1' >second.wax && printf '%s\n' "$1" 'print one() + two()' >anew.wax && "$native_wax" anew.wax && printf '%s\n' 'two() as int := 5' >second.wax && "$native_wax" anew.wax) 2>/dev/null | paste -sd' ' -
+}
+for line in 'use first; use second' 'use first;use second' 'use first.wax; use second.wax' 'import first; import second' 'use "first.wax"; use "second.wax"' 'include "first.wax"; include "second.wax"' 'use folder'; do
+	check "a program of '$line' is compiled anew when the second file changes" "$(kept_anew "$line")" "2 6"
+done
+# a module in a folder above, by its name with dots
+check "a program is compiled anew when a module in a folder above changes" "$(mkdir -p "$stage/above/parts" "$stage/above/inner" && cd "$stage/above/inner" && for n in 1 2; do printf '%s\n' "part() as int := $n" >../parts/round.wax; printf '%s\n' 'use parts.round' 'print part()' >inner.wax; "$native_wax" inner.wax 2>/dev/null; done | paste -sd' ' -)" "1 2"
 # a program's machine code is kept by its path too: a copy of it, byte for byte, names its own file in an error
 check "a copy of a program names its own file in an error" "$(cd "$stage" && printf '%s\n' 'sum = 0; for int in [1, "a", 3] { sum += int }; sum' >copied.wax && cp copied.wax copy.wax && "$native_wax" copied.wax >/dev/null 2>&1; "$native_wax" copy.wax 2>&1 | grep -o '[a-z]*\.wax:1:[0-9]*')" "copy.wax:1:39"
 # a compiled module given in place of a program runs as it is, with its arguments (as the compiler runs)
