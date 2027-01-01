@@ -448,15 +448,13 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	refused = pclose(verifying) != 0
 	told_once(said_beside)
 	refusals = kernel.filter(line => verdict_read(line) == ø)
-	# a law whose proof is refused was tried too: its counterexample says more than the refusal, a value that holds less
-	refusal_of = (trial: Verdict) => refusals.filter(line => line.starts_with(trial.law + LAW_SEPARATOR))
-	tried = trials.filter(trial => trial.said.starts_with(FAILED) or refusal_of(trial) is empty)
+	# a law whose proof is refused was tried too: a counterexample is its verdict, said beside the refusal, a value that holds is none
+	tried = trials.filter(trial => trial.said.starts_with(FAILED) or not refusals.any(line => line.starts_with(trial.law + LAW_SEPARATOR)))
 	shown = verdicts_joined(kernel, tried)
-	said = refusals.filter(line => not tried.any(trial => line in refusal_of(trial)))
 	used = if laws == 0 then [] else imported_modules(laws).map(name => module_path(name, program))
 	stamped = used.filter(path => not path.starts_with(seed_part(""))).flat_map(stamps_of)
 	for path in [broken, ran, module, said_beside] { unlink(path) }
-	LawsChecked(shown + stamped, said, refused)
+	LawsChecked(shown + stamped, refusals, refused)
 }
 /* the run's verdicts: a law prints its start (prove/verdicts.wax STARTED) before its verdict, so a start no verdict
    follows is a trapped law's and takes that law's verdict; any other line is the program's own */
