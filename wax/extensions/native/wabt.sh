@@ -45,7 +45,8 @@ wabt_system() {
 sha256_of() { if command -v shasum >/dev/null; then shasum -a 256; else sha256sum; fi | cut -d' ' -f1; }
 # package_fetched <url> <SHA-256> <folder>: the package downloaded, its checksum checked, unpacked as the folder
 package_fetched() {
-	curl -fsSL --retry 3 "$1" -o "$3.tar.gz" || { echo "wax build: the download of $1 failed" >&2; return 1; }
+	# curl 8.14 with --retry answers success for a missing file, and writes none
+	curl -fsSL --retry 3 "$1" -o "$3.tar.gz" && [ -f "$3.tar.gz" ] || { echo "wax build: the download of $1 failed" >&2; return 1; }
 	if [ "$(sha256_of <"$3.tar.gz")" != "$2" ]; then
 		rm -f "$3.tar.gz"
 		echo "wax build: refused: the ${1##*/} downloaded is not the one wax names (sha256 $2)" >&2

@@ -105,6 +105,48 @@ print "first"')" $'first\nlast'
 check "a built program collects its garbage" "$(built_ran garbage 'length = 0
 for i in 1 .. 300000 { length = length + #("item ${i}".split(" ")) }
 print length')" "599998"
+# a built program's tasks run at once (wax/extensions/native/tasks.c), with the results of a plain run
+built_as_run() { [ "$(built_ran "$1" "$2")" = "$("$native_wax" --no-window "$stage/built here/$1.wax" 2>&1)" ] && "$stage/built here/$1"; }
+check "a built program's tasks give what a run's give: calls, blocks, a value captured, one given" "$(built_as_run tasks_given 'use tasks
+table = [1.5, 2.5, 3.5]
+slow(n: int) as int := { t = 0; for i in 1 to n { t += i % 3 }; t }
+weighted(a: int, b: float, c: text) as text := "${a * b} ${c} ${table#2}"
+inside(n: int) as int := { k = n * 2; job = go { slow(k) + 1 }; (await(job) as int) + 1 }
+a = go weighted(2, 1.5, "x")
+b = go { total = 0; for x in table { total += x }; total }
+print await(a)
+print await(b)
+print inside(1000)
+print await_all((1 to 3).map(n => go { slow(n * 1000) }))')" $'3 x 2.5\n7.5\n2003\n[1000, 2001, 3000]'
+check "a built program's task reads what changed before its await as a run's does" "$(built_as_run tasks_changed 'use tasks
+rows = [1]
+count = 0
+held(n: int) as int := #rows + n
+job = go held(0)
+counting = go { count += 1; count }
+rows.add(2)
+count = 5
+print await(job)
+print await(counting)
+print count')" $'2\n6\n6'
+check "a built program's task cancelled, paused, failed or awaited twice is as a run's" "$(built_as_run tasks_ended 'use tasks
+spin(n: int) as int := { t = 0; for i in 1 to n { t += i % 7 }; t }
+endless = go { spin(100000000000) }
+cancel(endless)
+print try await(endless) else "cancelled"
+held = go { spin(1000) }
+pause(held)
+print await(held)
+failing = go { [1, 2][5] }
+print try await(failing) else "failed"
+last = go spin(3000)
+print await(last)
+print await(last)')" $'cancelled\n3003\nfailed\n8998\n8998'
+# more processor time than time passed: one of three tries, as a busy machine gives the threads their turns
+overlapping() { local TIMEFORMAT='%R %U' try; for try in 1 2 3; do { time "$1" >/dev/null 2>&1; } 2>&1 | awk '{ exit !($2 > 1.2 * $1) }' && echo yes && return; done; echo no; }
+check "a built program's tasks overlap" "$(built_ran tasks_beside 'use tasks
+spin(n: int) as int := { t = 0; for i in 1 to n { t += i % 7 }; t }
+for job in (1 to 4).map(n => go { spin(300000000 + n) }) { await(job) }' && overlapping "$stage/built here/tasks_beside")" "yes"
 check "a built program leaves no build folder" "$(ls "$stage/built here" | grep -c build)" "0"
 # its wasm2c (wax/extensions/native/wabt.sh): beside the native wax where a release of wax carries it, else downloaded once
 # into the user's cache folder; one whose checksum is not wax's is refused, and nothing of it stays
@@ -118,6 +160,8 @@ mkdir -p "$stage/home" "$stage/refused" "$stage/bundled"
 check "wax build downloads its wasm2c the first time" "$(built_from_home "$stage/home"; ls "$(cache_folder "$stage/home")" | grep -c "^$wabt_release\$")" $'Hello\n1'
 sed -E 's/^([a-z]+-[a-z0-9_]+) [0-9a-f]{64}$/\1 0000000000000000000000000000000000000000000000000000000000000000/' "$wabt_script" >"$stage/refusing.sh"
 check "a wasm2c of another checksum is refused" "$(bash "$stage/refusing.sh" --bundle linux-x86_64 "$stage/refused" 2>&1 | grep -c refused; ls "$stage/refused" | wc -l | tr -d ' ')" $'1\n0'
+sed 's/^WABT_RELEASE=.*/WABT_RELEASE=wasm2c-none/' "$wabt_script" >"$stage/missing.sh"
+check "a wasm2c that is not there to download is named" "$(bash "$stage/missing.sh" --bundle linux-x86_64 "$stage/refused" 2>&1 | grep '^wax build')" "wax build: the download of https://github.com/pannous/wabt/releases/download/wasm2c-none/wasm2c-linux-x86_64.tar.gz failed"
 check "a release's wasm2c goes beside its native wax" "$("$wabt_script" --bundle linux-x86_64 "$stage/bundled" 2>&1; ls "$stage/bundled/$wabt_release/bin" "$stage/bundled/$wabt_release/LICENSE" | grep -c -e '^wasm2c$' -e LICENSE)" "2"
 # an argument that names no program file is code, run as a program is (core/native/warp.warp is_warp_file)
 check "wax runs code given in place of a file" "$("$native_wax" '1+1' 2>&1)" "2"
