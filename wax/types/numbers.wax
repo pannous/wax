@@ -78,12 +78,12 @@ codepoint(code: int) as codepoint := prim i32.wrap_i64(code)
    until a term no longer changes the sum */
 series_sum(first: float, next: (float, int) -> float) as float := {
 	sum = first
-	term = first
 	k = 1
-	while sum + next(term, k) != sum {
-		term = next(term, k)
+	term = next(first, k)
+	while sum + term != sum {
 		sum += term
 		k += 1
+		term = next(term, k)
 	}
 	sum
 }
