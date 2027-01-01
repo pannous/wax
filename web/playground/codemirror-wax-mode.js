@@ -11,7 +11,7 @@ const NAME = "[\\p{L}_][\\p{L}\\p{N}_]*";
 // a type's parentheses closed, so neither does a typed one of `f(x: int): int := …`)
 const DEFINED_HEAD = new RegExp(`(${NAME})((?:[ \\t]+${NAME})*)(?=(?:\\([^()]*\\))?[ \\t]*(?:(?::|->)(?:[^=()]|\\([^()]*\\))*)?:=)`, "u");
 const DEFINITION_WORDS = ["def", "fun", "fn", "func", "function", "define", "class", "enum",
-	"theorem", "lemma", "corollary", "axiom"];
+	"theorem", "lemma", "corollary", "axiom", "postulate"];
 
 // a text runs on over line ends to its closing quote: its opening line, then a
 // state per quote holding the lines until the close; "…" and '…' take backslash escapes, “…” ‘…’ «…» none
