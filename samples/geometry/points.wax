@@ -7,14 +7,14 @@ STEP := 0.001
 SIZE := 10.0
 
 class Point { x: float; y: float }
-+(a: Point, b: Point): Point := Point(a.x + b.x, a.y + b.y)
--(a: Point, b: Point): Point := Point(a.x - b.x, a.y - b.y)
-*(p: Point, factor: float): Point := Point(p.x * factor, p.y * factor)
-dot(a: Point, b: Point): float := a.x * b.x + a.y * b.y
++(a: Point, b: Point) as Point := Point(a.x + b.x, a.y + b.y)
+-(a: Point, b: Point) as Point := Point(a.x - b.x, a.y - b.y)
+*(p: Point, factor: float) as Point := Point(p.x * factor, p.y * factor)
+dot(a: Point, b: Point) as float := a.x * b.x + a.y * b.y
 
 # a place along one side and the speed there, turned around at either end
 class Motion { at: float; speed: float }
-bounced(at: float, speed: float): Motion := {
+bounced(at: float, speed: float) as Motion := {
 	if at < 0.0 { Motion(-at, -speed) }
 	else if at > SIZE { Motion(2.0 * SIZE - at, -speed) }
 	else { Motion(at, speed) }

@@ -1,0 +1,2 @@
+the ball is at 6.144, 0.688
+nearest to the center: 0.001
