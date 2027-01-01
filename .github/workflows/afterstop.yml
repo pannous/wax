@@ -1,0 +1,15 @@
+name: firefox after stop
+on: {push: {branches: [trial-afterstop]}}
+permissions: {contents: read}
+jobs:
+  picture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+    - uses: actions/checkout@v7
+    - run: sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers && pip install --break-system-packages selenium pillow
+    - run: python3 probes/afterstop/ways.py https://wax.pannous.com/ 4 stripes voronoi
+    - if: always()
+      uses: actions/upload-artifact@v7
+      with: {name: pictures, path: pictures, retention-days: 3}
