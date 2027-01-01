@@ -8,6 +8,9 @@ open Language.Forms
 set_option maxRecDepth 100000
 set_option maxHeartbeats 4000000
 
+/-- What a call gives, said in other words. -/
+theorem _root_.Language.Forms.Calls.rightly {program : Program} {key : String} {values : List Value} {state : State} {gives says : Value → State → Prop} {held : List (String × Value)} (h : Calls program key values state (Right gives) held)
+    (so : ∀ value after, gives value after → says value after) : Calls program key values state (Right says) held := h.then (by rintro (_ | _ | _ | _ | _ | _ | _ | _) after given <;> first | exact given.elim | trivial | exact so _ after given)
 /-- Objects as long whose first are these begin with these. -/
 theorem begins {before objects : List Object} (long : before.length ≤ objects.length) (same : ∀ address, address < before.length → objects[address]? = before[address]?) : ∃ more, objects = before ++ more := by
   refine ⟨objects.drop before.length, List.ext_getElem? fun address => ?_⟩
