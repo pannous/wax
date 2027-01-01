@@ -7,8 +7,8 @@ use kernel.magnitude
 class Big { negative: bool; magnitude: Magnitude }
 # SMALL_LIMIT as a machine word, read only by the words below: the int literal past the small ints would itself be a big int
 SMALL_WORD := word_shifted(1, SMALL_BITS)
-# how many lists the kept ints' places are spread over by their hash
-HASHES := 4096
+# how many lists the first kept ints' places are spread over by their hash, twice as many each time as many are kept
+FIRST_HASHES := 64
 HASH_FACTOR := 31
 # a limb is below 2 to this power, so a magnitude is below 2 to this times its limbs
 LIMB_BITS := 30
@@ -35,13 +35,19 @@ SMALL_SIZE := sum(magnitude(word_difference(SMALL_WORD, 1)), magnitude(1))
 
 # an int's sign and size
 big(x: int) as Big := if small(x) then Big(x < 0, magnitude(x)) else kept_bigs[word_difference(x, SMALL_WORD)]
+# the places of the kept big ints with this one's hash, spread over these lists
+places_of(b: Big, spread: list<list<int>>) as list<int> := spread[b.magnitude.limbs.fold(if b.negative then 1 else 0, (hash, limb) => (hash * HASH_FACTOR + limb) % #spread)]
 /* the int of a sign and a size: its own i64 where it is small, -SMALL_LIMIT included, else the handle of the one kept
    big int equal to it */
 int_of(b: Big) as int := {
 	reach = compared(b.magnitude, SMALL_SIZE)
 	if reach < 0 or reach == 0 and b.negative { return b.magnitude.limbs.reverse().fold(0, (value, limb) => word_sum(word_product(value, LIMB), if b.negative then -limb else limb)) }
-	if kept_places is empty { for at in (0) .. HASHES { kept_places.add([]) } }
-	places = kept_places[b.magnitude.limbs.fold(if b.negative then 1 else 0, (hash, limb) => (hash * HASH_FACTOR + limb) % HASHES)]
+	global kept_places
+	if #kept_bigs == #kept_places {
+		kept_places = (0 .. max(FIRST_HASHES, 2 * #kept_places)).map(at => [] as list<int>)
+		for place in 0 .. #kept_bigs { places_of(kept_bigs[place], kept_places).add(place) }
+	}
+	places = places_of(b, kept_places)
 	kept = places.find(place => kept_bigs[place].negative == b.negative and compared(kept_bigs[place].magnitude, b.magnitude) == 0)
 	if kept != ø { return word_sum(SMALL_WORD, kept!) }
 	places.add(#kept_bigs)
