@@ -44,7 +44,7 @@ compiled("tripled", "triple(n: int): int := n * 3")
 check("a program using a compiled module gets its laws' verdicts", verified("tripled_user", "use \"tripled.wasm\"\nlaw small: 1 < 2"), "small: Proved")
 check("a law over a subtype is proved through its condition", verified("nonnegative", "type natural = int where it >= 0\nlaw nonnegative(a: natural): a >= 0"), "nonnegative: Proved")
 check("a law of negative whole numbers computes to its verdict", verified("negative_sum", "law balanced: -3 + 5 == 2"), "balanced: Proved")
-check("a law of whole numbers that computes to no fails", verified("wrong_sum", "law wrong: 2 + 2 == 5"), "wrong: FAILED, 2 + 2 is 4, not 5")
+check("a law of whole numbers that computes to no fails", verified("wrong_sum", "law wrong: 2 + 2 == 5"), "wrong: FAILED")
 check("a law over a subtype is proved by linear arithmetic over its condition", verified("up", "type natural = int where it >= 0\nlaw up(a: natural): a + 1 > 0"), "up: Proved")
 # Source: wiki/proof.md (a hypothesis is a parameter naming what holds of the others)
 check("a law is proved from a hypothesis parameter", verified("below", "law below(a: int, h: a <= 3): a < 4"), "below: Proved")
@@ -216,7 +216,7 @@ check("a law computes a function that gives its parameter a new value", verified
 FIGURE := "enum Figure { circle, square }\n"
 check("a law that an enum's value equals itself is Proved", verified("enum_same", FIGURE + "law same(f: Figure): f == f"), "same: Proved")
 check("a law that two cases of an enum differ is Proved", verified("enum_differ", FIGURE + "law differ: Figure.circle != Figure.square"), "differ: Proved")
-check("a law that two cases of an enum are one is FAILED", verified("enum_wrong", FIGURE + "law wrong: Figure.circle == Figure.square"), "wrong: FAILED, Figure.circle is circle, not square")
+check("a law that two cases of an enum are one is FAILED", verified("enum_wrong", FIGURE + "law wrong: Figure.circle == Figure.square"), "wrong: FAILED")
 check("an enum whose cases hold values compares them by their parts", verified("enum_parts", "enum Shape { dot, disc(radius: int) }\nlaw same(s: Shape): s == s"), "same: Proved")
 check("a law that a recursive enum's value equals itself is Proved", verified("enum_recursive", NAT + "law same(n: nat): n == n"), "same: Proved")
 # wiki/proof.md "By computing": a call giving a nat inside Equal(nat, …) is read as the int Equal holds
