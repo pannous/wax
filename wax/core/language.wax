@@ -90,7 +90,7 @@ class Build {
    matcher reads (core/rules/declared.wax); modules: each used file declared once per compile, by its normalized
    path, though the types module and the program both use it; operated: each file's code operated once; lowered: the
    library's modules lowered already, by their key, brought in by the warm state (extensions/warm.wax); unparsed: each
-   file's raw and phrase words; missed: the words typing refused for want of a definition, each placed where it was refused */
+   file's raw and phrase words; missed: the words typing refused for want of a definition, each placed where it was refused, by the refusal said */
 class Language {
 	grammar: Grammar
 	base: Grammar
@@ -101,7 +101,7 @@ class Language {
 	operated: map<text, Operated> = {}
 	lowered: map<text, Block> = {}
 	unparsed: map<text, map<text, text>> = {}
-	missed: list<Node> = []
+	missed: map<text, Node> = {}
 }
 /* a file's code operated once a compile, the names a program's file defines at its top, its code once its rules and
    patterns are taken in (core/rules/stages.wax rules_loaded), once it is declared, the file including it and those it includes */

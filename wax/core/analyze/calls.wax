@@ -647,7 +647,7 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 	call_chosen(n, called, owned_first(called, [typed], word_scopes(text(word), s), s), [typed], expected, s, f)
 }
 # a refusal for want of a definition of this word: the pipeline looks for one in the standard library (core/pipeline.wax typed_modules)
-refused_for(n: Node, word: Node, why: text, s: TypingState, given: list = []) := { if s.kind_rules != ø { (s.kind_rules!).language.missed += [placed_like(symbol(text(word)), n)] }; refused(n, if given.any(value => is_unknown(value_type(value))) then UNTYPED_ITEMS else why) }
+refused_for(n: Node, word: Node, why: text, s: TypingState, given: list = []) := { said = warning_of(n, if given.any(value => is_unknown(value_type(value))) then UNTYPED_ITEMS else why); if s.kind_rules != ø { (s.kind_rules!).language.missed[said] = placed_like(symbol(text(word)), n) }; raise said }
 holds_map(type: Term?) as bool := is_union(type) and union_parts(type!).any(part => key_type(part) != ø)
 text_keyed(record: Node?, s: TypingState) as bool := methods_named(PLACE_WORD, record, s).any(method => #method.parameters == 2 and method.parameters#2 == TEXT_TERM)
 # the types a field of that name has in a union's parts, each once, ø for a part without it: read as an any's is, the part met at run time
