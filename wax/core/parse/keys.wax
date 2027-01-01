@@ -16,12 +16,12 @@ leads_block(language: Language, word: text) as bool := {
 colon_read(language: Language, left: Node, right: Node) as Node := {
 	read = chosen(operated(language, left), operated(language, right))
 	takes_block = read is Key and rule_led(language, phrase_items(left)) and not ends_in_block(language, right)
-	if takes_block then operated(language, with_block(phrase_items(left), right)) else read
+	if takes_block then operated(language, with_block(language, phrase_items(left), right)) else read
 }
 colon_block(language: Language, items: list, led: bool) as Node? := match items.last {
 	Key(last, Colon, body) => {
 		takes_block = led and not is_hole_word(last) and not ends_in_block(language, body)
-		if takes_block then operated(language, with_block(before_last(items) + [last], body)) else ø
+		if takes_block then operated(language, with_block(language, before_last(items) + [last], body)) else ø
 	}
 	_ => ø
 }
@@ -30,9 +30,12 @@ ends_in_block(language: Language, n: Node) as bool := {
 	items = phrase_items(n)
 	#items > 1 and is_block(items.last) and not rule_led(language, items)
 }
-with_block(items: list, body: Node) as Node := {
-	braced = if is_block(body) then body else List([body], Curly, Separator.None)
-	phrase_list(items + [braced])
+# the block ends before a word that continues the phrase it belongs to and none opened in it: `if c: a else b` and `if c: a else: b` are `if c {a} else b`
+with_block(language: Language, items: list, body: Node) as Node := {
+	parts = match body { Key(phrase, Colon, given) => { read = phrase_items(phrase); before_last(read) + [keyed(read.last, Colon, given)] }; _ => phrase_items(body) }
+	words = parts.map(part => match part { Key(word, Colon, given) => word; _ => part })
+	ends = (1 upto #parts).find(at => continuation_item(language, words#(at + 1), items) and not continuation_item(language, words#(at + 1), words.take(at)) and reading_as(language, words#(at + 1), Infix) == ø) ?? #parts
+	phrase_list(items + [if is_block(body) then body else List([if ends == #parts then body else phrase_list(parts.take(ends))], Curly, Separator.None)] + parts.drop(ends))
 }
 
 /* `c ? a : b`: the reader keys `c ? a` with b; the colon closes the choice left open at the key's end, (Call ? c a b),
