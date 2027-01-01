@@ -5,11 +5,11 @@
 # seconds: 7200
 proof=tool_proof
 source "$(dirname "$0")/lean_modules.sh"
-LEAN_JOBS=2 READ_AT_ONCE=8  # two of the eight at a time: what one holds grows with each part it reads
+READ_AT_ONCE=8  # what one of them holds grows with each part it reads
 wasm_needed
 forms_module ../../prove/verify terms_forms
 shipped_read 384 || check "the shipped tool's module and forms" "missing" "read"
-large=(terms_forms) alone=(terms_forms)  # the tool's forms take 6 GB; the parts are read beside each other
+large+=(terms_forms) alone=("${large[@]}")  # the tool's forms and each reader of parts take about 6 GB
 cp "$language"/tool/tool_read.lean "$modules/"
 shared_modules
 modules_built
