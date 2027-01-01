@@ -866,8 +866,8 @@ argument_headed(argument: Node, read: Term, x: Entering) as Term? := {
    any other arm keeps `expected`, a nat's `zero` beside an enum's case of that name */
 arm_expected(pattern: Node, subject: Node, f: TypeFrame, expected: Term?, s: TypingState) as Term? := {
 	typed = f.typed_function ?? return expected
-	# Only a family result names the parameters; a subtype result keeps its parent.
-	if typed.written == ø or not is_family_call(typed.written!) { return expected }
+	# Only a family or a statement as a result names the parameters; a subtype result keeps its parent.
+	if typed.written == ø or not (is_family_call(typed.written!) or is_statement_written(typed.written)) { return expected }
 	if typed.result == ø or expected != typed.result or not is_variable(subject) { return expected }
 	place = parameter_nodes(typed).map(place_key).index_of(variable_key(subject))
 	id = pattern_constructor(pattern) ?? return expected
