@@ -179,6 +179,8 @@ class TypingState {
 	   keeps at their type, by key (wiki/type.md "Writing a type") */
 	retypings: list<text> = []
 	fixed: list<text> = []
+	# the names written `any`, each typed as what it was given: a type test asks what it holds
+	open: list<text> = []
 	widened: list<WiderType> = []
 	# The globals given values of other types, indexed by key, and the functions' reads of globals.
 	rebound_globals: list<Node> = []
@@ -938,6 +940,7 @@ name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, 
 	key = variable_key(name)
 	if is_bound(name, Global) and f.typed_function != ø and not key in f.sets { f.sets += [key] }
 	if declared != ø or is_kind_word(fact_of(n, Fact.Assigns), DefinitionKind.Local) { s.fixed.add(key) }
+	if declared == ø and written != ø { s.open.add(key) }
 	wanted = if declared != ø then shaped(declared, s) else variable_type(name, s, f) ?? widened_type(name, s)
 	# a type written where the name holds another is a binding of its own, as a value of another type is
 	if declared != ø and not is_definer(name) and not key in s.unset and (variable_type(name, s, f) ?? wanted!) != wanted! { rebound(name, s, f) }
