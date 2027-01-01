@@ -89,3 +89,6 @@ plain_texts := ["", "wax", "žluť", "e\u{301}x", "👩‍💻", "\u{301}", "ab"
 check("the characters of two texts joined are those of both, combining marks and long texts too", [#(a + b) == #a + #b for a in plain_texts for b in plain_texts].all(same => same), yes)
 check("an empty text joined on either side leaves the text", [[t + "", "" + t] == [t, t] for t in plain_texts].all(same => same), yes)
 check("a combining mark counts as a character of its own", ["e" + "\u{301}", "ab" * 40 + "\u{301}"].map(t => #t), [2, 81])
+# a repeated text holds each count of it, and grows in time with its length
+check("a text is repeated any number of times, none for zero and below", (-2 to 7).map(times => "é-" * times), ["", "", "", "é-", "é-é-", "é-é-é-", "é-é-é-é-", "é-é-é-é-é-", "é-é-é-é-é-é-", "é-é-é-é-é-é-é-"])
+check("a text is repeated millions of times at once", byte_count("Zm9vYmFy" * 5000000), 40000000)
