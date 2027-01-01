@@ -476,6 +476,10 @@ puts(n: int) as bool := { write("$stage/checked/law.txt", "x"); yes }
 law puts_true(n: int): puts(n)
 PROGRAM
 check "wax verify lets neither a program's top level nor its laws write outside the folder" "$(cd "$stage/checked/inside" && "$native_wax" verify writes.wax >/dev/null 2>&1; ls "$stage/checked")" "inside"
+printf 'hidden' >"$stage/checked/secret.txt"
+printf '%s\n' "seen(n: int) as bool := read(\"$stage/checked/secret.txt\") == \"hidden\"" 'law secret(n: int): seen(n)' >"$stage/checked/inside/reads.wax"
+read_outside() { (cd "$stage/checked/inside" && "$native_wax" verify "$@" reads.wax 2>/dev/null | grep -c '^secret: Tested'); }
+check "a law reads a file outside the folder only with wax verify --unsandboxed" "$(read_outside) $(read_outside --unsandboxed)" "0 1"
 check "wax proved runs a program's on exit once, at its end" "$(cd "$stage" && "$native_wax" proved leaving.wax 2>&1)" "runs
 left"
 # whatever the check refuses in a used module fails it too, though no law reaches it and every law is proved
