@@ -25,6 +25,8 @@ One command for both sides, and the proof has the laws' file name:
   reason, never quietly searched for again.  
 
 `fees.proof` is written by the machine. `fees.proof.wax` is source, a proof written by hand, as in `lib/logic.proof.wax`.  
+The command runs in the sandbox, always: files only in the current folder, no process started by a program, nothing fetched.  
+The second kernel is a process that Wax itself starts.  
 `wax verify` stays as it is.  
 
 The reader's run, in order; the first failure ends it with a non-zero exit:  
