@@ -343,6 +343,17 @@ namespace Language.Kernel
 
 variable {world larger : World} {block : Option Block}
 
+def Term.replaced (id : Int) (value : Term) : Term → Term
+  | .free held => if held = id then value else .free held
+  | .apply a b => .apply (Term.replaced id value a) (Term.replaced id value b)
+  | .lambda a b => .lambda (Term.replaced id value a) (Term.replaced id value b)
+  | .pi a b => .pi (Term.replaced id value a) (Term.replaced id value b)
+  | .letIn a b c => .letIn (Term.replaced id value a) (Term.replaced id value b) (Term.replaced id value c)
+  | .projection owner field of => .projection owner field (Term.replaced id value of)
+  | term => term
+
+def Term.instead (standing : List (Int × Term)) (term : Term) : Term := standing.foldl (fun term one => Term.replaced one.1 one.2 term) term
+
 def Bounded (limbs : List Nat) : Prop := ∀ limb ∈ limbs, limb < 1000000000
 
 def Topped (limbs : List Nat) : Prop := ∀ limb, limbs.getLast? = some limb → limb ≠ 0

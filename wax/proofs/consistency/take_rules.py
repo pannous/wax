@@ -23,6 +23,8 @@ opened: Term.under
 limbs: worth
 """
 AFTER = """
+opened: Term.replaced
+turned_back: Term.instead
 limbs: Bounded | Topped
 reaching: Hypotheses.none
 fitting: typedBy | Fit
