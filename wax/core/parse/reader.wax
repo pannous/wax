@@ -61,6 +61,8 @@ read_token(r: Reader) := {
 	if c == "\n" { new_line(r) }
 	else if c == " " or c == "\r" { r.at += 1; r.blank = yes }
 	else if c == "\t" { tab(r) }
+	else if number_starts(r) { number_read(r) }
+	else if is_name_char(c) { name_read(r) }
 	else if c == "/" and next == "/" and not after_colon(r) { line_comment(r, 2) }
 	else if hash_comment_at(r, r.at, r.blank) { line_comment(r, 1) }
 	else if c == "#" and r.blank and HASH_DIRECTIVES.any(word => spelled_at(r, r.at + 1, word)) { r.at += 1 }
@@ -72,12 +74,10 @@ read_token(r: Reader) := {
 	else if SEPARATOR_CHARS.contains(c) { separated(r, SEPARATORS_WRITTEN#(SEPARATOR_CHARS.find(c)), 1) }
 	else if QUOTES.contains(c) { quoted(r, c) }
 	else if path_starts(r) { path_read(r) }
-	else if number_starts(r) { number_read(r) }
 	else if c == ":" and next != ":" and next != "=" { key_token(r, Colon) }
 	else if c == ":" and next == "=" and not joins_glyph(r, 2) { key_token(r, Op.Define) }
 	else if c == "=" and not joins_glyph(r, 1) { key_token(r, Op.Assign) }
 	else if is_glyph(c) { glyphs_read(r, c) }
-	else if is_name_char(c) { name_read(r) }
 	else { failed(r, "a character the reader does not know") }
 }
 
