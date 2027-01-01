@@ -76,6 +76,7 @@ def does (program : Program) : Form → State → Post → Prop
   | .put subject field value, state, post => does program subject state (.onValue (fun subject state => does program value state (.onValue (fun value state =>
       (state.changed field [subject, value]).2 ≠ .deeper ∧ post (state.changed field [subject, value]).2 (state.changed field [subject, value]).1) post)) post)
   | .fits subject patterns results, state, post => does program subject state (.onValue (fun value state => doesFirst program patterns results value state post) post)
+  | .sifts subject sieves results, state, post => does program subject state (.onValue (fun value state => doesSifted program sieves results value state post) post)
   | .tried body key handler, state, post => does program body state (fun outcome state => match outcome.caught with
       | some value => Meets program handler (state.write key value) post
       | none => post outcome state)
@@ -89,6 +90,12 @@ def doesFirst (program : Program) : List Pattern → List Form → Value → Sta
   | pattern :: patterns, result :: results, value, state, post => match pattern.held value with
     | some held => does program result (state.hold held) post
     | none => doesFirst program patterns results value state post
+  | _, _, _, state, post => post (.value .nothing) state
+def doesSifted (program : Program) : List Sieve → List Form → Value → State → Post → Prop
+  | sieve :: sieves, result :: results, value, state, post => match sieve.held state.objects value with
+    | .fits taken => does program result (state.takes taken) post
+    | .no => doesSifted program sieves results value state post
+    | .unsaid => False
   | _, _, _, state, post => post (.value .nothing) state
 end
 
@@ -333,6 +340,16 @@ theorem does_meets : ∀ (form : Form) {state : State} {post : Post}, does progr
       · simp only [run]; split <;> simp_all
     · exact .inr ⟨last, outcome, .fits ends found ends', holds⟩
     · exact .of_value ends (by intro d ran; simp only [run, ran, found]) (by simp) holds
+  | sifts subject sieves results =>
+    simp only [does] at h
+    refine (does_meets subject h).after (fun v after ends holds => ?_) (by intro d o a none ran; unfold run; simp only [ran]; split <;> simp_all)
+    rcases doesSifted_meets results holds with ⟨taken, result, found, far | ⟨last, outcome, ends', holds⟩⟩ | ⟨found, holds⟩
+    · refine .inl (far.outer fun depth over => ?_)
+      rcases ends.at_depth depth with asked | asked
+      · simp only [run, asked, found, over]
+      · simp only [run]; split <;> simp_all
+    · exact .inr ⟨last, outcome, .sifts ends found ends', holds⟩
+    · exact .of_value ends (by intro d ran; simp only [run, ran]; split <;> simp_all) (by simp) holds
   | tried body key handler =>
     simp only [does] at h
     rcases does_meets body h with far | ⟨after, outcome, ends, holds⟩
@@ -375,6 +392,20 @@ theorem doesFirst_meets : ∀ (results : List Form) {patterns : List Pattern} {v
       split at h
       · next held found => exact .inl ⟨held, result, by simp only [chosen, found], does_meets result h⟩
       · next found => simpa only [chosen, found] using doesFirst_meets results h
+theorem doesSifted_meets : ∀ (results : List Form) {sieves : List Sieve} {value : Value} {state : State} {post : Post}, doesSifted program sieves results value state post →
+    (∃ taken result, sifted state.objects sieves results value = (.fits taken, result) ∧ Meets program result (state.takes taken) post) ∨ ((sifted state.objects sieves results value).1 = .no ∧ post (.value .nothing) state) := by
+  intro results sieves value state post h
+  cases sieves with
+  | nil => simp only [doesSifted] at h; exact .inr ⟨by simp only [sifted], h⟩
+  | cons sieve sieves =>
+    cases results with
+    | nil => simp only [doesSifted] at h; exact .inr ⟨by simp only [sifted], h⟩
+    | cons result results =>
+      simp only [doesSifted] at h
+      split at h
+      · next taken found => exact .inl ⟨taken, result, by simp only [sifted, found], does_meets result h⟩
+      · next found => simpa only [sifted, found] using doesSifted_meets results h
+      · exact h.elim
 end
 
 /-- A program followed to no depth: a proof about it says that its forms end. -/

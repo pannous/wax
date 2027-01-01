@@ -1,7 +1,7 @@
 /- What a module's start leaves, written down in the module's own words: the values its globals hold, the structs and arrays it made and its tables, each
    type by its place among the written ones. Compiled code finds it, and Lean's kernel checks it once, whatever the types and the functions are. -/
 import starting
-import whole
+import whole_module
 namespace Language.Wasm
 open _root_.Wasm Language.Words
 variable [Hosted]
@@ -184,61 +184,26 @@ theorem begin_parts {sources : List subtype} {m : moduleinst} {s between : store
         obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, _⟩ := same
         exact absurd rfl (other_kind _ _ _ _ _ _ _ _ _ _)
     · simp only [List.foldlM_append, first]; exact second
-/-- What a start leaves that runs so, whatever its module's types and functions are. -/
-theorem leaves_written {s : store} {module : module_} {eas : List externaddr} {left : Leavings} {f : func} (types : types_right module.types = true)
+/-- What a start leaves that runs so, whatever its module's types and functions are. The tables it was given it may have changed. -/
+theorem leaves_written {s : store} {module : module_} {eas : List externaddr} {left : Leavings} {f : func} {given : Array tableinst} (types : types_right module.types = true)
     (few : module.funcs.all (fun f => decide (f.typeidx_.toNat < (written_types module.types).length)) = true)
     (first : (module.globals.map (·.init)).mapM initial = some left.first) (nulls : (module.tables.map (·.init)).mapM (referred (functions_known s module eas)) = some left.nulls)
     (segments : ((module.elems.map (·.init)).mapM fun es => es.mapM (referred (functions_known s module eas))) = some left.segments)
     (exports : ∀ unseen : Unseen, (allocexports (unseen.bare s module eas) module.exports).isSome = true)
     (begins : (module.start_.bind fun start => module.funcs[start.funcidx_.toNat - (funcsxa eas).length]?) = some f)
-    (run : ∀ unseen : Unseen, begin_ (written_types module.types) (unseen.module s module eas) (unseen.store s module (left.before module)) f.body = some (unseen.store s module left, [])) :
-    leaves s module eas = some ((unseen_of s module eas).store s module left, (unseen_of s module eas).module s module eas) := by
+    (run : ∀ unseen : Unseen, begin_ (written_types module.types) (unseen.module s module eas) (unseen.store s module (left.before module)) f.body = some (unseen.store { s with TABLES := given } module left, [])) :
+    leaves s module eas = some ((unseen_of s module eas).store { s with TABLES := given } module left, (unseen_of s module eas).module s module eas) := by
   obtain ⟨start, starts, there⟩ := Option.bind_eq_some_iff.mp begins
   simp only [leaves, loading_written types few first nulls segments (exports _), starts, there, run, Option.bind_eq_bind, Option.bind_some, if_true]
 rests_on leaves_written
 
 /-! ### Found by compiled code -/
 
-/-- A store of the two functions a program's module takes from its host and nothing else. -/
-def host_store (one other : funcinst) : store := { FUNCS := #[one, other], TAGS := #[], GLOBALS := #[], MEMS := #[], TABLES := #[], DATAS := #[], ELEMS := #[], STRUCTS := #[], ARRAYS := #[], EXNS := #[] }
+/-- A store of the functions a module takes from its host and nothing else. -/
+def hosted (given : List funcinst) : store := { FUNCS := given.toArray, TAGS := #[], GLOBALS := #[], MEMS := #[], TABLES := #[], DATAS := #[], ELEMS := #[], STRUCTS := #[], ARRAYS := #[], EXNS := #[] }
+/-- Those of a program's module are two. -/
+abbrev host_store (one other : funcinst) : store := hosted [one, other]
 abbrev host_functions : List externaddr := [.FUNC 0, .FUNC 1]
-/-- What the start of a program's module leaves after so many instructions, all of them unless said: it is run with types that are only their places. -/
-def Leavings.of (module : module_) (instructions : Option Nat := none) : Option Leavings := do
-  let nothing : moduleinst := ⟨#[], #[], #[], #[], #[], #[], #[], #[], #[]⟩
-  let one : funcinst := ⟨._DEF (.REC []) 0, nothing, .host ()⟩
-  let s := host_store one one
-  let known := referred (functions_known s module host_functions)
-  let first ← (module.globals.map (·.init)).mapM initial
-  let nulls ← (module.tables.map (·.init)).mapM known
-  let segments ← (module.elems.map (·.init)).mapM (·.mapM known)
-  let unseen : Unseen := ⟨fun i => ._DEF (.REC []) i, id, id, #[], #[], #[]⟩
-  let leavings : Leavings := ⟨first, nulls, segments, [], [], [], []⟩
-  let start ← module.start_
-  let f ← module.funcs[start.funcidx_.toNat - 2]?
-  let code := (instructions.map f.body.take).getD f.body
-  let (after, stack) ← begin_ (written_types module.types) (unseen.module s module host_functions) (unseen.store s module (leavings.before module)) code
-  if stack = [] then some { leavings with
-    values := (after.GLOBALS.toList.drop module.globals.length).map (·.VALUE)
-    structs := after.STRUCTS.toList.map fun one => (match one.TYPE with | ._DEF _ i => i, one.FIELDS.toList)
-    arrays := code.filterMap fun | .ARRAY_NEW_DATA x y => some (x.toNat, y.toNat) | _ => none
-    tables := after.TABLES.toList.map fun one => (one.TYPE.lim.min, one.REFS.toList) }
-  else none
-/-- The place near the middle of a start's code where nothing is on the stack. -/
-def middle (module : module_) : Nat :=
-  let size := ((module.start_.bind fun start => module.funcs[start.funcidx_.toNat - 2]?).map (·.body.length)).getD 0
-  ((List.range size).find? fun n => size ≤ 2 * n && 8 ≤ n && (Leavings.of module n).isSome).getD size
+/-- With so many instructions a start makes its table. -/
+def TABLING : Nat := 8
 end Language.Wasm
-open Lean Wasm
-quotes num vec_ ref_ val packval fieldval Language.Wasm.Leavings
-/-- `module_remains name "file.wasm"`: `name`, what the start of the module the file holds leaves, and `name.halfway`, what is there after its first `name.half` instructions. -/
-elab "module_remains " name:ident file:str : command => do
-  let .ok module := Binary.parseModule (← IO.FS.readBinFile file.getString) | throwError "no module"
-  let half := Language.Wasm.middle module
-  let some halfway := Language.Wasm.Leavings.of module half | throwError "the module's start is not read"
-  let some leavings := Language.Wasm.Leavings.of module | throwError "the module's start is not read"
-  let called := (← getCurrNamespace) ++ name.getId
-  let defined (ending : Name) (type value : Expr) := addDecl <| .defnDecl { name := called ++ ending, levelParams := [], type, value, hints := .abbrev, safety := .safe }
-  Elab.Command.liftTermElabM do
-    defined .anonymous (mkConst ``Language.Wasm.Leavings) (toExpr leavings)
-    defined `halfway (mkConst ``Language.Wasm.Leavings) (toExpr halfway)
-    defined `half (mkConst ``Nat) (toExpr half)

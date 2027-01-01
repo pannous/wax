@@ -335,7 +335,7 @@ theorem structure_eta_comes (whole : world.Whole) (depth : Nat) (less : Below wo
       obtain ⟨given_at, items, rfl, given_there, given_long, each⟩ := all.seen ((((since2.then since3).then since4).then since5).then next).sees
       have inside : single.parameters + done < one.arguments.length := by omega
       obtain ⟨u, u_at, hu⟩ := each (single.parameters + done) one.arguments[single.parameters + done] (by simp [inside])
-      refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
+      refine Calls.right (function := _) (by known) (by known) (by rfl) fun last _ => ?_
       straight [↓(added _ _).calls]
       onward term_list_item _ _ (by exact hide_sees given_there (by nofun))
       rintro _ _ ⟨rfl, -, is⟩

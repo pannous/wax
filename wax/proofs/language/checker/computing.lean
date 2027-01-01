@@ -106,7 +106,7 @@ theorem World.Whole.unfolds (whole : world.Whole) {term value : Term} {id : Int}
   subst is
   have equal := (Becomes.delta (hypotheses := typedBy types) known long).applied (given := term.arguments)
   rw [← leads, term.taken_apart] at equal
-  refine ⟨long, equal, .applied fits'.2 (.given _ _ (good.anywhere _)), fun id at_ => .named ?_⟩
+  refine ⟨long, equal, .applied fits'.2 (.given _ _ (good.anywhere _)), fun id at_ => .named ?_, fun idle => by cases term <;> first | exact (idle : False).elim | cases leads⟩
   rcases frees_applied.mp at_ with at_ | ⟨argument, among, at_⟩
   · rw [frees_given, good.names_none] at at_; cases at_
   · exact term.taken_apart ▸ frees_applied.mpr (.inr ⟨argument, among, at_⟩)

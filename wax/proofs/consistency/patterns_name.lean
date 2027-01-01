@@ -112,7 +112,7 @@ open Metalean
 variable {ζ : Sigs} {ℓ : Nat}
 open Classical in
 /-- A constant of such types, read as MetaLean's, where what they say is read by these words. -/
-noncomputable def reading (pattern : Pattern) (M : Meanings ζ) (η : Head ζ (.inductive pattern.template.sig)) (id : Int) {ℓ : Nat} (levels : List (Metalean.Level ℓ)) : Expr ζ ℓ 0 :=
+noncomputable def reading (pattern : Pattern) (M : Meanings ζ) (η : Branching.Realised pattern.template ζ) (id : Int) {ℓ : Nat} (levels : List (Metalean.Level ℓ)) : Expr ζ ℓ 0 :=
   if type : ∃ s : Fin pattern.kinds.length, (pattern.kin s).type = id then if levels.length = pattern.names.length then Branching.type_word (pattern.text M) η (by_place _ levels) type.choose else untyped
   else if recursor : ∃ s : Fin pattern.kinds.length, (pattern.kin s).recursor = id then if levels.length = pattern.levels.length then Branching.recursor (pattern.text M) η (by_place _ (pattern.inner_levels levels)) (pattern.inner_into levels) recursor.choose else untyped
   else if case : ∃ case : pattern.Case, (pattern.shape case).id = id then if levels.length = pattern.names.length then Branching.case_word (pattern.text M) η (by_place _ levels) case.choose else untyped
@@ -138,7 +138,7 @@ theorem Right.cases_once (right : pattern.Right) {one other : pattern.Case} (sam
     exact here.2.1
   exact congrArg (Sigma.mk s) (Fin.ext ((List.Nodup.getElem_inj within_ (hi := by simp) (hj := by simp)).mp (by simpa using same)))
 omit said in
-theorem reading_is (right : pattern.Right) {η : Head ζ (.inductive pattern.template.sig)} {M : Meanings ζ} (constants : ∀ id ∈ pattern.ids, ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = pattern.reading M η id levels) : pattern.Read M η where
+theorem reading_is (right : pattern.Right) {η : Branching.Realised pattern.template ζ} {M : Meanings ζ} (constants : ∀ id ∈ pattern.ids, ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = pattern.reading M η id levels) : pattern.Read M η where
   type := fun s _ levels => by
     have some_ : ∃ other : Fin pattern.kinds.length, (pattern.kin other).type = (pattern.kin s).type := ⟨s, rfl⟩
     rw [constants _ (type_among s), reading, dite_eq_left some_, right.types_once _ _ some_.choose_spec]

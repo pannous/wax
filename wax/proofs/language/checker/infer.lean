@@ -107,7 +107,7 @@ partial def fills : Form → List String
   | .set _ a | .give a | .get a _ | .share _ a | .kept _ a => fills a
   | .choose a b c => fills a ++ fills b ++ fills c
   | .loop a b | .count _ a b | .put a _ b | .tried a _ b => fills a ++ fills b
-  | .fits a _ xs => fills a ++ xs.flatMap fills
+  | .fits a _ xs | .sifts a _ xs => fills a ++ xs.flatMap fills
   | .apply a xs => fills a ++ xs.flatMap fills
   | _ => []
 def hold (key : String) (k : Kind) : M Unit := do
@@ -208,6 +208,7 @@ partial def kind (f : Form) (want : Ty := .any) : M Kind := do match f with
   | .shared k => bad s!"shared {k}"; return .plain .any
   | .share k _ => bad s!"share {k}"; return .plain .any
   | .tried _ _ _ => bad "tried"; return .plain .any
+  | .sifts _ _ _ => bad "sifts"; return .plain .any
   | .other w => bad s!"other {w}"; return .plain .any
 end
 def doors : List String := ["declared (Environment, Declaration, bool)", "inductive_declared (", "quotients_declared (", "refused (", "apply (", "pi (", "lambda (", "let_in (", "projection (", "constant (", "free (", "bound (", "universe (", "checker (", "entered (", "hypothesis (", "arguments (", "bound_from (", "numeral (", "large (", "shortcut_fixed (", "named_id (", "PROP ()", "TYPE_LEVEL ()", "FOR_M ()", "FOR_N ()", "INT_CASES ()", "bound_function (", "Numbers (", "set (int, map<text, int>", "+= (list<Bridge>", "+= (list<BoundFunction>"]

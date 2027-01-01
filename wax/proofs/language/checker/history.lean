@@ -25,8 +25,8 @@ def World.Blocked (world : World) (names : List String) (written : WrittenBlock)
     recursor_ids.length = told.length ∧ recursors = recursor_ids.zip (told.map (Recursor.entry (recursor_levels taken.anywhere names))) ∧ (world.grown added).Opens recursors ∧
     (∀ one ∈ added, one.2.2 = none → world.declared one.1 = none) ∧ ∀ id ∈ recursor_ids, (world.grown added).declared id = none
 /-- The two truths: the cases of a type of no more than these, neither of which holds anything. -/
-def World.Truths (world : World) (yes no : Term) : Prop := ∃ truth one two plain, yes = .constant one [] ∧ no = .constant two [] ∧
-  (world.block truth = some ⟨[], 0, [⟨truth, 0, [⟨one, 0, .constant truth []⟩, ⟨two, 0, .constant truth []⟩]⟩], plain⟩ ∨ world.block truth = some ⟨[], 0, [⟨truth, 0, [⟨two, 0, .constant truth []⟩, ⟨one, 0, .constant truth []⟩]⟩], plain⟩)
+def World.Truths (world : World) (yes no : Term) : Prop := ∃ truth one two indices plain, yes = .constant one [] ∧ no = .constant two [] ∧
+  (world.block truth = some ⟨[], 0, [⟨truth, indices, [⟨one, 0, .constant truth []⟩, ⟨two, 0, .constant truth []⟩]⟩], plain⟩ ∨ world.block truth = some ⟨[], 0, [⟨truth, indices, [⟨two, 0, .constant truth []⟩, ⟨one, 0, .constant truth []⟩]⟩], plain⟩)
 
 /-- Types declared together have joined the world and what its declarations name, and so have the recursors made for them: where they keep promises, nothing they name comes back to one of those. -/
 def Dependences.Blocked (all : Dependences) (world : World) (names : List String) (written : WrittenBlock) (added : List (Int × Entry)) (larger : World) (more : Dependences) : Prop :=

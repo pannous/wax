@@ -125,7 +125,7 @@ theorem quotient_made (depth : Nat) (less : Below world depth) {id : Int} {level
   have all_given := Term.Within.arguments (hypotheses := typedBy types1) (function := .constant id levels) (given := given)
   have made_all := computes.3.then (all_given _ (List.mem_of_getElem? at_))
   have pieces := (Inside.applied.mp (made_is ▸ made_all : ((Term.constant maker_id others).applied made.arguments).Within _ _)).2
-  refine Computes.since (types := types1) ⟨?_, ?_, Inside.applied.mpr ⟨all_given _ (List.mem_of_getElem? function_there), fun value at_ => ?_⟩⟩ ((since2.then past).then since7)
+  refine Computes.since (types := types1) ⟨?_, ?_, Inside.applied.mpr ⟨all_given _ (List.mem_of_getElem? function_there), fun value at_ => ?_⟩, fun idle => absurd idle.of_applied fun no => no⟩ ((since2.then past).then since7)
   · rw [show (Term.constant id levels).applied given = _ from congrArg _ cut]
     refine .past (fun id at_ => (cut ▸ (Inside.applied.mpr ⟨.bare rfl, fun one among => ?_⟩ : ((Term.constant _ levels).applied (given.take (major - 1) ++ made :: given.drop major)).Within _ _) id at_)) (.argument _ _ computes.1) ?_
     · rcases List.mem_append.mp among with among | among

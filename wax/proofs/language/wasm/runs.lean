@@ -183,7 +183,7 @@ macro "plainly" step:term ", " after:term : tactic => `(tactic| (
     | refine values_cons ?_ ?_
     | refine values_append ?_ ?_))
 
-theorem ends_before_pure (step : Step_pure instructions given) (kept : ¬ Amid Refusal (z, instructions) (z, given)) (h : Within d z stack (given ++ rest) after outcome) :
+theorem ends_before_pure (step : Step_pure instructions given) (kept : ¬ Refused instructions given) (h : Within d z stack (given ++ rest) after outcome) :
     Within (d + 1) z stack (instructions ++ rest) after outcome := by
   have whole : Moves (z, instructions) (z, given) := .own (.pure step) kept
   obtain ⟨d, rfl⟩ := h.some
@@ -214,7 +214,7 @@ theorem ends_before_pure (step : Step_pure instructions given) (kept : ¬ Amid R
   case trap_frame => exact .frame .trap .trap h
   all_goals plainly whole, h
 
-theorem ends_before_read (step : Step_read (z, instructions) given) (kept : ¬ Amid Refusal (z, instructions) (z, given)) (h : Within d z stack (given ++ rest) after outcome) :
+theorem ends_before_read (step : Step_read (z, instructions) given) (kept : ¬ Refused instructions given) (h : Within d z stack (given ++ rest) after outcome) :
     Within (d + 1) z stack (instructions ++ rest) after outcome := by
   have whole : Moves (z, instructions) (z, given) := .own (.read step) kept
   obtain ⟨d, rfl⟩ := h.some
@@ -274,7 +274,7 @@ theorem before_frame (ih : ∀ {d stack rest after outcome}, Within d (s', own')
   | plain no => simp [structured] at no
   | frame inside leaves h => exact .frame (by simpa using ih (stack := []) (rest := []) (by simpa using inside)) leaves (h.higher (Nat.le_succ _))
 
-theorem ends_before_own {start next : config} (step : Step start next) : ¬ Amid Refusal start next → ∀ {d stack rest after outcome},
+theorem ends_before_own {start next : config} (step : Step start next) : ¬ Refused start.2 next.2 → ∀ {d stack rest after outcome},
     Within d next.1 stack (next.2 ++ rest) after outcome → Within (d + 1) start.1 stack (start.2 ++ rest) after outcome := by
   have whole := step
   induction step <;> intro kept d stack rest after outcome h

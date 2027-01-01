@@ -193,9 +193,9 @@ theorem Offers.declares {objects : List Object} (h : Offers objects declared law
   let ⟨address, name, levels, type, kind, is, there, names, held, offers⟩ := h; ⟨address, name, levels, type, kind, is, there, names, held, offers.kinded⟩
 theorem Offers.seen {objects others : List Object} (sees : Sees objects others) (h : Offers objects declared law offered d) : Offers others declared law offered d :=
   let ⟨address, name, levels, type, kind, is, there, names, held, offers⟩ := h; ⟨address, name, levels, type, kind, is, sees there (by nofun), names.seen sees, held.seen sees, offers.seen sees⟩
-theorem Offers.founds {objects : List Object} (h : Offers objects declared law offered d) (id : Int) : Founds world objects id d := by
+theorem Offers.founds {objects : List Object} (h : Offers objects declared law offered d) (id : Int) (bare : world.block id = none) : Founds world objects id d := by
   obtain ⟨address, name, levels, type, kind, is, there, _, _, offers⟩ := h
-  exact ⟨address, _, levels, type, kind, is, there, fun facts same => by subst same; obtain ⟨_, _, one, among⟩ := offers.named; cases one; simp at among⟩
+  exact ⟨address, _, levels, type, kind, is, there, fun facts same => by subst same; obtain ⟨_, _, one, among⟩ := offers.named; cases one; simp at among, fun _ => bare⟩
 /-- The value is the term a declaration gives, or nothing where it gives none. -/
 def Offering (objects : List Object) (offered : Option Term) (value : Value) : Prop := value = .nothing ∧ offered = none ∨ ∃ term address, offered = some term ∧ value = .object address ∧ Held objects term value
 theorem Offering.of {objects : List Object} {term : Term} {value : Value} (h : Held objects term value) : Offering objects (some term) value := by
@@ -395,7 +395,7 @@ theorem certified_is (depth : Nat) (core : Bool) (state : State) (h : Enrolled w
     rw [← objects_are]
   all_goals
     have offers2 := offers.seen went.sees
-    onward (added_told (r := r.exactly kept_) (block := none) depth _ (State.mk _ _ _ _) (by exact went.enrolled) (by exact offers2.declares) (by exact fun id => offers2.founds id)).keeps
+    onward (added_told (r := r.exactly kept_) (block := none) depth _ (State.mk _ _ _ _) (by exact went.enrolled) (by exact offers2.declares) (by exact fun id bare => offers2.founds id bare)).keeps
     rintro _ ⟨_, _, objects3, _⟩ ⟨⟨id, rfl, nonzero, -, new, free, goes⟩, rfl⟩
     obtain ⟨globals_, output_, sees_, enrolled_⟩ := goes
     cases globals_; cases output_

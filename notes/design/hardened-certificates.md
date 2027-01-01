@@ -1,0 +1,186 @@
+# Hardened certificates: `wax proof`  
+
+## The question  
+
+Certificates and compiled theorems rest on good will: whoever made them is believed ([proof](../../wiki/proof.md)  
+"Trusted certificates and compiled theorems"). That stays the default, for the maths work too. Tally needs a second  
+mode, for a sender who lies, knows wax well and gains by a false proof: a ledger's new rules, a contract, a bounty.  
+
+**The sender's word counts for nothing. The sender gives source and a written-out proof. The reader states the laws,  
+two kernels check the proof, and the reader runs only what they compiled from the checked source.**  
+
+## The shape  
+
+```bash
+wax proof fees.laws.wax                      # the proof is fees.proof beside it
+wax proof --accept <axiom> fees.laws.wax     # a proof may rest on this axiom; repeated, or several by comma
+wax proof --again fees.laws.wax              # a new fees.proof in place of the one there
+```
+
+One command for both sides, and the proof has the laws' file name:  
+
+- **`fees.proof` is missing**: the proof is searched for, written, and then checked like any other. The same rules hold:  
+  nothing of the sender runs while it is searched for. This may take hours.  
+- **`fees.proof` is there**: it is checked and nothing in it is believed. A wrong or outdated one is refused with the  
+  reason, never quietly searched for again.  
+
+`fees.proof` is written by the machine. `fees.proof.wax` is source, a proof written by hand, as in `lib/logic.proof.wax`.  
+The command runs in the sandbox, always: files only in the current folder, no process started by a program, nothing fetched.  
+The second kernel is a process that Wax itself starts.  
+`wax verify` stays as it is.  
+
+The reader's run, in order; the first failure ends it with a non-zero exit:  
+
+1. **Read** the laws file, the reader's own. It uses the sender's modules only for the functions it speaks of.  
+2. **Compile** the sender's source to kernel terms. No line of it runs: no trials, no top level, no fetching.  
+3. **Refuse** each law that names, however deep, something stated without proof, unless the reader accepts it by name.  
+4. **Check** the proof file: each theorem in it, with its proof, and each helper definition goes through the kernel into  
+   the environment that steps 1 and 2 made. A law holds when a theorem of exactly its statement is there. Everything of  
+   the file enters under a prefix no name in wax can have. So a helper cannot meet a name of the program or of the laws,  
+   nor one that is only promised so far, and no law can speak of it. An axiom in the file is refused, and so is anything  
+   that is neither a theorem nor a definition.  
+5. **Check again** with a second kernel, from the same terms written as Lean. Both must say yes.  
+6. **Compile** the program from that same source, and write the result.  
+
+**The reader's own measures.** What a law measures by has to be the reader's too: a sender whose `total` always gives 0  
+makes "nothing leaks" true and worthless. The laws file is an ordinary wax file, so it defines its own functions over the  
+sender's classes, and the laws speak of those. The sender proves the reader's file: their proofs use it as a module. If  
+the sender's module has a function of the same name and arguments, the run refuses, so a clash can stop a check but  
+never bend it. What remains the sender's is the classes themselves and what the program does with them.  
+
+## Attacks  
+
+"Today" is `wax verify --strict --again`, the strictest there is. Each attack marked ✗ was carried out and gave  
+`Proved` for a false law, or ran code of the sender; the programs are in git under the tags `archive/hardened-attacks`  
+and `archive/hardened-attacks-2`. The other rows are read from the code, not tried.  
+
+| Attack | Today | Hardened |  
+|---|---|---|  
+| a forged `.certs` file beside the source | stopped by `--again`; ✗ with `--strict` alone | no certificate is read at all, nor the warm state of an earlier run, nor `--answers` |  
+| a declaration the kernel lets in unchecked, because a certificate vouches for it (`vouched`, `certified`) | none with `--again` | nothing vouches: every declaration of the program goes through `declared`; wax's own types module only as the reader's machine checked it |  
+| a compiled module whose theorem says "no axiom" | ✗ | a compiled module is refused: source only |  
+| a compiled module whose code is not its source | not seen | the same |  
+| an `axiom`, or a law with `unproven`, in the sender's source | named in "rests on", exit 0 | refused, unless the reader's laws file states the same axiom and `--accept` names it; none by default |  
+| a function with no kernel term, taken as an assumption: foreign, endless, acting | refused by effect when a law calls it | the same rule as for axioms: the list of assumptions is read from the kernel's environment, not from words in the source |  
+| `@kernel`, a claim about a function's body | only the types module may write one | the same |  
+| a rule or operator of the sender's module that rewrites the reader's law | ✗ | the laws file is read with the reader's own rules and operators |  
+| a class of the sender with its own `==` or `<=` | the law means the sender's word, unseen | allowed, but shown: see "The statement for people" |  
+| a measure in the law, such as `total`, that the sender defined to say nothing | not seen | the reader's laws file defines its own; any of the sender's is shown |  
+| a helper in the proof file that takes the name of something in the program, or fills in a promised one | no such file | the file's names have a prefix of their own |  
+| a law about another function of the same name | not seen | the same showing |  
+| the sender's code runs while its laws are tried | ✗ outside a sandbox: it wrote files | nothing of the sender runs |  
+| `embedded("file")`, a package fetched | the reader's files are read | refused outside the sender's folder; nothing is fetched |  
+| a law whose word asks which object a value is, not what it holds (`same_object`, `one_text`): the kernel gives equal values equal answers, the machine does not | ✗ `one([n])` with `one(xs) := same_object(xs, xs)` is proved equal to `same_object([n], [n])`; the run prints yes and no | such a word has no term, so a law that reaches it is refused; the same cure for both modes |  
+| a proof that never ends or fills the memory | seconds and bytes, which differ from machine to machine | counted steps, the same everywhere: see "Limits" |  
+| source changed between check and run | not seen | one result binds both, and the compile is part of the check |  
+| two texts with one hash | sha256 where a certificate is trusted, 54 bits only to find it | statements are compared as terms, never by hash; sha256 only names files |  
+| a fault in wax's kernel | the Lean file, if somebody reads it | two kernels must agree |  
+| a fault in how wax writes Lean | the axioms in the file have to be read by hand | wax's kernel has checked the same terms, and an axiom not accepted is refused there too |  
+
+## What is missing, and what it costs  
+
+The line counts are estimates, to be measured by a first version.  
+
+| Part | Where | Lines |  
+|---|---|---|  
+| The proof written out: `declaration_written` leaves a theorem's proof out; a second form writes it. The term format, its writer and its reader exist (`extensions/term_bytes.wax`) | extensions | about 20 |  
+| The check of a proof file: read each theorem, `declared` it with its proof, compare its type with the law's | a new tool in prove/ | about 80 |  
+| The list of all assumptions below a law, against the accepted ones | prove; `axioms_named` exists | about 20 |  
+| The laws file read without the grammar of the sender's modules | **core**, where a used file's grammar is joined (`core/language.wax` `joined`) | 1 to 3 |  
+| Steps for the whole run, not for each check | prove: the kernel's counter exists for one check (`STEP_BUDGET`, `DEPTH_BUDGET`) | about 10 |  
+| Steps for reading and typing the source | the native runner: a limit in instructions | about 10 |  
+| The second kernel called, its answer read | the native driver; wean's or Lean's checker is a program beside wax | about 30 |  
+| The result written | native driver | about 30 |  
+| Checking a proof | **kernel**: `declared` does it today | 0 |  
+| The depth of comparing and typing terms, counted | **kernel**, if it cannot be done outside: see "Limits" | open, 0 to about 10 |  
+
+The core part can be said in one sentence: a file read as a statement takes  
+the definitions of the modules it uses, never their rules, operators or aliases. The sender's own files still use each  
+other as always. Without core lines the alternative is to refuse a sender's module that has any rule or operator: no  
+core line, but many honest programs would be refused.  
+
+## Limits  
+
+Every node has to reach the same verdict, so a limit in seconds is no limit.  
+
+- **Instructions**, not seconds: wasmtime counts them as fuel, and the count is the same for the same module and input.  
+  The kernel's own steps give the better message, the fuel is the outer wall.  
+- **The stack is the trap**: wasmtime's limit is in bytes of machine code, and one call takes another number of bytes on  
+  an ARM than on an Intel machine. A term nested deep enough could pass on one node and fail on another. So the depth has  
+  to be counted too, and refused well before the stack ends. The kernel counts it for computing; reading, typing and  
+  comparing terms need the same. Whether that takes kernel lines is the first thing to find out. wean counts it outside its  
+  kernel: the compiled module subtracts what each function keeps from one number and ends where nothing is left.  
+- **Memory** likewise by a fixed heap: running out is a refusal, and the fuel limit is set so low that it comes first.  
+- **The second kernel counts too.** Lean's own is a native program and cannot count alike everywhere. wean's kernel, built  
+  to count, takes a limit in steps and one in pages of memory (`kernel-counted <steps> <pages> --proves <statement>  
+  <proof>`; wean's `notes/foolproof-certificates.md`, "The judge that counts"). The number depends on the names of the two  
+  files, so they are handed over by fixed short names. Copying or filling memory is one step however long it is, so a limit  
+  in seconds stays around it as an outer guard; reaching it is no verdict.  
+- Over a limit means refused. There is no "perhaps" for a node; a person may ask again with a higher limit.  
+
+## The result  
+
+One text, the same bytes on every machine, whose sha256 is what nodes agree on:  
+
+- each law, as the reader's kernel term with every definition below it, by the sha256 of those bytes;  
+- the sha256 of the laws file, of each source file and of the proof file;  
+- the sha256 of the compiled module;  
+- the axioms accepted;  
+- the versions, by sha256: wax's module, its types module, each checker, and wasmtime's version;  
+- the limits, and the verdict.  
+
+It is no certificate for others: a node that did not run the check believes whoever sends it. Tally's nodes each run it.  
+
+## The statement for people  
+
+No program can tell whether a law says what its reader means. The run therefore prints, for each law, the definitions  
+it speaks of that are not wax's own, as source with their places, and each operator in it that is the sender's.  
+A law over `fee(n) <= 5` shows `fee`, and if `<=` is the sender's, it says so.  
+
+## What stays trusted  
+
+- **From source to kernel term**: wax's reading and typing. A fault there makes both kernels check the wrong statement.  
+- **From term to run**: that the program does what its kernel term says. The words that ask for identity broke exactly  
+  this: both kernels would have agreed on the false law. Another such word would pass every check in this note.  
+- **From source to wasm**: the compiler. The proof speaks of terms, the machine runs the module. What Lean has proven of  
+  this step so far is in the ledger, [soundness](../../wax/proofs/soundness.md); it is a part, not the whole.  
+- **wasmtime** and the machine below it.  
+- **That one of the two kernels is right** about this proof. Wax's kernel and wean's share no file. wean's follows the  
+  design of Lean's own on purpose, so those two count as one design built twice: the pair is wax's and one of them.  
+- **The reader's own laws.**  
+
+## The order of the work  
+
+1. The proof written out and checked again by wax's kernel alone, with the axioms refused: closes most of the table.  
+2. The laws file with the reader's rules only.  
+3. The counted limits, and the depth.  
+4. The second kernel.  
+5. The result, and the statement for people.  
+
+Each attack above becomes a test of the reader's command as its part is built.  
+
+## Measured  
+
+Two small laws, `doubles` and `ordered`, written as Lean by wax and checked as text files of 780 and 470 KB, on an M2 Pro:  
+
+| Second kernel | Processor time | Memory |  
+|---|---|---|  
+| wean's, in WebAssembly | 1.0 to 1.3 s | 490 MB |  
+| Lean's own | 0.5 s | 67 MB |  
+
+wean's kernel built to count, by wean's own measurement:  
+
+| Proof | Steps | Time | Memory |  
+|---|---|---|---|  
+| `doubles` | 3.7 billion | 0.5 s | 15.5 MB |  
+| a proof of 17 MB | 135 billion | 28 s | 104 MB |  
+
+So two small laws fit Tally's 10 seconds and 1 GB, and a proof of 17 MB does not: the size of the proof file decides.  
+The steps are the same on an Intel Linux and an ARM Mac, by wean's report. What a ledger's laws take is open. Instructions of the processor vary  
+by about 10% from run to run and are no basis for a shared limit; counted WebAssembly steps are.  
+
+## Not measured yet  
+
+- How large a proof file is, and how long checking it takes beside finding it. Tally asks for 10 seconds and 1 GB.  
+- How many instructions reading and typing the source takes: the types module alone may need most of the ten seconds.  
+  If so, the reader keeps its own checked types module, made once on that machine.  

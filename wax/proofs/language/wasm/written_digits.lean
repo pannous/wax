@@ -16,13 +16,6 @@ theorem digits_one {k : Nat} (low : k < 10) : (decimals k).length = 1 := by rw [
 theorem tenth_is {k : Nat} : (-(k : Int)).tdiv 10 = -((k / 10 : Nat) : Int) := by rw [Int.neg_tdiv]; rfl
 theorem last_is {k : Nat} : (-(k : Int)).tmod 10 = -((k % 10 : Nat) : Int) := by rw [Int.neg_tmod]; rfl
 
-/-- A jump to a loop's own label is one more round. -/
-theorem leaves_here (h : LeavesLabel 0 continuation (.branch 0 []) given) : given = continuation := by
-  generalize none_ : ([] : List instr) = stack at h
-  cases h with
-  | here none => obtain ⟨_, rfl⟩ := List.append_eq_nil_iff.mp none_.symm; rfl
-  | outer more => exact absurd more (by decide)
-
 /-- One round of the count: while the number has more than one digit it loses the last, and one more is counted. -/
 def counted_round (slow : Row → funcidx) (tens : funcidx) : List instr :=
   [.LOCAL_GET 2, .CONST (.I64 18446744073709551606)] ++ (row_code .not_above 3 4 5 (slow .not_above) ++ ([.TESTOP (.inn .I32) .EQZ] ++ .BR_IF 1 :: ([.LOCAL_GET 2] ++ .CALL tens :: ([.LOCAL_TEE 2, .DROP, .LOCAL_GET 1, .CONST (.I64 1)] ++

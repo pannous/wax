@@ -12,7 +12,7 @@ partial def onward (refusing : List String) : Form → List String
   | .call key forms => if refusing.contains key then [] else key :: forms.flatMap (onward refusing)
   | .function key _ => [key]
   | .block forms | .prim _ forms | .listed forms | .record _ _ forms | .case _ forms => forms.flatMap (onward refusing)
-  | .apply form forms | .fits form _ forms => onward refusing form ++ forms.flatMap (onward refusing)
+  | .apply form forms | .fits form _ forms | .sifts form _ forms => onward refusing form ++ forms.flatMap (onward refusing)
   | .set _ form | .give form | .get form _ | .share _ form | .kept _ form => onward refusing form
   | .put a _ b | .count _ a b | .loop a b | .tried a _ b => onward refusing a ++ onward refusing b
   | .choose a b c => onward refusing a ++ onward refusing b ++ onward refusing c
@@ -89,23 +89,6 @@ theorem raises_never {arguments : List Form} (inner : allInner arguments = true)
 theorem refused_never {arguments : List Form} (inner : allInner arguments = true) : Never (checking depth) (key% "refused (text, text) -> never") arguments :=
   .of_body (function := function% "refused (text, text) -> never") (by known) inner fun state after outcome ends => raises_never (by rfl) state after outcome ends
 end
-
-/-- What a function of the checker does where it comes to a value; that it may fail, or go on for ever, is allowed. -/
-def Right (gives : Value → State → Prop) : Post := fun outcome after => match outcome with
-  | .value value => gives value after
-  | .raised _ | .stopped _ | .stuck _ => True
-  | _ => False
-/-- The same said of its body, which may also return. -/
-def Ending (gives : Value → State → Prop) (locals : List (String × Value)) : Post := fun outcome after => match outcome with
-  | .value value | .given value => gives value { after with locals }
-  | .deeper => False
-  | _ => True
-theorem Right.easy (gives : Value → State → Prop) : (Right gives).easy := by intro outcome state; cases outcome <;> simp [Outcome.fails, Right]
-theorem Ending.easy (gives : Value → State → Prop) (locals : List (String × Value)) : (Ending gives locals).easy := by intro outcome state; cases outcome <;> simp [Outcome.fails, Ending]
-theorem _root_.Language.Forms.Post.onValue_easy {next : Value → State → Prop} {post : Post} (h : post.easy) : (Post.onValue next post).easy := by
-  intro outcome state fails; cases outcome <;> first | exact h _ _ fails | exact fails.elim
-theorem Rounds.easy {more : State → Prop} {post : Post} (h : post.easy) : (Rounds more post).easy := by
-  intro outcome state fails; cases outcome <;> first | exact h _ _ fails | exact fails.elim
 
 /-- A function of the followed checker, from its body with every call inside followed one less deep. -/
 theorem Calls.right {depth : Nat} {key : String} {function : Function} {values : List Value} {state : State} {gives : Value → State → Prop} {held : List (String × Value)}

@@ -10,8 +10,8 @@ set_option maxHeartbeats 8000000
 variable {world : World} {r : Roll}
 
 /-- A declaration made, and what the world has with it under whatever id. -/
-def Readied (objects : List Object) (one : Entry) (value : Value) : Prop := Declares objects one.1 value ∧ ∀ (world : World) id, Founds (world.with id one.1 one.2) objects id value
-theorem Readied.seen {objects others : List Object} {one : Entry} {value : Value} (sees : Sees objects others) (h : Readied objects one value) : Readied others one value := ⟨h.1.seen sees, fun world id => (h.2 world id).seen sees⟩
+def Readied (objects : List Object) (one : Entry) (value : Value) : Prop := Declares objects one.1 value ∧ ∀ (world : World) id, world.block id = none → Founds (world.with id one.1 one.2) objects id value
+theorem Readied.seen {objects others : List Object} {one : Entry} {value : Value} (sees : Sees objects others) (h : Readied objects one value) : Readied others one value := ⟨h.1.seen sees, fun world id bare => (h.2 world id bare).seen sees⟩
 
 macro "together% " : term => `(key% "λ (fn λ<Environment, list<text>, (list<int>) -> list<Declaration>, bool, (Declaration, int) -> int>) -> list<Declaration>?")
 macro "all% " name:str : term => `(variable% $name ∈ "λ (fn λ<Environment, list<text>, (list<int>) -> list<Declaration>, bool, (Declaration, int) -> int>) -> list<Declaration>?")
@@ -109,7 +109,7 @@ theorem together_attempt (depth : Nat) (core : Bool) {names : List String} {list
     cases item_at.symm.trans item_is
     have readied := readied.seen sees4
     turning [ids_reads, declarations_reads, first_reads, e_reads, core_reads, checked_reads, read_made, write_made]
-    onward (added_told (r := ((r.noting on ((ids.zip entries).take done)).having ((ids.zip entries).take done)).exactly now_kept) depth core (block := entry.2) (State.mk _ _ _ _) (by exact enrolled) (by exact readied.1) (by exact fun id => readied.2 _ id)).keeps
+    onward (added_told (r := ((r.noting on ((ids.zip entries).take done)).having ((ids.zip entries).take done)).exactly now_kept) depth core (block := entry.2) (State.mk _ _ _ _) (by exact enrolled) (by exact readied.1) (by exact fun id bare => readied.2 _ id bare)).keeps
     rintro _ ⟨_, _, objects5, _⟩ ⟨⟨id, rfl, nonzero, last_id, room, free, goes⟩, rfl⟩
     obtain ⟨globals_are, output_is, sees5, enrolled5⟩ := goes
     dsimp only [State.write] at globals_are output_is

@@ -71,7 +71,7 @@ theorem part_typed (given_signed : signed given_key ⟨[], [.text, tTerm], .plai
     obtain ⟨literals, numbers, quotients, literals_is, numbers_is, -, literal, number, -, integers, integers_is, some_, splits, -⟩ := says.speaks
     first
       | rw [literals_is] at reads; cases reads
-        rcases literal with rfl | ⟨address, text, truth, _, yes, no, b, y, n, t, rfl, there, hb, hy, hn, -, -, ht, -, _, _, hs, -⟩
+        rcases literal with ⟨rfl, -⟩ | ⟨address, text, truth, _, yes, no, b, y, n, t, rfl, there, hb, hy, hn, -, -, ht, -, _, _, hs, -⟩
         · exact .missing
         · exact .present (.atom (.literals there (by simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro value (rfl | rfl | rfl | rfl | rfl) <;> first | exact ⟨_, hs⟩ | exact ⟨_, hb⟩ | exact ⟨_, ht⟩ | exact ⟨_, hy⟩ | exact ⟨_, hn⟩)))
       | rw [numbers_is] at reads; cases reads

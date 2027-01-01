@@ -86,7 +86,7 @@ theorem next_comes {counting : Counting} {n : Nat} {numbers x : Value} {literal 
   straight [part_is (record _ h.shows), reads]
   ending Stands.makes (state := State.mk _ _ _ _) (by exact h) (apply_made _ (by exact held) (by exact hx)) fun sees held => held.seen sees
   rintro value _ ⟨types1, objects1, rfl, since1, held1⟩
-  exact ⟨types1, _, rfl, since1, _, held1, .next known is fewer, since1.fits (⟨(whole.counting _ known _ (by simp)).anywhere _, fits⟩ : Fit world types 0 (.apply counting.successor smaller)), .bare (successor_bare whole known fewer)⟩
+  exact ⟨types1, _, rfl, since1, _, held1, .next known is fewer, since1.fits (⟨(whole.counting _ known _ (by simp)).anywhere _, fits⟩ : Fit world types 0 (.apply counting.successor smaller)), .bare (successor_bare whole known fewer), fun idle => by clear hx fits; cases literal <;> first | exact (idle : False).elim | simp [Term.count] at is⟩
 rests_on next_comes
 
 /-- New objects beside those a check may read are beside all. -/
@@ -115,7 +115,7 @@ theorem opened_comes {counting : Counting} {numbers x : Value} {term : Term} {st
     refine ⟨fun zero => ?_, fun more => ?_⟩
     · obtain ⟨address, fields, _, _, _, rfl, record, -, ⟨zero_, zero_reads, held⟩, -⟩ := says
       straight [part_is (record _ h.shows), zero_reads]
-      exact ⟨types, none, _, held, .none known (by simp [Term.count, zero]), (whole.counting _ known _ (by simp)).anywhere _, .bare (whole.counting _ known _ (by simp)).names_none⟩
+      exact ⟨types, none, _, held, .none known (by simp [Term.count, zero]), (whole.counting _ known _ (by simp)).anywhere _, .bare (whole.counting _ known _ (by simp)).names_none, fun no => (no : False).elim⟩
     · have low : 0 ≤ value := fits
       straight [↓(subtracted _ _).calls]
       have fewer_is : (Term.numeral (value - 1)).count = some (value - 1).toNat := by unfold Term.count; exact ite_eq_left (by omega)
@@ -180,7 +180,7 @@ theorem case_computed (depth : Nat) (whole : world.Whole) (less : ∀ less, less
   straight []
   onward deeper_comes depth (state := State.mk _ _ _ _) (gives := Result world term) (by exact h) (fun sees is => let ⟨result, held, computes⟩ := is; ⟨result, held.seen sees, computes⟩) (by
     intro less_ under now same since
-    refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun inner is => ?_
+    refine Calls.right (function := _) (by known) (by known) (by rfl) fun inner is => ?_
     straight []
     ending (less inner (by omega)).computed (state := State.mk _ _ _ _) (by exact since.stands) (by exact same.trans shares) (by exact hx.seen since.sees) (since.fits fits)
     rintro value _ ⟨types2, objects2, rfl, since2, held⟩

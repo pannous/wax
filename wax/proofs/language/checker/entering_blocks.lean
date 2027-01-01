@@ -44,6 +44,10 @@ theorem Takes.counts {later : Hypotheses} {after : Term} (takes : Takes world hy
     term.spans = keys.length + entered.length ∧ term.Fixed keys.length :=
   ⟨by rw [takes.spans, opens.spans, none, Nat.add_zero], takes.fixed fun key among ends => apart key among (ends_free (opens.ends ends) none)⟩
 end
+theorem Takes.of_sort {level : Level} {after : Term} (takes : Takes world hypotheses term keys after) (is : term = .sort level) : after = .sort level := by
+  subst is; cases takes; rfl
+theorem Opens.of_sort {level : Level} {final : Term} (opens : Opens hypotheses term entered final) (is : term = .sort level) : final = .sort level := by
+  subst is; cases opens; rfl
 /-- An object made since is seen as it is. -/
 theorem Stands.sees_new {objects more : List Object} (h : Stands world types s objects) {address : Nat} {object : Object} (high : objects.length ≤ address) (there : (objects ++ more)[address]? = some object) : (s.seen (objects ++ more))[address]? = some object := by
   have : s.own address = false := by

@@ -8,14 +8,23 @@ variable [Hosted]
 set_option linter.unusedSectionVars false
 open Language.Forms (Value State Object inWord pastMemory pastWord low met)
 
-/-- The code of an operation on so many words of 32 bits, and the type of what it gives. -/
-def Places.crossing (m : Places) : String → Nat → Option (Ty × List instr)
-  | "i32.load", 1 => some (.small 32, [.LOAD .I32 none 0 ⟨2, 0⟩, widen])
-  | "i32.store", 2 => some (.nothing, [.STORE .I32 none 0 ⟨2, 0⟩])
-  | "i32.store8", 2 => some (.nothing, [.STORE .I32 (some .byte_i32) 0 ⟨0, 0⟩])
-  | "fd_write", 4 => (m.outward.lookup "fd_write").map fun place => (.small 32, [.CALL place, widen])
-  | "proc_exit", 1 => (m.outward.lookup "proc_exit").map fun place => (.never, [.CALL place])
-  | _, _ => none
+/-- A byte read as a word. -/
+def byte_read : loadop .I32 := .mk .S8 .U (by decide)
+/-- The places where the module holds this function of the host's: one for each module it is made of that takes it in. -/
+def Places.hosted (m : Places) (name : String) : List funcidx := (m.outward.filter (·.1 = name)).map (·.2)
+theorem Places.hosted_is {m : Places} {name : String} (h : place ∈ m.hosted name) : (name, place) ∈ m.outward := by
+  simp only [hosted, List.mem_map, List.mem_filter, decide_eq_true_eq] at h
+  obtain ⟨⟨_, _⟩, ⟨there, rfl⟩, rfl⟩ := h
+  exact there
+/-- The codes of an operation on so many words of 32 bits, each with the type of what it gives. -/
+def Places.crossing (m : Places) : String → Nat → List (Ty × List instr)
+  | "i32.load", 1 => [(.small 32, [.LOAD .I32 none 0 ⟨2, 0⟩, widen])]
+  | "i32.load8_u", 1 => [(.small 32, [.LOAD .I32 (some byte_read) 0 ⟨0, 0⟩, widen])]
+  | "i32.store", 2 => [(.nothing, [.STORE .I32 none 0 ⟨2, 0⟩])]
+  | "i32.store8", 2 => [(.nothing, [.STORE .I32 (some .byte_i32) 0 ⟨0, 0⟩])]
+  | "fd_write", 4 => (m.hosted "fd_write").map fun place => (.small 32, [.CALL place, widen])
+  | "proc_exit", 1 => (m.hosted "proc_exit").map fun place => (.never, [.CALL place])
+  | _, _ => []
 
 variable {functions : Array funcinst} {heap : Heap functions} {m : moduleinst}
 
@@ -126,6 +135,33 @@ theorem store_crosses {s : Memory} {state : State} {stack : List val} (ready : h
     | _ => exact is.elim
   | _ => exact is'.elim
 
+theorem load_byte_crosses {s : Memory} {state : State} {stack : List val} (ready : heap.ready s) (outside : heap.outside s state.world) (at_memory : m.MEMS[0]? = some heap.memory)
+    (stand : StandAll heap s [.narrow] values vs) (h : Within d (s.tostore, ⟨locals, m⟩) (pushed (vs ++ stack)) (.LOAD .I32 (some byte_read) 0 ⟨0, 0⟩ :: widen :: rest) final outcome) :
+    Crosses heap m state "i32.load8_u" values (.small 32) s d locals stack rest final outcome := by
+  obtain ⟨value, word, _, _, rfl, rfl, is, none⟩ := stand.narrow
+  cases none
+  cases value with
+  | bare n => exact .inl (past (by rfl) (.inl rfl))
+  | int n =>
+    by_cases few : 0 ≤ n ∧ n < 2 ^ 32
+    · cases reads : state.world.bytes (UInt32.ofNat n.toNat).toNat 1 with
+      | none => exact .inl (past (by simp only [Language.Forms.outside, low, ite_eq_left few, reads]) (.inr rfl))
+      | some got =>
+        refine .inr ⟨state.world, s, .same ready, outside, .inl ⟨.int (Language.Host.number got), [int64 (UInt32.ofNat (Language.Host.number got)).toUInt64], borders (by simp only [Language.Forms.outside, low, ite_eq_left few, reads]), ?_, ?_⟩⟩
+        rotate_left
+        · rw [List.nil_append, List.singleton_append] at h
+          have h := load_byte_ends outside at_memory rfl rfl rfl (by rw [low_same ready is few]; exact reads) h
+          exact looks_ends (code := [widen]) (locals' := locals) (stack' := int64 (UInt32.ofNat (Language.Host.number got)).toUInt64 :: stack) (by simp [looks, widens, kind32, wide_word]) h
+        · have small : Language.Host.number got < 2 ^ 32 := by
+            simp only [Language.Host.World.bytes, Option.ite_none_right_eq_some, Option.some.injEq] at reads
+            obtain ⟨_, rfl⟩ := reads
+            have := number_few (bytes := (state.world.memory.drop (UInt32.ofNat n.toNat).toNat).take 1)
+            exact Nat.lt_of_lt_of_le this (Nat.le_trans (Nat.pow_le_pow_right (by decide) (List.length_take_le 1 _)) (by decide))
+          have := widened (heap := heap) ready (UInt32.ofNat (Language.Host.number got))
+          rwa [UInt32.toNat_ofNat', Nat.mod_eq_of_lt small] at this
+    · exact .inl (past (by simp only [Language.Forms.outside, low, ite_eq_right few]) (.inr rfl))
+  | _ => exact is.elim
+
 theorem store_byte_crosses {s : Memory} {state : State} {stack : List val} (ready : heap.ready s) (outside : heap.outside s state.world) (at_memory : m.MEMS[0]? = some heap.memory)
     (stand : StandAll heap s [.narrow, .narrow] values vs) (h : Within d (s.tostore, ⟨locals, m⟩) (pushed (vs ++ stack)) (.STORE .I32 (some .byte_i32) 0 ⟨0, 0⟩ :: rest) final outcome) :
     Crosses heap m state "i32.store8" values .nothing s d locals stack rest final outcome := by
@@ -205,20 +241,21 @@ theorem exit_crosses {s : Memory} {state : State} {stack : List val} (ready : he
 
 /-- The code of an operation on the memory or of a call of the host's does what `host.lean` says. -/
 theorem crosses {places : Places} {s : Memory} {state : State} {stack : List val} (finds : heap.Finds m places) (ready : heap.ready s) (outside : heap.outside s state.world)
-    (known : places.crossing operation count = some (type, code)) (stand : StandAll heap s (List.replicate count .narrow) values vs) (h : Within d (s.tostore, ⟨locals, m⟩) (pushed (vs ++ stack)) (code ++ rest) final outcome) :
+    (known : (type, code) ∈ places.crossing operation count) (stand : StandAll heap s (List.replicate count .narrow) values vs) (h : Within d (s.tostore, ⟨locals, m⟩) (pushed (vs ++ stack)) (code ++ rest) final outcome) :
     Crosses heap m state operation values type s d locals stack rest final outcome := by
   unfold Places.crossing at known
   split at known
-  · cases known; exact load_crosses ready outside finds.memory stand h
-  · cases known; exact store_crosses ready outside finds.memory stand h
-  · cases known; exact store_byte_crosses ready outside finds.memory stand h
-  · obtain ⟨x, there, is⟩ := Option.map_eq_some_iff.mp known
+  · cases List.mem_singleton.mp known; exact load_crosses ready outside finds.memory stand h
+  · cases List.mem_singleton.mp known; exact load_byte_crosses ready outside finds.memory stand h
+  · cases List.mem_singleton.mp known; exact store_crosses ready outside finds.memory stand h
+  · cases List.mem_singleton.mp known; exact store_byte_crosses ready outside finds.memory stand h
+  · obtain ⟨x, there, is⟩ := List.mem_map.mp known
     cases is
-    obtain ⟨address, callee, at_address, named, found, code⟩ := finds.outward _ _ there
+    obtain ⟨address, callee, at_address, named, found, code⟩ := finds.outward _ _ (Places.hosted_is there)
     exact write_crosses ready outside finds.memory at_address named found code stand h
-  · obtain ⟨x, there, is⟩ := Option.map_eq_some_iff.mp known
+  · obtain ⟨x, there, is⟩ := List.mem_map.mp known
     cases is
-    obtain ⟨address, callee, at_address, named, found, code⟩ := finds.outward _ _ there
+    obtain ⟨address, callee, at_address, named, found, code⟩ := finds.outward _ _ (Places.hosted_is there)
     exact exit_crosses ready outside at_address named found code stand h
   · cases known
 end Language.Wasm

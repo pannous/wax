@@ -70,14 +70,49 @@ structure Valued.Fits (one : Valued) (world before : World) : Prop where
   declared : world.declared one.id = some one.declared
   licensed : ∃ law, one.declared.kind.By law (some one.value) ∧ Licensed before .none one.declared law (some one.value)
   names : ∀ used, Uses [one.declared.type, one.value] used → before.declared used ≠ none
-/-- The world has it, and the world before lets it in; types are more than links.lean has. -/
-def Layer.Fits (world before : World) : Layer → Prop
-  | .types pattern => pattern.Right ∧ pattern.Declared world ∧ pattern.Wider ∧ pattern.Fits before
-  | .value one => one.Fits world before
+/-- The quotients of a world: over which type of equality, and the ids of a quotient, the maker of its values and the two functions out of it. -/
+structure Parting where
+  equality : Int
+  quotient : Int
+  maker : Int
+  lifter : Int
+  inducter : Int
+namespace Parting
+def added (parting : Parting) : List (Int × Entry) := Quotients.parts parting.equality parting.quotient parting.maker parting.lifter parting.inducter
+def ids (parting : Parting) : List Int := [parting.quotient, parting.maker, parting.lifter, parting.inducter]
+/-- The world has all that they declare, and knows their maker. -/
+structure Declared (parting : Parting) (world : World) : Prop where
+  each : ∀ one ∈ parting.added, world.declared one.1 = some one.2.1
+  made : world.made = some parting.maker
+end Parting
+/-- What a world is read from: its ground, and its quotients where it has them. -/
+def World.basis (world : World) (chains : List Links) (layers : List Layer) (equalities : List Equating) (parting : Option Parting) (id : Int) : Prop := world.ground chains layers equalities id ∨ ∃ one ∈ parting, id ∈ one.ids
+/-- These are the quotients a world has: over one of its equalities, under ids of their own. -/
+structure World.Divided (world : World) (chains : List Links) (layers : List Layer) (equalities : List Equating) (parting : Option Parting) : Prop where
+  right : ∀ one ∈ parting, one.ids.Nodup ∧ one.Declared world ∧ ∃ equating ∈ equalities, one.equality = equating.type
+  apart : ∀ one ∈ parting, ∀ id ∈ one.ids, ¬ world.ground chains layers equalities id
+theorem World.undivided {world : World} {chains : List Links} {layers : List Layer} {equalities : List Equating} : world.Divided chains layers equalities none := ⟨nofun, nofun⟩
+/-- These types are let in where they stand: all they name is of the ground, and what they say is typed by a world that the rules came by, of which this one has all. What that world has beside the ground, promises among it, came one declaration after the other; each of its types with cases is of the ground; and where it had the quotients already, these types have no level parameters. -/
+structure Pattern.Judged (pattern : Pattern) (world : World) (chains : List Links) (older : List Layer) (equalities : List Equating) : Prop where
+  names : pattern.Names fun id => (world.only (world.ground chains older equalities)).declared id ≠ none
+  judged : ∃ (was : World) (parting : Option Parting) (all : Dependences) (values : Int → Option Term), was.Within world ∧ (∀ id, was.block id ≠ none → world.ground chains older equalities id ∧ (world.declared id ≠ none → was.declared id ≠ none)) ∧ world.Divided chains older equalities parting ∧ (∀ one ∈ parting, pattern.names = [] ∧ one.Declared was) ∧
+    was.Grew (world.basis chains older equalities parting) all values ∧ pattern.Fits was
+/-- So are those that the ground alone types. -/
+theorem Pattern.Fits.judged {pattern : Pattern} {world : World} {chains : List Links} {older : List Layer} {equalities : List Equating} (fits : pattern.Fits (world.only (world.ground chains older equalities))) : pattern.Judged world chains older equalities :=
+  ⟨fits.names, _, none, _, _, World.only_within, fun id is => by
+    obtain ⟨_, is⟩ := Option.ne_none_iff_exists'.mp is
+    have inside := (World.only_block.mp is).1
+    refine ⟨inside, fun known => ?_⟩
+    obtain ⟨_, known⟩ := Option.ne_none_iff_exists'.mp known
+    rw [World.only_declared.mpr ⟨inside, known⟩]; nofun, World.undivided, nofun, .start fun _ _ known => .inl (World.only_declared.mp known).1, fits⟩
+/-- The world has it, and it is let in after these; types are more than links.lean has. -/
+def Layer.Fits (world : World) (chains : List Links) (older : List Layer) (equalities : List Equating) : Layer → Prop
+  | .types pattern => pattern.Right ∧ pattern.Declared world ∧ pattern.Wider ∧ pattern.Judged world chains older equalities
+  | .value one => one.Fits world (world.only (world.ground chains older equalities))
 /-- These types and values, the last first: each shares no constant with those before it, and is let in by a world that declares these alone, beside the types without parameters, the equalities and the type of the texts. -/
 inductive World.Laid (world : World) (chains : List Links) (equalities : List Equating) : List Layer → Prop
   | none : world.Laid chains equalities []
-  | more {layer : Layer} {older : List Layer} : world.Laid chains equalities older → (∀ id ∈ layer.ids, ¬ world.ground chains older equalities id) → layer.Fits world (world.only (world.ground chains older equalities)) → world.Laid chains equalities (layer :: older)
+  | more {layer : Layer} {older : List Layer} : world.Laid chains equalities older → (∀ id ∈ layer.ids, ¬ world.ground chains older equalities id) → layer.Fits world chains older equalities → world.Laid chains equalities (layer :: older)
 /-- These are all types with cases a world has, no two of them sharing an id; and nothing in it computes at once. -/
 structure World.Listed (world : World) (chains : List Links) (layers : List Layer) (equalities : List Equating) : Prop where
   stand : ∀ links ∈ chains, links.Right ∧ links.Declared world
@@ -108,7 +143,7 @@ theorem World.ground_more {layer : Layer} {id : Int} : world.ground chains (laye
     · exact .inr is
 /-- Each of them, and what was there before it. -/
 theorem World.Laid.each (laid : world.Laid chains equalities layers) : ∀ layer ∈ layers, (∀ id ∈ layer.ids, ¬ world.ground chains [] equalities id) ∧
-    ∃ older, (∀ id, world.ground chains older equalities id → world.ground chains layers equalities id) ∧ (∀ id ∈ layer.ids, ¬ world.ground chains older equalities id) ∧ layer.Fits world (world.only (world.ground chains older equalities)) := by
+    ∃ older, (∀ id, world.ground chains older equalities id → world.ground chains layers equalities id) ∧ (∀ id ∈ layer.ids, ¬ world.ground chains older equalities id) ∧ layer.Fits world chains older equalities := by
   induction laid with
   | none => exact nofun
   | @more first older _ apart fits ih =>
@@ -149,28 +184,6 @@ structure World.Linked (world : World) (chains : List Links) (layers : List Laye
   signs : ∀ natural negative, world.signs = some (natural, negative) → ∃ one two, natural = .constant one [] ∧ negative = .constant two []
   texts : ∀ type, world.text = some type → ∃ id, type = .constant id [] ∧ world.declared id = some ⟨[], .sort (.successor .zero), .postulate⟩ ∧ world.block id = none
   truths : ∀ yes no, world.truths = some (yes, no) → ∃ links ∈ chains, ∃ one two : Fin links.cases.length, links.names = [] ∧ links.cases[one].2 = false ∧ links.cases[two].2 = false ∧ yes = .constant links.cases[one].1 [] ∧ no = .constant links.cases[two].1 []
-/-- The quotients of a world: over which type of equality, and the ids of a quotient, the maker of its values and the two functions out of it. -/
-structure Parting where
-  equality : Int
-  quotient : Int
-  maker : Int
-  lifter : Int
-  inducter : Int
-namespace Parting
-def added (parting : Parting) : List (Int × Entry) := Quotients.parts parting.equality parting.quotient parting.maker parting.lifter parting.inducter
-def ids (parting : Parting) : List Int := [parting.quotient, parting.maker, parting.lifter, parting.inducter]
-/-- The world has all that they declare, and knows their maker. -/
-structure Declared (parting : Parting) (world : World) : Prop where
-  each : ∀ one ∈ parting.added, world.declared one.1 = some one.2.1
-  made : world.made = some parting.maker
-end Parting
-/-- What a world is read from: its ground, and its quotients where it has them. -/
-def World.basis (world : World) (chains : List Links) (layers : List Layer) (equalities : List Equating) (parting : Option Parting) (id : Int) : Prop := world.ground chains layers equalities id ∨ ∃ one ∈ parting, id ∈ one.ids
-/-- These are the quotients a world has: over one of its equalities, under ids of their own. -/
-structure World.Divided (world : World) (chains : List Links) (layers : List Layer) (equalities : List Equating) (parting : Option Parting) : Prop where
-  right : ∀ one ∈ parting, one.ids.Nodup ∧ one.Declared world ∧ ∃ equating ∈ equalities, one.equality = equating.type
-  apart : ∀ one ∈ parting, ∀ id ∈ one.ids, ¬ world.ground chains layers equalities id
-theorem World.undivided {world : World} {chains : List Links} {layers : List Layer} {equalities : List Equating} : world.Divided chains layers equalities none := ⟨nofun, nofun⟩
 /-- A case that holds a value of the type itself, or none. -/
 def Links.Own (type : Int) (fields : Nat) (of : Term) : Prop := fields = 0 ∨ of = .pi (.constant type []) (.constant type [])
 /-- A type of two such cases, without level parameters, is one of the types without parameters, with these cases. -/
@@ -261,9 +274,39 @@ theorem World.Listed.counted {chains : List Links} {layers : List Layer} {equali
   cases holds <;> cases a
   cases holds' <;> cases b
   exact ⟨links, among, ⟨0, by simp [cases_]⟩, ⟨1, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], number, by simp [cases_, zero], by simp [cases_, successor], truths⟩
+/-- A type of the rules without parameters, one case of which is just that type, has no indices. -/
+theorem World.Listed.unindexed {chains : List Links} {layers : List Layer} {equalities : List Equating} (listed : world.Listed chains layers equalities) {type one : Int} {names : List String} {indices : Nat} {cases : List Case} {plain : Bool} (is : world.block type = some ⟨names, 0, [⟨type, indices, ⟨one, 0, .constant type []⟩ :: cases⟩], plain⟩) : indices = 0 := by
+  rcases listed.blocks _ (by rw [is]; nofun) with ⟨links, among, same⟩ | ⟨pattern, among, same⟩ | ⟨equating, among, same⟩
+  · have whole := Option.some.inj ((same ▸ (listed.stand _ among).2.block).symm.trans is)
+    simp only [Links.block, Block.mk.injEq, List.cons.injEq, Family.mk.injEq] at whole
+    exact whole.2.2.1.1.2.1.symm
+  · obtain ⟨_, older, _, _, _, declared, _⟩ := listed.laid.each _ among
+    have whole := Option.some.inj ((declared.block _ same).symm.trans is)
+    have params : pattern.params = 0 := congrArg Block.parameters whole
+    have families := congrArg Block.families whole
+    obtain ⟨kin, alone⟩ : ∃ kin, pattern.kinds = [kin] := by
+      rcases kinds : pattern.kinds with _ | ⟨kin, _ | ⟨_, _⟩⟩
+      · rw [Pattern.block, kinds] at families; cases families
+      · exact ⟨kin, rfl⟩
+      · rw [Pattern.block, kinds] at families; simp [List.mapIdx_cons] at families
+    simp only [Pattern.block, alone, List.mapIdx_cons, List.mapIdx_nil, Pattern.family, List.cons.injEq, Family.mk.injEq, and_true] at families
+    obtain ⟨-, rfl, cases_⟩ := families
+    have own_kin : pattern.kin 0 = kin := by simp [Pattern.kin, alone]
+    rcases shapes : kin.cases with _ | ⟨shape, others⟩
+    · simp [shapes] at cases_
+    simp only [shapes, List.map_cons, List.cons.injEq, Case.mk.injEq] at cases_
+    obtain ⟨⟨-, none_, made⟩, -⟩ := cases_
+    rw [Pattern.case_type, params, none_, own_kin] at made
+    have made : ((pattern.word (pattern.kin 0).type).applied (binders pattern.params 0 ++ Pattern.targets kin.indices shape 0 0)) = .constant type [] := made
+    rw [params] at made
+    rcases long : kin.indices with _ | count
+    · rfl
+    · rw [long, Pattern.targets, List.range_succ, List.map_append, List.map_cons, List.map_nil, ← List.append_assoc, Term.applied, List.foldl_append] at made
+      cases made
+  · exact absurd (congrArg Block.parameters (Option.some.inj ((same ▸ (listed.equated _ among).2.block).symm.trans is))) (by decide : ¬ (2 = 0))
 /-- And so are the truths. -/
 theorem World.Listed.truthed {chains : List Links} {layers : List Layer} {equalities : List Equating} (listed : world.Listed chains layers equalities) {yes no : Term} (truths : world.Truths yes no) : ∃ links ∈ chains, ∃ one two : Fin links.cases.length, links.names = [] ∧ links.cases[one].2 = false ∧ links.cases[two].2 = false ∧ yes = .constant links.cases[one].1 [] ∧ no = .constant links.cases[two].1 [] := by
-  obtain ⟨_, _, _, _, rfl, rfl, is | is⟩ := truths <;> obtain ⟨links, among, _, names, holds, holds', cases_, a, b⟩ := listed.two is (.inl rfl) (.inl rfl) <;> cases holds <;> cases a <;> cases holds' <;> cases b
+  obtain ⟨_, _, _, _, _, rfl, rfl, is | is⟩ := truths <;> obtain rfl := listed.unindexed is <;> obtain ⟨links, among, _, names, holds, holds', cases_, a, b⟩ := listed.two is (.inl rfl) (.inl rfl) <;> cases holds <;> cases a <;> cases holds' <;> cases b
   · exact ⟨links, among, ⟨0, by simp [cases_]⟩, ⟨1, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], by simp [cases_], by simp [cases_]⟩
   · exact ⟨links, among, ⟨1, by simp [cases_]⟩, ⟨0, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], by simp [cases_], by simp [cases_]⟩
 /-- The type of the texts, in a settled world, takes no levels. -/
