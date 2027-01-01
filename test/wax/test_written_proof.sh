@@ -48,6 +48,11 @@ check "--again writes a new one" "$(ended --again fees.laws.wax)" "exit 0"
 echo 'fee(n: int) as int := n + n + 1' >fees.wax
 check "a proof of another source is refused" "$(ended fees.laws.wax)" "exit 1"
 
+# a proof that leans on what the provers define on the way, such as the course of an enum
+printf '%s\n' 'short(units: int) as int := if units < 0 then 0 - units else 0' >short.wax
+printf '%s\n' 'use logic' 'use short' 'theorem not_short(units: int, h: Equal(int, short(units), 0)): 0 <= units := by auto' >short.laws.wax
+check "a proof over the provers' own definitions is written and checked" "$(ended short.laws.wax) $(ended short.laws.wax)" "exit 0 exit 0"
+
 # a certificate that vouches for a false law, forged from an honest one
 printf '%s\n' 'law wrong(n: int): n + n == 3 * n' >false.laws.wax
 printf '%s\n' 'law wrong(n: int): n + n == 2 * n' >true.laws.wax
