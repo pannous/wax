@@ -8,7 +8,7 @@ class Listener { event: text, number: int, once: bool, act: (any) -> any }
 # a program ending in `on key { … }` prints nothing for the listener it ends in
 enum Silence { silent }
 show(listener: Listener) := silent
-print(nothing: Silence) := {}
+print(silence: Silence) := {}
 
 # each event's listeners, by the event's name
 listeners: map<text, list<Listener>> = {}

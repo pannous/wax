@@ -77,7 +77,7 @@ warmed(language: Language, folder: text, state: text, rules: text, held: text, p
    function and value the library exports is that export, so the program and every module it uses share one library. */
 library_linked(typed: Block, types: Module, folder: text) as Block := {
 	exported: map<text, bool> = {}
-	for signature in compiled_once(types, statements_in(typed), open_functions(statements_in(typed))) { exported[export_key(signature.definer)] = yes }
+	for signature in compiled_once(types, statements_in(typed), open_functions(statements_in(typed), callers_of(statements_in(typed)))) { exported[export_key(signature.definer)] = yes }
 	library = Text(linked_name(in_folder(folder, LIBRARY_MODULE)))
 	held = (name: Node) => has_fact(declared_name(name), DEFINER) and exported.has(export_key(declared_name(name)))
 	given = (type: Term, header: text, parameters: list<Node>) => with_fact(Prim(Symbol(text(Primitive.Foreign)), [library, Text(header)] + parameters), TYPE, type_fact(type))
@@ -89,12 +89,13 @@ library_linked(typed: Block, types: Module, folder: text) as Block := {
 }
 /* Write a typed program as a module's bytes. Compile and export each function once, and put the rest of its code,
    as read, in its wax section. */
-module_written(language: Language, folder: text, warm: Warmed, modules: list<Module>, typed: Block, file: text) as list<int> := {
+module_written(language: Language, folder: text, warm: Warmed, modules: list<Module>, typed: Block, file: text, ready: bool = no) as list<int> := {
 	own = modules.last
-	open = open_functions(statements_in(typed))
-	exported = compiled_once(own, statements_in(typed), open)
+	callers = callers_of(statements_in(typed))
+	open = open_functions(statements_in(typed), callers)
+	exported = compiled_once(own, statements_in(typed), if ready then open else [])
 	erased = erased_program(typed)
-	m = emitted(erased, file, (exported + library_exports(language.modules.values.filter(module => module.file != file) + [modules.last], open)).map(signature => export_key(signature.definer)), language.build.memory, raise_module(folder, warm.library, typed), is_library(folder, file), language.build.debug, language.build.fast)
-	m.header = module_section(language, file, own, module_exports(m), library_carried(folder, file), statements_in(erased), open)
-	costed(Stage.Encode, () => c_described(m, module_bytes(m)) + (if shares_library(m) then library_section(folder) + declared_section(own) else []) + debug_sections(m, file))
+	m = emitted(erased, file, (exported + library_exports(language.modules.values.filter(module => module.file != file) + [modules.last])).map(signature => export_key(signature.definer)), language.build.memory, raise_module(folder, warm.library, typed), is_library(folder, file), language.build.debug, language.build.fast)
+	m.header = module_section(language, file, own, module_exports(m), library_carried(folder, file), statements_in(erased), callers, open, warm.types, ready)
+	costed(Stage.Encode, () => c_described(m, module_bytes(m)) + (if ready then sources_section(language, file) else []) + (if shares_library(m) then library_section(folder, file, ready) + declared_section(own) else []) + debug_sections(m, file))
 }

@@ -142,7 +142,7 @@ dispatching_named(name: Node, called: Node, counted: list<Signature>, types: lis
 	generic = order.filter(definition => generic_place(definition, types, s) != ø)
 	results = dispatch_results(dispatch, s) + answering(dispatch, s).map(record => ANY_TERM as Term?)
 	if definition_keyed(place_key(name), s) != ø { return dispatching_named(name, called, counted, types, s, denoted) }
-	made = dispatcher_made(if generic is empty then name else with_fact(name, OPEN_CHOICES, True), reads, dispatch_body(dispatch, s), results, s)
+	made = dispatcher_made(with_fact(name, OPEN_CHOICES, True), reads, dispatch_body(dispatch, s), results, s)
 	if generic is not empty { s.dispatches.add(dispatch) }
 	made
 }
@@ -297,7 +297,7 @@ fits_generic(dispatch: Dispatch, type: Term, s: TypingState) as bool := dispatch
 })
 /* Each boxed list and map type appears once after its unknowns have settled; a type with unknowns waits. A union in it
    is held as an any, so `list<int or text>` is list<any>, which no test at run time tells apart */
-boxed_known(s: TypingState) as list<Term> := s.boxed.map(each => parts_as(filled(s.el, each), part => if is_union(part) then ANY_TERM else ø)).filter(type => not has_unknowns(type, s.el) and is_container(type, s)).unique
+boxed_known(s: TypingState) as list<Term> := s.boxed.map(each => unions_opened(filled(s.el, each))).filter(type => not has_unknowns(type, s.el) and is_container(type, s)).unique
 # The dispatcher is typed again with choices for types boxed since; its written result leaves its callers as typed.
 dispatcher_retyped(dispatch: Dispatch, s: TypingState) := {
 	key = place_key(dispatch.name)
@@ -319,7 +319,7 @@ field_dispatching(key: Node, s: TypingState) as Signature? := {
 	holders = s.records.items.filter(record => cases_of(record) is empty and not is_protocol(record) and field_named(record, key) != ø)
 	words = definitions_named(word_aliased(key), s).filter(definition => computes(definition) and is_of_one(definition, s))
 	if holders is empty and words is empty { return ø }
-	name = name_for("${FIELD_MARK}${key}(${ANY_TYPE})", if holders is empty then words#1.definer else declared_name(held_field(holders#1, key)))
+	name = with_fact(name_for("${FIELD_MARK}${key}(${ANY_TYPE})", if holders is empty then words#1.definer else declared_name(held_field(holders#1, key))), OPEN_CHOICES, True)
 	# a class with letters is read as one of any: `items: list<T>` of a Page<T> gives an any
 	holder = record => any_items(head(record_term(record)))
 	results = holders.map(record => field_type_in(held_field(record, key), holder(record), record))
