@@ -168,7 +168,7 @@ opened_at(written: text, flags: int, rights: int, file_flags: int = 0) as int? :
 	opened ?? opened_from_root(real_path(path) ?? return ø, flags, rights, file_flags)
 }
 opened_from_root(path: text, flags: int, rights: int, file_flags: int) as int? := {
-	root = root_of(path) ?? return ø
+	root = root_asked(path) ?? return ø
 	opened_in(root.folder, root.inside, flags, rights, file_flags)
 }
 /* Find an absolute path's root folder and the path inside it. Use the first folder the host opens after the current one
@@ -181,6 +181,13 @@ root_of(path: text) as Rooted? := {
 		if path.starts_with(start) { return Rooted(folder, path[#start ..]) }
 	}
 	ø
+}
+# the last path asked for that lies in no folder the host opens, "" where none: what a sandbox refused
+unopened: text = ""
+root_asked(path: text) as Rooted? := {
+	root = root_of(path)
+	if root == ø { global unopened = path }
+	root
 }
 opened_in(folder: int, path: text, flags: int, rights: int, file_flags: int) as int? := {
 	if path_open(folder, FOLLOW_LINKS, bytes_placed(path), byte_count(path), flags, rights, 0, file_flags, cell(HostCell.Moved)) != 0 { return ø }
@@ -264,4 +271,4 @@ bytes_in(file: int, path: text) as int := {
 	memory_word(cell(HostCell.Moved))
 }
 # a path's folder the host opened and the path inside it: the current folder's for a relative path
-in_root(path: text) as Rooted? := if path.starts_with("/") then root_of(path) else Rooted(CURRENT_FOLDER, path)
+in_root(path: text) as Rooted? := if path.starts_with("/") then root_asked(path) else Rooted(CURRENT_FOLDER, path)
