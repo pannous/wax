@@ -239,6 +239,10 @@ check "a native program's lists joined and copied" "$(native_ran joined 'xs = ["
 ys = copy(xs)
 ys.add("d")
 print xs.join("+") + " " + ys.join("+")')" "a+b+c a+b+c+d"
+check "a native program's slices count from the end" "$(native_ran slices 'four = [10, 20, 30, 40]
+print "${four[-2 ..]} ${four[0 .. -1]} ${four#(1 to -1)} ${four#(-2 to -1)} ${#four[0 .. 0]}"
+print "abcd"[-2 ..] + " " + "abcd"[0 .. -1] + " " + "abcd"#(-2 to -1)')" "[30, 40] [10, 20, 30] [10, 20, 30, 40] [30, 40] 0
+cd abc cd"
 # records in a native program, held in its memory (types/memory_lists.wax): a class's instance, its fields read and
 # written, a Range's slices
 check "a native program's records" "$(native_ran records 'class Point { x: int; label: text }
