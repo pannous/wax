@@ -141,3 +141,6 @@ check("a program's own function named as a law's trial is no trial", verdicts("o
 ONE_OBJECT := "one(xs: list<int>) as bool := same_object(xs, xs)\nother(n: int) as bool := same_object([n], [n])\ntheorem named_once(n: int): Equal(bool, one([n]), other(n)) := Equal.refl(bool, other(n))\nprint([one([1]), other(1)])"
 check("an equation that is false when the program runs, as it asks which object a value is, is not Proved", verdicts("one_object", ONE_OBJECT).contains("Proved"), no)
 check("laws over the == and the # of texts are Proved", verdicts("texts_compared", "law compared(t: text, u: text, h: Equal(text, t, u)): Equal(bool, t == u, t == t) := match h { refl => Equal.refl(bool, t == t) }\nlaw counted(t: text, u: text, h: Equal(text, t, u)): Equal(int, #t, #u) := match h { refl => Equal.refl(int, #t) }"), "compared: Proved\ncounted: Proved")
+# a program's laws are tried by the library's module laws, whatever stands beside the program (wiki/law.md "Checking a law")
+written("laws", "law_tried(name: text, trials: list, sides: () -> text) := print \"\${name}: Tested\"")
+check("a file laws.wax beside the program decides no verdict", verdicts("beside_laws", POSITIVE), "positive: FAILED, counterexample x = 0")
