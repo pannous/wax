@@ -1,0 +1,138 @@
+/* The declarations some laws rest on, for a second kernel: the lines lean4export writes of a Lean module, which every
+   checker of Lean's theory reads. Each name, level and term is one line with a number, made once and named by its number
+   after, and each declaration stands after the ones it names. wax's counts, Equal, quotients and texts are Lean's own, as in
+   lean.wax; every other name stands under `Wax`, so none is a name a kernel of Lean's knows by itself. */
+use kernel.terms
+use kernel.environment
+use kernel.magnitude
+use kernel.recursors
+use core.type_notation
+use core.stage
+use extensions.term_bytes
+use prove.lean
+
+FORMAT_LINE := "{\"meta\":{\"exporter\":{\"name\":\"wax\",\"version\":\"1\"},\"format\":{\"version\":\"3.1.0\"},\"lean\":{\"githash\":\"\",\"version\":\"4\"}}}"
+# a Lean file of this ending holds these lines
+TERMS_ENDING := ".ndjson"
+# every name of wax's stands under this one
+WAX_NAMES := "Wax"
+NAME_PARTS := "\n"
+
+/* A writing: the lines so far, the number of each name, level and term by what it is, the declarations written, and how
+   many definitions deep each one stands, which tells a kernel which of two to unfold first */
+class TermLines {
+	e: Environment
+	lines: list<text> = [FORMAT_LINE]
+	names: map<text, int> = {}
+	levels: map<text, int> = {}
+	terms: map<text, list<EntryTaken>> = {}
+	count: int = 0
+	visited: map<text, bool> = {}
+	heights: map<int, int> = {}
+}
+lean_terms(e: Environment, laws: list<text>) as TermLines := {
+	x = TermLines(e)
+	for law in laws { declared_lines(x, e.ids[law]) }
+	x
+}
+declared_lines(x: TermLines, id: int) := {
+	d = declared_at(x.e, id) ?? return
+	if x.visited.has(d.name) { return }
+	x.visited[d.name] = yes
+	beneath = named_constants(d).map(constant_id)
+	for named in beneath { declared_lines(x, named) }
+	for owner in belongs_to(d) { declared_lines(x, constant_id(owner)) }
+	x.heights[id] = 1 + beneath.map(named => x.heights.get(named) ?? 0).fold(0, (most, height) => if height > most then height else most)
+	match d.kind {
+		Axiom => x.lines.add("{\"axiom\":{${stated_parts(x, d)},\"isUnsafe\":false}}")
+		Row(operation) => x.lines.add("{\"axiom\":{${stated_parts(x, d)},\"isUnsafe\":false}}")
+		Defined(value) => x.lines.add("{\"def\":{${stated_parts(x, d)},\"value\":${term_number(x, value)},\"hints\":{\"regular\":${x.heights[id]}},\"safety\":\"safe\",\"all\":[${wax_name(x, d.name)}]}}")
+		Theorem(value) => x.lines.add("{\"thm\":{${stated_parts(x, d)},\"value\":${term_number(x, value)},\"all\":[${wax_name(x, d.name)}]}}")
+		Opaque(value) => x.lines.add("{\"opaque\":{${stated_parts(x, d)},\"value\":${term_number(x, value)},\"isUnsafe\":false,\"all\":[${wax_name(x, d.name)}]}}")
+		Inductive(facts) => if facts.block.types#1.name == d.name { block_line(x, facts.block) }
+		Quotient(part) => x.lines.add("{\"quot\":{${stated_parts(x, d)},\"kind\":\"${quotient_kind(part)}\"}}")
+		_ => 0
+	}
+}
+quotient_kind(part: QuotientPart) as text := match part { Former => "type"; Of => "ctor"; Lift => "lift"; Induct => "ind" }
+# the declaration whose block a case, a recursor or a later type of a block is made with
+belongs_to(d: Declaration) as list<Term> := match d.kind {
+	Inductive(facts) => [facts.types#1]
+	Constructor(of, place, fields) => [of]
+	Recursor(facts) => [facts.of]
+	_ => []
+}
+stated_parts(x: TermLines, d: Declaration) as text := "\"name\":${wax_name(x, d.name)},\"levelParams\":${level_names(x, d.levels)},\"type\":${term_number(x, d.type)}"
+level_names(x: TermLines, levels: list<text>) as text := numbers_said(levels.map(level => name_number(x, [level])))
+numbers_said(numbers: list<int>) as text := "[${numbers.map(number => "${number}").join(",")}]"
+block_line(x: TermLines, block: InductiveBlock) := {
+	levels = level_names(x, block.levels)
+	shared = "\"levelParams\":${levels},\"numParams\":${block.parameters},\"isUnsafe\":false"
+	all = numbers_said(block.types.map(type => wax_name(x, type.name)))
+	types = block.types.map(type => "{\"name\":${wax_name(x, type.name)},\"type\":${term_number(x, type.type)},\"ctors\":${numbers_said(type.cases.map(case => wax_name(x, case.name)))},\"all\":${all},${shared}}")
+	cases = block.types.flat_map(type => type.cases.map(case => "{\"name\":${wax_name(x, case.name)},\"type\":${term_number(x, case.type)},\"induct\":${wax_name(x, type.name)},${shared}}"))
+	x.lines.add("{\"inductive\":{\"types\":[${types.join(",")}],\"ctors\":[${cases.join(",")}],\"recs\":[]}}")
+}
+
+# A line is written once for what its key says and named by its number in its own count.
+numbered(x: TermLines, among: map<text, int>, key: text, first: int, label: text, said: text) as int := {
+	number = #among + first
+	among[key] = number
+	x.lines.add("{\"${label}\":${number},${said}}")
+	number
+}
+# a name by its parts, 0 for none
+name_number(x: TermLines, parts: list<text>) as int := {
+	if parts is empty { return 0 }
+	key = parts.join(NAME_PARTS)
+	found = x.names.get(key)
+	if found != ø { return found! }
+	before = name_number(x, before_last(parts))
+	numbered(x, x.names, key, 1, "in", "\"str\":{\"pre\":${before},\"str\":${json_said(parts.last)}}")
+}
+wax_name(x: TermLines, name: text) as int := {
+	own = lean_own(name)
+	if own != ø { return name_number(x, own!.split(".")) }
+	name_number(x, [WAX_NAMES] + (if name.ends_with(RECURSOR) then [name.split(RECURSOR)#1, "rec"] else [name]))
+}
+json_said(words: text) as text := "\"${words.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r")}\""
+level_numbers(x: TermLines, left: Level, right: Level) as text := "[${level_number(x, left)},${level_number(x, right)}]"
+level_number(x: TermLines, level: Level) as int := {
+	said = match level {
+		Zero => return 0
+		Successor(of) => "\"succ\":${level_number(x, of)}"
+		Max(left, right) => "\"max\":${level_numbers(x, left, right)}"
+		Imax(left, right) => "\"imax\":${level_numbers(x, left, right)}"
+		Parameter(name) => "\"param\":${name_number(x, [name])}"
+	}
+	x.levels.get(said) ?? numbered(x, x.levels, said, 1, "il", said)
+}
+# a term's line, its parts' lines before it
+term_number(x: TermLines, t: Term) as int := {
+	key = entry_key(t)
+	found = entry_taken(x.terms, key, t)
+	if found != ø { return found! }
+	said = match t.shape {
+		Bound(index) => "\"bvar\":${index}"
+		Free(id) => raise "a free variable is no part of an accepted statement"
+		Sort(level) => "\"sort\":${level_number(x, level)}"
+		Constant(name, levels, id) => "\"const\":{\"name\":${wax_name(x, (declared_at(x.e, id) ?? raise "names a declaration taken back").name)},\"us\":${numbers_said(levels.map(level => level_number(x, level)))}}"
+		Apply(function, argument) => "\"app\":{\"fn\":${term_number(x, function)},\"arg\":${term_number(x, argument)}}"
+		Lambda(binder, domain, body) => "\"lam\":{${binder_said(x, binder)},\"type\":${term_number(x, domain)},\"body\":${term_number(x, body)}}"
+		Pi(binder, domain, body) => "\"forallE\":{${binder_said(x, binder)},\"type\":${term_number(x, domain)},\"body\":${term_number(x, body)}}"
+		LetIn(binder, type, value, body) => "\"letE\":{\"name\":${name_number(x, [binder])},\"type\":${term_number(x, type)},\"value\":${term_number(x, value)},\"body\":${term_number(x, body)},\"nondep\":false}"
+		Numeral(value) => "\"natVal\":\"${value}\""
+		Large(value) => "\"natVal\":\"${digits(value)}\""
+		Quoted(value) => "\"strVal\":${json_said(value)}"
+		Projection(structure, field, of) => "\"proj\":{\"typeName\":${structure_name(x, structure)},\"idx\":${field - 1},\"struct\":${term_number(x, of)}}"
+	}
+	take_entry(x.terms, key, t, x.count)
+	x.lines.add("{\"ie\":${x.count},${said}}")
+	x.count += 1
+	x.count - 1
+}
+binder_said(x: TermLines, binder: text) as text := "\"binderInfo\":\"default\",\"name\":${name_number(x, [binder])}"
+structure_name(x: TermLines, structure: Term) as int := match structure.shape {
+	Constant(name, levels, id) => wax_name(x, declared_at(x.e, id)!.name)
+	_ => raise "reads a field of no type"
+}
