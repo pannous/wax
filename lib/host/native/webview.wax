@@ -271,7 +271,7 @@ page_loaded(shown_in: int, html: text) := {
 hidden_view(): int := {
 	if web.hidden_view != 0 { return web.hidden_view }
 	application_made(POLICY_PROHIBITED)
-	web.hidden_view = view_made(1.0, 1.0)
+	web.hidden_view = view_made(APP_WINDOW_WIDTH, APP_WINDOW_HEIGHT)
 	page_loaded(web.hidden_view, EMPTY_PAGE)
 	web.hidden_view
 }

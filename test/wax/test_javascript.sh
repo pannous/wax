@@ -29,4 +29,8 @@ check "a wax function given is one JavaScript calls" "$(js_says 'use js Array
 print Array.from([1, 2], x => x * 2)')" "[2, 4]"
 check "a failure of JavaScript is caught" "$(js_says 'use js URL
 print try URL("nowhere") else "no address"')" "no address"
+# `wax app check` reads the page at the app window's size, so a box that scrolls has room for its text
+echo 'html{ body{ p{ "plain text" }; pre{ style: "overflow:auto;max-height:180px"; "boxed text" } } }' >"$folder/page.wax"
+check "wax app check says the text in a box that scrolls" "$("$wax" app check "$folder/page.wax" 2>&1 | grep text)" "plain text
+boxed text"
 exit $((failures > 0))
