@@ -59,7 +59,7 @@ count(parts: (T) -> list<U>, of: T) as int := #parts(of)
 # (types/maps.wax) is copied unless the copy is shallow
 copy(x: T, shallow: bool) as T := x
 copy(xs: list<T>, shallow: bool) as list<T> := if shallow then xs else copy(xs)
-copy(xs: list<T>) as list<T> := xs[0 .. #xs]
+copy(xs: list<T>) as list<T> := excerpt(xs, 0 .. #xs)
 # A copy of a list of lists or maps shares none of them with the original.
 copy(xs: list<list<T>>) as list<list<T>> := xs.map(items => copy(items))
 copy(xs: list<map<K, V>>) as list<map<K, V>> := xs.map(m => copy(m))
@@ -77,6 +77,8 @@ walked(r: Stretch) as Range := r.numbers
 text(r: Stretch) as text := text(r.numbers)
 @read Range(r: Stretch) as Range := r.numbers
 @read list(r: Stretch) as list<int> := list(r.numbers)
+# A list's items at a range of places, its ends below 0 counted from the end: `[1, 2, 3][-2 ..]` is [2, 3].
+slice(xs: list<T>, r: Range) as list<T> := excerpt(xs, from_start(r, #xs))
 # A list's items at a range of positions, counting from 1: `[10, 20, 30]#(2 to 3)` is [20, 30] (wiki/indexing.md).
 #(xs: list<T>, r: Range) as list<T> := slice(xs, place_range(r, xs))
 # A `for` loop walks a value itself, taking its items by place; a map has its own (types/maps.wax).
@@ -247,8 +249,8 @@ join(xs: list<text>, separator: text) as text := {
 }
 
 # These functions take the first n items or drop them: `[1, 2, 3].take(2)` is [1, 2], `[1, 2, 3].drop(2)` is [3].
-take(xs: list<T>, n: int) as list<T> := xs[(0) .. n]
-drop(xs: list<T>, n: int) as list<T> := xs[(min(n, #xs)) .. #xs]
+take(xs: list<T>, n: int) as list<T> := excerpt(xs, (0) .. n)
+drop(xs: list<T>, n: int) as list<T> := excerpt(xs, (min(n, #xs)) .. #xs)
 # the items in the order of their keys, equal keys in the list's order: `["bb", "a"].sorted(by: t => #t)` is ["a", "bb"]
 @on_items(xs) sorted(xs: list<T>, by: (T) -> K) as list<T> := xs.sorted(before: (a, b) => by(a) < by(b))
 /* Sorting uses a comparison, with `before(a, b)` yes when a goes first, and keeps equal items in the list's order:
