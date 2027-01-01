@@ -1,0 +1,2 @@
+# included by part_thousands.wax: read as if written there
+included_half(n: int): int := n ÷ 2
