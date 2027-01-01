@@ -51,3 +51,10 @@ check("where after a loop's range takes the numbers its condition holds for", ev
 letters_only = ""
 for c in "a1b" where it != "1": letters_only += c
 check("where after a loop's text takes the characters its condition holds for", letters_only, "ab")
+above = 9
+own_named = []
+for above in [1, 2, 3] where above > 1 { own_named += [above] }
+check("the loop's own name after where is its item, never a variable of that name outside", [own_named, [above]], [[2, 3], [9]])
+many_legged = ""
+for name, legs in {rex: 4, tom: 3, ann: 4} where legs > 3 and name != "ann" { many_legged += name }
+check("both names of a loop over a map work after where", many_legged, "rex")

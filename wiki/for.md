@@ -27,7 +27,7 @@ Same with `of` `from`
 
 # for … in … where  
 
-`where` after the list takes only the items its condition holds for, `it` the item; a loop variable named like a  
+`where` after the list takes only the items its condition holds for, `it` or the loop's own name the item; a loop variable named like a  
 [[type]] is a name like any other and takes every item:  
 
 ```wax

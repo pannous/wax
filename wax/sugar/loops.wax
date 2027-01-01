@@ -21,8 +21,8 @@ rule for $item in $from down to $last $body: Braces => for $item in reverse($las
 rule for $item in $from to $last $body: Braces => { first = $from; at = 0; For(at, $last + 1 - first, { Variable($item, parameter) = first + at - 1; $body }) }
 rule for $item in $from .. $end $body: Braces => for $item in $from to $end - 1 $body
 rule for $item in $items $body: Braces => { held = walked($items); at = 0; For(at, #held, { Variable($item, parameter) = held#at; $body }) }
-# a loop takes only the items a condition on `it` holds for: `for x in [1, 2, 3] where it > 1 { … }` (wiki/for.md)
-rule for $item in $items where $condition... $body: Braces => for $item in where(walked($items), it => $condition) $body
+# a loop takes only the items a condition on `it` or the loop's own name holds for: `for x in [1, 2, 3] where x > 1 { … }` (wiki/for.md)
+rule for $item in $items where $condition... $body: Braces => for $item in where(walked($items), it => { let $item = it; $condition }) $body
 # A loop that does not name its item calls it `it`: `for 1..10 { print it }`, `for xs: print it` (wiki/for.md)
 rule for $items $body: Braces => for it in $items $body
 # `for each x in xs` is the same loop (wiki/inventions.md); a text has several units to walk, and the name says which:
@@ -31,7 +31,8 @@ rule for each $item: Symbol in $items $body: Braces => for $item in for_each_ite
 rule for_each_items($items: text, $unit: value) => text_units_named($items, $unit)
 rule for_each_items($items: value, $unit: value) => $items
 # A loop names each key and value of a map, or each place and item of a list: `for key, value in scores { … }`
-# (wiki/inventions.md)
+# (wiki/inventions.md); in its condition `it` is the value or item
+rule for $key, $value in $map where $condition... $body: Braces => { held = $map; for $key in pairs(held) { Variable($value, parameter) = held#$key; if [$value].any(it => $condition) { $body } } }
 rule for $key, $value in $map $body: Braces => { held = $map; for $key in pairs(held) { Variable($value, parameter) = held#$key; $body } }
 
 # A comprehension makes a list of values for items (wiki/keyword.md for … if): `[x * 2 for x in xs if x > 1]` gives
