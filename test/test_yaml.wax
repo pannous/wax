@@ -16,3 +16,4 @@ check("YAML documents", show(parse_yaml_all("a: 1\n---\n- 2\n- 3\n")), "[{a: 1},
 check("YAML read back", show(parse_yaml(to_yaml(parse_yaml("list:\n  - a: 1\n    b: [x, \"y z\"]\n  - '42'\n  - true\nmap: {}\nn: 2.0\n")))), "{list: [{a: 1, b: [\"x\", \"y z\"]}, \"42\", yes], map: {}, n: 2}")
 check("an empty list or map written as YAML", [to_yaml([]), to_yaml({})], ["[]\n", "{}\n"])
 check("a YAML key twice is refused", try show(parse_yaml("a: 1\na: 2")) else "refused", "refused")
+check("a text with a control character is quoted and read back", [to_yaml({a: from_utf8([120, 1])}), parse_yaml(to_yaml({a: from_utf8([120, 1])})) == {a: from_utf8([120, 1])}], ["a: \"x\\u0001\"\n", yes])
