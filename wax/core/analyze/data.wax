@@ -192,7 +192,7 @@ all_fit(values: list, wanted: Term, s: TypingState) as bool := values.all(value 
 
 /* A map written as data, `{yes: 1, no: 0}`: its keys words, so texts, its values each expected of the value type its
    place wants; all of one type V, or all fitting the value type its place wants, the map is a map<text, V>. `{}`
-   holds the keys and values its place wants, else text keys and an unknown type its first entry settles, as `[]` does */
+   holds the keys and values its place wants, text keys in an any, as any map written there, and else any of both */
 map_typed(n: Node, items: list, separator: Separator, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	wanted = held_type(written_as(expected))
 	typed = items.map(item => entry_typed(item, wanted, s, f))
@@ -203,7 +203,7 @@ map_typed(n: Node, items: list, separator: Separator, s: TypingState, f: TypeFra
 		Key(key, Colon, value) => refitted(Key(key, Colon, read_as(value, held, s, f)), entry)
 		_ => refused(entry, NOT_AN_ENTRY)
 	})
-	keys = if items is empty then key_type(written_as(expected)) ?? ANY_TERM else TEXT_TERM
+	keys = if items is empty and expected != ANY_TERM then key_type(written_as(expected)) ?? ANY_TERM else TEXT_TERM
 	if memory_of(s) != ø {
 		return built_in_memory(n, (memory_of(s)!).built_by["map"], read.map(entry_parts), map_type(keys, held), s, f)
 	}
