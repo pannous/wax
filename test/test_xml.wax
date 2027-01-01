@@ -11,3 +11,7 @@ check("a position among the matches", xml_text(xml_find(parse_xml(FEED), "entry[
 check("comments, CDATA, character references", xml_text(parse_xml("<?xml version='1.0'?><!-- c --><a>x<![CDATA[<y>]]>&#65;&#x42;</a>")), "x<y>AB")
 check("no match is ø", xml_find(parse_xml(FEED), "author") == ø, yes)
 check("a mismatched tag is refused with its place", try xml_text(parse_xml("<a>\n<b></a>")) else "refused", "refused")
+# Excel writes the blank between two runs of a shared text so
+check("a blank text is kept where xml:space is preserve", xml_text(parse_xml("<si>\n <r><t>two</t></r>\n <r><t xml:space=\"preserve\"> </t></r>\n <r><t>words</t></r>\n</si>")), "two words")
+check("it holds for the elements within, until one says default", xml_text(parse_xml("<a xml:space='preserve'><b> </b>x<b xml:space='default'> <c> </c></b></a>")), " x")
+check("blanks between tags are dropped elsewhere", to_xml(parse_xml("<a>\n  <b/>\n</a>")), "<a><b/></a>")

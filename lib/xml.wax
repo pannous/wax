@@ -2,10 +2,10 @@
 # manner of ElementTree, the text of an element and a writer, parse_xml(to_xml(e)) giving e again.
 # An Element has a name, its attributes in document order, its children (elements and text pieces, an element without
 # a name being a text piece) and its own direct text. The declaration, comments, processing instructions and a
-# DOCTYPE are skipped; CDATA is literal text; the entities are XML's five and &#n; / &#xh;. A text run of only blanks
-# between tags is dropped. A path is steps parted by /: a name or *, // for any depth below, and predicates [n]
-# (1-based among the parent's matching children), [@attr] and [@attr='v']. Malformed XML is refused with its line
-# and column.
+# DOCTYPE are skipped; CDATA is literal text; the entities are XML's five and &#n; / &#xh;. A text of only blanks
+# between tags is dropped, unless xml:space="preserve" says to keep it. A path is steps parted by /: a name or *, //
+# for any depth below, and predicates [n] (1-based among the parent's matching children), [@attr] and [@attr='v'].
+# Malformed XML is refused with its line and column.
 use html
 use text
 
@@ -19,6 +19,9 @@ NAME_ENDS := " \t\n/>=?"
 COMMENT := ["<!--", "-->"]
 INSTRUCTION := ["<?", "?>"]
 CDATA := ["<![CDATA[", "]]>"]
+# the attribute that says whether texts of only blanks are kept, and its value that keeps them
+SPACE_ATTRIBUTE := "xml:space"
+PRESERVED := "preserve"
 
 # --- reading ---
 
@@ -112,11 +115,12 @@ read_attributes(r: Reader): map<text, text> := {
 	}
 	attributes
 }
-# the element at the reader, its closing tag read too
-read_element(r: Reader): Element := {
+# the element at the reader, its closing tag read too; whether the one around it keeps texts of only blanks
+read_element(r: Reader, around_kept: bool = no): Element := {
 	expect(r, "<")
 	name = read_name(r)
 	attributes = read_attributes(r)
+	blanks_kept = if attributes.has(SPACE_ATTRIBUTE) then attributes[SPACE_ATTRIBUTE] == PRESERVED else around_kept
 	children: list<Element> = []
 	if is_at(r, "/>") {
 		r.at += 2
@@ -129,12 +133,12 @@ read_element(r: Reader): Element := {
 			r.at += #CDATA[0]
 			children.add(text_piece(read_until(r, CDATA[1])))
 		} else if skipped_markup(r, no) { }
-		else if is_at(r, "<") { children.add(read_element(r)) }
+		else if is_at(r, "<") { children.add(read_element(r, blanks_kept)) }
 		else {
 			start = r.at
 			while r.at < #r.source and not is_at(r, "<") { r.at += 1 }
 			raw = r.source[start:r.at]
-			if trim(raw) != "" { children.add(text_piece(decoded(r, raw))) }
+			if blanks_kept or trim(raw) != "" { children.add(text_piece(decoded(r, raw))) }
 		}
 	}
 	r.at += 2
