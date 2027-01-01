@@ -406,12 +406,12 @@ reads_as(held: Term, given: Term, s: TypingState) as bool := {
 /* whether a function value binds against a function type, [parameter types, result type]: its function typed for the
    parameter types, its result the type's result; no when it takes others, gives another or a value where none is wanted */
 function_value_bound(wanted: FunctionType, value: Term, s: TypingState) as bool := {
-	/* a letter only the value's written parameter types bind, `f: (A) -> B` given double_it(x: int), bound so first; a
+	/* a letter only the value's written parameter types bind, `f: (A) -> B` given double_it(x: int), bound so first, an empty list's items too; a
 	   letter bound already stays, `(value: any)` where `(T)` of a list<text> is takes texts; one given inside its own body,
 	   its result not found yet, is typed for the result wanted */
 	own = written_parameters(value, #wanted.parameters, s)
 	for at in 1 to #own {
-		if own#at != ø and has_letter_holes(filled(s.el, wanted.parameters#at), s) {
+		if own#at != ø and has_unknowns(filled(s.el, wanted.parameters#at), s.el) {
 			kept_if(s.el, () => bound_into(wanted.parameters#at, own#at!, s))
 		}
 	}
