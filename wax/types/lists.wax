@@ -41,6 +41,8 @@ contains(xs: list<T>, item: T?) as bool := item in xs
 count(x: T) as int := #x
 # A list's count of an item is how often it occurs: `[2, 1, 2].count(2)` is 2.
 count(xs: list<T>, item: T) as int := xs.filter(x => x == item).count
+# A list's count of a condition is how many items fit it: `[3, 1, 2].count(x => x > 1)` is 2.
+count(xs: list<T>, fits: (T) -> bool) as int := xs.filter(fits).count
 # the parts a function gives of a value: `count graphemes of: "aβc"`
 count(parts: (T) -> list<U>, of: T) as int := #parts(of)
 # Two lists are equal when their items are equal in order, with each pair compared by its own type's ==.
