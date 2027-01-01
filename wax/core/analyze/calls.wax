@@ -1099,7 +1099,7 @@ words_missing(definitions: list<Signature>, types: list, s: TypingState, written
 				protocol = protocol_named(s.records, definition.parameters#at)
 				if protocol != ø and not (plain and fields_of(protocol).any(word => word_taken(word, types#at).any(type => is_word(type) and not names_type(written_of(type), s)))) { lacking += words_lacking(types#at, protocol, s) }
 			} # todo All prepositions are reserved words in WAX and should say so, rename to pos
-			lacking += bound_lacking(definition, taken_back(s.el, () => letters_unbounded(definition, types, s, [], written)) ?? [], s)
+			lacking += bound_lacking(definition, taken_back(s.el, () => letters_unbounded(definition, types, s, [], written)) ?? [], s).filter(lack => lack.word is not empty)
 		}
 	}
 	lacking.unique
@@ -1116,7 +1116,7 @@ claim_checked(claim: Signature, s: TypingState) := {
 words_lacking(given: Term, protocol: Record, s: TypingState) as list<Lack> := fields_of(protocol).filter(word => not does_word(given, word, s)).map(word => Lack(type_text(given), record_name(protocol), "${declared_name(word)}(${parameters_proposed(word_taken(word, given))})"))
 /* the lacking words as wiki/trait.md "Conforming" says what a caller needs, each with the fix-it defining it:
    `dot is not Comparable: < needs to define compare(a: dot, b: dot) := …` */
-lacks_text(lacking: list<Lack>, caller: text) as text := lacking.map(lack => "${lack.type} is not ${lack.protocol}" + (if lack.word is empty then ", which ${caller} takes" else ": ${caller} needs ${lack.word}; define ${lack.word} := …")).join("; ")
+lacks_text(lacking: list<Lack>, caller: text) as text := lacking.map(lack => "${lack.type} is not ${lack.protocol}: ${caller} needs ${lack.word}; define ${lack.word} := …").join("; ")
 # the parameters a fix-it proposes for values of these types, `a: dot, b: dot`
 parameters_proposed(types: list) as text := (1 to #types).map(at => "${PARAMETER_NAMES#at}: ${type_text(types#at)}").join(", ")
 does_word(given: Term, word: Node, s: TypingState) as bool := {
