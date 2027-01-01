@@ -95,3 +95,12 @@ check("a text alone is cast to such a class", (parse("\"6\"") cast Weekday).numb
 class Nick { name: text }
 class Player { nick: Nick }
 check("a class of one text without such a function is made from a map alone", try "${Player(parse("{\"nick\": \"Ann\"}"))}" catch (e: text) { e.message }, "nick must be a map, received text \"Ann\"")
+
+# a field that is an enum takes the case its text spells (wiki/enum.md)
+enum Mood { calm, wild, sleepy = "zzz" }
+class Animal { name: text; mood: Mood; before: list<Mood> = []; next: Mood? }
+rex := parse("{\"name\": \"Rex\", \"mood\": \"wild\", \"before\": [\"calm\", \"zzz\"], \"legs\": 4}") cast Animal
+check("cast makes a text into the case of an enum", [rex.mood == Mood.wild, rex.before == [Mood.calm, Mood.sleepy], rex.next == ø], [yes, yes, yes])
+check("as makes a text into the case of an enum", (parse("{\"name\": \"Rex\", \"mood\": \"calm\"}") as Animal).mood, Mood.calm)
+animal_read(source: text) as text := try text(parse(source) as Animal) catch (e: text) { e.message }
+check("a text that is no case is named, with the cases", animal_read("{\"name\": \"Rex\", \"mood\": \"angry\"}"), "mood must be calm or wild or zzz, received text \"angry\"")
