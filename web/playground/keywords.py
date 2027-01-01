@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # The keywords editors color (P165), run from the repository root:
-#   keywords.py              → {"hard", "soft", "modules"} as JSON on stdout, for editor plugins
+#   keywords.py              → {"hard", "soft", "modules", "laws"} as JSON on stdout, for editor plugins
 #   keywords.py keywords.js  → the playground's keywords.js (build.sh), and keywords.txt beside it: the two lists in
 #                              words, part of what the assistant tells Claude about warp (assistant.json "guides")
 # hard: never a name of the program's own; soft: a word with a meaning that a local may still take as its name. The
@@ -19,10 +19,14 @@ SOFT = ["emit", "send", "broadcast", "every", "whenever", "init", "new", "root",
 	"fail", "panic", "warn", "require", "and", "or", "not", "xor", "fire", "trigger", "signal", "where", "loop", "alias",
 	"finally", "fi", "version"]
 STANDARD_MODULES = "lib/*.wax"
+# the words that state a law, as the compiler lists them: the page checks the laws of a program with one (laws.js)
+LAW_WORDS = ("wax/extensions/proof_steps.wax", r"^LAW_HEAD_WORDS := (\[.*\])$")
 
 def keywords():
 	modules = sorted(os.path.basename(path)[:-len(".wax")] for path in glob.glob(STANDARD_MODULES))
-	return {"hard": HARD, "soft": SOFT, "modules": modules}
+	file, listed = LAW_WORDS
+	laws = json.loads(re.search(listed, open(file, encoding="utf-8").read(), re.M)[1])
+	return {"hard": HARD, "soft": SOFT, "modules": modules, "laws": laws}
 
 def in_words(found):
 	return f"Keywords: {' '.join(found['hard'])}\nSoft keywords (a local may take the name): {' '.join(found['soft'])}\n"

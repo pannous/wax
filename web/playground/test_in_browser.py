@@ -53,6 +53,7 @@ SAMPLES_WEB_DATA = "data/samples-web"  # report.txt (each difference's first lin
 # page that has not answered 10 s later is stuck
 SAMPLE_RUN_SECONDS = 30
 SAMPLE_ANSWER_SECONDS = SAMPLE_RUN_SECONDS + 10
+SLOW_SAMPLES = {"aquarium": 90}  # seconds: GitHub's machines have no graphics card, which its rays at 960×540 need
 SHOWN_DIFFERENCE = 300  # characters of each side in report.txt
 # a duration a sample measures (`painted in 53 ms`, `swirled for 5.016s`) differs on every run: both sides compare with
 # it masked
@@ -255,6 +256,21 @@ MENUS_FIT = "(the menus lie whole in the visible part of an iPad's page, above i
 # the visible part of the page, width and height: iPads and phones in landscape and portrait, and with the keyboard up
 VISIBLE_SIZES = [(1194, 750), (1133, 660), (834, 1110), (750, 330)]
 KEYBOARD_HEIGHT = 420  # of an iPad's landscape page
+# cards test-laws, false-law: a run said nothing of its laws (laws.js)
+LAWS_CHECKED = "(a run says which of its laws are false, with what breaks them, and which are proved)"
+# each program, and what the page says of its laws
+LAWS_SAID = {
+	"square(x) := x * x\nlaw square(-x) == square(x)\nlaw square(x) > 0\nsquare(3)": ["error the law square(x) > 0, for every x: int is false: counterexample x = 0", "note proved: square(-x) == square(x), for every x: int"],
+	"double(n) := 2 * n\ntheorem double_three: double(3) == 16 := refl\ndouble(3)": ["error the law double_three is false: double(3) is 6, not 16"],
+	"double(n) := 2 * n\ndouble(3)": [],
+}
+# Stop ends the check of a program that goes on, its laws' trials with it
+ENDLESS_LAWS = "law 1 + 1 == 2\nn = 0\nwhile yes { n += 1 }"
+ENDLESS_LAWS_SAID = ["warning the laws were not checked: stopped"]
+LAWS_TOOL = "/wax-lib/verify.wasm"
+LAWS_TOOL_GONE_SAID = ["warning the laws were not checked: HTTP status 404"]
+CHECKING_LAWS = "note checking the laws…"
+LAWS_WAIT_SECONDS = 150  # past laws.js LAW_CHECK_LIMIT_MS
 BESIDE_BLOCKED = "(a program answers while another tab's program blocks its worker right after writing files)"
 WRITING_CODE = 'use file\nfor i in 1 to 500 { write("kept${i}.txt", "x") }'
 BLOCKING_CODE = "n = 0\nwhile yes { n += 1 }"
@@ -401,6 +417,7 @@ FILLS_PAGE_STEPS = {"before": False, "after the button": True, "after the button
 EXPECTED_CONSOLE = {FILLS_PAGE: ["AudioContext was not allowed to start"],  # the Escape a script presses is no gesture to Chrome
 	SHADER_ERROR: ["Error while parsing WGSL", "errors while creating shader module", "parsing error"],
 	STOP_BUTTON: FIREFOX_TERMINATED_PROMISING, RESTARTED: FIREFOX_TERMINATED_PROMISING, CLIPBOARD_READ: FIREFOX_TERMINATED_PROMISING,
+	LAWS_CHECKED: ["404"],  # the verifier the server withholds once
 	BUG_BUTTON: ["403"],  # the browser logs the refused wrong token itself
 	BUILD_GONE: ["404", "MIME", "Loading failed", "keywords.js is not built"],  # the gone build's files, asked before the reload
 	BUILT_SITE: ["favicon.ico"], SITE_TIMER: ["favicon.ico"], DEV_VALUES: ["favicon.ico"]}  # which the browser asks of every site, and a built one has none
@@ -570,6 +587,7 @@ delete_file("{OWN_MODULE_FILE}")"""
 # each GET the server began and finished, (seconds since it started, path, finished): shown after a failed tour, which
 # then says whether the browser asked for a stalled worker's scripts at all
 served = []
+unserved = set()  # files the server answers with 404, by the end of their path, as a download that fails (laws_checked_wrong)
 kept_pages = []  # what the server answers next for the page, as a browser gives one it kept (build_gone_wrong)
 SERVED_SHOWN = 400  # the first requests: the page's and its workers' loading
 
@@ -619,6 +637,8 @@ def serve(root=REPOSITORY):
 				self.send_header("Content-Length", str(len(body)))
 				self.end_headers()
 				return self.wfile.write(body)
+			if split.path.endswith(tuple(unserved)):
+				return self.send_error(404)
 			if split.path != STUB_PATH:
 				log_served(self.path, False)
 				super().do_GET()
@@ -849,8 +869,9 @@ def run_sample(name, source):
 	if draws:
 		browser("eval", WATCH_PICTURES)
 	browser("eval", CHOOSE_SAMPLE % json.dumps(name))
+	answers_within = SLOW_SAMPLES.get(name, SAMPLE_ANSWER_SECONDS)
 	started_at = time.time()
-	while time.time() < started_at + SAMPLE_ANSWER_SECONDS:
+	while time.time() < started_at + answers_within:
 		time.sleep(SAMPLE_POLL_SECONDS)
 		ran = time.time() - started_at
 		stops = ran > WINDOW_ANIMATION_SECONDS and (not moves or pictures_seen()["count"] > 1 or ran > SECOND_PICTURE_SECONDS)
@@ -861,7 +882,7 @@ def run_sample(name, source):
 		if not shown["running"]:
 			pictures = pictures_wrong(name, moves) if draws else []
 			return sample_wrong(shown, bool(EXPECTED_FAILURE.search(source))) or pictures
-	return [f"status: still running after {SAMPLE_ANSWER_SECONDS} s"]
+	return [f"status: still running after {answers_within} s"]
 
 
 def pictures_seen():
@@ -1241,6 +1262,50 @@ def file_kept_wrong(page_url):
 	wait_for_isolation()
 	read = run_code(READ_FILE)
 	return [] if FILE_KEPT_TEXT in read else [f"read after a reload: {read!r}, expected {FILE_KEPT_TEXT!r}"]
+
+
+def laws_said():
+	"""what the page says of the program's laws, a line each"""
+	answer = browser("eval", "JSON.stringify([...document.querySelectorAll('#laws li')].map(item => `${item.querySelector('.label').textContent} ${[...item.childNodes].slice(1).map(part => part.textContent).join('')}`))")
+	return json.loads(json.loads(answer)) if answer.startswith('"') else [f"(page gave no answer: {answer or browser_complaint})"]
+
+
+def laws_settled(each=lambda: None):
+	"""what the page says of the laws once their check ended, `each` called while it goes on"""
+	started = time.monotonic()
+	while CHECKING_LAWS in (said := laws_said()) and time.monotonic() - started < LAWS_WAIT_SECONDS:
+		each()
+	return said
+
+
+def laws_checked_wrong(served):
+	"""what the page says of each program's laws, once its value is shown and the check beside it ended; the time it took and
+	the most memory the browser held meanwhile are printed. Where this process serves the page (`served`), the verifier first
+	fails to arrive; at last a new run and Stop each end a check going on"""
+	wrong = []
+	def expect(what, said, expected):
+		wrong.extend([f"{what}: {said}, expected {expected}"] if said != expected else [])
+	stated = next(iter(LAWS_SAID))
+	if served:
+		unserved.add(LAWS_TOOL)
+		value = run_code(stated)
+		expect("no verifier", [value, *laws_settled()], ["9", *LAWS_TOOL_GONE_SAID])
+		unserved.clear()
+	for code, expected in LAWS_SAID.items():
+		held = [memory.held(memory.processes())]
+		value, started = run_code(code), time.monotonic()
+		expect(repr(code), laws_settled(lambda: held.append(memory.held(memory.processes()))), expected)
+		print(f"     {LAWS_CHECKED}: {code.splitlines()[-1]} = {value}, its laws {time.monotonic() - started:.1f} s later, the browser at {held[0] / 1e6:.0f} MB, at most {max(held) / 1e6:.0f} MB")
+	run_code(stated)
+	expect("a check going on", laws_said(), [CHECKING_LAWS])
+	run_code(STALE_VALUE_FIRST)
+	expect("after the next run", laws_said(), [])
+	browser("eval", f"playground.runCode({json.dumps(ENDLESS_LAWS)}); 1")
+	time.sleep(STOP_BUTTON_WAIT_MS / 1000)
+	expect("an endless program", laws_said(), [CHECKING_LAWS])
+	browser("eval", "document.getElementById('run').click(); 1")
+	expect("after Stop", laws_said(), ENDLESS_LAWS_SAID)
+	return wrong
 
 
 def stop_button_wrong():
@@ -2507,7 +2572,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = part_of(guide_snippets(), part) if GUIDE in names or not names else []
 	for name, code, value, printed in snippets:
 		verdict(name, snippet_wrong(code, value, printed, page_url))
-	every_check = [(COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (GPU_PAGE, gpu_page_wrong), (PICTURE_STAYS, picture_stays_wrong), (LETTERS_KEPT, letters_kept_wrong), (FIELDS_SHARED, lambda: field_passes_wrong(FIELDS_SHARED, FIELDS_SHARED_CODE, FIELDS_SHARED_SHOWN)), (LONG_LIST, lambda: field_passes_wrong(LONG_LIST, LONG_LIST_CODE, LONG_LIST_SHOWN)), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (PROOF_WORDS, proof_words_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DOWNLOADED, lambda: downloaded_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else []), (FILLS_PAGE, fills_page_wrong)]
+	every_check = [(COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (LAWS_CHECKED, lambda: laws_checked_wrong(server)), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (GPU_PAGE, gpu_page_wrong), (PICTURE_STAYS, picture_stays_wrong), (LETTERS_KEPT, letters_kept_wrong), (FIELDS_SHARED, lambda: field_passes_wrong(FIELDS_SHARED, FIELDS_SHARED_CODE, FIELDS_SHARED_SHOWN)), (LONG_LIST, lambda: field_passes_wrong(LONG_LIST, LONG_LIST_CODE, LONG_LIST_SHOWN)), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (PROOF_WORDS, proof_words_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DOWNLOADED, lambda: downloaded_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else []), (FILLS_PAGE, fills_page_wrong)]
 	extra_checks = [(check, wrong) for check, wrong in every_check if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:

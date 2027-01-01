@@ -270,8 +270,8 @@ Programs compile to WebAssembly GC; Rust and C code is called alike.
 
 ## Laws  
 
-`law` states a property for all values, `theorem` one with its proof; `wax verify <file>` proves or refuses them, a run  
-skips them.  
+`law` states a property for all values, `theorem` one with its proof; `wax verify <file>` proves or refuses them, and a  
+run says which are false.  
 
 ```wax => 9
 square(x) := x * x; law square(-x) == square(x); square(3)
