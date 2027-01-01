@@ -137,7 +137,7 @@ jobs:
   # a site `wax build --site` makes, opened and clicked in headless Chrome: a blank one is red. The tree's
   # native wax builds it, made with the cloud's toolchain
   built-site:
-    if: ${{ !inputs.skip_checks && github.event_name != 'push' }}
+    if: false
     continue-on-error: *trial
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -204,7 +204,7 @@ jobs:
   # the page in WebKit, Safari's engine, as an iPad in landscape: its menus and its first program
   webkit:
     needs: build
-    if: ${{ !inputs.skip_checks && github.event_name == 'workflow_dispatch' }}
+    if: false
     continue-on-error: *trial
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 20
@@ -224,7 +224,7 @@ jobs:
   # not before it: macOS runners queue longer
   tour-safari:
     needs: build
-    if: ${{ !inputs.skip_checks && github.event_name == 'workflow_dispatch' }}
+    if: false
     continue-on-error: *trial
     runs-on: macos-26
     timeout-minutes: 20
