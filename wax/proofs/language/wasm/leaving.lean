@@ -107,6 +107,8 @@ def unseen_of (s : store) (module : module_) (eas : List externaddr) : Unseen :=
       memories := (s.MEMS.toList ++ module.mems.map fun mem => memory_made mem.memtype_).toArray, functions := #[] }
   { unseen with functions := s.FUNCS ++ (((module.funcs.map fun f => type_left module f.typeidx_.toNat).zip (module.funcs.map funccode.wasm)).map fun (type, code) => (⟨type, unseen.module s module eas, code⟩ : funcinst)).toArray }
 
+/-- How many functions a store has with the module's own behind those that were there, none of them looked at. -/
+theorem functions_counted {s : store} {module : module_} {eas : List externaddr} : (unseen_of s module eas).functions.size = s.FUNCS.size + module.funcs.length := by simp [unseen_of]
 theorem types_all {module : module_} (types : types_right module.types = true) : (List.range (written_types module.types).length).map (type_left module) = alloctypes module.types := by
   have size : (alloctypes module.types).length = (written_types module.types).length := (types_loaded types).size
   apply List.ext_getElem?; intro i
