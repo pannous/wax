@@ -15,10 +15,10 @@ parse_json(source: text): any := {
 	value
 }
 # where a plain scalar ends: in a value, an item of a flow list, a key and a value of a flow map
-VALUE_ENDS = ",]}".bytes
-ITEM_ENDS = ",]".bytes
-KEY_ENDS = ":,}".bytes
-ENTRY_ENDS = ",}".bytes
+VALUE_ENDS := ",]}"
+ITEM_ENDS := ",]"
+KEY_ENDS := ":,}"
+ENTRY_ENDS := ",}"
 # the bytes a value starts with that is no plain scalar, and the one after a key
 DOUBLE_QUOTE_BYTE := 34
 SINGLE_QUOTE_BYTE := 39
@@ -26,7 +26,7 @@ BRACKET_BYTE := 91
 BRACE_BYTE := 123
 COLON_BYTE := 58
 # the value at the cursor; a plain scalar ends at one of ends (in flow at a comma or bracket, outside it at the line's end)
-flow_value(s: Cursor, ends: list<int>) as any := {
+flow_value(s: Cursor, ends: text) as any := {
 	skip_blanks(s)
 	c = byte_at_cursor(s)
 	if c == DOUBLE_QUOTE_BYTE then quoted_at(s)
@@ -43,10 +43,10 @@ single_quoted_at(s: Cursor) as text := {
 	}
 	quoted_inside(s, closing).replace("''", "'")
 }
-plain_at(s: Cursor, ends: list<int>) as any := {
+plain_at(s: Cursor, ends: text) as any := {
 	start = byte_place(s)
 	stop = start
-	while stop < byte_count(s.source) and not byte_at(s.source, stop) in ends and not (s.c_comments and byte_at(s.source, stop) == SLASH_BYTE) { stop += 1 }
+	while stop < byte_count(s.source) and not has_byte(ends, byte_at(s.source, stop)) and not (s.c_comments and byte_at(s.source, stop) == SLASH_BYTE) { stop += 1 }
 	written = bytes_between(s.source, start, stop)
 	s.at += #written
 	plain_value(trim(written))
@@ -73,15 +73,15 @@ flow_map(s: Cursor) as map<text, any> := {
 	m
 }
 # the core schema: null, bool, int, float, else the text itself
-NULLS := ["", "~", "null", "Null", "NULL"]
-TRUES := ["true", "True", "TRUE"]
-FALSES := ["false", "False", "FALSE"]
+NULLS = ["", "~", "null", "Null", "NULL"]
+TRUES = ["true", "True", "TRUE"]
+FALSES = ["false", "False", "FALSE"]
 plain_value(t: text) as any := {
 	number = spelled_number(t)
-	if NULLS.contains(t) then ø
+	if number != ø then (if has_byte(t, UNDERSCORE_BYTE) then t else number)
+	else if NULLS.contains(t) then ø
 	else if TRUES.contains(t) then yes
 	else if FALSES.contains(t) then no
-	else if number != ø and not t.contains("_") then number
 	else t
 }
 

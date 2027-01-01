@@ -90,8 +90,8 @@ format(template: text, values: list): text := {
 spelled_number(t: text): any := {
 	digits = digits_in(t)
 	if digits == 0 { return ø }
-	plain = if t.contains("_") then t.replace("_", "") else t
-	signs = if plain.starts_with("-") then 1 else 0
+	plain = if has_byte(t, UNDERSCORE_BYTE) then t.replace("_", "") else t
+	signs = if byte_at(plain, 0) == MINUS_BYTE then 1 else 0
 	if digits + signs == byte_count(plain) then int(plain) else try float(plain) else ø
 }
 digits_in(t: text): int := {
@@ -102,6 +102,13 @@ digits_in(t: text): int := {
 is_digit_code(b: int): bool := b >= ZERO_BYTE and b <= NINE_BYTE
 ZERO_BYTE := 48
 NINE_BYTE := 57
+MINUS_BYTE := 45
+UNDERSCORE_BYTE := 95
+# whether the byte is in the text, an ASCII character's
+has_byte(t: text, byte: int): bool := {
+	for at in 0 upto byte_count(t) { if byte_at(t, at) == byte { return yes } }
+	no
+}
 # the escapes a backslash writes in a double-quoted text, and the character each stands for
 BACKSLASH_ESCAPES := [["\\\\", "\\"], ["\\\"", "\""], ["\\n", "\n"], ["\\t", "\t"], ["\\r", "\r"], ["\\b", text(codepoint(8))], ["\\f", text(codepoint(12))]]
 # and those only read, written as themselves
@@ -187,6 +194,8 @@ without_comment(t: text, mark: text): text := {
 
 # no byte: the text's end
 NO_BYTE := -1
+# the space, which no blank's byte is above
+SPACE_BYTE := 32
 COMMA_BYTE := 44
 SLASH_BYTE := 47
 BACKSLASH_BYTE := 92
@@ -228,7 +237,7 @@ skip_while(c: Cursor, test: (text) -> bool): int := #take_while(c, test)
 # the blanks read, and the comments of a cursor of C comments
 skip_blanks(s: Cursor) := {
 	place = byte_place(s)
-	while place < byte_count(s.source) and is_blank_byte(byte_at(s.source, place)) {
+	while place < byte_count(s.source) and byte_at(s.source, place) <= SPACE_BYTE and is_blank_byte(byte_at(s.source, place)) {
 		place += 1
 		s.at += 1
 	}
