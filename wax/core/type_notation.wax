@@ -616,7 +616,7 @@ function_parts(type: Term?) as FunctionType? := {
 # the function type wanted where it or its optional is, `(() -> int)?`
 function_wanted(type: Term?) as FunctionType? := function_parts(base_or_self(type))
 # whether a type writes a function type anywhere in it, which the kernel reads without the mark of what it returns
-writes_function(t: Term) as bool := constants_in(t).any(word => same(word, RETURNS_TERM))
+writes_function(t: Term) as bool := same(t, RETURNS_TERM) or parts(t).any(writes_function)
 # a type as the kernel reads it, each function type's mark of what it returns left out: `() -> C` is C
 returns_dropped(t: Term) as Term := if not writes_function(t) then t else match t.shape {
 	Apply(function, argument) => if same(function, RETURNS_TERM) then returns_dropped(argument) else rebuilt(t, returns_dropped)
