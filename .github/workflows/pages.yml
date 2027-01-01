@@ -152,7 +152,7 @@ jobs:
       run: |
         . /etc/profile.d/wax-toolchain.sh
         web/playground/build.sh
-        bash -c 'source test/wax/compile.sh && tools_built && python3 web/playground/test_in_browser.py --examples "(a site wax build --site built shows its page and runs its handlers)" "(a site with a timer shows its page and follows it)" "(a program deployed from the page answers under wax --sandbox)"'
+        bash -c 'source test/wax/compile.sh && tools_built && python3 web/playground/test_in_browser.py --examples "(a site wax build --site built shows its page and runs its handlers)" "(a site with a timer shows its page and follows it)" "(a program deployed from the page answers under wax --sandbox)" "(a program downloaded from the page runs under wax)"'
 
   # the same in headless Firefox: the runner's own, driven by firefox_driver.mjs
   tour-firefox:

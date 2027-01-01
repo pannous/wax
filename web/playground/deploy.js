@@ -85,10 +85,11 @@ function bundled(bundle) {
 	bundleWaiting?.(bundle);
 	bundleWaiting = undefined;
 }
-const bundleOf = (code, hosted = false) => new Promise(resolve => {
+const workerAsked = question => new Promise(resolve => {
 	bundleWaiting = resolve;
-	worker.postMessage({ bundle: code, hosted });
+	worker.postMessage(question);
 });
+const bundleOf = (code, hosted = false) => workerAsked({ bundle: code, hosted });
 
 async function upload(provider, address, body, ticket) {
 	const reply = await fetch(address, { method: "POST", body, headers: await credentials(provider, ticket) });
