@@ -42,8 +42,9 @@ ITEM_BINDER := "·item"
 REST_BINDER := "·rest"
 # the value an own list's name is given by an item added to it: the list and the item; no program writes it
 ADDED_ITEM := symbol("·added")
-# the host operations that add an item to a list and read the one at a place
+# the host operations that add an item to a list, give a new one of some of its items and read the one at a place
 ADDING := "list_add"
+SLICING := "list_slice"
 READING := "list_item"
 
 /* where a block's paths go: the type of the value it gives, whether a return gives it (the function's own body), what
@@ -92,8 +93,29 @@ names_standing(n: Node) as list<text> := nodes_in(n).filter(part => part is Symb
 run_parts(n: Node) as list<Node> := if unwrapped(n) is Fn then [] else [n] + direct_parts(n).flat_map(run_parts)
 # whether a statement gives a local a list literal
 makes_list(n: Node, x: Entering) as bool := match n {
-	Set(place, value) => assignable(declared_name(place), x) and binder_place(x, binding_key(declared_name(place))) == 0 and (match unwrapped(value) { List(items, Square, separator) => yes; _ => no })
+	Set(place, value) => assignable(declared_name(place), x) and binder_place(x, binding_key(declared_name(place))) == 0 and (match unwrapped(value) { List(items, Square, separator) => yes; _ => copied(value, x) is not ø })
 	_ => no
+}
+/* the list a new one holds every item of: `xs` of `xs[0 .. #xs]`, and of `copy(xs)`, a call of a function whose whole
+   body is that of a parameter; ø for any other value */
+copied(value: Node, x: Entering) as Node? := match unwrapped(value) {
+	Call(called, arguments) => whole_sliced(value, x) ?? {
+		word = definition_called(called, x) ?? return ø
+		whole = whole_sliced(single_value(body_of(word)) ?? return ø, x) ?? return ø
+		at = parameter_names(word).index_of(text(whole))
+		if at > 0 then arguments#at else ø
+	}
+	_ => ø
+}
+/* `xs` of `xs[0 .. #xs]`: the machine's slice of a list from 0 to its count is assumed to be a new list of the same
+   items, so that an item added to it later leaves the first list as it was */
+whole_sliced(value: Node, x: Entering) as Node? := {
+	sliced = operands(value, SLICING, x)
+	if sliced is empty { return ø }
+	match unwrapped(sliced#2) {
+		Call(Symbol(RANGE_TYPE), [from, Call(Symbol(MINUS_SIGN), [count, one])]) => if [from, one].map(text) + operands(count, text(Primitive.ListCount), x).map(text) == ["0", "1", text(sliced#1)] then sliced#1 else ø
+		_ => ø
+	}
 }
 # the values a body may end with
 tails(n: Node) as list<Node> := match unwrapped(n) {
@@ -176,7 +198,7 @@ block_term(statements: list, x: Entering, flow: Flow, ending: TermUnder?) as Ter
 			# a value that may return is read as the statements it is, `x = (f() ?? return ø)` its tails each giving x or exiting
 			if flow.returns and at_tails(value, tail => tail) != ø and holds_return(value) { return block_term([exit_spliced(written, place, value)] + rest, x, flow, ending) }
 			type = (if assignable(place, x) then value_headed(value, x) else ø) ?? return ø
-			given = added_term(value, x) ?? term_of(value, x)
+			given = added_term(value, x) ?? term_of(copied(value, x) ?? value, x)
 			if given == ø and flow.names_only and not gives_anew(value, x) {
 				local = entered(x.c, text(place), type)
 				return block_term(rest, x.under([local], [binding_key(place)], standing: [made_standing(local, place)]), flow, ending)
