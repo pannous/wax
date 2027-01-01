@@ -44,19 +44,21 @@ theorem block_rested (depth : Nat) {entry : Entry} {id : Int} {kept : Rests} {d 
   exact ⟨goes.globals, goes.output, Sees.then grown.sees goes.sees, goes.enrolled.known fun _ noted => ⟨_, fun _ => Iff.rfl, noted⟩⟩
 rests_on block_rested
 
-/-- What the environment gave each case is new, where no promise waits under a case's name. -/
+/-- What the environment gave each case is new, where only words for types wait under a case's name: no case is a universe. -/
 theorem cases_vacant {ids : List Int} {indices : List Nat} {found : List (List CaseFound)} {plain : Bool} {given : List String} {called : String → Prop} (enough : ids.length = written.first written.types.length) (meant : r.Meant world given ids) (long : given.length = ids.length)
-    (named : ∀ (place : Nat) name, given[place]? = some name → (WrittenBlock.marks written.types)[place]? = some false → called name) (clear_ : ∀ name id, called name → r.waits id → ¬ r.means name id) :
+    (named : ∀ (place : Nat) name, given[place]? = some name → (WrittenBlock.marks written.types)[place]? = some false → called name) (clear_ : ∀ name id, called name → r.waits id → r.means name id → world.Word id)
+    (opens : world.Opens (written.added names ids indices found plain)) (low : ∀ one ∈ written.added names ids indices found plain, one.2.2 = none → one.2.1.type.Low) :
     ∀ one ∈ written.added names ids indices found plain, one.2.2 = none → world.declared one.1 = none := by
   intro one among case
   obtain ⟨place, is⟩ := List.getElem?_of_mem among
   have mark : (WrittenBlock.marks written.types)[place]? = some false := by rw [← WrittenBlock.added_marks (names := names) (ids := ids) (indices := indices) (found := found) (plain := plain), List.getElem?_map, is]; simp [case]
+  have there := is
   rw [← WrittenBlock.added_is enough] at is
   have id_is := (List.getElem?_zip_eq_some.mp is).1
   have name_is := List.getElem?_eq_getElem (show place < given.length by rw [long]; exact (List.getElem?_eq_some_iff.mp id_is).1)
-  exact (meant place _ _ name_is id_is).resolve_right fun ⟨waits, means⟩ => clear_ _ _ (named place _ name_is mark) waits means
+  exact (meant place _ _ name_is id_is).resolve_right fun ⟨waits, means⟩ => low one among case _ (opens.word there (clear_ _ _ (named place _ name_is mark) waits means))
 /-- The attempt itself. -/
-theorem inductive_attempt (settled : world.Settled) (counted : world.Counted) {called : String → Prop} (clear_ : ∀ name id, (called name ∨ ∃ type, name = type ++ ".recursor") → r.waits id → ¬ r.means name id) (depth : Nat) (core : Bool) {w levels : Value} {state : State} (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects)
+theorem inductive_attempt (settled : world.Settled) (counted : world.Counted) {called : String → Prop} (unmet : ∀ name id, world.declared id = none → r.means name id) (clear_ : ∀ name id, called name → r.waits id → r.means name id → world.Word id) (recursing : ∀ type id, r.waits id → ¬ r.means (type ++ ".recursor") id) (depth : Nat) (core : Bool) {w levels : Value} {state : State} (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects)
     (writes : Writes (r.seen state.objects) written w) (called_ : BlockCalled called (r.seen state.objects) w) (levelled : Levelled (r.seen state.objects) levels w) (named : Items (r.seen state.objects) (names.map .text) levels) :
     Calls (checking depth) (key% "λ (fn λ<InductiveBlock, Environment, bool>) -> InductiveFacts?") [] state (Right fun value after => (∃ address, value = .object address) ∧ BlockLetIn world r names written value state after)
       [(declared% "written", w), (declared% "e", .object r.record), (declared% "core", .truth core)] := by
@@ -76,7 +78,7 @@ theorem inductive_attempt (settled : world.Settled) (counted : world.Counted) {c
   rintro _ _ ⟨more, rfl, dnames, dnames_long, dnames_cased, list, rfl, list_there⟩
   have went := h.grows (state := State.mk locals0 globals objects output) more rfl
   straight []
-  onward (declared_together_goes depth core (says := BlockMade r.keeps world names written) (lets := fun _ _ => True) (on := written.Rests) (state := State.mk [(attempt% "names", .object list), (declared% "written", .object address), (declared% "e", .object r.record), (declared% "core", .truth core)] _ _ _) BlockMade.seen (fun ⟨_, _, _, _, _, _, _, _, _, _, _, _, ⟨address, is, _⟩, _⟩ => ⟨address, is⟩) (by exact went.enrolled) (by exact list_there)
+  onward (declared_together_goes depth core (says := BlockMade r.keeps world names written) (lets := fun _ _ => True) (on := written.Rests) (state := State.mk [(attempt% "names", .object list), (declared% "written", .object address), (declared% "e", .object r.record), (declared% "core", .truth core)] _ _ _) BlockMade.seen (fun ⟨_, _, _, _, _, _, _, _, _, _, _, _, ⟨address, is, _⟩, _⟩ => ⟨address, is⟩) (by exact went.enrolled) unmet (by exact list_there)
     (fun less _ now ids given goes long _ ids_there => by
       have goes := went.then ⟨goes.globals, goes.output, goes.sees, goes.enrolled⟩
       exact block_entries_told settled less goes.enrolled (equipped.after goes) (writes.seen goes.sees) (levelled.seen goes.sees) (named.seen goes.sees) ids_there (by rw [long, dnames_long]; simp [WrittenBlock.first]))
@@ -113,10 +115,10 @@ theorem inductive_attempt (settled : world.Settled) (counted : world.Counted) {c
   have recursor_vacant (recursor_ids : List Int) (long : recursor_ids.length = rnames.length) (meant : Roll.Meant ((r.noting written.Rests (written.added names ids frame.indices found taken.plain)).having (written.added names ids frame.indices found taken.plain)) (world.grown (written.added names ids frame.indices found taken.plain)) rnames recursor_ids) : ∀ id ∈ recursor_ids, (world.grown (written.added names ids frame.indices found taken.plain)).declared id = none := fun id among => by
     obtain ⟨place, is⟩ := List.getElem?_of_mem among
     have name_is := List.getElem?_eq_getElem (show place < rnames.length by rw [← long]; exact (List.getElem?_eq_some_iff.mp is).1)
-    exact (meant place _ _ name_is is).resolve_right fun ⟨waits, means⟩ => clear_ _ _ (.inr (rnames_ _ (List.mem_of_getElem? name_is))) waits.1 means
+    exact (meant place _ _ name_is is).resolve_right fun ⟨waits, means⟩ => let ⟨type, is⟩ := rnames_ _ (List.mem_of_getElem? name_is); recursing type _ waits.1 (is ▸ means)
   straight []
   onward (declared_together_goes (r := (r.noting written.Rests (written.added names ids frame.indices found taken.plain)).having (written.added names ids frame.indices found taken.plain)) depth core (state := State.mk [(attempt% "recursor_names", .object list'), (attempt% "facts", .object f), (_, .object f), (attempt% "declared", .object out), (attempt% "names", .object list), (declared% "written", .object address), (declared% "e", .object r.record), (declared% "core", .truth core)] _ _ _) (lets := fun _ _ => True) (on := Entry.Rests) (says := RecursorsMade (world.grown (written.added names ids frame.indices found taken.plain)) (written.block names ids frame.indices found taken.plain) (names.map .parameter) (nesting.closing written.parameters (made ++ plain)) (nesting.nested (written.constants names ids)) frame taken found (recursor_levels taken.anywhere names))
-    (fun _ is => is) (fun ⟨_, _, _, is⟩ => is) (by exact went'.enrolled) (by exact list_there')
+    (fun _ is => is) (fun ⟨_, _, _, is⟩ => is) (by exact went'.enrolled) (by exact fun name id none => unmet name id (Classical.byContradiction fun known => World.grown_declared known none)) (by exact list_there')
     (fun less _ now recursor_ids given goes long free ids_there => by
       have goes' := went'.then ⟨goes.globals, goes.output, goes.sees, goes.enrolled⟩
       obtain ⟨facts, there, k_is⟩ := k_is
@@ -126,11 +128,11 @@ theorem inductive_attempt (settled : world.Settled) (counted : world.Counted) {c
   have last := all_far.anew goes'.wherever
   straight []
   obtain ⟨_, _, _, _, _, _, _, _, told_long, _⟩ := id recursed
-  exact ⟨ids, recursor_ids, types, nesting, made, plain, frame, found, taken, told, enough, inducted, opens, settled', recursed, by rw [recursor_ids_long, rnames_long, told_long], opens', ⟨_, rfl, facts_given.seen (Sees.then went'.sees goes'.sees)⟩, apart_, vacant, cases_vacant enough meant ids_long.symm dnames_called fun name id is => clear_ name id (.inl is), vacant', recursor_vacant recursor_ids recursor_ids_long meant', last.globals, last.output, last.sees, last.enrolled⟩
+  exact ⟨ids, recursor_ids, types, nesting, made, plain, frame, found, taken, told, enough, inducted, opens, settled', recursed, by rw [recursor_ids_long, rnames_long, told_long], opens', ⟨_, rfl, facts_given.seen (Sees.then went'.sees goes'.sees)⟩, apart_, vacant, cases_vacant enough meant ids_long.symm dnames_called clear_ opens inducted.cases_low, vacant', recursor_vacant recursor_ids recursor_ids_long meant', last.globals, last.output, last.sees, last.enrolled⟩
 rests_on inductive_attempt
 
 /-- What `inductive_declared` takes in is a licensed block, and each recursor it adds is licensed by the block it is of. -/
-theorem inductive_declared_goes (settled : world.Settled) (counted : world.Counted) {called : String → Prop} (clear_ : ∀ name id, (called name ∨ ∃ type, name = type ++ ".recursor") → r.waits id → ¬ r.means name id) (depth : Nat) (core : Bool) {w levels : Value} {state : State} (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects)
+theorem inductive_declared_goes (settled : world.Settled) (counted : world.Counted) {called : String → Prop} (unmet : ∀ name id, world.declared id = none → r.means name id) (clear_ : ∀ name id, called name → r.waits id → r.means name id → world.Word id) (recursing : ∀ type id, r.waits id → ¬ r.means (type ++ ".recursor") id) (depth : Nat) (core : Bool) {w levels : Value} {state : State} (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects)
     (writes : Writes (r.seen state.objects) written w) (called_ : BlockCalled called (r.seen state.objects) w) (levelled : Levelled (r.seen state.objects) levels w) (named : Items (r.seen state.objects) (names.map .text) levels) :
     Calls (checking depth) (key% "inductive_declared (Environment, InductiveBlock, bool) -> InductiveFacts") [.object r.record, w, .truth core] state (Right fun value after => (∃ address, value = .object address) ∧ BlockLetIn world r names written value state after) := by
   have there_is (address : Nat) : Gives exported (key% "missing (InductiveFacts?) -> bool") [.object address] (.truth false) := by word_does []
@@ -140,7 +142,7 @@ theorem inductive_declared_goes (settled : world.Settled) (counted : world.Count
   straight []
   refine Calls.go (kept_facts_is depth (gives := fun value after => (∃ address, value = .object address) ∧ BlockLetIn world r names written value (State.mk locals0 globals objects output) after) (State.mk _ _ _ _) (by exact h) (fun is => is.1) (fun ⟨is, ids, recursor_ids, a, b, c, d, e, f, g, i, j, k, l, m, n, o, p, q, v1, v2, v3, v4, v5, goes⟩ => ⟨is, ids, recursor_ids, a, b, c, d, e, f, g, i, j, k, l, m, n, o, p, q, v1, v2, v3, v4, v5, goes.globals, goes.output, goes.sees, goes.enrolled⟩) fun less _ more locals => ?_) (by easily) ?_
   · have grown := h.grows (state := State.mk locals0 globals objects output) more rfl
-    refine Calls.rightly (inductive_attempt settled counted clear_ less core (state := State.mk _ _ _ _) (by exact grown.enrolled) (by have := equipped.after grown; exact this) (by exact writes.seen grown.sees) (by exact called_.seen grown.sees) (by exact levelled.seen grown.sees) (by exact named.seen grown.sees)) ?_
+    refine Calls.rightly (inductive_attempt settled counted unmet clear_ recursing less core (state := State.mk _ _ _ _) (by exact grown.enrolled) (by have := equipped.after grown; exact this) (by exact writes.seen grown.sees) (by exact called_.seen grown.sees) (by exact levelled.seen grown.sees) (by exact named.seen grown.sees)) ?_
     rintro _ _ ⟨is, ids, recursor_ids, a, b, c, d, e, f, g, i, j, k, l, m, n, o, p, q, v1, v2, v3, v4, v5, goes⟩
     exact ⟨is, ids, recursor_ids, a, b, c, d, e, f, g, i, j, k, l, m, n, o, p, q, v1, v2, v3, v4, v5, goes.globals, goes.output, Sees.then grown.sees goes.sees, goes.enrolled⟩
   rintro _ _ ⟨⟨address, rfl⟩, ids, recursor_ids, a, b, c, d, e, f, g, i, j, k, l, m, n, o, p, q, v1, v2, v3, v4, v5, goes⟩

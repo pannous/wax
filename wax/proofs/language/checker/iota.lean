@@ -11,7 +11,7 @@ variable {world : World} {types : List Term} {s : Site}
 abbrev CaseComputed (world : World) (depth : Nat) : Prop := ∀ {types : List Term} {s : Site} {state : State} {term : Term} {x : Value}, Stands world types s state.objects → state.globals = s.shared → Held (s.seen state.objects) term x → Fit world types 0 term →
     Calls (checking depth) (key% "case_computed (Checker, Term) -> Term") [.object s.checker, x] state (Comes world types s state (Result world term))
 /-- A value that is no case is nothing, or the first case it equals. -/
-def Cases (world : World) (facts : Recursor) (of : Term) (types : List Term) (objects : List Object) (value : Value) : Prop := ∃ result case, Held objects result value ∧ Computes world types of result ∧ facts.cases[0]? = some case ∧ result.head.is case
+def Cases (world : World) (facts : Recursor) (of : Term) (types : List Term) (objects : List Object) (value : Value) : Prop := ∃ result case, Held objects result value ∧ Becoming world types of result ∧ facts.cases[0]? = some case ∧ result.head.is case
 abbrev CaseStanding (world : World) (depth : Nat) : Prop := ∀ {types : List Term} {s : Site} {state : State} {term : Term} {x value : Value} {id : Int} {names : List String} {type : Term} {facts : Recursor},
     world.declared id = some ⟨names, type, .recursor facts⟩ → Recurs (s.seen state.objects) value facts → Stands world types s state.objects → state.globals = s.shared → Held (s.seen state.objects) term x → Fit world types 0 term →
     Calls (checking depth) (key% "case_standing (Checker, RecursorFacts, Term) -> Term?") [.object s.checker, value, x] state (Comes world types s state (Perhaps (Cases world facts term)))
@@ -48,7 +48,7 @@ macro "at_levels_value% " d:term:max x:term:max : term => `(Value.function (key%
 /-- What a recursor applied to a case is equal to. -/
 theorem iota_computes (whole : world.Whole) {names : List String} {type value made rule : Term} {facts : Recursor} {id case : Int} {levels : List Level} {given : List Term} {index taken count : Nat}
     (known : world.declared id = some ⟨names, type, .recursor facts⟩) (taken_is : facts.shared + facts.indices = taken) (fits : ∀ value ∈ given, Fit world types 0 value) (at_ : given[taken]? = some value)
-    (computes : Computes world types value made) (case_at : facts.cases[index]? = some case) (is_case : made.head.is case) (rule_at : facts.rules[index]? = some rule) (count_at : facts.fields[index]? = some count) (enough : count ≤ made.arguments.length) :
+    (computes : Becoming world types value made) (case_at : facts.cases[index]? = some case) (is_case : made.head.is case) (rule_at : facts.rules[index]? = some rule) (count_at : facts.fields[index]? = some count) (enough : count ≤ made.arguments.length) :
     Computes world types ((Term.constant id levels).applied given) ((rule.given names levels).applied (given.take facts.shared ++ made.arguments.drop (made.arguments.length - count) ++ given.drop (taken + 1))) := by
   obtain ⟨others, made_is⟩ := is_case.whole
   have within := (List.getElem?_eq_some_iff.mp at_).1
@@ -60,7 +60,7 @@ theorem iota_computes (whole : world.Whole) {names : List String} {type value ma
   have all := Term.Within.arguments (hypotheses := typedBy types) (function := .constant id levels) (given := given)
   have made_all := computes.3.then (all value (List.mem_of_getElem? at_))
   have pieces := (Inside.applied.mp (made_is ▸ made_all : ((Term.constant case others).applied made.arguments).Within _ _)).2
-  refine ⟨?_, ?_, Inside.applied.mpr ⟨.bare (by rw [frees_given]; exact (whole.rules id _ facts known rfl rule (List.mem_of_getElem? rule_at)).names_none), fun one at_one => ?_⟩⟩
+  refine ⟨?_, ?_, Inside.applied.mpr ⟨.bare (by rw [frees_given]; exact (whole.rules id _ facts known rfl rule (List.mem_of_getElem? rule_at)).names_none), fun one at_one => ?_⟩, fun idle => absurd idle.of_applied fun no => no⟩
   · rw [show (Term.constant id levels).applied given = _ from congrArg _ cut]
     refine .past (fun id at_ => (cut ▸ (Inside.applied.mpr ⟨.bare rfl, fun one among => ?_⟩ : ((Term.constant _ levels).applied (given.take taken ++ made :: given.drop (taken + 1))).Within _ _) id at_)) (.argument _ _ computes.1) ?_
     · rcases List.mem_append.mp among with among | among
@@ -181,13 +181,13 @@ theorem iota_comes (depth : Nat) (whole : world.Whole) (computed : ∀ less, les
     have since12 := since1.then since2
     obtain ⟨index, zero_is⟩ : ∃ index : Nat, index = 0 := ⟨0, rfl⟩
     rw [← zero_is] at case_at
-    have computes2 := (computes.since since2).then computes2
+    have computes2 := (computes.since since2).then_becoming computes2
     by_its_rule
   · obtain ⟨index, case, place_is, case_at, is_case⟩ := leads.resolve_left placed
     subst place_is
     have since2 : Since world types1 s objects1 types1 objects1 := .here since1.stands
     have since12 := since1
-    have computes2 := computes
+    have computes2 := computes.becoming
     have hy2 := hy
     by_its_rule
 rests_on iota_comes

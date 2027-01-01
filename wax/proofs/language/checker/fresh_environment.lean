@@ -11,7 +11,7 @@ theorem World.empty_settled : World.empty.Settled := by
 theorem World.empty_counted : World.empty.Counted := by simp [World.Counted, World.empty]
 
 open Lean Elab Term in
-/-- `called% "word"`: the call of a function of this name in the statements of `exported`, as it stands there. -/
+/-- `called% "word"`: the one call of a function of this name in `exported`, as it stands there. -/
 elab "called% " word:str : term => do
   let titles ← exportedTitles
   let rec calls : Form → List Form
@@ -19,7 +19,8 @@ elab "called% " word:str : term => do
     | .share _ form | .set _ form => calls form
     | .block forms => forms.flatMap calls
     | _ => []
-  match (← exportedProgram).statements.flatMap calls with
+  let program ← exportedProgram
+  match (program.statements ++ program.functions.map (·.body)).flatMap calls with
   | [form] => return toExpr form
   | found => throwError "{found.length} calls of {word}"
 
@@ -74,7 +75,7 @@ theorem environment_enrolled (objects : List Object) : Enrolled World.empty (Rol
   cases p with
   | record =>
     refine ⟨_, (fresh 40).trans (by simp [environment_objects, new_map]; rfl), ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, .inl ⟨rfl, rfl⟩, ?_⟩⟩
-    · exact ⟨.nothing, .nothing, .nothing, rfl, rfl, rfl, .inl rfl, .inl ⟨rfl, rfl⟩, .inl ⟨rfl, rfl⟩, .nothing, rfl, .inl ⟨rfl, rfl⟩, nofun, fun _ => rfl⟩
+    · exact ⟨.nothing, .nothing, .nothing, rfl, rfl, rfl, .inl ⟨rfl, rfl, rfl⟩, .inl ⟨rfl, rfl⟩, .inl ⟨rfl, rfl⟩, .nothing, rfl, .inl ⟨rfl, rfl⟩, nofun, fun _ => rfl⟩
     · exact ⟨_, rfl, by rfl, fun value => by word_does []⟩
   | counts | beside => exact ⟨by simp [Roll.new], fun _ none_ => absurd none_ (by simp [Roll.new])⟩
   | log => exact ⟨[], (fresh 0).trans (by simp [environment_objects, new_map]), by simp, by simp [World.empty], by simp [World.empty], rfl⟩
@@ -104,7 +105,7 @@ theorem environment_new (state : State) (equipped : Equipped (Roll.new state.obj
       after = { state with objects := state.objects ++ environment_objects state.objects.length }) := by
   have goes : Upright World.empty (Roll.new state.objects.length) (fun _ => False) (fun _ => none) { state with objects := state.objects ++ environment_objects state.objects.length } :=
     have sees : Sees ((Roll.new state.objects.length).seen state.objects) ((Roll.new state.objects.length).seen (state.objects ++ environment_objects state.objects.length)) := environment_new_sees state.objects
-    ⟨World.empty_settled, World.empty_counted, (environment_enrolled _).known fun _ is => is ▸ Rooted.start fun _ => rfl, ⟨equipped.rows.imp fun _ is => ⟨is.1, is.2.seen sees⟩, equipped.constants.seen sees⟩, kept.seen sees⟩
+    ⟨World.empty_settled, World.empty_counted, (Enrolled.fits (r := { Roll.new state.objects.length with means := fun name _ => False → Promisable name }) (means := (Roll.new state.objects.length).means) (environment_enrolled _) fun _ _ _ _ is => is.elim).known fun _ is => is ▸ Rooted.start fun _ => rfl, ⟨equipped.rows.imp fun _ is => ⟨is.1, is.2.seen sees⟩, equipped.constants.seen sees⟩, kept.seen sees⟩
   straight []
   refine (environment_made _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _).so ?_
   rintro _ _ ⟨rfl, rfl⟩

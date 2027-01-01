@@ -446,7 +446,7 @@ partial def keptIn : Form → List String
   | .set _ a | .give a | .get a _ | .share _ a => keptIn a
   | .choose a b c => keptIn a ++ keptIn b ++ keptIn c
   | .loop a b | .count _ a b | .put a _ b | .tried a _ b => keptIn a ++ keptIn b
-  | .fits a _ xs | .apply a xs => keptIn a ++ xs.flatMap keptIn
+  | .fits a _ xs | .sifts a _ xs | .apply a xs => keptIn a ++ xs.flatMap keptIn
   | _ => []
 /-- The proof of a door that this claim is of. -/
 def doorSaid (claim : Expr) (doors : List Name) : MetaM Expr := do

@@ -28,6 +28,7 @@ A finished run is taken apart instruction by instruction (`runs.lean`, `instruct
 code is computed (`straight.lean`), the rows of int arithmetic follow (`guards.lean`, `calls.lean`, `rows.lean`).  
 `standing.lean` says which wasm value stands for which value of the forms: an instance is an object by its place, the  
 forms' k-th object being the store's k-th struct of a class's type. `patterns.lean` tests and opens a match's patterns,  
+`sieves.lean` those that ask for a list's items or look inside wrappers,  
 `records.lean` makes structs and writes their fields, `arrays.lean`, `spans.lean` and `helpers.lean` do the lists (a list  
 is a span of a shared array), `slices.lean` cuts them, `closures.lean` makes and opens function values, `texts.lean`  
 makes texts and reads their bytes, `bits.lean` the shifts and bit operations, and `compiled.lean` says which code stands for which form. A proof by the height of the run closes the circle of calls  
@@ -44,7 +45,7 @@ A real module is shown to leave such a store by running its start inside Lean. `
 writes its meaning after loading, `starting.lean` computes what an instantiation and the start leave and proves that  
 every finished run leaves just that, `shaping.lean` and `started.lean` turn equations about that store into what a heap  
 asks, `halves.lean` does it for both halves and takes the run past the statements that make the runtime's variables.  
-`whole.lean` reads a module file whole, and `program_loaded.lean` has the equations of the kernel's module, each computed by  
+`whole_module.lean` reads a module file whole, and `program_loaded.lean` has the equations of the kernel's module, each computed by  
 Lean's kernel; every place and type in it is read off the module, none is written down. A case with written parts, `Parameter("u")`,  
 is made once by the start: `started.lean` says of its texts what it says of the module's own.  
 
@@ -88,7 +89,7 @@ alone, without following how each law is put together: a wrong law would be refu
 
 - **Pure functions**: `wax verify --lean` writes them as Lean definitions, and the theorem is about those. The proof  
   names them by their wax signature (`names.lean`), so moving a line changes nothing, and a changed rule fails the  
-  test (`test/wax/test_language_proof.sh`, the checker's `test/wax/test_checker_proof.sh`). Each builds its modules with  
+  test (`test/wax/test_language_proof.sh`, the checker's `test/wax/test_checker_proof.sh`). Each of the two builds its modules with  
   two compilers at once, so the suite runs the two one at a time (`# one at a time: lean` at their heads).  
 - **Functions with effects**: `type_of`, `equal` and the emitter keep caches, raise and loop, so the export holds  
   their names only. They need `Runs`, the meaning of the forms of wax/kernel/forms.wax as Lean data, and an export of  
@@ -100,6 +101,12 @@ alone, without following how each law is put together: a wrong law would be refu
   `leveled.lean` and `opened.lean` what the functions on terms make of it.  
 - **Both ways at once**: a pure function has a Lean definition and forms. A bridge, `Runs f args v → v = f args`, joins  
   them, so what is proven of the definition holds for the run; it is what `EndingRuns` of `levels.lean` assumes.  
+  `wax/proofs/language/laws/` makes it by itself for functions over ints, truths, texts and enums (`agrees.lean`):  
+  `shows "Tree"` says which value of the running program is which of the kernel's, `agree "mirrored (Tree) -> Tree"` proves  
+  the bridge of one function, those it calls before it. It walks the body, splits where a pattern or a condition waits,  
+  and leaves an equation of two terms that `by_definition` computes to one. The run may fail or go on for ever: only a  
+  value counts. Then a law the program states and the kernel proves is a law of the runs and of the emitted code  
+  (`laws_in_wasm.lean`, `test/wax/test_laws_proof.sh`).  
 - The theorems about emitted wasm are about the module with its library inside (`wax build --wasm --whole-library`),  
   made by the same compiler from the same source as types.wasm. What a program's module and types.wasm do together is  
   not yet proven.  
@@ -171,6 +178,30 @@ lemma of its own on top of the reused rules.
    numbers. Beside it the differences from Lean's rules, for theorem 1.  
 4. `Checks` form by form: records and lists, `match`, `try`, loops, function values, then tasks, until the module of  
    `wax verify` passes. Whether Lean's kernel can evaluate it there is measured first; compiled evaluation is disclosed.  
+   Its forms (`forms_exported.wax` on `wax/prove/verify.wax`) are about 14,600 functions of 7 MB beside 2.7 MB of packed  
+   library text, which is no UTF-8 and needs a literal of bytes. No task is in them. Patterns that take a list  
+   apart or look for a `Node`'s case inside its `Meta` wrappers are sieves (`sieves.lean`).  
+   An operation without a meaning in the forms (floats, the host's files and clock, a cast to a type other than `int`,  
+   a function's name) ends every run the theorem speaks of: nothing is said from there on, so `Checks` takes whatever  
+   code follows it (`silent.lean`, `Compiled.fell`). A function that reaches one is read, and its claim ends there.  
+   A value of any type stands as nothing, a boxed int or a reference (`Ty.any`). A list that is only read may be a  
+   `list<T>` where a `list<T?>` is asked for, which share one emitted function (`Ty.seen`); which lists the program  
+   writes, and so own their items' type, is found over the whole program and checked at each use. `same_object` is  
+   answered for objects, by their places; of two values of an enum it says nothing, for the forms know no place of theirs.  
+   A form the exporter has no word for (`Form.other`: an array of bytes, a class as a value) and a text whose bytes are no  
+   characters are exported as such, by name, and end what is said in the same way.  
+   Two linked modules bring twins: two enums, two maps, two copies of one function or one lambda, and a host's function taken  
+   in twice. Each use is read with the twin that its code names: a table's place says for which kind of function it is,  
+   and a constant's place which of the types it has there. The tables of places are guessed by compiled code  
+   (`decoded.lean`) and checked at each use, so a wrong guess refuses a function and never lets one in.  
+   A function whose code only calls another copy of itself is what that copy is. A constant's function may return early,  
+   and a small constant stands in the code as what it computes to.  
+   Lean's kernel reads the tool in 384 parts of about ten seconds and 3.3 GB each (`tool_read.lean`). What keeps it so:  
+   - it computes directly only a closed `X =?= true` with `X` on the left, so a proof is `Eq.refl X` with its wanted  
+     type given as a hint (`computed.lean`);  
+   - whatever is looked up in a module's tables goes through a tree by number, never along the list (`index.lean`);  
+   - a text is a number whose cost grows with the square of its length: only the texts that the forms write are read;  
+   - the parts stand in modules of their own, elaborated one after the other (`Elab.async false`).  
 5. Lowering, the rewrite rules, typing and the reader, stage by stage.  
 
 ## What is hardest  

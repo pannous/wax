@@ -1,0 +1,46 @@
+# Small functions over trees and expressions with laws of them, for the theorems in laws/: what the kernel proved of a function its emitted code does.
+enum Tree { Leaf; Node(left: Tree, value: int, right: Tree) }
+mirrored(tree: Tree): Tree := match tree {
+	Leaf => Leaf
+	Node(left, value, right) => Node(mirrored(right), value, mirrored(left))
+}
+sum(tree: Tree): int := match tree {
+	Leaf => 0
+	Node(left, value, right) => sum(left) + value + sum(right)
+}
+grown(tree: Tree, value: int): Tree := match tree {
+	Leaf => Node(Leaf, value, Leaf)
+	Node(left, held, right) => if value < held then Node(grown(left, value), held, right) else Node(left, held, grown(right, value))
+}
+law mirrored_twice(tree: Tree): mirrored(mirrored(tree)) == tree
+law same_sum(tree: Tree): sum(mirrored(tree)) == sum(tree)
+
+enum Expression {
+	Nothing
+	Whole(value: int)
+	Negated(of: Expression)
+	Sum(left: Expression, right: Expression)
+	Named(name: text)
+}
+value(expression: Expression) as int := match expression {
+	Whole(value) => value
+	Negated(of) => 0 - value(of)
+	Sum(left, right) => value(left) + value(right)
+	_ => 0
+}
+negated(expression: Expression) as Expression := match expression {
+	Nothing => Nothing
+	Whole(value) => Whole(0 - value)
+	Negated(of) => of
+	Sum(left, right) => Sum(negated(left), negated(right))
+	Named(name) => Negated(Named(name))
+}
+simplified(expression: Expression) as Expression := match expression {
+	Sum(Nothing, right) => simplified(right)
+	Sum(left, Whole(0)) => simplified(left)
+	Sum(left, right) => Sum(simplified(left), simplified(right))
+	Negated(of) => negated(simplified(of))
+	_ => expression
+}
+law negated_value(expression: Expression): value(negated(expression)) == 0 - value(expression)
+law simplified_nothing: simplified(Nothing) == Nothing

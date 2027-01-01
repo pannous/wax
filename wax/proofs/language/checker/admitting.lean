@@ -16,14 +16,14 @@ theorem Fields.larger {seen : List Object} {fields : List (String × Value)} {id
   ⟨is.log, is.kept, is.courses, is.bridges, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.heldAs, is.speaks.with (World.with_within free), is.given, is.rolled, is.strict⟩
 /-- Written at the log's end in a new list, the environment's record written again. -/
 theorem Enrolled.lengthened {state after : State} {fields : List (String × Value)} {items : List Value} {declared : Declared} {block : Option Block} {d : Value} (h : Enrolled world r state.objects) (there : state.objects[r.record]? = some (.record "Environment" fields)) (is : Fields world (r.seen state.objects) r fields)
-    (listed : state.objects[r.log]? = some (.list items)) (says : Declares (r.seen state.objects) declared d) (founds : Founds (world.with (items.length + 1) declared block) (r.seen state.objects) (items.length + 1) d)
+    (listed : state.objects[r.log]? = some (.list items)) (says : Declares (r.seen state.objects) declared d) (founds : world.block (items.length + 1) = none → Founds (world.with (items.length + 1) declared block) (r.seen state.objects) (items.length + 1) d)
     (same : after = { state with objects := ((state.objects ++ [Object.list [d]]).set r.log (.list (items ++ [d]))).set r.record (.record "Environment" (replaced "log" (.object r.log) fields)) }) :
     world.Free (items.length + 1) declared ∧ Goes (world.with (items.length + 1) declared block) r state after ∧ after.objects[r.log]? = some (.list (items ++ [d])) := by
   have none_ := h.past listed
   have free : world.Free (items.length + 1) declared := ⟨fun before known => (by rw [none_] at known; cases known), h.blockless none_⟩
   have grown := h.grows [.list [d]] rfl
   have listed' : (state.objects ++ [Object.list [d]])[r.log]? = some (.list items) := kept _ listed
-  have appended := grown.enrolled.appended (after := State.listed { state with objects := state.objects ++ [.list [d]] } r.log (items ++ [d])) listed' (says.seen grown.sees) (founds.seen grown.sees) rfl
+  have appended := grown.enrolled.appended (after := State.listed { state with objects := state.objects ++ [.list [d]] } r.log (items ++ [d])) listed' (says.seen grown.sees) ((founds free.2).seen grown.sees) rfl
   have so_far := grown.then appended
   have apart : r.record ≠ r.log := fun one => by have := h.single .record .log r.record (by simp [Roll.places]) (by simp [Roll.places, one]); cases this
   have record_low := (List.getElem?_eq_some_iff.mp there).1
@@ -46,9 +46,9 @@ rests_on Enrolled.longer
 
 /-- The name a declaration has among these objects. -/
 def Bears (objects : List Object) (d : Value) (name : String) : Prop := ∃ address fields, d = .object address ∧ objects[address]? = some (.record "Declaration" fields) ∧ fields.lookup "name" = some (.text name)
-/-- A declaration takes an id that is free or holds its promise; the environment goes on in the world that has it, and its block where it is a type's. -/
+/-- A declaration takes an id that is free or holds its promise, its name being one an id not declared yet may have; the environment goes on in the world that has it, and its block where it is a type's. -/
 theorem added_told (depth : Nat) (core : Bool) {declared : Declared} {block : Option Block} {d : Value} (state : State) (h : Enrolled world r state.objects) (says : Declares (r.seen state.objects) declared d)
-    (founds : ∀ id, Founds (world.with id declared block) (r.seen state.objects) id d) :
+    (founds : ∀ id, world.block id = none → Founds (world.with id declared block) (r.seen state.objects) id d) (unmet : ∀ name, Bears (r.seen state.objects) d name → ∀ id, world.declared id = none → r.means name id) :
     Calls (checking depth) (key% "added (Environment, Declaration, bool) -> int") [.object r.record, d, .truth core] state (Right fun value after => ∃ id : Int, value = .int id ∧ id ≠ 0 ∧ (core = true → id = world.given + 1) ∧ (world.declared id = none ∨ core = false ∧ r.waits id ∧ ∀ name, Bears (r.seen state.objects) d name → r.Promised state.objects name id) ∧ world.Free id declared ∧ Goes (world.with id declared block) (r.unwaited id) state after) := by
   obtain ⟨fields, there, is⟩ := h.facts .record
   obtain ⟨items, listed, each, all, -, given_is⟩ := h.facts .log
@@ -57,6 +57,7 @@ theorem added_told (depth : Nat) (core : Bool) {declared : Declared} {block : Op
   have log_low := (List.getElem?_eq_some_iff.mp listed).1
   obtain ⟨address, name, levels, type, kind, rfl, d_there, names, held, kinded⟩ := id says
   have d_part := part_is (seen_sees d_there (by nofun))
+  have bears : Bears (r.seen state.objects) (.object address) name := ⟨_, _, rfl, d_there, rfl⟩
   refine Calls.right (function := function% "added (Environment, Declaration, bool) -> int") (by known) (by known) (by rfl) fun depth _ => ?_
   cases core
   · straight [d_part]
@@ -88,7 +89,7 @@ theorem added_told (depth : Nat) (core : Bool) {declared : Declared} {block : Op
         have d_part_ := part_is ((hide_sees : Sees (r.seen objects) objects) (goes.sees d_there (by nofun)) (by nofun))
         have counts := fun locals post => declaration_list_count (State.mk locals state.globals objects state.world) listed_ post
         straight [part_, d_part_, is_.log, is_.ids, ↓counts, ↓id_absent.calls]
-        onward (name_put (r := r.unwaited (items.length + 1)) depth .ids (.inl ⟨rfl, rfl⟩) _ name _ (fun is => absurd rfl is.2) (by exact goes.enrolled)).keeps
+        onward (name_put (world := world.with _ declared block) (r := r.unwaited (items.length + 1)) depth .ids (.inl ⟨rfl, rfl⟩) _ name _ (.inr ⟨by rw [World.with_here]; nofun, unmet name bears _ (h.past listed)⟩) (by exact goes.enrolled)).keeps
         rintro _ ⟨_, _, _, _⟩ ⟨went, rfl⟩
         straight []
         exact ⟨by omega, .inl (h.past listed), free, ⟨went.globals, went.output, Sees.then goes.sees went.sees, went.enrolled⟩⟩
@@ -172,14 +173,14 @@ theorem added_told (depth : Nat) (core : Bool) {declared : Declared} {block : Op
       onward declaration_list_set _ _ _ (by exact listed)
       rintro _ _ ⟨spot, spot_is, rfl⟩
       obtain rfl := spot_is (by omega)
-      have entered := so_far.enrolled.kept_promise listed known free free_ (says.seen so_far.sees) ((founds _).seen so_far.sees) rfl
+      have entered := so_far.enrolled.kept_promise listed known free free_ (says.seen so_far.sees) ((founds _ free.2).seen so_far.sees) rfl
       have so_far := so_far.then entered
       simp only [State.listed, show (place - 1).toNat = place.toNat - 1 by omega] at so_far
       obtain ⟨fields, there, is⟩ := so_far.enrolled.facts .record
       have part := part_is there
       have d_part := part_is ((hide_sees : Sees (r.seen _) _) (so_far.sees d_there (by nofun)) (by nofun))
       straight [State.listed, part, d_part, is.ids, ↓(id_there _).calls]
-      onward (name_put (r := r.unwaited place) depth .ids (.inl ⟨rfl, rfl⟩) _ name _ (fun is => absurd rfl is.2) (by exact so_far.enrolled)).keeps
+      onward (name_put (world := world.with _ declared block) (r := r.unwaited place) depth .ids (.inl ⟨rfl, rfl⟩) _ name _ (.inr ⟨by rw [World.with_here]; nofun, meant⟩) (by exact so_far.enrolled)).keeps
       rintro _ ⟨_, _, _, _⟩ ⟨went, rfl⟩
       straight []
       exact ⟨by omega, .inr ⟨waited, fun name' ⟨address', fields', same, there', is'⟩ => by cases same; rw [d_there] at there'; cases there'; obtain rfl : name = name' := (by simpa [List.lookup] using is'); exact promised_⟩, free, ⟨went.globals, went.output, Sees.then so_far.sees went.sees, went.enrolled⟩⟩
@@ -209,7 +210,7 @@ theorem added_told (depth : Nat) (core : Bool) {declared : Declared} {block : Op
       have d_part_ := part_is ((hide_sees : Sees (r.seen objects) objects) (goes.sees d_there (by nofun)) (by nofun))
       have counts := fun locals post => declaration_list_count (State.mk locals state.globals objects state.world) listed_ post
       straight [part_, d_part_, is_.log, is_.core, ↓counts, ↓id_absent.calls]
-      onward (name_put (r := r.unwaited (items.length + 1)) depth .core (.inr ⟨rfl, rfl⟩) _ name _ (fun is => absurd rfl is.2) (by exact goes.enrolled)).keeps
+      onward (name_put (world := world.with _ declared block) (r := r.unwaited (items.length + 1)) depth .core (.inr ⟨rfl, rfl⟩) _ name _ (.inr ⟨by rw [World.with_here]; nofun, unmet name bears _ (h.past listed)⟩) (by exact goes.enrolled)).keeps
       rintro _ ⟨_, _, _, _⟩ ⟨went, rfl⟩
       straight []
       exact ⟨by omega, by omega, h.past listed, free, ⟨went.globals, went.output, Sees.then goes.sees went.sees, went.enrolled⟩⟩

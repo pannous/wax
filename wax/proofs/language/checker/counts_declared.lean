@@ -113,21 +113,21 @@ theorem count_declared_goes (depth : Nat) {state : State} (fine : Fine G s besid
   generalize objects1.length + 1 + 1 + 1 + 1 = written at writes block_there ⊢
   clear old1 old1' old2 old3 old4 cases_there two
   onward (block_onward depth (now := State.mk _ _ _ _) (by exact three.fine) (written := countsWritten) (by rw [shown_whole]; exact writes) (by rw [shown_whole]; exact block_there) (by rw [shown_whole]; exact levels_there)).keeps
-  rintro facts ⟨_, globals3, objects3, world3⟩ ⟨⟨larger, depends, four, counting_same, signs_same, counted, holds⟩, rfl⟩
+  rintro facts ⟨_, globals3, objects3, world3⟩ ⟨⟨larger, depends, waits, four, counting_same, signs_same, counted, holds⟩, rfl⟩
   have three := three.then four
   clear four writes block_there levels_there
   obtain ⟨number, zero, successor, plain, blocks, types, real, of_truths⟩ := holds.counting counted
   have real := real three.fine.good.settled.whole.unnamed
   straight []
-  onward (building_begun (s := s.on larger depends) (state := State.mk _ _ _ _) (by exact three.fine)).keeps
+  onward (building_begun (s := s.on larger depends waits) (state := State.mk _ _ _ _) (by exact three.fine)).keeps
   rintro b ⟨_, globals4, objects4, world4⟩ ⟨⟨n, more, same, four, building⟩, rfl⟩
   try dsimp only at same four building
   cases same
-  have sees : Sees ((s.whole beside).seen objects3) ((((s.on larger depends).with ((n, .list []) :: (s.on larger depends).r.beside)).whole beside).seen (objects3 ++ more)) := four.seen
+  have sees : Sees ((s.whole beside).seen objects3) ((((s.on larger depends waits).with ((n, .list []) :: (s.on larger depends waits).r.beside)).whole beside).seen (objects3 ++ more)) := four.seen
   have blocks := blocks.seen sees
   have types := types.seen sees
   have three := three.then four
-  obtain ⟨next, next_is⟩ : ∃ next, next = (s.on larger depends).with ((n, .list []) :: (s.on larger depends).r.beside) := ⟨_, rfl⟩
+  obtain ⟨next, next_is⟩ : ∃ next, next = (s.on larger depends waits).with ((n, .list []) :: (s.on larger depends waits).r.beside) := ⟨_, rfl⟩
   have world_is : next.world = larger := next_is ▸ rfl
   have record_is : next.r.record = s.r.record := next_is ▸ rfl
   have none_ : next.world.counting = none := (congrArg World.counting world_is).trans (counting_same.trans none_)
@@ -163,10 +163,10 @@ theorem count_declared_goes (depth : Nat) {state : State} (fine : Fine G s besid
   obtain ⟨literals, numbers, quotients, literals_is, -, -, literal, -⟩ := says.speaks
   have e_there : objects5[s.r.record]? = some (.record "Environment" e_fields) := record_is ▸ e_there
   straight [part_is e_there, literals_is]
-  onward literals_asked (state := State.mk _ _ _ _) (literal.imp id fun ⟨address, _, _, _, _, _, _, _, _, _, is, _⟩ => ⟨address, is⟩)
+  onward literals_asked (state := State.mk _ _ _ _) (literal.imp And.left fun ⟨address, _, _, _, _, _, _, _, _, _, is, _⟩ => ⟨address, is⟩)
   rintro _ _ ⟨rfl, rfl, l, rfl⟩
   obtain missing | ⟨_, text, truth, split, yes, no, x, yes_, no_, truth_, is, l_there, text_held, yes_held, no_held, -, truths, truth_held, -, _, _, split_held, -⟩ := literal
-  · cases missing
+  · cases missing.1
   cases is
   have l_is : (G).is next ((G).shown next beside objects5) (.atom "Literals") (.object l) := .atom (.literals (by rw [shown_whole]; exact l_there) (by
     rw [shown_whole]; simp only [List.mem_cons, List.not_mem_nil, or_false]

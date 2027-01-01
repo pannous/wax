@@ -42,10 +42,11 @@ WANTED_RUN_SECONDS=60
 COMPILE_SECONDS=300
 guarded="$here/../../scripts/guarded.sh"
 # the seconds a whole test may take, all its programs together, each of which has a cap of its own: one past them is
-# killed and red (ended), so no test holds up the suite; one that takes longer in the cloud says so in a line of its own,
+# killed and red (ended), so no test holds up the suite; one that takes longer in the cloud, or has a program that does, says so in a line of its own,
 # `# seconds: 7200`
 TEST_SECONDS=3600
 OWN_SECONDS='^# seconds: '
+own_seconds() { sed -n "s/$OWN_SECONDS//p" "$1"; }
 KILLED_STATUS=137  # guarded.sh's, for what it killed
 # test_native.sh builds a native wax for its checks, the costliest test by far: a run of some tests runs it only where
 # the changes since origin/main touch what it sees; a run of all of them, the cloud's, always runs it
@@ -245,7 +246,8 @@ ended() {
 }
 # one test in a job slot of its own, after those before it that it takes turns with
 in_turn() {
-	local turn=$(sed -n "s/$ONE_AT_A_TIME//p" "$1") run=("$job_slot" --restartable bash "${BASH_SOURCE[0]}" one_run "$@")
+	local turn=$(sed -n "s/$ONE_AT_A_TIME//p" "$1") seconds=$(own_seconds "$1")
+	local run=("$job_slot" --restartable ${seconds:+--seconds "$seconds"} bash "${BASH_SOURCE[0]}" one_run "$@")
 	source "$here/../../scripts/lib/slots.sh"
 	[ -z "$turn" ] || [ -z "${QUEUE_LOCK:-}" ] || run=("${QUEUE_LOCK[@]}" "$results/$turn.turn" "${run[@]}")
 	exec "${run[@]}"
@@ -299,8 +301,8 @@ host_missing() {
 	missing=$(host_missing "$1")
 	[ -z "$missing" ] || { printf '%s\n' "⊘ $(basename "$1"): $SKIPPED_FOR $missing" "$TOOK 0 s" "$ENDED" >"$output"; exit; }
 	# in a process of its own, as compile.sh exits when the compiler under test does not build
-	own_seconds=$(sed -n "s/$OWN_SECONDS//p" "$1")
-	"$guarded" --whole-seconds "${own_seconds:-$TEST_SECONDS}" bash "${BASH_SOURCE[0]}" one_test "$@" >"$output" 2>&1; status=$?
+	seconds=$(own_seconds "$1")
+	"$guarded" --whole-seconds "${seconds:-$TEST_SECONDS}" ${seconds:+--seconds "$seconds"} bash "${BASH_SOURCE[0]}" one_test "$@" >"$output" 2>&1; status=$?
 	[ $status = 0 ] || grep -q '^✗' "$output" || echo "✗ $(basename "$1") exited $status" >>"$output"
 	grep -q '^[✓✗⊘]' "$output" || echo "✗ $(basename "$1") printed no check" >>"$output"
 	case $1 in "$here"/*) ;; *.wax) checks_missing "$1" "$output" >>"$output" ;; esac

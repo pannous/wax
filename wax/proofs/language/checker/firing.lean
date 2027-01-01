@@ -55,7 +55,7 @@ theorem number_computed_comes (whole : world.Whole) {counting : Counting} (known
   refine ⟨fun _ => ⟨types, .here h, .inl rfl⟩, fun _ => ?_⟩
   onward deeper_comes depth (state := State.mk _ _ _ _) (gives := Result world term) (by exact h) (fun sees is => let ⟨result, held, computes⟩ := is; ⟨result, held.seen sees, computes⟩) (by
     intro less_ under now same since
-    refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun inner is => ?_
+    refine Calls.right (function := _) (by known) (by known) (by rfl) fun inner is => ?_
     straight []
     ending (less inner (by omega)).computed (state := State.mk _ _ _ _) (by exact since.stands) (by exact same.trans shares) (by exact hx.seen since.sees) (since.fits fits)
     rintro value _ ⟨types2, objects2, rfl, since2, held⟩
@@ -100,7 +100,7 @@ theorem number_computed_comes (whole : world.Whole) {counting : Counting} (known
       rintro value _ ⟨types3, objects3, rfl, since3, held3⟩
       have same : result = counting.zero := by rw [← apart, none, zero_is]; exact bare_leads zero_declared zero_bare is parts.1
       refine ⟨types3, _, rfl, since.then since3, .inr ⟨held3.address, _, 0, held3, by simp [Term.count], ?_⟩⟩
-      exact (computes.since since3).then ⟨by rw [same]; exact .first known (by simp [Term.count]), by simp [Fit], .bare rfl⟩
+      exact (computes.since since3).then ⟨by rw [same]; exact .first known (by simp [Term.count]), by simp [Fit], .bare rfl, fun idle => by rw [same, zero_is] at idle; exact (idle : False).elim⟩
     by_cases is : (Term.constant id levels).is zero_id
     case' pos =>
       straight [is]
@@ -142,7 +142,7 @@ theorem number_computed_comes (whole : world.Whole) {counting : Counting} (known
       refine ⟨types5, _, rfl, since.then past, given5.imp _root_.id fun ⟨there, sum, held5, gives, fit⟩ => ⟨there, sum, n + 1, held5, ?_⟩⟩
       cases gives with
       | sum counts5 =>
-        refine ⟨counts5, (computes.since past).then ⟨?_, fit, .bare (Term.count_bare counts5)⟩⟩
+        refine ⟨counts5, (computes.since past).then ⟨?_, fit, .bare (Term.count_bare counts5), fun idle => by rw [same] at idle; exact (idle : False).elim⟩⟩
         rw [same]
         exact .past (fun _ at_ => by rw [successor_bare whole known counts3] at at_; cases at_) (.apply (.here _) (computes3.since (since4.then since5)).1) (.successor known counts5 counts3)
   | _ =>
@@ -279,7 +279,10 @@ theorem shortcut_fired_is (whole : world.Whole) (depth : Nat) (less : Below worl
   ending shortcut_comes (shortcut := shortcut) (state := State.mk _ _ _ _) (by exact since4.stands) (by exact shares) known whole since4.stands.tells (by exact held2.seen past2.sees) (by exact held3.seen since4.sees) counts2 counts3 (past2.fits computes2.2) (since4.fits computes3.2)
   rintro value _ ⟨types5, objects5, rfl, since5, given5⟩
   have past := past2.then since5
-  refine ⟨types5, _, rfl, (since1.then since2).then past, given5.imp _root_.id fun ⟨there, result, held5, gives, fit⟩ => ⟨there, result, held5, ?_, fit, .bare (gives.names_none whole known)⟩⟩
+  refine ⟨types5, _, rfl, (since1.then since2).then past, given5.imp _root_.id fun ⟨there, result, held5, gives, fit⟩ => ⟨there, result, held5, ?_, fit, .bare (gives.names_none whole known), fun idle => by
+    obtain ⟨_, constant, -⟩ := leads
+    rw [← term.taken_apart, constant] at idle
+    exact (idle.of_applied : False).elim⟩⟩
   obtain ⟨levels, constant, -⟩ := leads
   have arguments_are : term.arguments = [one, other] := by
     match args : term.arguments with

@@ -2,7 +2,7 @@
 import links_stand
 import grounded
 import parametric
-import branches
+import realised
 namespace Language.Kernel
 open Metalean
 
@@ -132,11 +132,6 @@ theorem deeper_map {within : ζ ≤ ζ'} {count : Nat} : (fun index => (Links.de
   | succ count ih => exact inward_map.trans (congrArg inward ih)
 namespace Shape
 variable {shape : Shape} {own : Bool}
-theorem places_are {place : Nat} : place ∈ shape.places own ↔ shape.turns[place]?.map Option.isSome = some own := by
-  simp only [places, List.mem_filter, List.mem_range, beq_iff_eq]
-  exact ⟨And.right, fun is => ⟨(by by_contra late; rw [List.getElem?_eq_none (by omega)] at is; cases is), is⟩⟩
-theorem places_sorted : (shape.places own).Pairwise (· < ·) := List.pairwise_lt_range.filter _
-theorem places_low (at_ : Fin (shape.places own).length) : (shape.places own)[at_] < shape.size := List.mem_range.mp (List.mem_filter.mp (List.getElem_mem at_.isLt)).1
 /-- The place of one of the others, or of one of the type itself. -/
 def seat (shape : Shape) : Fin shape.fields ⊕ Fin shape.holds → Fin shape.size
   | .inl at_ => ⟨(shape.places false)[at_], places_low at_⟩
@@ -166,49 +161,6 @@ noncomputable def turn (shape : Shape) : Fin shape.size ≃ Fin shape.fields ⊕
 theorem turn_field (at_ : Fin shape.fields) : (shape.turn.symm (.inl at_)).val = (shape.places false)[at_] := rfl
 theorem turn_own (at_ : Fin shape.holds) : (shape.turn.symm (.inr at_)).val = (shape.places true)[at_] := rfl
 theorem turn_early (one other : Fin shape.fields) (less : one < other) : shape.turn.symm (.inl one) < shape.turn.symm (.inl other) := List.pairwise_iff_getElem.mp places_sorted _ _ one.isLt other.isLt less
-theorem sorted_before {numbers : List Nat} (sorted : numbers.Pairwise (· < ·)) (at_ : Nat) (low : at_ < numbers.length) : (numbers.filter (· < numbers[at_])).length = at_ := by
-  have split : ∀ last : Nat, numbers.filter (· < last) = (numbers.take at_).filter (· < last) ++ (numbers.drop at_).filter (· < last) := fun last => by rw [← List.filter_append, List.take_append_drop]
-  rw [split, List.filter_eq_self.mpr, List.filter_eq_nil_iff.mpr, List.append_nil, List.length_take, Nat.min_eq_left (Nat.le_of_lt low)]
-  · intro place among
-    obtain ⟨index, low', rfl⟩ := List.getElem_of_mem among
-    simp only [List.length_drop] at low'
-    rw [List.getElem_drop]
-    simp only [decide_eq_true_eq, Nat.not_lt]
-    rcases Nat.eq_zero_or_pos index with rfl | some_
-    · exact Nat.le_refl _
-    · exact Nat.le_of_lt (List.pairwise_iff_getElem.mp sorted _ _ low (by omega) (by omega))
-  · intro place among
-    obtain ⟨index, low', rfl⟩ := List.getElem_of_mem among
-    simp only [List.length_take] at low'
-    rw [List.getElem_take]
-    exact decide_eq_true (List.pairwise_iff_getElem.mp sorted _ _ (by omega) low (by omega))
-/-- As many of a kind stand before one as its number says. -/
-theorem before_at (at_ : Fin (shape.places own).length) : shape.before own ((shape.places own)[at_]) = at_ := sorted_before places_sorted at_ at_.isLt
-theorem before_low {place : Nat} : shape.before own place ≤ (shape.places own).length := List.length_filter_le _ _
-/-- All of them stand before the end. -/
-theorem before_end : shape.before own shape.size = (shape.places own).length :=
-  congrArg List.length (List.filter_eq_self.mpr fun _ among => decide_eq_true (List.mem_range.mp (List.mem_filter.mp among).1))
-/-- One stands before a place where its number is among those before it. -/
-theorem before_one {place : Nat} (one : Fin (shape.places own).length) (low : one.val < shape.before own place) : (shape.places own)[one] < place := by
-  by_contra late
-  have none_ : ((shape.places own).drop one.val).filter (· < place) = [] := List.filter_eq_nil_iff.mpr fun other among => by
-    obtain ⟨index, low', rfl⟩ := List.getElem_of_mem among
-    rw [List.length_drop] at low'
-    rw [List.getElem_drop, decide_eq_true_eq]
-    have : (shape.places own)[one.val] ≤ (shape.places own)[one.val + index] := by
-      rcases Nat.eq_zero_or_pos index with rfl | some_
-      · exact Nat.le_refl _
-      · exact Nat.le_of_lt (List.pairwise_iff_getElem.mp places_sorted _ _ one.isLt (by omega) (by omega))
-    exact fun less => late (Nat.lt_of_le_of_lt this less)
-  have split := congrArg (fun numbers => (numbers.filter (· < place)).length) (List.take_append_drop one.val (shape.places own))
-  simp only [List.filter_append, none_, List.append_nil] at split
-  have := List.length_filter_le (· < place) ((shape.places own).take one.val)
-  rw [split, List.length_take] at this
-  exact absurd low (by rw [before]; omega)
-theorem own_at_is (at_ : Fin shape.holds) : shape.own_at at_ = (shape.places true)[at_] := by rw [own_at, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem at_.isLt]; rfl
-theorem not_own (field : Fin shape.fields) : ¬ shape.turns[(shape.places false)[field]]?.map Option.isSome = some true := fun other => by
-  have := places_are.mp (List.getElem_mem (l := shape.places false) field.isLt)
-  rw [show (shape.places false)[field.val] = (shape.places false)[field] from rfl, other] at this; cases this
 theorem turn_behind (one : Fin shape.holds) (field : Fin shape.fields) (low : field.val < shape.before false (shape.own_at one)) : shape.turn.symm (.inl field) < shape.turn.symm (.inr one) := by
   have := before_one field low
   rwa [own_at_is] at this
@@ -425,12 +377,12 @@ theorem params_reads {ps : Subst ζ ℓ (0 + pattern.params) n} {depth : Nat} (a
 end
 /-! ### Its words -/
 
-variable {η : Head ζ (.inductive pattern.template.sig)}
+variable {η : Branching.Realised pattern.template ζ}
 /-- The levels of the type as its recursor is given them, and the level it is taken apart into. -/
 def inner_levels (pattern : Pattern) (levels : List (Metalean.Level ℓ)) : List (Metalean.Level ℓ) := pattern.names.map (by_name pattern.levels levels)
 def inner_into (pattern : Pattern) (levels : List (Metalean.Level ℓ)) : Metalean.Level ℓ := pattern.into.meant (by_name pattern.levels levels)
 /-- Its constants are read as MetaLean's type, cases and recursor, and as nothing where they are not given as many levels as they have. A field is taken of a value where the type has one case and no more than its fields. -/
-structure Read (pattern : Pattern) (M : Meanings ζ) (η : Head ζ (.inductive pattern.template.sig)) : Prop where
+structure Read (pattern : Pattern) (M : Meanings ζ) (η : Branching.Realised pattern.template ζ) : Prop where
   type : ∀ (s : Fin pattern.kinds.length) {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant (pattern.kin s).type levels = if levels.length = pattern.names.length then Branching.type_word (pattern.text M) η (by_place _ levels) s else untyped
   case_ : ∀ (case : pattern.Case) {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant (pattern.shape case).id levels = if levels.length = pattern.names.length then Branching.case_word (pattern.text M) η (by_place _ levels) case else untyped
   recursor : ∀ (s : Fin pattern.kinds.length) {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant (pattern.kin s).recursor levels = if levels.length = pattern.levels.length then Branching.recursor (pattern.text M) η (by_place _ (pattern.inner_levels levels)) (pattern.inner_into levels) s else untyped
@@ -472,10 +424,6 @@ theorem branch_read (spoken : pattern.Spoken M) (read : pattern.Read M η) {leve
 theorem targets_read (spoken : pattern.Spoken M) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (case : pattern.Case) {depth gap : Nat} {ps : Subst ζ ℓ (0 + pattern.params) n} {xs : Subst ζ ℓ (pattern.shape case).fields n} (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name)
     (early : ∀ one : Fin (pattern.shape case).fields, bound (depth - 1 - ((pattern.shape case).places false)[one]) = xs one) (late : ∀ p : Fin pattern.params, bound (depth + gap + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) :
     Termwise M given_ free bound (targets (pattern.kin case.1).indices (pattern.shape case) depth gap) ((pattern.text M).targets (by_place pattern.template.levels levels) ps case xs) := .range fun i => seen_read (inner := 0) (spoken.known_target case i) Shape.before_end (Nat.le_refl _) long named (fun one _ => early one) late
-theorem lies_field {shape : Shape} {gap : Nat} (field : Fin shape.fields) : pattern.lies shape gap (shape.places false)[field] = shape.seen (shape.places false)[field] (shape.places false)[field] gap (shape.field field) :=
-  (ite_eq_right (Shape.not_own field)).trans (by rw [Shape.before_at])
-theorem lies_own {shape : Shape} {gap : Nat} (own : Fin shape.holds) : pattern.lies shape gap (shape.places true)[own] = pattern.held shape own (shape.places true)[own] gap :=
-  (ite_eq_left (Shape.places_are.mp (List.getElem_mem own.isLt))).trans (by rw [Shape.before_at])
 /-- What stands at a place of a case has the type MetaLean's has there, with so many binders more between what the case holds and the parameters. -/
 theorem lies_read (spoken : pattern.Spoken M) (read : pattern.Read M η) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (own : pattern.own_levels given_ = levels) (case : pattern.Case) {ps : Subst ζ ℓ (0 + pattern.params) n} {xs : Subst ζ ℓ (pattern.shape case).fields n} {gap : Nat} (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name)
     (place : Fin (pattern.shape case).size) (early : ∀ one : Fin (pattern.shape case).fields, ((pattern.shape case).places false)[one] < place.val → bound (place - 1 - ((pattern.shape case).places false)[one]) = xs one) (late : ∀ p : Fin pattern.params, bound (place + gap + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) :

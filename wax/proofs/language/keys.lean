@@ -5,17 +5,21 @@ namespace Language.Forms
 
 /-! ### The keys of the exported program, by the words of its source -/
 
-/-- The functions a form calls or holds. -/
-partial def callees : Form → List String
-  | .call key forms => key :: forms.flatMap callees
-  | .function key _ => [key]
-  | .block forms | .prim _ forms | .listed forms | .record _ _ forms | .case _ forms => forms.flatMap callees
-  | .apply form forms | .fits form _ forms => callees form ++ forms.flatMap callees
-  | .set _ form | .give form | .get form _ | .share _ form | .kept _ form => callees form
-  | .put a _ b | .count _ a b | .loop a b => callees a ++ callees b
-  | .tried a _ b => callees a ++ callees b
-  | .choose a b c => callees a ++ callees b ++ callees c
+/-- The forms a form is made of. -/
+def Form.made_of : Form → List Form
+  | .call _ forms | .block forms | .prim _ forms | .listed forms | .record _ _ forms | .case _ forms => forms
+  | .apply form forms | .fits form _ forms | .sifts form _ forms => form :: forms
+  | .set _ form | .give form | .get form _ | .share _ form | .kept _ form => [form]
+  | .put a _ b | .count _ a b | .loop a b | .tried a _ b => [a, b]
+  | .choose a b c => [a, b, c]
   | _ => []
+/-- A form and every form in it, but for calls of these functions and what they are given. -/
+partial def Form.inside (form : Form) (without : List String := []) : List Form := match form with
+  | .call key _ => if without.contains key then [] else form :: form.made_of.flatMap (·.inside without)
+  | _ => form :: form.made_of.flatMap (·.inside without)
+/-- The functions a form calls or holds. -/
+def called_in (forms : List Form) : List String := forms.filterMap fun | .call key _ | .function key _ => some key | _ => none
+def callees (form : Form) : List String := called_in form.inside
 /-- What the source calls the function of this key, with its types: a key is short, `titles` has each function's whole name. -/
 def titled (titles : List (String × String)) (key : String) : String := withoutPlaces ((titles.lookup key).getD key)
 /-- The one function of the program with this signature; of several, the one that the function `caller` calls. -/
@@ -34,10 +38,16 @@ partial def words : Form → List String
   | .tried a _ b => words a ++ words b
   | .choose a b c => words a ++ words b ++ words c
   | .fits subject patterns results => words subject ++ patterns.flatMap asked ++ results.flatMap words
+  | .sifts subject sieves results => words subject ++ sieves.flatMap sieved ++ results.flatMap words
   | _ => []
-where asked : Pattern → List String
-  | .case word parts => word :: parts.flatMap asked
-  | _ => []
+where
+  asked : Pattern → List String
+    | .case word parts => word :: parts.flatMap asked
+    | _ => []
+  sieved : Sieve → List String
+    | .whole pattern => asked pattern
+    | .case word _ parts => word :: parts.flatMap sieved
+    | .list before _ after => (before ++ after).flatMap sieved
 /-- The one case of this name the program's forms speak of. -/
 def caseKey (program : Program) (name : String) : Option String :=
   match (program.functions.flatMap (words ·.body)).eraseDups.filter (withoutPlaces · == name) with
@@ -73,7 +83,7 @@ partial def written : Form → List String
   | .loop a b | .put a _ b => written a ++ written b
   | .tried a key b => key :: written a ++ written b
   | .choose a b c => written a ++ written b ++ written c
-  | .apply form forms | .fits form _ forms => written form ++ forms.flatMap written
+  | .apply form forms | .fits form _ forms | .sifts form _ forms => written form ++ forms.flatMap written
   | _ => []
 /-- `variable% "name" ∈ "signature"`: the key of the one variable of this name in a function of `exported`;
     one the compiler made for a loop ends in a dot, `at·`. Of several of this name `variable% "at·" 2` is the second written. -/
@@ -90,6 +100,7 @@ elab_rules : term
   | `(variable% $name $[$place]? ∈ $signature ∈ $caller) => elabVariable name signature place (some caller)
 
 deriving instance Lean.ToExpr for Pattern
+deriving instance Lean.ToExpr for Sieve
 deriving instance Lean.ToExpr for Form
 deriving instance Lean.ToExpr for Function
 open Lean Elab Term in

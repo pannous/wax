@@ -31,6 +31,14 @@ theorem filled_counting {key : String} {limit : Int} : (state.filled under).coun
 theorem filled_made {object : Object} (seen : object ≠ .hidden) : (state.filled under).objects ++ [object] = (State.filled under { state with objects := state.objects ++ [object] }).objects := by
   simp only [State.filled, List.mapIdx_append, List.mapIdx_cons, List.mapIdx_nil]
   cases object <;> first | rfl | exact absurd rfl seen
+theorem filled_takes (taken : List (String × Taken)) : ∀ state : State, (state.filled under).takes taken = (state.takes taken).filled under := by
+  have one : ∀ (state : State) key (taken : Taken), (state.filled under).take key taken = (state.take key taken).filled under := by
+    rintro state key (_ | items)
+    · rfl
+    · simp only [State.take, State.made]; rw [filled_length, filled_made (by simp)]; rfl
+  induction taken with
+  | nil => intro _; rfl
+  | cons first taken ih => intro state; simp only [State.takes, List.foldl_cons] at ih ⊢; rw [one]; exact ih _
 theorem filled_there {address : Nat} {object : Object} (there : state.objects[address]? = some object) (seen : object ≠ .hidden) : (state.filled under).objects[address]? = some object := by
   simp only [State.filled, List.getElem?_mapIdx, there, Option.map_some]
   cases object <;> first | rfl | exact absurd rfl seen
@@ -48,6 +56,54 @@ theorem filled_items {address : Nat} {items : List Value} (there : state.items a
   split at there
   · next is => cases there; rw [filled_there is (by simp)]
   · cases there
+theorem filled_itemsAt {value : Value} {items : List Value} (there : itemsAt state.objects value = some items) : itemsAt (state.filled under).objects value = some items := by
+  cases value <;> simp only [itemsAt, reduceCtorEq] at there ⊢
+  split at there <;> cases there
+  next is => rw [filled_there is (by simp)]
+/-- A sieve that says how a value fits says the same whatever is hidden. -/
+def Fitting.same (one two : Fitting) : Prop := one = .unsaid ∨ two = one
+theorem Fitting.same.and {one two one' two' : Fitting} (h : one.same one') (g : two.same two') : (one.and two).same (one'.and two') := by
+  rcases h with rfl | rfl
+  · exact .inl rfl
+  · cases one' <;> first | exact .inr rfl | skip
+    rcases g with rfl | rfl
+    · exact .inl rfl
+    · exact .inr rfl
+mutual
+theorem filled_sieve : ∀ (sieve : Sieve) (value : Value), (sieve.held state.objects value).same (sieve.held (state.filled under).objects value)
+  | .whole _, _ => by simp only [Sieve.held]; exact .inr rfl
+  | .case word inside parts, value => by
+    simp only [Sieve.held]
+    split
+    · split
+      · exact filled_sieves parts _
+      · exact .inr rfl
+    · exact .inr rfl
+  | .list before rest after, value => by
+    simp only [Sieve.held]
+    cases is : itemsAt state.objects value with
+    | none => exact .inl rfl
+    | some items =>
+      rw [filled_itemsAt is]; dsimp only
+      split
+      · exact (filled_sieves before _).and (.and (.inr rfl) (filled_sieves after _))
+      · exact .inr rfl
+theorem filled_sieves : ∀ (sieves : List Sieve) (values : List Value), (Sieve.allHeld state.objects sieves values).same (Sieve.allHeld (state.filled under).objects sieves values)
+  | [], [] => .inr (by simp only [Sieve.allHeld])
+  | [], _ :: _ => .inr (by simp only [Sieve.allHeld])
+  | _ :: _, [] => .inr (by simp only [Sieve.allHeld])
+  | sieve :: sieves, value :: values => by simp only [Sieve.allHeld]; exact (filled_sieve sieve value).and (filled_sieves sieves values)
+end
+theorem filled_sifted {value : Value} : ∀ {sieves : List Sieve} {results : List Form}, (sifted state.objects sieves results value).1 = .unsaid ∨ sifted (state.filled under).objects sieves results value = sifted state.objects sieves results value
+  | [], _ => .inr rfl
+  | _ :: _, [] => .inr rfl
+  | sieve :: sieves, result :: results => by
+    simp only [sifted]
+    rcases filled_sieve (under := under) (state := state) sieve value with is | is
+    · rw [is]; exact .inl rfl
+    · rw [is]; split
+      · exact filled_sifted
+      · exact .inr rfl
 theorem filled_part {field : String} {value part : Value} (there : state.part field value = some part) : (state.filled under).part field value = some part := by
   cases value with
   | object address =>
@@ -211,6 +267,16 @@ theorem run_filled (program : Program) (whole : program.room = .endless) (depth 
       split at h
       · next found => rw [filled_hold]; exact ih _ _ h
       · next no => rfl
+    case sifts subject sieves results =>
+      first_run state subject
+      next value =>
+      rcases filled_sifted (under := under) (state := now) (value := value) (sieves := sieves) (results := results) with is | is
+      · split at h <;> simp_all [Outcome.clear]
+      rw [is]
+      split at h
+      · rw [filled_takes]; exact ih _ _ h
+      · rfl
+      · exact h.elim
     case choose condition yes no =>
       first_run state condition
       split at h <;> first | exact h.elim | skip

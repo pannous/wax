@@ -14,11 +14,22 @@ def Pattern.allNames : List Pattern → List String
   | pattern :: patterns => pattern.names ++ Pattern.allNames patterns
 end
 mutual
+/-- The names a sieve gives a value. -/
+def Sieve.names : Sieve → List String
+  | .whole pattern => pattern.names
+  | .case _ _ parts => Sieve.allNames parts
+  | .list before rest after => Sieve.allNames before ++ ((rest.map Pattern.names).getD [] ++ Sieve.allNames after)
+def Sieve.allNames : List Sieve → List String
+  | [] => []
+  | sieve :: sieves => sieve.names ++ Sieve.allNames sieves
+end
+mutual
 /-- Whether a form's run may write this variable. -/
 def Form.writes (key : String) : Form → Bool
   | .set own value => own == key || value.writes key
   | .count own limit body => own == key || limitOf own == key || limit.writes key || body.writes key
   | .fits subject patterns results => subject.writes key || (Pattern.allNames patterns).contains key || Form.anyWrites key results
+  | .sifts subject sieves results => subject.writes key || (Sieve.allNames sieves).contains key || Form.anyWrites key results
   | .block forms | .call _ forms | .prim _ forms | .case _ forms | .record _ _ forms | .listed forms => Form.anyWrites key forms
   | .apply made forms => made.writes key || Form.anyWrites key forms
   | .choose condition yes no => condition.writes key || yes.writes key || no.writes key
@@ -74,6 +85,60 @@ theorem chosen_keeps {key : String} : ∀ {patterns : List Pattern} {results : L
     split at is
     · next fit => cases is; exact ⟨fun entry member => others _ (.inl (held_names pattern fit entry member)), unset.1⟩
     · exact chosen_keeps is (fun name member => others name (.inr member)) unset.2
+
+theorem take_keeps {key name : String} {state : State} : ∀ {taken : Taken}, name ≠ key → (state.take name taken).read key = state.read key
+  | .value _, other => write_keeps other
+  | .rest _, other => write_keeps (state := (state.made _).1) other
+theorem takes_keeps {key : String} : ∀ {taken : List (String × Taken)} {state : State}, (∀ entry ∈ taken, entry.1 ≠ key) → (state.takes taken).read key = state.read key
+  | [], _, _ => rfl
+  | (name, one) :: taken, state, others => by
+    show ((state.take name one).takes taken).read key = _
+    rw [takes_keeps fun entry member => others entry (by simp [member]), take_keeps (others (name, one) (by simp))]
+theorem rests_names {rest : Option Pattern} {items : List Value} : ∀ entry ∈ Pattern.rests rest items, entry.1 ∈ (rest.map Pattern.names).getD [] := by
+  intro entry member
+  unfold Pattern.rests at member
+  split at member
+  · cases List.mem_singleton.mp member; simp [Pattern.names]
+  · cases member
+mutual
+theorem sieve_names {objects : List Object} : ∀ (sieve : Sieve) {value taken}, sieve.held objects value = .fits taken → ∀ entry ∈ taken, entry.1 ∈ sieve.names
+  | .whole pattern, _, _, is => by
+    obtain ⟨held, fits, rfl⟩ := Sieve.held_whole is
+    intro entry member
+    obtain ⟨one, among, rfl⟩ := List.mem_map.mp member
+    exact held_names pattern fits one among
+  | .case word inside parts, _, _, is => by
+    obtain ⟨_, _, is⟩ := Sieve.held_case is
+    exact all_sieve_names parts is
+  | .list before rest after, _, _, is => by
+    obtain ⟨_, _, _, _, _, one, two, rfl⟩ := Sieve.held_list is
+    intro entry member
+    simp only [Sieve.names, List.mem_append] at member ⊢
+    rcases member with member | member | member
+    · exact .inl (all_sieve_names before one entry member)
+    · exact .inr (.inl (rests_names entry member))
+    · exact .inr (.inr (all_sieve_names after two entry member))
+theorem all_sieve_names {objects : List Object} : ∀ (sieves : List Sieve) {values taken}, Sieve.allHeld objects sieves values = .fits taken → ∀ entry ∈ taken, entry.1 ∈ Sieve.allNames sieves
+  | [], values, _, is => by cases values <;> simp_all [Sieve.allHeld]
+  | sieve :: sieves, [], _, is => by simp [Sieve.allHeld] at is
+  | sieve :: sieves, value :: values, _, is => by
+    unfold Sieve.allHeld at is
+    obtain ⟨_, _, one, more, rfl⟩ := Fitting.and_fits is
+    intro entry member
+    simp only [Sieve.allNames, List.mem_append] at member ⊢
+    exact member.imp (sieve_names sieve one entry) (all_sieve_names sieves more entry)
+end
+theorem sifted_keeps {key : String} {objects : List Object} : ∀ {sieves : List Sieve} {results : List Form} {value taken result}, sifted objects sieves results value = (.fits taken, result) →
+    (∀ name ∈ Sieve.allNames sieves, name ≠ key) → Form.anyWrites key results = false → (∀ entry ∈ taken, entry.1 ≠ key) ∧ result.writes key = false
+  | [], _, _, _, _, is, _, _ => by simp [sifted] at is
+  | _ :: _, [], _, _, _, is, _, _ => by simp [sifted] at is
+  | sieve :: sieves, form :: results, value, taken, result, is, others, unset => by
+    simp only [Form.anyWrites, Bool.or_eq_false_iff] at unset
+    simp only [Sieve.allNames, List.mem_append] at others
+    unfold sifted at is
+    split at is
+    · exact sifted_keeps is (fun name member => others name (.inr member)) unset.2
+    · obtain ⟨fit, rfl⟩ := Prod.mk.inj is; exact ⟨fun entry member => others _ (.inl (sieve_names sieve fit entry member)), unset.1⟩
 
 theorem State.operate_keeps {state : State} : (state.operate name values).1.locals = state.locals := by
   unfold State.operate; split <;> first | rfl | (split <;> first | rfl | (split <;> first | rfl | (split <;> rfl)))
@@ -180,6 +245,17 @@ theorem run_keeps {program : Program} {key : String} : ∀ depth state form, For
       · next one =>
         obtain ⟨others, result⟩ := chosen_keeps one (fun other member same => by simp_all) unset.2
         exact ((ih _ _ result).trans (hold_keeps others)).trans this
+      · exact this
+    case sifts subject sieves results =>
+      have := ih state subject unset.1.1
+      generalize run program depth state subject = asked at this ⊢
+      obtain ⟨mid, _ | _ | _ | _ | _ | _ | _ | _⟩ := asked <;> try exact this
+      dsimp only
+      split
+      · next one =>
+        obtain ⟨others, result⟩ := sifted_keeps one (fun other member same => by simp_all) unset.2
+        exact ((ih _ _ result).trans (takes_keeps others)).trans this
+      · exact this
       · exact this
 theorem Ends.keeps {program : Program} {key : String} {form : Form} (h : Ends program state form after ending) (unset : form.writes key = false) : after.read key = state.read key := by
   obtain ⟨_, d, h⟩ := h; have := run_keeps (program := program) d state form unset; rwa [h] at this

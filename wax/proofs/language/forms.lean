@@ -14,6 +14,15 @@ inductive Pattern where
   | case (word : String) (parts : List Pattern)
 deriving Repr, Inhabited
 
+/-- What an arm of a match asks where no pattern says it: a list's first and last items each fit a sieve of their own, and those between
+    them, where a list has any there, are a new list that a name may hold; a value inside one of another case, as a node is inside those that
+    hold its facts, is looked at without that case. -/
+inductive Sieve where
+  | whole (pattern : Pattern)
+  | case (word : String) (inside : Option String) (parts : List Sieve)
+  | list (before : List Sieve) (rest : Option Pattern) (after : List Sieve)
+deriving Repr, Inhabited
+
 /-- A form after typing and erasure. Names are the places of their definitions, as the emitter reads them. -/
 inductive Form where
   | number (value : Int)
@@ -35,6 +44,8 @@ inductive Form where
   | case (word : String) (parts : List Form)
   /-- The result of the first of these patterns that the subject fits, its names holding their parts. -/
   | fits (subject : Form) (patterns : List Pattern) (results : List Form)
+  /-- The same for sieves. -/
+  | sifts (subject : Form) (sieves : List Sieve) (results : List Form)
   /-- A new instance of a class. -/
   | record (word : String) (fields : List String) (parts : List Form)
   | get (subject : Form) (field : String)
@@ -93,6 +104,10 @@ structure Program where
   /-- Read by proofs alone, never by a run: without one, a proof about a form says that it ends. -/
   reach : Option Reach := none
 deriving Repr, Inhabited
+/-- The statements of a program past its first ones. They give nothing: where the last keeps a constant, its value is dropped. -/
+def Program.past (program : Program) (first : Nat) : Form := .block (program.statements.drop first ++ match program.statements.getLast? with
+  | some (.share ..) => [.nothing]
+  | _ => [])
 
 inductive Value where
   | int (value : Int)
@@ -143,6 +158,99 @@ def Object.fields : Object → List (String × Value)
   | .record _ fields => fields
   | _ => []
 
+/-- What a name of a sieve holds: a part of the value, or the items of a new list. -/
+inductive Taken where
+  | value (value : Value)
+  | rest (items : List Value)
+mutual
+/-- The value inside those of this case, each the first part of the one around it. -/
+def Value.unwrapped (word : String) : Value → Value
+  | .case found parts => if found = word then Value.firstUnwrapped word parts else .case found parts
+  | value => value
+def Value.firstUnwrapped (word : String) : List Value → Value
+  | part :: _ => part.unwrapped word
+  | [] => .nothing
+end
+/-- What a pattern of a case looks at. -/
+def Value.within : Option String → Value → Value
+  | some around, value => value.unwrapped around
+  | none, value => value
+/-- The items a name of a list pattern holds. -/
+def Pattern.rests : Option Pattern → List Value → List (String × Taken)
+  | some (.name key), items => [(key, .rest items)]
+  | _, _ => []
+/-- Whether a list of this many items has one for each of these, and no more unless a rest may hold them. -/
+def enough (fixed : Nat) (rest : Option Pattern) (count : Nat) : Bool := if rest.isSome then fixed ≤ count else count == fixed
+/-- Whether a value fits a sieve, and what its names hold then; of a value that is no list a sieve for a list says nothing. -/
+inductive Fitting where
+  | fits (taken : List (String × Taken))
+  | no
+  | unsaid
+/-- Both fit, the second looked at only where the first does. -/
+def Fitting.and : Fitting → Fitting → Fitting
+  | .fits first, .fits more => .fits (first ++ more)
+  | .fits _, other => other
+  | other, _ => other
+/-- The items of the list a value is. -/
+def itemsAt (objects : List Object) : Value → Option (List Value)
+  | .object address => match objects[address]? with
+    | some (.list items) => some items
+    | _ => none
+  | _ => none
+mutual
+/-- How a value fits a sieve among these objects. -/
+def Sieve.held (objects : List Object) : Sieve → Value → Fitting
+  | .whole pattern, value => match pattern.held value with
+    | some held => .fits (held.map fun one => (one.1, .value one.2))
+    | none => .no
+  | .case word inside parts, value => match value.within inside with
+    | .case found values => if found = word then Sieve.allHeld objects parts values else .no
+    | _ => .no
+  | .list before rest after, value => match itemsAt objects value with
+    | some items => if enough (before.length + after.length) rest items.length then
+        (Sieve.allHeld objects before (items.take before.length)).and (.and (.fits (Pattern.rests rest ((items.drop before.length).take (items.length - (before.length + after.length)))))
+          (Sieve.allHeld objects after (items.drop (items.length - after.length))))
+      else .no
+    | none => .unsaid
+def Sieve.allHeld (objects : List Object) : List Sieve → List Value → Fitting
+  | [], [] => .fits []
+  | sieve :: sieves, part :: parts => (sieve.held objects part).and (Sieve.allHeld objects sieves parts)
+  | _, _ => .no
+end
+/-- How the value fits the first of these sieves it fits, and that one's result. -/
+def sifted (objects : List Object) : List Sieve → List Form → Value → Fitting × Form
+  | sieve :: sieves, result :: results, value => match sieve.held objects value with
+    | .no => sifted objects sieves results value
+    | fitting => (fitting, result)
+  | _, _, _ => (.no, .nothing)
+theorem Fitting.and_fits {one two : Fitting} {taken : List (String × Taken)} (h : one.and two = .fits taken) : ∃ first more, one = .fits first ∧ two = .fits more ∧ taken = first ++ more := by
+  cases one <;> cases two <;> cases h; exact ⟨_, _, rfl, rfl, rfl⟩
+theorem Sieve.held_whole {objects : List Object} {pattern : Pattern} {value : Value} {taken : List (String × Taken)} (h : (Sieve.whole pattern).held objects value = .fits taken) :
+    ∃ held, pattern.held value = some held ∧ taken = held.map fun one => (one.1, .value one.2) := by
+  simp only [Sieve.held] at h
+  split at h <;> cases h; exact ⟨_, ‹_›, rfl⟩
+theorem Sieve.held_case {objects : List Object} {inside : Option String} {parts : List Sieve} {value : Value} {taken : List (String × Taken)} (h : (Sieve.case word inside parts).held objects value = .fits taken) :
+    ∃ values, value.within inside = .case word values ∧ Sieve.allHeld objects parts values = .fits taken := by
+  simp only [Sieve.held] at h
+  split at h
+  · next is =>
+    split at h
+    · next same => exact ⟨_, same ▸ is, h⟩
+    · cases h
+  · cases h
+theorem Sieve.held_list {objects : List Object} {before after : List Sieve} {rest : Option Pattern} {value : Value} {taken : List (String × Taken)} (h : (Sieve.list before rest after).held objects value = .fits taken) :
+    ∃ items first last, itemsAt objects value = some items ∧ enough (before.length + after.length) rest items.length = true ∧
+      Sieve.allHeld objects before (items.take before.length) = .fits first ∧ Sieve.allHeld objects after (items.drop (items.length - after.length)) = .fits last ∧
+      taken = first ++ (Pattern.rests rest ((items.drop before.length).take (items.length - (before.length + after.length))) ++ last) := by
+  simp only [Sieve.held] at h
+  split at h <;> try cases h
+  next there =>
+  split at h <;> try cases h
+  next fit =>
+  obtain ⟨_, _, one, more, rfl⟩ := Fitting.and_fits h
+  obtain ⟨_, _, same, two, rfl⟩ := Fitting.and_fits more
+  cases same; exact ⟨_, _, _, there, fit, one, two, rfl⟩
+
 /-- What a run changes: the variables of the function that runs, the program's own, the objects, and what it shares with the host. -/
 structure State where
   locals : List (String × Value) := []
@@ -187,6 +295,11 @@ def State.share (state : State) (key : String) (value : Value) : State := { stat
 def State.hold (state : State) (held : List (String × Value)) : State := held.foldl (fun state (key, value) => state.write key value) state
 def State.made (state : State) (object : Object) : State × Outcome :=
   ({ state with objects := state.objects ++ [object] }, .value (.object state.objects.length))
+/-- One name given what it holds, a rest as a new list. -/
+def State.take (state : State) (key : String) : Taken → State
+  | .value value => state.write key value
+  | .rest items => (state.made (.list items)).1.write key (.object state.objects.length)
+def State.takes (state : State) (taken : List (String × Taken)) : State := taken.foldl (fun state (key, taken) => state.take key taken) state
 /-- What stands in a field of the object a value is. -/
 def State.part (state : State) (field : String) : Value → Option Value
   | .object address => state.objects[address]?.bind (·.fields.lookup field)
@@ -232,8 +345,15 @@ def pastText : String := "a byte past a text's end"
 /-- The 64-bit word of an int is said to hold it where the int needs no more than 63 bits, its sign one of them. -/
 def pastWord : String := "an int past a machine's word, or a word where an int is asked"
 def pastMemory : String := "a place past the end of the memory"
-/-- What the library makes a text with and shares its bytes by. A text of the forms never changes and has no place, so they give these no meaning. -/
-def unmeant : List String := ["array.new_default", "array.set", "array.copy", "ref.eq"]
+/-- What the library makes a text with and shares its bytes by: a text of the forms never changes and has no place, so they give these no meaning.
+    Nor is there a number with a fraction among their values, or a word of 32 bits with a sign; and what compares two values by their parts is not said here. -/
+def unmeant : List String := ["array.new_default", "array.set", "array.copy", "ref.eq", "same_parts",
+  "f64.add", "f64.sub", "f64.mul", "f64.div", "f64.neg", "f64.floor", "f64.ceil", "f64.eq", "f64.ne", "f64.lt", "f64.gt", "f64.ge",
+  "f64.convert_i64_s", "f64.promote_f32", "f64.reinterpret_i64", "i64.reinterpret_f64", "i64.trunc_f64_s", "function_name",
+  "args_sizes_get", "args_get", "environ_sizes_get", "environ_get", "path_open", "fd_seek", "fd_read", "fd_close", "fd_readdir", "clock_time_get", "random_get", "foreign"]
+/-- The operations that also name types, after their operands: whether a value held as any of several is of one of these, that value taken as one,
+    and a value made one; and a number with a fraction, by its digits. They have a meaning where the one type is `int`. -/
+def naming : List String := ["boxed_test", "held_value", "cast", "f64.const"]
 def noMeaning : String := "an operation the forms give no meaning to"
 def inWord (n : Int) : Bool := -2 ^ 62 ≤ n ∧ n < 2 ^ 62
 /-- What a machine's word says as a number: an int, or a word that is none. -/
@@ -253,7 +373,7 @@ def worded (name : String) (values : List Value) : Outcome := match wordRows.loo
   | some row, [a, b] => match a.inside, b.inside with
     | some a, some b => .value (ofWord ((row a b).bmod (2 ^ 64)))
     | _, _ => .stuck pastWord
-  | _, values => .stuck (if unmeant.contains name then noMeaning else if values.any (· matches .bare _) then pastWord else s!"the operation {name} on these values")
+  | _, values => .stuck (if unmeant.contains name || naming.contains name then noMeaning else if values.any (· matches .bare _) then pastWord else s!"the operation {name} on these values")
 /-- The characters that fill the first so many bytes, and the ones after them. -/
 def filling : Nat → List Char → Option (List Char × List Char)
   | 0, chars => some ([], chars)
@@ -291,15 +411,20 @@ theorem viewed_is (h : viewed text start stop = some part) : ∃ before after, t
 /-- What is asked of one word, whether two objects are one, what makes a text of a word or of a part of a text, and the operations on two words. -/
 def of_word : String → List Value → Outcome
   | "same_object", [.object a, .object b] => .value (.truth (a = b))
+  | "same_object", [.case _ _, .case _ _] => .stuck noMeaning
   | "int.small", [.int a] => .value (.truth (inWord a))
   | "int.small", [.bare _] => .value (.truth false)
   /- the library's `text (int)`, taken by its meaning: its own forms write bytes into a text before it is whole -/
   | "int.text", [.int a] => if inWord a then .value (.text (toString a)) else .stuck pastWord
-  | "int.reinterpret_i64", [.int a] => .value (.int a)
-  | "int.reinterpret_i64", [.bare a] => .value (.bare a)
-  | "int.of_i64", [.int a] => if inWord a then .value (.int a) else .stuck pastWord
+  | "int.reinterpret_i64", [.int a] | "i64.reinterpret_int", [.int a] => .value (.int a)
+  | "int.reinterpret_i64", [.bare a] | "i64.reinterpret_int", [.bare a] => .value (.bare a)
+  | "int.of_i64", [.int a] | "i64.of_int", [.int a] => if inWord a then .value (.int a) else .stuck pastWord
+  /- a missing value and one of another type are said nothing of -/
+  | "boxed_test", [.int _, .text "int"] => .value (.truth true)
+  | "held_value", [.int a, .text "int"] => .value (.int a)
   /- a code point is the lower half of its int's word -/
   | "i32.wrap_i64", [.int a] | "i64.extend_i32_u", [.int a] => if 0 ≤ a ∧ a < 2 ^ 32 then .value (.int a) else .stuck pastWord
+  | "i64.extend_i32_s", [.int a] => if -2 ^ 31 ≤ a ∧ a < 2 ^ 32 then .value (.int (a.bmod (2 ^ 32))) else .stuck pastWord
   | "text.view", [.text a, .int start, .int stop] => match viewed a start stop with
     | some part => .value (.text part)
     | none => .stuck pastText
@@ -354,6 +479,9 @@ def heldBefore : Nat := 16
 def outside (world : World) : String → List Value → World × Outcome
   | "i32.load", [.int place] => low world place fun place => match world.word place.toNat with
     | some word => (world, .value (.int word))
+    | none => (world, .stuck pastMemory)
+  | "i32.load8_u", [.int place] => low world place fun place => match world.bytes place.toNat 1 with
+    | some bytes => (world, .value (.int (number bytes)))
     | none => (world, .stuck pastMemory)
   | "i32.store", [.int place, .int word] => low world place fun place =>
     if inWord word then met world (world.put place.toNat (letters (UInt32.ofNat (word % 2 ^ 32).toNat))) else (world, .stuck pastWord)
@@ -417,7 +545,7 @@ def inside : String → List Value → Bool
   | "int.rem", [.int a, .int b] | "int.lt", [.int a, .int b] | "int.le", [.int a, .int b] | "int.gt", [.int a, .int b] | "int.ge", [.int a, .int b]
   | "int.and", [.int a, .int b] | "int.or", [.int a, .int b] | "int.xor", [.int a, .int b] => inWord a ∧ inWord b
   /- of what the program shares with the host nothing is said in words alone -/
-  | "i32.load", _ | "i32.store", _ | "i32.store8", _ | "memory_held", _ | "fd_write", _ | "proc_exit", _ => false
+  | "i32.load", _ | "i32.load8_u", _ | "i32.store", _ | "i32.store8", _ | "memory_held", _ | "fd_write", _ | "proc_exit", _ => false
   | _, _ => true
 /-- The operations bit by bit: of them nothing is said past the machine's own instruction. -/
 def bitwise : List String := ["int.and", "int.or", "int.xor", "int.shl", "int.shr"]
@@ -584,6 +712,14 @@ def run (program : Program) : Nat → State → Form → State × Outcome
         | some (held, result) => run program depth (state.hold held) result
         | none => (state, .value .nothing)
       | ending => ending
+    | .sifts subject sieves results =>
+      match run program depth state subject with
+      | (state, .value value) =>
+        match sifted state.objects sieves results value with
+        | (.fits taken, result) => run program depth (state.takes taken) result
+        | (.no, _) => (state, .value .nothing)
+        | (.unsaid, _) => (state, .stuck "a list's pattern for no list")
+      | ending => ending
     | .listed items =>
       match runAll (run program depth) state items with
       | (state, .inl values) => state.made (.list values)
@@ -610,7 +746,7 @@ def run (program : Program) : Nat → State → Form → State × Outcome
       match (run program depth state body).2.caught with
       | some value => run program depth ((run program depth state body).1.write key value) handler
       | none => run program depth state body
-    | .other word => (state, .stuck s!"the form {word}")
+    | .other word => (state, .stuck (if program.room ≠ .endless then unsaid else s!"the form {word}"))
 
 /-! ### More depth changes nothing about a run that ends -/
 
@@ -678,7 +814,7 @@ theorem run_deeper (program : Program) (depth : Nat) : ∀ state form,
       · simp_all
     case get subject field =>
       rw [ih]; intro e; apply h; split <;> simp_all
-    case fits subject patterns results =>
+    case fits subject patterns results | sifts subject patterns results =>
       have c : (run program depth state subject).2 ≠ .deeper := by
         intro e; apply h; split <;> simp_all
       rw [ih _ _ c]
@@ -789,6 +925,10 @@ theorem run_within (program : Program) (whole : program.room = .endless) (room :
         split at h
         · exact absurd rfl h
         · next is => rw [whole, ite_eq_right is]; rfl
+    case other word =>
+      split at h
+      · exact absurd rfl h
+      · next is => rw [whole, ite_eq_right is]; rfl
     case block statements =>
       rw [all]; intro e; apply h; split <;> simp_all
     case prim name arguments =>
@@ -831,7 +971,7 @@ theorem run_within (program : Program) (whole : program.room = .endless) (room :
       · simp_all
     case get subject field =>
       rw [ih]; intro e; apply h; split <;> simp_all
-    case fits subject patterns results =>
+    case fits subject patterns results | sifts subject patterns results =>
       have c : (run (program.within room) depth state subject).2 ≠ .stuck unsaid := by
         intro e; apply h; split <;> simp_all
       rw [ih _ _ c]
@@ -954,6 +1094,27 @@ theorem Give.cons {forms : List Form} {value : Value} {values : List Value} (fir
   rw [ends_from first ended b, Nat.add_comm a b]
   simp only [give_from rest a]
 
+/-- Forms run after others start where those end. -/
+theorem runAll_after (step : State → Form → State × Outcome) (more : List Form) (forms : List Form) : ∀ state, runAll step state (forms ++ more) = match runAll step state forms with
+    | (now, .inl values) => match runAll step now more with
+      | (last, .inl others) => (last, .inl (values ++ others))
+      | (last, .inr ending) => (last, .inr ending)
+    | (now, .inr ending) => (now, .inr ending) := by
+  induction forms with
+  | nil => intro state; simp only [List.nil_append, runAll]; rcases runAll step state more with ⟨_, _ | _⟩ <;> rfl
+  | cons form forms ih =>
+    intro state
+    simp only [List.cons_append, runAll]
+    rcases step state form with ⟨now, _ | _ | _ | _ | _ | _ | _ | _⟩ <;> try rfl
+    simp only [ih]
+    rcases runAll step now forms with ⟨now', values | _⟩
+    · dsimp only; rcases runAll step now' more with ⟨_, _ | _⟩ <;> rfl
+    · rfl
+theorem Give.append {forms others : List Form} {values more : List Value} (first : Give program state forms after values) (rest : Give program after others last' more) :
+    Give program state (forms ++ others) last' (values ++ more) := by
+  obtain ⟨a, first⟩ := first; obtain ⟨b, rest⟩ := rest
+  exact ⟨a + b, by rw [runAll_after, give_from first b, Nat.add_comm a b]; simp only [give_from rest a]⟩
+
 theorem Ends.number {value : Int} : Ends program state (.number value) state (.value (.int value)) := ⟨by simp, 1, rfl⟩
 theorem Ends.truth {value : Bool} : Ends program state (.truth value) state (.value (.truth value)) := ⟨by simp, 1, rfl⟩
 theorem Ends.text {value : String} : Ends program state (.text value) state (.value (.text value)) := ⟨by simp, 1, rfl⟩
@@ -961,6 +1122,9 @@ theorem Ends.nothing : Ends program state .nothing state (.value .nothing) := �
 
 theorem Ends.name {key : String} {value : Value} (h : state.read key = some value) : Ends program state (.name key) state (.value value) :=
   ⟨by simp, 1, by simp only [run, h]⟩
+
+/-- A machine with some room says nothing of a form without a meaning. -/
+theorem Ends.other {word : String} (machine : program.room ≠ .endless) : Ends program state (.other word) state (.stuck unsaid) := ⟨by simp, 1, by simp only [run]; rw [ite_eq_left machine]⟩
 
 theorem Ends.block {forms : List Form} {values : List Value} (h : Give program state forms after values) :
     Ends program state (.block forms) after (.value (last values)) := by
@@ -981,7 +1145,7 @@ theorem low_called {world : World} {n : Int} {go : UInt32 → World × Outcome} 
   · rfl
 theorem outside_called {world : World} {name : String} {values : List Value} : called (outside world name values).2 = (outside world name values).2 := by
   unfold outside; split
-  case h_7 => unfold operation; repeat' split
+  case h_8 => unfold operation; repeat' split
               all_goals first | rfl | exact of_word_called
   all_goals repeat' first | rfl | (refine low_called fun _ => ?_) | (unfold met) | split
 /-- An operation ends with a value, a raise or a stop, as a call does. -/
@@ -1037,6 +1201,15 @@ theorem Ends.fits {patterns : List Pattern} {results : List Form} {value : Value
   rw [Nat.add_comm b a] at g
   simp only [run, ends_from h c b, first, g]
 
+theorem Ends.sifts {sieves : List Sieve} {results : List Form} {value : Value} {taken : List (String × Taken)} {result : Form} (h : Ends program state form after (.value value))
+    (first : sifted after.objects sieves results value = (.fits taken, result)) (then_ : Ends program (after.takes taken) result last' outcome) :
+    Ends program state (.sifts form sieves results) last' outcome := by
+  obtain ⟨c, a, h⟩ := h; obtain ⟨ended, b, g⟩ := then_
+  refine ⟨ended, a + b + 1, ?_⟩
+  have g := ends_from g ended a
+  rw [Nat.add_comm b a] at g
+  simp only [run, ends_from h c b, first, g]
+
 theorem Ends.set {key : String} {value : Value} (h : Ends program state form after (.value value)) :
     Ends program state (.set key form) (after.write key value) (.value value) := by
   obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
@@ -1082,6 +1255,20 @@ theorem Ends.call {key : String} {forms : List Form} {values : List Value} {body
   have := ends_from h e a
   rw [Nat.add_comm b a] at this
   simp only [run, give_from given b, known, fits, ite_true, this]
+
+/-- A call that ends has run its function's body to an end. -/
+theorem Ends.of_call {key : String} {forms : List Form} {values : List Value} {body : Function} (given : Give program state forms after values)
+    (known : program.function key = some body) (fits : body.parameters.length = values.length) (h : Ends program state (.call key forms) last' outcome) :
+    ∃ last'' ending, Ends program { after with locals := body.parameters.zip values } body.body last'' ending ∧ last' = { last'' with locals := after.locals } ∧ outcome = called ending := by
+  obtain ⟨a, given⟩ := given; obtain ⟨e, b, h⟩ := h
+  have := ends_from h e (a + 1)
+  rw [show b + (a + 1) = (a + b) + 1 by omega] at this
+  simp only [run, give_from given b, known, fits, ite_true] at this
+  cases is : run program (a + b) { after with locals := body.parameters.zip values } body.body with
+  | mk last'' ending =>
+  rw [is] at this
+  cases this
+  exact ⟨last'', ending, ⟨fun deeper => e (by rw [deeper]; rfl), _, is⟩, rfl, rfl⟩
 
 /-- A function as a value holds what the variables it keeps hold. -/
 theorem Ends.function {key : String} {captured : List String} {values : List Value} (there : captured.mapM state.read = some values) :
@@ -1168,6 +1355,10 @@ theorem Stops.later {forms : List Form} {value : Value} {between : State} (first
   rw [Nat.add_comm b a] at h
   rw [ends_from first (by simp) b]; simp only [h]
 
+theorem Stops.before {forms : List Form} (others : List Form) (h : Stops program state forms after outcome) : Stops program state (forms ++ others) after outcome := by
+  obtain ⟨ended, d, h⟩ := h
+  exact ⟨ended, d, by rw [runAll_after, h]⟩
+
 /-- A form that runs forms in turn first ends as they do, where one of them ends without a value. -/
 theorem Stops.inside {forms : List Form} (outer : Form) (step : ∀ depth, runAll (run program depth) state forms = (after, .inr outcome) → run program (depth + 1) state outer = (after, outcome))
     (h : Stops program state forms after outcome) : Stops program state [outer] after outcome :=
@@ -1179,6 +1370,7 @@ theorem Stops.record {word : String} {fields : List String} {forms : List Form} 
 theorem Stops.listed {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.listed forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.put {field : String} (h : Stops program state [subject, form] after outcome) : Stops program state [.put subject field form] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.prim {name : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.prim name forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
+theorem Stops.named {name : String} {forms : List Form} {words : List String} (h : Stops program state forms after outcome) : Stops program state [.prim name (forms ++ words.map .text)] after outcome := (h.before _).prim
 theorem Stops.call {key : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.call key forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.apply {function : Form} {forms : List Form} (h : Stops program state (function :: forms) after outcome) : Stops program state [.apply function forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 
@@ -1197,6 +1389,7 @@ theorem Stops.kept {key : String} (none : state.globals.lookup key = none) (h : 
 theorem Stops.give (h : Stops program state [form] after outcome) : Stops program state [.give form] after outcome := h.under _ (by first_ends)
 theorem Stops.choose {yes no : Form} (h : Stops program state [form] after outcome) : Stops program state [.choose form yes no] after outcome := h.under _ (by first_ends)
 theorem Stops.fits {patterns : List Pattern} {results : List Form} (h : Stops program state [form] after outcome) : Stops program state [.fits form patterns results] after outcome := h.under _ (by first_ends)
+theorem Stops.sifts {sieves : List Sieve} {results : List Form} (h : Stops program state [form] after outcome) : Stops program state [.sifts form sieves results] after outcome := h.under _ (by first_ends)
 theorem Stops.count {key : String} {body : Form} (h : Stops program state [form] after outcome) : Stops program state [.count key form body] after outcome := h.under _ (by first_ends)
 theorem Stops.loop {body : Form} (h : Stops program state [form] after outcome) : Stops program state [.loop form body] after outcome := h.under _ (by first_ends)
 

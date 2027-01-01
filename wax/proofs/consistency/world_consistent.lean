@@ -1,98 +1,13 @@
 /- A world that came by the rules' steps proves no falsehood: with equalities, whatever promises were kept later, and where a value of its type vouches for whatever is only supposed. -/
-import promised
-import normal_forms
-import moved
+import covered
+import placed
 import shortcuts
 import quotients_stand
 import derivations
 namespace Language.Kernel
 open Metalean
 
-variable {ζ ζ' : Sigs} {ℓ n : Nat}
-/-! ### An environment where every type has a value -/
-
-/-- For each type, a value of it. -/
-def something : Expr ζ 1 0 := .forallE (.sort (.param 0)) (.var 0)
-/-- The environment with that supposed. -/
-def Full.of (E : Env ζ) : Env (ζ.snoc (.const .axiom 1)) := E.snoc (.axiom something)
-theorem Full.sane {E : Env ζ} (sane : E ⊢ ok) : Full.of E ⊢ ok := .snoc sane (.axiom ⟨_, .forallEDF .sortDF (.var .sortDF) (.var .sortDF)⟩)
-theorem Full.is {E : Env ζ} (sane : E ⊢ ok) : Full (Full.of E) := fun {ℓ A} ⟨u, typed⟩ => by
-  have word : (Full.of E)[#t[]] ⊢ .const .here (fun _ => u) : .forallE (.sort u) (.var 0) := by
-    have := Defeq.constDF (E := Full.of E) (Γ := (#t[] : Ctx _ ℓ 0 0)) (η := .here) (ls := fun _ => u) (l := .imax u.succ u) (by
-      rw [Full.of, Env.get_here]; exact .forallEDF .sortDF (.var .sortDF) (.var .sortDF))
-    rw [Full.of, Env.get_here] at this; exact this
-  exact ⟨_, word.app typed⟩
-
-/-! ### What is read there is of the smaller environment -/
-
-variable {E : Env ζ} {E' : Env ζ'}
-/-- It is an expression of the smaller environment, built as readings are. -/
-def Old (pre : Env.Prefix E E') (e : Expr ζ' ℓ n) : Prop := ∃ before : Expr ζ ℓ n, Built E before ∧ before.map pre.sigs = e
-theorem Built.renamed {e : Expr ζ ℓ n} (built : Built E e) : ∀ {m : Nat} (ρ : Ren n m), Built E (e.rename ρ) := by
-  induction built with
-  | var i => exact fun ρ => .var _
-  | sort u => exact fun ρ => .sort u
-  | app _ _ ih jh => exact fun ρ => .app (ih ρ) (jh ρ)
-  | lam _ _ ih jh => exact fun ρ => .lam (ih ρ) (jh _)
-  | function _ _ ih jh => exact fun ρ => .function (ih ρ) (jh _)
-  | let_ _ _ _ ih jh kh => exact fun ρ => .let_ (ih ρ) (jh ρ) (kh _)
-  | field place _ ih => exact fun ρ => .field place (ih ρ)
-  | closed typed => intro m ρ; rw [← Expr.subst_vars, Expr.wkClosed_subst]; exact .closed typed
-variable {pre : Env.Prefix E E'}
-theorem Old.wk {e : Expr ζ' ℓ n} : Old pre e → Old pre e.wk := fun ⟨before, built, is⟩ => ⟨before.wk, built.renamed _, by rw [← is, Expr.map_wk]⟩
-theorem Old.wkClosed {e : Expr ζ' ℓ 0} (old : Old pre e) : ∀ {n : Nat}, Old pre (e.wkClosed (n := n)) := fun {n} => by
-  induction n with
-  | zero => exact old
-  | succ n ih => exact ih.wk
-theorem Old.untyped : Old pre (Kernel.untyped : Expr ζ' ℓ n) := ⟨Kernel.untyped, .app (.sort _) (.sort _), untyped_map _⟩
-/-- A term is read as such where the words it is made of are. -/
-theorem Term.meant_old {M : Meanings ζ'} {given_ : String → Metalean.Level ℓ} {t : Term} (constants : ∀ part ∈ t.named, ∀ levels : List (Metalean.Level ℓ), Old pre (M.constant part.1 levels)) (number : ∀ count, Old pre (M.number count : Expr ζ' ℓ 0)) (text : ∀ value, Old pre (M.text value : Expr ζ' ℓ 0))
-    (projection : ∀ owner field, (∀ {n : Nat} (e : Expr ζ' ℓ n), M.projection owner field e = untyped) ∨ ∃ place, ∀ {n : Nat} (e : Expr ζ' ℓ n), M.projection owner field e = .proj place e) :
-    ∀ {n : Nat} {free : Int → Expr ζ' ℓ n} {bound : Nat → Expr ζ' ℓ n}, (∀ id, Old pre (free id)) → (∀ index, Old pre (bound index)) → Old pre (t.meant M given_ free bound) := by
-  have literal : ∀ {n : Nat} (t : Term), Old pre ((M.literal t : Expr ζ' ℓ 0).wkClosed (n := n)) := fun t => by
-    unfold Meanings.literal
-    cases t.count with
-    | none => exact Old.wkClosed ⟨.prop, .sort _, rfl⟩
-    | some count => exact (number count).wkClosed
-  have inward_ : ∀ {n : Nat} {bound : Nat → Expr ζ' ℓ n}, (∀ index, Old pre (bound index)) → ∀ index, Old pre (inward bound index) := fun each index => by
-    cases index with
-    | zero => exact ⟨.var (Fin.last _), .var _, rfl⟩
-    | succ index => exact (each index).wk
-  induction t with
-  | bound index => intro _ _ _ _ bounds; exact bounds index
-  | free id => intro _ _ _ frees _; exact frees id
-  | sort level => intros; exact ⟨.sort (level.meant given_), .sort _, rfl⟩
-  | constant id levels => intros; exact (constants (id, levels.length) (by simp [Term.named]) _).wkClosed
-  | numeral | large => intros; exact literal _
-  | quoted value => intros; exact (text value).wkClosed
-  | apply a b ih jh =>
-    intro n free bound frees bounds
-    obtain ⟨a', a_, rfl_⟩ := ih (fun part is => constants part (List.mem_append_left _ is)) frees bounds
-    obtain ⟨b', b_, rfl'⟩ := jh (fun part is => constants part (List.mem_append_right _ is)) frees bounds
-    exact ⟨.app a' b', .app a_ b_, congrArg₂ Expr.app rfl_ rfl'⟩
-  | lambda a b ih jh =>
-    intro n free bound frees bounds
-    obtain ⟨a', a_, rfl_⟩ := ih (fun part is => constants part (List.mem_append_left _ is)) frees bounds
-    obtain ⟨b', b_, rfl'⟩ := jh (fun part is => constants part (List.mem_append_right _ is)) (fun id => (frees id).wk) (inward_ bounds)
-    exact ⟨.lam a' b', .lam a_ b_, congrArg₂ Expr.lam rfl_ rfl'⟩
-  | pi a b ih jh =>
-    intro n free bound frees bounds
-    obtain ⟨a', a_, rfl_⟩ := ih (fun part is => constants part (List.mem_append_left _ is)) frees bounds
-    obtain ⟨b', b_, rfl'⟩ := jh (fun part is => constants part (List.mem_append_right _ is)) (fun id => (frees id).wk) (inward_ bounds)
-    exact ⟨.forallE a' b', .function a_ b_, congrArg₂ Expr.forallE rfl_ rfl'⟩
-  | letIn a b c ih jh kh =>
-    intro n free bound frees bounds
-    obtain ⟨a', a_, rfl_⟩ := ih (fun part is => constants part (List.mem_append_left _ (List.mem_append_left _ is))) frees bounds
-    obtain ⟨b', b_, rfl'⟩ := jh (fun part is => constants part (List.mem_append_left _ (List.mem_append_right _ is))) frees bounds
-    obtain ⟨c', c_, rfl''⟩ := kh (fun part is => constants part (List.mem_append_right _ is)) (fun id => (frees id).wk) (inward_ bounds)
-    exact ⟨.letE a' b' c', .let_ a_ b_ c_, by rw [Expr.map, rfl_, rfl', rfl'']; rfl⟩
-  | projection owner field of ih =>
-    intro n free bound frees bounds
-    obtain ⟨a', a_, rfl_⟩ := ih constants frees bounds
-    rcases projection owner field with none_ | ⟨place, is⟩
-    · rw [Term.meant, none_]; exact .untyped
-    · rw [Term.meant, is]; exact ⟨.proj place a', .field place a_, congrArg (Expr.proj place) rfl_⟩
-
+variable {ζ ζ' : Sigs} {ℓ n : Nat} {E : Env ζ} {E' : Env ζ'} {pre : Env.Prefix E E'}
 /-! ### Consistent -/
 
 variable {world : World} {all : Dependences} {ground : Int → Prop} {values vouching : Int → Option Term} {words : Meanings ζ}
@@ -180,22 +95,6 @@ theorem World.Grew.vouched_typed (full : Full E) (rests : world.Rests ℓ ground
     | some value_ => rwa [show vouched_values world values vouching id = some value_ by simp only [vouched_values, value]] at read
     | none => exact ⟨read.short, nofun, read.operates, fun kind _ levels long _ => supposed id id .here declared apart known kind value levels long⟩⟩
 #print axioms World.Grew.vouched_typed
-theorem World.Grew.lets (grew : world.Grew ground all values) : world.Lets ground := by
-  induction grew with
-  | start each => exact fun id declared known => .inl (each id declared known)
-  | wider _ _ fewer ih => exact fun id declared known => (fewer id declared known).elim .inl fun known => ih id declared known
-  | declares _ _ _ _ by_ licensed _ ih =>
-    intro other known is
-    rename_i id declared _ _ _ _ _ _ _ _
-    by_cases same : other = id
-    · subst same; rw [World.with_here] at is; cases is; exact .inr (Declared.lone_by by_ licensed.owns)
-    · rw [World.with_apart same] at is; exact ih _ _ is
-/-- A term is built as such where the words it is made of are. -/
-theorem Built.meant {M : Meanings ζ} {given_ : String → Metalean.Level ℓ} {t : Term} (constants : ∀ part ∈ t.named, ∀ levels : List (Metalean.Level ℓ), Built E (M.constant part.1 levels)) (number : ∀ count, Built E (M.number count : Expr ζ ℓ 0)) (text : ∀ value, Built E (M.text value : Expr ζ ℓ 0))
-    (part : ∀ id field, (∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) ∨ ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = .proj (field - 1).toNat e) {n : Nat} {free : Int → Expr ζ ℓ n} {bound : Nat → Expr ζ ℓ n} (frees : ∀ id, Built E (free id)) (bounds : ∀ index, Built E (bound index)) : Built E (t.meant M given_ free bound) := by
-  have old {n : Nat} {e : Expr ζ ℓ n} (built : Built E e) : Old (.refl : Env.Prefix E E) e := ⟨e, built, Expr.map_refl e⟩
-  obtain ⟨before, built, is⟩ := Term.meant_old (pre := .refl) (given_ := given_) (fun part is levels => old (constants part is levels)) (fun count => old (number count)) (fun value => old (text value)) (fun id field => (part id field).imp (fun is {_} e => is e) fun is => ⟨(field - 1).toNat, fun {_} e => is e⟩) (fun id => old (frees id)) fun index => old (bounds index)
-  exact (Expr.map_refl before).symm.trans is ▸ built
 /-- Each value a declaration was let in with is one of no ground, closed, and names no level parameter but its declaration's. -/
 theorem World.Grew.values_shut (grew : world.Grew ground all values) : ∀ id value, values id = some value → ¬ ground id ∧ ∀ declared, world.declared id = some declared → value.Shut declared.levels := by
   induction grew with
@@ -213,73 +112,6 @@ theorem World.Grew.values_shut (grew : world.Grew ground all values) : ∀ id va
     · have is := (ite_eq_right same).symm.trans is
       exact ⟨(ih other value is).1, fun declared known => (ih other value is).2 _ ((World.with_apart same).symm.trans known)⟩
 variable {chains : List Links} {layers : List Layer} {equalities : List Equating}
-theorem Built.of {c C : Expr ζ ℓ 0} (typed : E[#t[]] ⊢ c : C) : Built E c := .closed (n := 0) typed
-/-- Each word of the world is an expression that has a type in its environment, or nothing. -/
-theorem Formed.words_built (linked : world.Linked chains layers equalities) {placed : Placed world chains E} {M : Meanings ζ} (formed : Formed E (placed.words equalities) layers M) : (∀ id (levels : List (Metalean.Level ℓ)), Built E (M.constant id levels)) ∧ (∀ count, Built E (M.number count : Expr ζ ℓ 0)) ∧ ∀ value, Built E (M.text value : Expr ζ ℓ 0) := by
-  have nothing : Built E (untyped : Expr ζ ℓ 0) := .app (.sort _) (.sort _)
-  have sane := placed.sane
-  have word := fun (place : Fin chains.length) levels case => Built.of (ℓ := ℓ) (Chain.word_typed (levels := levels) (placed.each place) sane .nil case)
-  have number : ∀ count, Built E (placed.number count : Expr ζ ℓ 0) := fun count => by
-    cases counting : world.counting with
-    | none => rw [placed.uncounted counting]; exact nothing
-    | some counts =>
-      obtain ⟨place, zero, successor, _, _, _, _, _, _, is⟩ := placed.numbers counts counting
-      induction count with
-      | zero => rw [(is (ℓ := ℓ)).1]; exact word _ _ _
-      | succ count ih => rw [(is (ℓ := ℓ)).2]; exact .app (word _ _ _) ih
-  have text : ∀ value, Built E ((placed.words equalities).text value : Expr ζ ℓ 0) := fun value => .of (Chain.spelled_typed placed.text_at sane .nil)
-  have first : ∀ id (levels : List (Metalean.Level ℓ)), Built E ((placed.words equalities).constant id levels) := fun id levels => by
-    simp only [Placed.words, readings]
-    split
-    · next own =>
-      unfold Links.reading; repeat' split
-      all_goals first | exact nothing | exact .of (Chain.kind_typed (placed.each _)) | exact word _ _ _ | exact .of (Chain.recursor_typed (placed.each _) sane .nil ((linked.stand _ (List.getElem_mem own.choose.isLt)).1.large levels))
-    split
-    · unfold Equating.reading; repeat' split
-      all_goals first | exact nothing | exact .of (Equals.type_word_typed placed.same_at) | exact .of (Equals.case_word_typed placed.same_at sane) | exact .of (Equals.recursor_word_typed placed.same_at sane)
-    split
-    · next operates =>
-      have joining : Built E (Chain.joining placed.text : Expr ζ ℓ 0) := .of (Chain.joining_typed placed.text_at sane .nil)
-      generalize operates.choose = operation
-      cases operation with
-      | joined => rw [placed.joins]; exact joining
-      | equal =>
-        cases truths : world.truths with
-        | none => rw [placed.untrue truths]; exact joining
-        | some both =>
-          obtain ⟨place, one, two, _, holds, holds', _, _, is⟩ := placed.compares both.1 both.2 truths
-          have a := Chain.word_typed (ℓ := ℓ) (Γ := .nil) (levels := by_place _ []) (placed.each place) sane .nil one
-          have b := Chain.word_typed (ℓ := ℓ) (Γ := .nil) (levels := by_place _ []) (placed.each place) sane .nil two
-          rw [ite_eq_right (by rw [show chains[place].chain.holds one = false from holds]; decide)] at a
-          rw [ite_eq_right (by rw [show chains[place].chain.holds two = false from holds']; decide)] at b
-          rw [is]; exact .of (Chain.comparing_typed placed.text_at sane (Chain.kind_typed (placed.each place)) a b .nil)
-    split
-    · exact .of (Chain.texts_typed placed.text_at)
-    · exact nothing
-  refine ⟨?_, fun count => by rw [formed.literals.1]; exact number count, fun value => by rw [formed.literals.2]; exact text value⟩
-  suffices ∀ {early : List Layer} {M : Meanings ζ}, Formed E (placed.words equalities) early M → (∀ pattern, .types pattern ∈ early → .types pattern ∈ layers) → ∀ id (levels : List (Metalean.Level ℓ)), Built E (M.constant id levels) from this formed fun _ => id
-  intro early M formed
-  induction formed with
-  | none => exact fun _ => first
-  | @value one _ M formed ih =>
-    intro within id levels
-    have ih := ih fun pattern among => within pattern (List.mem_cons_of_mem _ among)
-    simp only [Meanings.valuing, Meanings.but]
-    split
-    · unfold Valued.reading; split
-      · exact .meant (fun part _ => ih part.1) (fun count => by rw [formed.literals.1]; exact number count) (fun value => by rw [formed.literals.2]; exact text value) (formed.part (fun _ _ {_ _} _ => rfl)) (fun _ => .sort _) fun _ => .sort _
-      · exact nothing
-    · exact ih id levels
-  | @more pattern _ M η formed at_ ih =>
-    intro within id levels
-    have ih := ih fun pattern among => within pattern (List.mem_cons_of_mem _ among)
-    simp only [Meanings.adding]
-    split
-    · have right := (linked.patterned _ (within _ List.mem_cons_self)).1
-      have said := Branching.Text.stood at_ sane
-      unfold Pattern.reading; repeat' split
-      all_goals first | exact nothing | exact .of (Branching.type_typed at_ said) | exact .of (Branching.case_word_typed at_ sane said _) | exact .of (Branching.recursor_typed at_ sane said (Pattern.allowed right levels))
-    · exact ih id levels
 variable {parting : Option Parting}
 /-- What is no type with cases stands by itself: the type of the texts, the quotients, and each declaration let in by itself. -/
 theorem World.Linked.lets (linked : world.Linked chains layers equalities) (divided : world.Divided chains layers equalities parting) (grew : world.Grew (world.basis chains layers equalities parting) all values) : world.Lets (grounds chains layers equalities) := fun id declared known => (grew.lets id declared known).elim (fun inside => by
@@ -305,41 +137,14 @@ theorem consistent_world {bound : World} (is : bound.unbound = world) (computed 
   obtain ⟨plain, formed', alike⟩ := formed.moved pre (placed.moved_alike (equalities := equalities) pre (Full.sane placed.sane)) fun _ among => (linked.patterned _ among).1.said
   let words := plain.divided parting (η.map pre.sigs) placed'.same
   obtain ⟨projection_is, number_is, text_is, but_is, constant_is⟩ : words.projection = plain.projection ∧ _ := Meanings.divided_apart
-  have rests : world.Rests 0 (world.basis chains layers equalities parting) (Full.of E) words := {
-    based := ⟨fun _ _ _ known kind => .inl (based.recursors _ _ _ known kind), fun id is => .inl (based.singles id is), fun _ _ is => .inl (based.shortcuts _ _ is), fun _ known _ is => .inl (based.counts _ known _ is), fun _ known _ is => .inl (based.texts _ known _ is)⟩
-    shut
-    truths := fun truth ⟨yes, no, kind, truths, there⟩ id uses => by
-      obtain ⟨links, among, one, two, names, holds, _, same, _⟩ := linked.truths _ _ truths
-      injection same with same
-      subst same
-      have known := (linked.stand _ among).2.case_is one
-      have is : truth = links.word links.type := (congrArg Declared.type (Option.some.inj (there.symm.trans known))).trans (congrArg links.case_type holds)
-      subst is
-      exact .inl (.inl (.inl ⟨links, among, by rw [show id = links.type from uses]; exact Links.type_among⟩))
-    sane := Full.sane placed.sane
-    part := fun id apart => by rw [projection_is]; exact linked.unfielded formed' id (by_contra fun is => apart (.inl (based.singles id is)))
-    stands := fun constant reads => by
-      rw [but_is]
-      have beside {id : Int} (is : world.ground chains layers equalities id) : ¬ ∃ one ∈ parting, id ∈ one.ids := fun ⟨one, among, inside⟩ => divided.apart one among id inside is
-      obtain ⟨grounded, operated⟩ := linked.grounded lets linked.laid (fun _ among => among) shut placed' (placed'.steady linked) formed' constant fun id is {_} levels => (reads id (.inl is) levels).trans (constant_is id (beside is) levels)
-      refine ⟨fun id inside => ?_, fun id declared operation known kind here => operated id declared operation known kind fun {_} levels => (here levels).trans (constant_is id (fun ⟨one, among, inside⟩ => ?_) levels)⟩
-      · rcases inside with is | ⟨one, among, inside⟩
-        · exact grounded id is
-        · obtain ⟨distinct, declared, equating, among', equal⟩ := divided.right one among
-          have equality : world.ground chains layers equalities one.equality := .inl (.inr (.inr ⟨equating, among', equal ▸ Equating.type_among⟩))
-          refine Parting.all_stand (M := plain.but constant) placed'.same_at own' (Full.sane placed.sane) based declared (divided.apart one among) ⟨distinct, fun id inside {_} levels => (reads id (.inr ⟨one, among, inside⟩) levels).trans (Meanings.divided_own among inside levels), fun {_} level => ?_⟩
-            (fun id inside => linked.unfielded formed' id (by_contra fun is => divided.apart one among id inside (based.singles id is))) id inside
-          refine (reads _ (.inl equality) _).trans ((constant_is _ (beside equality) _).trans (((formed'.apart fun pattern among other => ?_).1 _).trans ?_))
-          · exact linked.beside _ among' _ (equal ▸ Equating.type_among) (.inr ⟨pattern, among, other⟩)
-          · refine (readings_equating linked among' (equal ▸ Equating.type_among)).trans ?_
-            rw [equal, Equating.reading, ite_eq_left rfl]; simp [by_name]; rfl
-      · rcases (divided.right one among).2.1.which inside known with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> cases kind }
+  have self : world.Within world := ⟨fun is => ⟨_, is, .inr rfl⟩, id, id, id, id, id, id, id⟩
+  have rests : world.Rests 0 (world.basis chains layers equalities parting) (Full.of E) words := linked.rests lets shut linked.laid (fun _ => id) divided formed' own' self (fun id is => ⟨.inl (linked.blocks_ground is), fun known => known⟩)
+    (fun id declared facts known kind => (grew.lets id declared known).resolve_right fun lone => lone.bare facts kind) fun one among => ⟨rfl, (divided.right one among).2.1⟩
   have founded : WellFounded fun used id => (all.vouched vouching).Names id used := by simpa only [Dependences.vouched_names] using vouched.founded
   obtain ⟨as_before, anew_⟩ := anew_is (E := Full.of E) (words := words) (constant := words.constant) (world := world) (kept := world.basis chains layers equalities parting) (values := vouched_values world values vouching) founded fun id declared apart known => vouched_told history apart known
   have old_step := fun id {ℓ : Nat} (levels : List (Metalean.Level ℓ)) => anew_step (E := Full.of E) (words := words) (constant := words.constant) (world := world) (kept := world.basis chains layers equalities parting) (values := vouched_values world values vouching) (founded := founded) id levels
   generalize anew (Full.of E) words words.constant world (world.basis chains layers equalities parting) (vouched_values world values vouching) founded = constant at as_before anew_ old_step
   have reads := grew.vouched_typed (Full.is placed.sane) rests vouched as_before fun id declared apart known => anew_ id declared apart known (Full.is placed.sane)
-  have self : world.Within world := ⟨fun is => ⟨_, is, .inr rfl⟩, id, id, id, id, id, id, id⟩
   have all_ := rests.all_stand self history reads (grew.typed (Full.is placed.sane) rests self reads)
   subst is
   have shut_values := grew.values_shut
@@ -348,7 +153,7 @@ theorem consistent_world {bound : World} (is : bound.unbound = world) (computed 
   rintro ⟨proof, typed⟩
   have proven := (typed.sound shut.bound (fun _ _ _ _ _ _ => all_) (Full.sane placed.sane) .nil (given_ := fun _ => (.zero : Metalean.Level 0)) (free := fun _ => .prop) ⟨fun id _ => all_ id, fun _ _ _ known => by simp [Hypotheses.none] at known⟩).1
   -- and what is read is of the smaller environment, which proves no falsehood
-  have built_ := formed.words_built linked (ℓ := 0)
+  have built_ := formed.words_built linked (fun _ => id) (ℓ := 0)
   have words_old : ∀ id (levels : List (Metalean.Level 0)), Old pre (words.constant id levels) := fun id levels => by
     by_cases inside : ∃ one ∈ parting, id ∈ one.ids
     · obtain ⟨one, among, inside⟩ := inside
@@ -415,9 +220,9 @@ theorem consistent_world {bound : World} (is : bound.unbound = world) (computed 
   have m := ClassicalEnv.model.{0}.extend since axiomless placed.sane
   simpa using (m.soundness (m.separates placed.sane) (t := .falseTy) lower ![] .nil).mem
 #print axioms consistent_world
-/-- The same where nothing else is only supposed: what `World.Came.linked` gives. What has the type of the quotients is vouched for by the type itself. -/
-theorem consistent_world_plain (linked : world.Linked chains layers equalities) (divided : world.Divided chains layers equalities parting) (grew : world.Grew (world.basis chains layers equalities parting) all values)
-    (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id []) ∨ (∃ one ∈ parting, id ∈ one.ids) ∨ declared.type = Quotients.former) : ¬ ∃ proof, Typed world .none proof falsehood := by
+/-- A world that is covered (covered.lean) proves no falsehood: every one that `World.Came.covered` says so of. What has the type of the quotients is vouched for by the type itself. -/
+theorem World.Covered.consistent (covered : world.Covered) : ¬ ∃ proof, Typed world .none proof falsehood := by
+  obtain ⟨chains, layers, equalities, parting, all, values, linked, divided, grew, supposes_nothing⟩ := covered
   refine consistent_world (vouching := fun _ => some Quotients.carrier) (World.unbound_same linked.shortcuts) (fun id kind _ known => absurd known (linked.shortcuts id kind)) linked divided grew ⟨fun id declared known kind => ?_, ?_⟩
   · rcases supposes_nothing id declared known kind with is | is | is | is
     · exact .inl (.inl is)
@@ -429,5 +234,5 @@ theorem consistent_world_plain (linked : world.Linked chains layers equalities) 
       exact .inr ⟨_, rfl, Quotients.carrier_vouches own⟩
   · have none_ : ∀ used, ¬ ∃ value, some Quotients.carrier = some value ∧ value.uses used := fun used ⟨_, is, uses⟩ => by cases is; exact Quotients.carrier_bare used uses
     simpa only [none_, or_false] using grew.history.founded
-#print axioms consistent_world_plain
+#print axioms World.Covered.consistent
 end Language.Kernel

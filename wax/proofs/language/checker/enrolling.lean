@@ -179,19 +179,26 @@ theorem Roll.Promised.still {objects others : List Object} {name : String} {id :
   · exact .inr ⟨h.still (same .ids), .inr ⟨h2.still (same .outer), h3.still (same .core)⟩⟩
 theorem Roll.Promised.one {objects : List Object} {name : String} {id other : Int} (h : r.Promised objects name id) (g : r.Promised objects name other) : id = other := by
   have := h.1.one g.1; simpa using this
-/-- An id that waits is found under no name but those told of. -/
-theorem Enrolled.means {objects : List Object} {name : String} {id : Int} (h : Enrolled world r objects) (called : r.Called objects name (.int id)) (waits : r.waits id) : r.means name id := by
-  have given {m : MapPlaces} (names : Naming.Names r.Fits objects m) (gives : Naming.Gives objects m name (.int id)) : r.means name id := by
+/-- What is declared has an id, and 0 is none. -/
+theorem Enrolled.nonzero {objects : List Object} {id : Int} {declared : Declared} (h : Enrolled world r objects) (known : world.declared id = some declared) : id ≠ 0 := by
+  obtain ⟨_, _, _, all, _⟩ := h.facts .log
+  have := (all id declared known).1; omega
+/-- What the scopes give for a name fits it: none, or an id declared and told of under that name. -/
+theorem Enrolled.fitting {objects : List Object} {name : String} {id : Int} (h : Enrolled world r objects) (called : r.Called objects name (.int id)) : r.Fits world name id := by
+  have given {m : MapPlaces} (names : Naming.Names (r.Fits world) objects m) (gives : Naming.Gives objects m name (.int id)) : r.Fits world name id := by
     obtain ⟨keys, values, mapped, -, each⟩ := names
     obtain ⟨_, _, mapped', got⟩ := gives
     obtain ⟨rfl, rfl⟩ := MapHeld.once (fun _ _ is => by cases is; rfl) mapped mapped'
     rcases got with ⟨no, _⟩ | holds
     · cases no
-    · exact each _ _ holds waits
+    · exact each _ _ holds
   rcases called with ⟨is, -⟩ | ⟨-, ⟨is, -⟩ | ⟨-, is⟩⟩
   · exact given (h.facts .ids) is
   · exact given (h.facts .outer) is
   · exact given (h.facts .core) is
+/-- An id is found under no name but those told of. -/
+theorem Enrolled.means {objects : List Object} {name : String} {id : Int} (h : Enrolled world r objects) (called : r.Called objects name (.int id)) (nonzero : id ≠ 0) : r.means name id :=
+  ((h.fitting called).resolve_left nonzero).2
 /-- A promise found is an assumption of the world, and none is found only where none waits. -/
 theorem promise_told (depth : Nat) (name : String) (state : State) (h : Enrolled world r state.objects) :
     Calls (checking depth) (key% "promise_of (Environment, text) -> int?") [.object r.record, .text name] state (Right fun value after => after = state ∧ (value = .nothing ∧ (∀ id, ¬ r.Promised state.objects name id) ∨
@@ -216,7 +223,7 @@ theorem promise_told (depth : Nat) (name : String) (state : State) (h : Enrolled
     exact absurd (is.mpr among) (by simp)
   · straight []
     obtain ⟨⟨before, known, assumed, blockless⟩, waits⟩ := all _ (is.mp rfl)
-    exact ⟨before, known, assumed, blockless, waits, h.means called waits, called, keys, values, promised, is.mp rfl⟩
+    exact ⟨before, known, assumed, blockless, waits, h.means called (h.nonzero known), called, keys, values, promised, is.mp rfl⟩
 theorem promise_of_is (depth : Nat) (name : String) (state : State) (h : Enrolled world r state.objects) :
     Calls (checking depth) (key% "promise_of (Environment, text) -> int?") [.object r.record, .text name] state (Right fun value after => after = state ∧ (value = .nothing ∨ ∃ (id : Int) (declared : Declared), value = .int id ∧ world.declared id = some declared ∧ declared.kind = .postulate ∧ world.block id = none ∧ r.waits id ∧ r.means name id)) :=
   (promise_told depth name state h).rightly fun _ _ ⟨is, given⟩ => ⟨is, given.imp (·.1) fun ⟨id, declared, a, b, c, d, e, f, _⟩ => ⟨id, declared, a, b, c, d.1, e, f⟩⟩
@@ -251,13 +258,13 @@ theorem Unpromised.still {objects objects' : List Object} {id : Int} (h : Unprom
 theorem Unpromised.unwaited {objects : List Object} {id : Int} (h : Unpromised world r objects id) : Unpromised world (r.unwaited id) objects id :=
   let ⟨keys, values, is, gone, all⟩ := h; ⟨keys, values, is, gone, fun other among => ⟨(all other among).1, (all other among).2, fun same => gone (same ▸ among)⟩⟩
 theorem Enrolled.unwaited {objects : List Object} {id : Int} (h : Enrolled world r objects) (free : Unpromised world r objects id) : Enrolled world (r.unwaited id) objects :=
-  let ⟨keys, values, is, _, all⟩ := free.unwaited; h.waits (fun _ is => .inl is.1) ⟨keys, values, is, all⟩
+  let ⟨keys, values, is, _, all⟩ := free.unwaited; h.waits ⟨keys, values, is, all⟩
 /-- What is not declared waits for no declaration. -/
 theorem Enrolled.unknown {objects : List Object} {id : Int} (h : Enrolled world r objects) (none : world.declared id = .none) : Unpromised world r objects id :=
   let ⟨keys, values, is, all⟩ := h.facts .promised
   ⟨keys, values, is, fun among => (by obtain ⟨⟨_, known, _⟩, _⟩ := all id among; rw [none] at known; cases known), all⟩
 theorem Goes.unwaited {state after : State} {id : Int} (h : Goes world r state after) (free : Unpromised world r after.objects id) : Goes world (r.unwaited id) state after := ⟨h.globals, h.output, h.sees, h.enrolled.unwaited free⟩
-theorem Goes.waiting {waits : Int → Prop} {state after : State} (h : Goes world r state after) (more : ∀ id, r.waits id → waits id) (open_ : ∀ id, waits id → r.waits id ∨ ∀ name, r.means name id) : Goes world { r with waits } state after := ⟨h.globals, h.output, h.sees, h.enrolled.waiting more open_⟩
+theorem Goes.waiting {waits : Int → Prop} {state after : State} (h : Goes world r state after) (more : ∀ id, r.waits id → waits id) : Goes world { r with waits } state after := ⟨h.globals, h.output, h.sees, h.enrolled.waiting more⟩
 /-- With its log telling of one more declaration the environment is that of the larger world. -/
 theorem Enrolled.with {state after : State} {id : Int} {declared : Declared} {block : Option Block} (h : Enrolled world r state.objects) (globals : after.globals = state.globals) (output : after.world = state.world) (long : after.objects.length = state.objects.length)
     (same : ∀ address, address ∉ r.places .log → after.objects[address]? = state.objects[address]?) (log : Fact (world.with id declared block) (r.seen state.objects) after.objects r .log) (room : world.Free id declared) (free : Unpromised world r state.objects id) : Goes (world.with id declared block) r state after := by
@@ -278,9 +285,9 @@ theorem _root_.Language.Forms.Calls.keeps {program : Program} {key : String} {va
   · refine .inr ⟨function, after, outcome, known, fits, ends, ended, ?_⟩
     revert holds; cases called outcome <;> first | exact fun is => ⟨is, rfl⟩ | exact id
 /-- A name given an id. -/
-theorem name_put (depth : Nat) {m : MapPlaces} (p : Part) (is : p = .ids ∧ m = r.ids ∨ p = .core ∧ m = r.core) (n : Int) (name : String) (state : State) (fit : r.Fits name n) (h : Enrolled world r state.objects) :
+theorem name_put (depth : Nat) {m : MapPlaces} (p : Part) (is : p = .ids ∧ m = r.ids ∨ p = .core ∧ m = r.core) (n : Int) (name : String) (state : State) (fit : r.Fits world name n) (h : Enrolled world r state.objects) :
     Calls (checking depth) (key% "set (int, map<text, int>, text) -> ø") [.int n, .object m.1, .text name] state (Right fun _ after => Goes world r state after) := by
-  have names : Naming.Names r.Fits state.objects m := by
+  have names : Naming.Names (r.Fits world) state.objects m := by
     rcases is with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · exact h.facts .ids
     · exact h.facts .core
@@ -289,7 +296,7 @@ theorem name_put (depth : Nat) {m : MapPlaces} (p : Part) (is : p = .ids ∧ m =
   rintro (_ | _ | _ | _ | _ | _ | _ | _) after given <;> first | exact given.elim | trivial | skip
   obtain ⟨elsewhere, keys', values', mapped', entered⟩ := given
   have among : r.places p = spread m := by rcases is with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rfl
-  have now : Naming.Names r.Fits after.objects m := ⟨keys', values', mapped', fun value one => by
+  have now : Naming.Names (r.Fits world) after.objects m := ⟨keys', values', mapped', fun value one => by
     obtain ⟨place, within, is⟩ := List.mem_iff_getElem.mp one
     have there : values'[place]? = some value := by rw [List.getElem?_eq_getElem within, is]
     have within' : place < keys'.length := by rw [mapped'.2.2.2.2.2.2.2]; exact within
