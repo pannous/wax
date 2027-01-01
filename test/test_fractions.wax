@@ -14,3 +14,6 @@ check("comparisons", [fraction(1, 3) < fraction(1, 2), fraction(2, 4) == fractio
 check("negative mixed numbers, powers, decimals with exponents", [mixed_text(parse_fraction("-2 1/3")), text(fraction_pow(fraction(2, 3), -2)), text(from_decimal("-1.5e-3"))], ["-2 1/3", "9/4", "-3/2000"])
 check("a zero denominator is refused", try text(fraction(1, 0)) else "refused", "refused")
 check("a negative float's value exactly", [from_float(-1.0), from_float(-0.75)].map(x => text(x)), ["-1", "-3/4"])
+# a test never changes which function a call means (wiki/use.md "which word a name means")
+share(part: int, whole: int) as text := if whole != 0 then mixed_text(fraction(part, whole)) else "none"
+check("a denominator tested not to be 0 keeps the module's fraction", [share(7, 4), share(7, 0)], ["1 3/4", "none"])
