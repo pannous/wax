@@ -583,6 +583,16 @@ typed_verdict(law: TypedLaw) as TypedVerdict := {
 	if held then Holds else Breaks
 }
 statement_of(e: Environment, law: TypedLaw, d: Declaration) as Term := law_statement(e, d.type, unfolding(d)!, law.given)
+/* A law as another kernel is given it: its name, what it states as the program has it, and its proof, the theorem of that
+   name or, for a law without binders, that its value computes to yes */
+class Claim { law: text; statement: Term; proof: Term }
+claimed(e: Environment, law: TypedLaw) as Claim := {
+	d = declared_at(e, law.id!)!
+	if law.proof != ø { return Claim(law.name, d.type, constant_of(e, d.name, [])) }
+	if d.type.shape is Pi { return Claim(law.name, statement_of(e, law, d), constant_of(e, law.name, [])) }
+	truths = e.literals!
+	Claim(law.name, truth_stated(e, unfolding(d)!), reflexive(e, TYPE_LEVEL, truths.truth, truths.yes_case))
+}
 /* whether the provers prove a law's statement yes for every value of its binders, the proof declared as its theorem, of
    the law's own name, so a proof uses it; one a proof's `by` named is proved already (lemma_proved), its theorem
    declared of this statement, and a declaration of the name with any other type proves nothing of it */

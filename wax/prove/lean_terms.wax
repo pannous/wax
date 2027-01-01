@@ -11,53 +11,77 @@ use core.type_notation
 use core.stage
 use extensions.term_bytes
 use prove.lean
+use prove.laws
 
 FORMAT_LINE := "{\"meta\":{\"exporter\":{\"name\":\"wax\",\"version\":\"1\"},\"format\":{\"version\":\"3.1.0\"},\"lean\":{\"githash\":\"\",\"version\":\"4\"}}}"
 # a Lean file of this ending holds these lines
 TERMS_ENDING := ".ndjson"
+# and one of this ending beside it what the laws state
+STATED_ENDING := ".stated.ndjson"
 # every name of wax's stands under this one
 WAX_NAMES := "Wax"
+# and every law under its own name after this, so a law is never the word it speaks of
+LAW_NAMES := "law "
 NAME_PARTS := "\n"
+# the level a recursor's motives lie in, by its name in Lean, a number after it where the block has a level of that name
+LEAN_MOTIVE_LEVEL := "u"
+# the last part of a recursor's name
+RECURSOR_PART := "rec"
 /* The words on counts a kernel of Lean's computes on numerals by itself, by their names in Lean: each gives what wax's own
    definition does, which stands in the lines under that name. Its comparisons give a Bool. */
 LEAN_COMPUTED := [Own(ADD, "Nat.add"), Own(SUBTRACT, "Nat.sub"), Own(MULTIPLY, "Nat.mul"), Own(POWER, "Nat.pow"), Own(DIVIDE, "Nat.div"), Own(REMAINDER, "Nat.mod"), Own(EQUALS, "Nat.beq"), Own(AT_MOST, "Nat.ble"), Own(BOOL_TYPE, "Bool"), Own("${BOOL_TYPE}.${TRUTH_WORDS#2}", "Bool.true"), Own("${BOOL_TYPE}.${TRUTH_WORDS#1}", "Bool.false"), Own(recursor_name(BOOL_TYPE), "Bool.rec")]
 
-/* A writing: the lines so far, the number of each name, level and term by what it is, the declarations written, and how
-   many definitions deep each one stands, which tells a kernel which of two to unfold first */
+/* A writing: the lines so far, the number of each name, level and term by what it is, and how many definitions deep each
+   declaration written stands, which tells a kernel which of two to unfold first. What is only stated has no proofs */
 class TermLines {
 	e: Environment
+	stated: bool = no
 	lines: list<text> = [FORMAT_LINE]
 	names: map<text, int> = {}
 	levels: map<text, int> = {}
 	terms: map<text, list<EntryTaken>> = {}
 	count: int = 0
-	visited: map<text, bool> = {}
-	heights: map<int, int> = {}
+	heights: map<text, int> = {}
+	places: map<text, int> = {}
+	/* the names of a block that are not wax's own: a case stands under its type, and the recursors of the types the block
+	   is nested in are counted under its first type */
+	placed: map<text, list<text>> = {}
 }
-lean_terms(e: Environment, laws: list<text>) as TermLines := {
-	x = TermLines(e)
-	for law in laws { declared_lines(x, e.ids[law]) }
-	x
+/* The laws with their proofs, or only what they state, which the other kernel holds the proofs against: read from the
+   program alone, whatever a certificate or a written proof says a law states */
+lean_terms(e: Environment, claims: list<Claim>, stated: bool = no) as text := {
+	x = TermLines(e, stated: stated)
+	# what the other kernel knows by its name alone is stated too, so no proof brings another of that name
+	for own in LEAN_COMPUTED + LEAN_OWN { placed_lines(x, place(e, own.wax)) }
+	for claim in claims { declared_lines(x, Declaration("${LAW_NAMES}${claim.law}", [], claim.statement, Theorem(claim.proof))) }
+	x.lines.join("\n") + "\n"
 }
-declared_lines(x: TermLines, id: int) := {
-	d = declared_at(x.e, id) ?? return
-	if x.visited.has(d.name) { return }
-	x.visited[d.name] = yes
-	beneath = named_constants(d).map(constant_id)
-	for named in beneath { declared_lines(x, named) }
-	for owner in belongs_to(d) { declared_lines(x, constant_id(owner)) }
-	x.heights[id] = 1 + beneath.map(named => x.heights.get(named) ?? 0).fold(0, (most, height) => if height > most then height else most)
+placed_lines(x: TermLines, id: int) as int := {
+	d = declared_at(x.e, id) ?? return 0
+	if (x.places.get(d.name) ?? id) != id { raise "two declarations are named ${d.name}: another kernel knows each by its name alone" }
+	x.places[d.name] = id
+	declared_lines(x, d)
+	x.heights[d.name]
+}
+declared_lines(x: TermLines, d: Declaration) := {
+	if x.heights.has(d.name) { return }
+	x.heights[d.name] = 0
+	beneath = if x.stated and d.kind is Theorem then constants_in(d.type) else named_constants(d)
+	heights = (beneath + belongs_to(d)).map(named => placed_lines(x, constant_id(named)))
+	x.heights[d.name] = 1 + heights.fold(0, (most, height) => if height > most then height else most)
 	match d.kind {
 		Axiom => x.lines.add("{\"axiom\":{${stated_parts(x, d)},\"isUnsafe\":false}}")
 		Row(operation) => x.lines.add("{\"axiom\":{${stated_parts(x, d)},\"isUnsafe\":false}}")
-		Defined(value) => x.lines.add("{\"def\":{${stated_parts(x, d)},\"value\":${term_number(x, value)},\"hints\":{\"regular\":${x.heights[id]}},\"safety\":\"safe\",\"all\":[${wax_name(x, d.name)}]}}")
-		Theorem(value) => x.lines.add("{\"thm\":{${stated_parts(x, d)},\"value\":${term_number(x, value)},\"all\":[${wax_name(x, d.name)}]}}")
-		Opaque(value) => x.lines.add("{\"opaque\":{${stated_parts(x, d)},\"value\":${term_number(x, value)},\"isUnsafe\":false,\"all\":[${wax_name(x, d.name)}]}}")
-		Inductive(facts) => if facts.block.types#1.name == d.name { block_line(x, facts.block) }
+		Defined(value) => x.lines.add("{\"def\":{${stated_parts(x, d)},${value_said(x, value)},\"hints\":{\"regular\":${x.heights[d.name]}},\"safety\":\"safe\",\"all\":[${wax_name(x, d.name)}]}}")
+		Theorem(value) => x.lines.add("{\"thm\":{${stated_parts(x, d)}${proof_said(x, value)},\"all\":[${wax_name(x, d.name)}]}}")
+		Opaque(value) => x.lines.add("{\"opaque\":{${stated_parts(x, d)},${value_said(x, value)},\"isUnsafe\":false,\"all\":[${wax_name(x, d.name)}]}}")
+		Inductive(facts) => if facts.block.types#1.name == d.name { block_line(x, facts) }
 		Quotient(part) => x.lines.add("{\"quot\":{${stated_parts(x, d)},\"kind\":\"${quotient_kind(part)}\"}}")
 		_ => 0
 	}
 }
+value_said(x: TermLines, value: Term) as text := "\"value\":${term_number(x, value)}"
+proof_said(x: TermLines, proof: Term) as text := if x.stated then "" else "," + value_said(x, proof)
 quotient_kind(part: QuotientPart) as text := match part { Former => "type"; Of => "ctor"; Lift => "lift"; Induct => "ind" }
 # the declaration whose block a case, a recursor or a later type of a block is made with
 belongs_to(d: Declaration) as list<Term> := match d.kind {
@@ -69,13 +93,38 @@ belongs_to(d: Declaration) as list<Term> := match d.kind {
 stated_parts(x: TermLines, d: Declaration) as text := "\"name\":${wax_name(x, d.name)},\"levelParams\":${level_names(x, d.levels)},\"type\":${term_number(x, d.type)}"
 level_names(x: TermLines, levels: list<text>) as text := numbers_said(levels.map(level => name_number(x, [level])))
 numbers_said(numbers: list<int>) as text := "[${numbers.map(number => "${number}").join(",")}]"
-block_line(x: TermLines, block: InductiveBlock) := {
+block_line(x: TermLines, facts: InductiveFacts) := {
+	block = facts.block
+	added = facts.plain.types.drop(#block.types)
+	for place in 1 to #added { x.placed[recursor_name(added#place.name)] = name_parts(x, block.types#1.name) + ["${RECURSOR_PART}_${place}"] }
+	for type in block.types { for case in type.cases { x.placed[case.name] = name_parts(x, type.name) + [case.name] } }
 	levels = level_names(x, block.levels)
 	shared = "\"levelParams\":${levels},\"numParams\":${block.parameters},\"isUnsafe\":false"
 	all = numbers_said(block.types.map(type => wax_name(x, type.name)))
 	types = block.types.map(type => "{\"name\":${wax_name(x, type.name)},\"type\":${term_number(x, type.type)},\"ctors\":${numbers_said(type.cases.map(case => wax_name(x, case.name)))},\"all\":${all},${shared}}")
 	cases = block.types.flat_map(type => type.cases.map(case => "{\"name\":${wax_name(x, case.name)},\"type\":${term_number(x, case.type)},\"induct\":${wax_name(x, type.name)},${shared}}"))
-	x.lines.add("{\"inductive\":{\"types\":[${types.join(",")}],\"ctors\":[${cases.join(",")}],\"recs\":[]}}")
+	recursors = facts.plain.types.map(type => recursor_said(x, declared_at(x.e, place(x.e, recursor_name(type.name)))!, block.levels, all))
+	x.lines.add("{\"inductive\":{\"types\":[${types.join(",")}],\"ctors\":[${cases.join(",")}],\"recs\":[${recursors.join(",")}]}}")
+}
+# a recursor as the other kernel has to make it too, the level of its motives by the name that one gives it
+recursor_said(x: TermLines, d: Declaration, taken: list<text>, all: text) as text := match d.kind {
+	Recursor(facts) => {
+		levels = d.levels.map(level => if level == MOTIVE_LEVEL then motive_level(taken) else level)
+		renamed = (t: Term) => with_levels(t, d.levels, levels.map(level => Parameter(level)))
+		rules = (1 to #facts.rules).list().map(place => "{\"ctor\":${structure_name(x, facts.cases#place)},\"nfields\":${facts.fields#place},\"rhs\":${term_number(x, renamed(facts.rules#place))}}")
+		stated = stated_parts(x, Declaration(d.name, levels, renamed(d.type), d.kind))
+		"{${stated},\"all\":${all},\"numParams\":${facts.parameters},\"numIndices\":${facts.indices},\"numMotives\":${facts.motives},\"numMinors\":${facts.minors},\"rules\":[${rules.join(",")}],\"k\":${if facts.k then "true" else "false"},\"isUnsafe\":false}"
+	}
+	_ => raise "is no recursor"
+}
+motive_level(taken: list<text>) as text := {
+	level = LEAN_MOTIVE_LEVEL
+	number = 0
+	while taken.contains(level) {
+		number += 1
+		level = "${LEAN_MOTIVE_LEVEL}_${number}"
+	}
+	level
 }
 
 # A line is written once for what its key says and named by its number in its own count.
@@ -94,10 +143,13 @@ name_number(x: TermLines, parts: list<text>) as int := {
 	before = name_number(x, before_last(parts))
 	numbered(x, x.names, key, 1, "in", "\"str\":{\"pre\":${before},\"str\":${json_said(parts.last)}}")
 }
-wax_name(x: TermLines, name: text) as int := {
-	own = (LEAN_COMPUTED.find(own => own.wax == name) ?? LEAN_OWN.find(own => own.wax == name))
-	if own != ø { return name_number(x, own!.lean.split(".")) }
-	name_number(x, [WAX_NAMES] + (if name.ends_with(RECURSOR) then [name.split(RECURSOR)#1, "rec"] else [name]))
+wax_name(x: TermLines, name: text) as int := name_number(x, name_parts(x, name))
+name_parts(x: TermLines, name: text) as list<text> := {
+	own = LEAN_COMPUTED.find(own => own.wax == name) ?? LEAN_OWN.find(own => own.wax == name)
+	if own != ø { return own!.lean.split(".") }
+	placed = x.placed.get(name)
+	if placed != ø { return placed! }
+	if name.ends_with(RECURSOR) then name_parts(x, name.split(RECURSOR)#1) + [RECURSOR_PART] else [WAX_NAMES, name]
 }
 json_said(words: text) as text := "\"${words.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r")}\""
 level_numbers(x: TermLines, left: Level, right: Level) as text := "[${level_number(x, left)},${level_number(x, right)}]"

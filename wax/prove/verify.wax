@@ -211,7 +211,9 @@ try {
 	}
 	proved = (1 to #laws).filter(at => verdicts#at.said.starts_with("${laws#at.name}: ${PROVED}")).map(at => laws#at)
 	if arguments.lean.ends_with(TERMS_ENDING) {
-		write(arguments.lean, lean_terms(TYPES.environment, laws.filter(law => law.unproved == ø).map(law => kernel_name(law))).lines.join("\n") + "\n")
+		claims = proved.map(law => claimed(TYPES.environment, law))
+		write(arguments.lean, lean_terms(TYPES.environment, claims))
+		write(arguments.lean.replace(TERMS_ENDING, STATED_ENDING), lean_terms(TYPES.environment, claims, stated: yes))
 	} else if arguments.lean != "" {
 		exported = lean_exported(TYPES.environment, QUESTIONS.open)
 		write(arguments.lean, lean_file(exported))
