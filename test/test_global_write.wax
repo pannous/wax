@@ -32,3 +32,19 @@ check("a function value made above a name written any reads it as it is when cal
 hold(() => wide)
 global wide: float = 2
 check("a function value made above a name of a written type reads it as that type", (held#3)(), 2.0)
+# a function setting a global may be reached above the line that gives the global its type, as a used file's may
+class Board { marks: map<text, int> = {} }
+told(x: any) as text := "${x}"
+check("a value's text is made above the global another text sets", told(3), "3")
+text(board: Board) as text := {
+	marks_now = {}
+	board.marks = marks_now
+	"a board of ${#board.marks}"
+}
+global marks_now: map<text, int> = {}
+check("a function sets a global declared below it at the global's own type", told(Board({a: 1})), "a board of 0")
+raised() := { level_now = 2 }
+raised()
+level_before = level_now
+global level_now: float = 1.5
+check("a whole number given to a float's global above its line is a float", [level_before, level_now], [2.0, 1.5])
