@@ -7,17 +7,17 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 4000000
 
 /-- A map made beside these objects has exactly these keys, and only it goes on. -/
-structure Filled {κ : Type} [Keyed κ] (kind : String) (before : State) (all : List κ) (now : State) : Prop where
+structure Marked {κ : Type} [Keyed κ] (kind : String) (before : State) (all : List κ) (now : State) : Prop where
   globals : now.globals = before.globals
   world : now.world = before.world
   long : before.objects.length + 4 ≤ now.objects.length
   same : ∀ address, address < before.objects.length → now.objects[address]? = before.objects[address]?
   keyed : ∃ keys values, MapOf kind now.objects keys values (before.objects.length + 3) (before.objects.length, before.objects.length + 1, before.objects.length + 2) ∧ ∀ key, key ∈ keys ↔ key ∈ all
-theorem Filled.more {κ : Type} [Keyed κ] {kind : String} {before now after : State} {all : List κ} (h : Filled kind before all now) {key : κ} {value : Value} {keys : List κ} {values : List Value}
+theorem Marked.more {κ : Type} [Keyed κ] {kind : String} {before now after : State} {all : List κ} (h : Marked kind before all now) {key : κ} {value : Value} {keys : List κ} {values : List Value}
     (is : ∀ key, key ∈ keys ↔ key ∈ all) (globals : after.globals = now.globals) (world : after.world = now.world) (count : after.objects.length = now.objects.length)
     (unchanged : ∀ address, address ∉ [before.objects.length, before.objects.length + 1, before.objects.length + 2] → after.objects[address]? = now.objects[address]?)
     (entered : ∃ keys' values', MapOf kind after.objects keys' values' (before.objects.length + 3) (before.objects.length, before.objects.length + 1, before.objects.length + 2) ∧ Entered keys values key value keys' values') :
-    Filled kind before (all ++ [key]) after := by
+    Marked kind before (all ++ [key]) after := by
   obtain ⟨keys', values', mapped, entered⟩ := entered
   refine ⟨globals.trans h.globals, world.trans h.world, count ▸ h.long, fun address low => (unchanged address (by simp; omega)).trans (h.same address low), keys', values', mapped, fun one => ⟨fun among => ?_, fun among => ?_⟩⟩
   · obtain ⟨place, there⟩ := List.mem_iff_getElem?.mp among
@@ -49,7 +49,7 @@ macro_rules
         refine Calls.right (function := function% $once_key) (by known) (by known) (by rfl) fun depth _ => ?_
         straight [↓(walks _).calls]
         refine ($(keying "_list_count") _ (by exact kept _ (kept _ (kept _ (kept _ there)))) _).mpr ?_
-        refine ⟨_, rfl, Meets.times (fun done now => now.read (variable% "held·" ∈ $once_key) = some (.object address) ∧ now.read (variable% "seen" ∈ $once_key) = some (.object (state.objects.length + 3)) ∧ Filled $kind state (all.take done) now) (all.map $held).length rfl ?_ ⟨by reads, by reads, rfl, rfl, by simp [State.counting, State.write], fun _ low => by simp [State.counting, State.write, List.getElem?_append, low], [], [], ⟨by simp [State.counting, State.write], by simp [State.counting, State.write], by simp [State.counting, State.write], ⟨[], Slots.none, by simp [State.counting, State.write]⟩, by simp [State.counting, State.write], by simp [State.counting, State.write], by simp [State.counting, State.write], rfl⟩, by simp⟩ ?_⟩
+        refine ⟨_, rfl, Meets.times (fun done now => now.read (variable% "held·" ∈ $once_key) = some (.object address) ∧ now.read (variable% "seen" ∈ $once_key) = some (.object (state.objects.length + 3)) ∧ Marked $kind state (all.take done) now) (all.map $held).length rfl ?_ ⟨by reads, by reads, rfl, rfl, by simp [State.counting, State.write], fun _ low => by simp [State.counting, State.write, List.getElem?_append, low], [], [], ⟨by simp [State.counting, State.write], by simp [State.counting, State.write], by simp [State.counting, State.write], ⟨[], Slots.none, by simp [State.counting, State.write]⟩, by simp [State.counting, State.write], by simp [State.counting, State.write], by simp [State.counting, State.write], rfl⟩, by simp⟩ ?_⟩
         · rintro done ⟨locals, globals, objects, world⟩ within ⟨held_is, seen_is, filled⟩
           turning [held_is, seen_is]
           onward $(keying "_list_item") _ _ (by exact (filled.same _ (List.getElem?_eq_some_iff.mp there).1).trans there)
