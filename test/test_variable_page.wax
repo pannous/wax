@@ -17,6 +17,9 @@ global shown = 1
 change() := { shown = 2 }
 change()
 check("global changes main's name", shown, 2)
+cap = 0
+raised() := { global cap = 5; cap += 2; cap }
+check("global x = … names main's x for the rest of the function", [raised(), cap], [7, 7])
 colors = {red: (1 0 0), green: (0 1 0)}
 circle = {radius: 5, color: colors.red}
 check("a path names a neighbor's value", circle.color, [1, 0, 0])
