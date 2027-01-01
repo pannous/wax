@@ -920,6 +920,9 @@ picking each type's `area`.
 - Lists as an enum with a host layout (`enum list<T> { empty; item(first: T, rest: list<T>) }` for the built-in list,  
   the kernel computing `#xs`, `xs#i`, `xs + ys`, `map` by its recursor): until a wiki page states a law over the  
   built-in list. Text literals in laws wait on it, since a text is the list of its code points.  
+- Finding the general law of a fixed start: `length_onto(c, 0) == length(c)` follows from  
+  `length_onto(c, n) == length(c) + n`, the start made a variable and added to the other side. Until then a program  
+  states the general law itself, which is proved.  
 - A trait carrying laws (section 2): no wiki page states it.  
 - Proofs about the world (what a program with IO does) and coinduction are no part of the plan.  
 
