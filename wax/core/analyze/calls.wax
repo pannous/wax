@@ -1065,7 +1065,7 @@ overloads_checked(running: list<Signature>, declared: list<Signature>, library: 
 	for signature in declared {
 		if signature.kind == DefinitionKind.Function and words.has(signature.name) and not (own.contains(signature.name) or has_fact(signature.definer, DERIVED) or (signature.parameters + [signature.result]).any(type => mentions_type(type, own))) {
 			kept = TYPE_WORDS.contains(signature.name) or running.any(each => each.key == signature.key)
-			word = words[signature.name].map(word => reached(word, s)).find(word => if kept then taken_alike(word, reached(signature, s), s) else loses_to(word, reached(signature, s), s)) ?? continue
+			word = words[signature.name].filter(word => #word.parameters == #signature.parameters).map(word => reached(word, s)).find(word => if kept then taken_alike(word, reached(signature, s), s) else loses_to(word, reached(signature, s), s)) ?? continue
 			refused(signature.definer, "${signature.name} is a function every program has, ${written_at(word, s)}, which takes these types already: give this one another name, or its parameters types no ${signature.name} takes yet, `${signature.name}(s: Ship) := …`")
 		}
 	}
@@ -1074,9 +1074,8 @@ overloads_checked(running: list<Signature>, declared: list<Signature>, library: 
    is called; an int read as a float is the int's word's anyway, `sign(x: float)` beside `sign(x: int)`, and a plain value
    is no word's of a condition, `fraction(n: int, d: int)` beside one whose `d` is an `int where it != 0` */
 loses_to(word: Signature, signature: Signature, s: TypingState) as bool := converts_into(word.parameters, signature.parameters, s) and not converts_into(signature.parameters, word.parameters, s) and not (1 to #word.parameters).any(at => subset_condition(word.parameters#at) != ø or conversion(word.parameters#at, signature.parameters#at, s) == Conversion.Read)
-# whether two definitions take the same values: as many parameters, a value reaching both of each pair
+# whether two definitions of as many parameters take the same values, a value reaching both of each pair
 taken_alike(word: Signature, signature: Signature, s: TypingState) as bool := {
-	if #word.parameters != #signature.parameters { return no }
 	words = parameters_holed(word, s)
 	signatures = parameters_holed(signature, s)
 	(1 to #words).all(at => either_takes(words#at, signatures#at, s))
