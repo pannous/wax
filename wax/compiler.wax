@@ -68,10 +68,11 @@ optioned = if from_sources then args[1 ..] else args
 # the stem the used modules are kept shaped at, after its option
 shaped_at = int(optioned.index_of(text(CommandOption.Shaped)))
 sourced = if shaped_at == 0 then optioned else optioned[.. shaped_at - 1] + optioned[shaped_at + 1 ..]
-# the switches a compile takes among its words: -g, --stage-costs, --fast
-SWITCHES: list<text> = [Debug, StageCosts, Certified, Fast]
+# the switches a compile takes among its words: -g, --stage-costs, --fast, --whole-library
+SWITCHES: list<text> = [Debug, StageCosts, Certified, Fast, Ready, WholeLibrary]
 given = sourced.filter(word => not word in SWITCHES)
 costs_asked = StageCosts in sourced
+ready_made = Ready in sourced
 certificate_asked = Certified in sourced
 if costs_asked { stage_costs.on = yes; cost_charged(Stage.Compile) }
 
@@ -107,11 +108,15 @@ source_file(named: text) as text := {
 	file
 }
 written_module(file: text) as list := {
-	if warm.library == LIBRARY_MODULE { library_files_placed(language, program.folder, types) }
+	if warm.library == LIBRARY_MODULE {
+		library_files_placed(language, program.folder, types)
+		if not WholeLibrary in sourced { sources_ready(language, file) }
+	}
 	modules = declared_modules(language, file)
-	typed = typed_modules(language, modules, types, file, only: yes)
+	if ready_made { ready_parts(language, file) }
+	typed = typed_modules(language, modules, types, file, only: not ready_made)
 	unused_said(typed, file)
-	module_written(language, program.folder, warm, modules, typed, file)
+	module_written(language, program.folder, warm, modules, typed, file, ready_made)
 }
 # The program in the file becomes a module (extensions/wasm/library.wax module_written).
 compiled(file: text) as list := {
@@ -186,7 +191,7 @@ else if given#1 == WARM_COMMAND {
 	placed_files.update(NATIVE_MEMORY.files)
 	operated_file(language, in_folder(program.folder, TYPES_FILE))
 	for end in NATIVE_MEMORY.files.keys { placed_files.remove(end) }
-	write_bytes(given#2, bytes(warm_state(language, program.folder, types, language.operated.keys.filter(file => not file in common))))
+	write_bytes(given#2, bytes(warm_state(language, program.folder, types, language.operated.keys.filter(file => not file in common), if #given > 2 then given#3 else "")))
 }
 else if given#1 == NATIVE_COMMAND { write_bytes(given#3, compiled(source_file(given#2))) }
 else {

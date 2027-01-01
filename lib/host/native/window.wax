@@ -177,7 +177,7 @@ events_taken() := {
 	# a window out of sight has no refresh to wait for: its frames idle instead of spinning
 	out_of_sight = SDL_WINDOW_HIDDEN + SDL_WINDOW_MINIMIZED + SDL_WINDOW_OCCLUDED
 	if window.open_now and (SDL_GetWindowFlags(on_screen.sdl_window) & out_of_sight) != 0 { SDL_Delay(OUT_OF_SIGHT_MS) }
-	size_kept()
+	size_kept(window, window_size_set, window_side)
 }
 event_taken(type: int) := {
 	if type == SDL_EVENT_QUIT or type == SDL_EVENT_WINDOW_CLOSE_REQUESTED {
@@ -242,7 +242,7 @@ window_open_set(open: bool) := if open then window_opened() else window_closed()
 window_fullscreen_set(full: bool) := { if window.open_now { SDL_SetWindowFullscreen(on_screen.sdl_window, full) } }
 # the window's size as the program sets it, which a painting then does not change
 window_size_set(width: int, height: int) := {
-	size_taken(width, height)
+	size_taken(window, width, height)
 	window.sized_by_program = yes
 	if window.open_now { SDL_SetWindowSize(on_screen.sdl_window, width, height) }
 }
@@ -260,9 +260,9 @@ window_layer(pixels_wide: int, pixels_high: int): int := {
 	painting_height = pixels_high ÷ window.paint_scale
 	window.paint_scale = 1
 	run_ended_if_closed()
-	size_kept()
+	size_kept(window, window_size_set, window_side)
 	if not window.open_now {
-		if not window.sized_by_program { size_taken(painting_width, painting_height) }
+		if not window.sized_by_program { size_taken(window, painting_width, painting_height) }
 		window_opened()
 	}
 	if not window.open_now or on_screen.view == 0 { return 0 }
@@ -272,7 +272,7 @@ window_layer(pixels_wide: int, pixels_high: int): int := {
 	window.painted_width = painting_width
 	window.painted_height = painting_height
 	if not window.sized_by_program and on_screen.frames == 1 and (painting_width != window.width or painting_height != window.height) {
-		size_taken(painting_width, painting_height)
+		size_taken(window, painting_width, painting_height)
 		sides = enlarged_sides()
 		SDL_SetWindowSize(on_screen.sdl_window, sides[0], sides[1])
 	}

@@ -26,7 +26,7 @@ events_taken() := {
 	window.down_y = page_value("mouse_down_y")
 	window.mouse_down = page_value("mouse_down") != 0
 	window.wheel = page_value("mouse_wheel")
-	size_kept()
+	size_kept(window, window_size_set, window_side)
 }
 # read once a frame by a program's loop: the rest of the frame's time waited out
 window_open(): bool := {
@@ -41,7 +41,7 @@ window_open(): bool := {
 window_possible(): bool := yes
 window_open_set(open: bool) := { window.open_now = open }
 window_size_set(width: int, height: int) := {
-	size_taken(width, height)
+	size_taken(window, width, height)
 	window.sized_by_program = yes
 	set_system_value("window_width", width)
 	set_system_value("window_height", height)

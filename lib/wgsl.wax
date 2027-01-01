@@ -11,7 +11,7 @@ use wgsl_translation
 use lib.host.native.gpu
 use lib.host.native.paint
 use lib.host.native.window
-use lib.host.window_state
+use lib.host.window_size
 
 # the one-letter names come only with a `use`, so a program that forgot to define its own x is told so
 USED_ONLY := ["x", "y", "z", "w", "r", "g", "b", "a"]
