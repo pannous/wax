@@ -112,13 +112,18 @@ unexported(law: TypedLaw, x: LeanExport) as text? := {
 try {
 	arguments = door_arguments(args)
 	if arguments.costs { stage_costs.on = yes; cost_charged(Stage.Compile) }
+	if arguments.proof != "" { WRITTEN_PROOF.use = if arguments.again then Writing else Checking }
+	# a written proof of no program: the library is kept for the checks after
+	if arguments.proof != "" and arguments.programs is empty {
+		library_kept(arguments.wax_folder)
+		exit(0)
+	}
 	# a Lean file holds every proof itself, so none is taken from a certificate
 	if arguments.certificates { certificates_taken(arguments.wax_folder, door_program(arguments), arguments.certify, arguments.signed, arguments.again and arguments.proof == "" or arguments.lean != "") }
 	if arguments.questions { questions_kept(arguments.wax_folder, door_program(arguments)) }
 	RUN_STEPS.kept = arguments.lean != ""
 	if arguments.proof != "" {
 		WRITTEN_PROOF.file = arguments.proof
-		WRITTEN_PROOF.use = if arguments.again then Writing else Checking
 		if WRITTEN_PROOF.use == Checking { proof_file_read() }
 	}
 	if arguments.answers != "" { answers_taken(arguments.answers, arguments.wax_folder, door_program(arguments)) }

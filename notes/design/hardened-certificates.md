@@ -69,7 +69,7 @@ and `archive/hardened-attacks-2`. The other rows are read from the code, not tri
 | a helper in the proof file that takes the name of something in the program, or fills in a promised one | no such file | the file's names have a prefix of their own |  
 | a law about another function of the same name | not seen | the same showing |  
 | the sender's code runs while its laws are tried | ✗ outside a sandbox: it wrote files | nothing of the sender runs |  
-| `embedded("file")`, a package fetched | the reader's files are read | refused outside the sender's folder; nothing is fetched |  
+| `embedded("file")`, a `use` or a link that leads out, a package fetched | the reader's files are read | the tool sees the current folder and wax's own, both read only; nothing is fetched and no program started |  
 | a law whose word asks which object a value is, not what it holds (`same_object`, `one_text`): the kernel gives equal values equal answers, the machine does not | ✗ `one([n])` with `one(xs) := same_object(xs, xs)` is proved equal to `same_object([n], [n])`; the run prints yes and no | such a word has no term, so a law that reaches it is refused; the same cure for both modes |  
 | a proof that never ends or fills the memory | seconds and bytes, which differ from machine to machine | counted steps, the same everywhere: see "Limits" |  
 | source changed between check and run | not seen | one result binds both, and the compile is part of the check |  
@@ -87,12 +87,9 @@ The line counts are estimates, to be measured by a first version.
 | The check of a proof file: read each theorem, `declared` it with its proof, compare its type with the law's | a new tool in prove/ | about 80 |  
 | The list of all assumptions below a law, against the accepted ones | prove; `axioms_named` exists | about 20 |  
 | The laws file read without the grammar of the sender's modules | **core**, where a used file's grammar is joined (`core/language.wax` `joined`) | 1 to 3 |  
-| Steps for the whole run, not for each check | prove: the kernel's counter exists for one check (`STEP_BUDGET`, `DEPTH_BUDGET`) | about 10 |  
-| Steps for reading and typing the source | the native runner: a limit in instructions | about 10 |  
 | The second kernel called, its answer read | the native driver; wean's or Lean's checker is a program beside wax | about 30 |  
 | The result written | native driver | about 30 |  
 | Checking a proof | **kernel**: `declared` does it today | 0 |  
-| The depth of comparing and typing terms, counted | **kernel**, if it cannot be done outside: see "Limits" | open, 0 to about 10 |  
 
 The core part can be said in one sentence: a file read as a statement takes  
 the definitions of the modules it uses, never their rules, operators or aliases. The sender's own files still use each  
@@ -104,13 +101,17 @@ core line, but many honest programs would be refused.
 Every node has to reach the same verdict, so a limit in seconds is no limit.  
 
 - **Instructions**, not seconds: wasmtime counts them as fuel, and the count is the same for the same module and input.  
-  The kernel's own steps give the better message, the fuel is the outer wall.  
+  A check may take 1,000,000,000,000 of them, `--steps <n>` another number. The law of a small program takes under 30 billion,  
+  each file of Tally's ledger measured, up to 46 laws, under 200 billion.  
 - **The stack is the trap**: wasmtime's limit is in bytes of machine code, and one call takes another number of bytes on  
-  an ARM than on an Intel machine. A term nested deep enough could pass on one node and fail on another. So the depth has  
-  to be counted too, and refused well before the stack ends. The kernel counts it for computing; reading, typing and  
-  comparing terms need the same. Whether that takes kernel lines is the first thing to find out. wean counts it outside its  
-  kernel: the compiled module subtracts what each function keeps from one number and ends where nothing is left.  
-- **Memory** likewise by a fixed heap: running out is a refusal, and the fuel limit is set so low that it comes first.  
+  an ARM than on an Intel machine, so a term nested deep enough could pass on one node and fail on another. The depth is  
+  therefore counted too, by a pass over the compiled modules (`wax/extensions/wasm/counted.wax`): each function that calls adds to  
+  one number what its frame takes at most on any processor, and past 128 MB, half the stack, the run ends. No line  
+  of the kernel takes part. It costs 22% more instructions; what small and large proofs need is below 4 MB.  
+- **Memory** likewise by a fixed heap: running out is a refusal.  
+- **What is counted must be the same**: the tool knows its folders by fixed names, sees no environment, and reads the library from  
+  a state kept beside it. That state is made by a run that reads the library and no program, and is read only after.  
+- The search for a proof is counted alike but may take any number of steps, so a proof it finds is never too deep to check.  
 - **The second kernel counts too.** Lean's own is a native program and cannot count alike everywhere. wean's kernel, built  
   to count, takes a limit in steps and one in pages of memory (`kernel-counted <steps> <pages> --proves <statement>  
   <proof>`; wean's `notes/foolproof-certificates.md`, "The judge that counts"). The number depends on the names of the two  

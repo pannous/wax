@@ -7,6 +7,7 @@ use extensions.native.host_words
 use extensions.native.linking
 use extensions.native.compiler
 use extensions.wasm.sections
+use extensions.wasm.counted
 use extensions.options
 use core.paths
 use prove.verdicts
@@ -61,6 +62,11 @@ AUTO_COLLECTOR := 0
 NO_COLLECTOR := 3
 collector: int = AUTO_COLLECTOR
 WASM_STACK_BYTES := 251658240
+/* A run whose end must be the same on every machine (`wax proof`) is counted: it may take this many steps, wasm instructions,
+   and nest as deep as its modules count (wasm/counted.wax), whatever the processor; 0 counts nothing. */
+steps_cap: int = 0
+# the mark of counted machine code among the engine's settings
+COUNTED_CODE := 1
 /* whether machine code asks the engine's clock if it must stop (a C bool), 6 to 20% of its instructions: only where wax
    goes on after a time cap (a law wax verify runs, a console line) or `--backtrace` asks where the run was; any other run's cap ends the process (time_capped) */
 INTERRUPTED := 1
@@ -80,7 +86,8 @@ PATH_BYTES := 1024
 engine_settings() as list<int> := {
 	global collector
 	global interruption
-	[heap_mb * MB, HEAP_GROWTH_BYTES, MEMORY_GUARD_BYTES, HEAP_MAY_MOVE, collector, WASM_STACK_BYTES, interruption]
+	global steps_cap
+	[heap_mb * MB, HEAP_GROWTH_BYTES, MEMORY_GUARD_BYTES, HEAP_MAY_MOVE, collector, WASM_STACK_BYTES, interruption] + (if steps_cap == 0 then [] else [COUNTED_CODE])
 }
 /* a run's caps, as scripts/guarded.sh's: a store's memory in GB, its seconds; `--memory-gb <n>` and `--seconds <n>`
    before the program change them (driver.wax). One runaway wax took 90 GB of a 32 GB Mac, 2026-11-22 */
@@ -100,9 +107,11 @@ tried_program: text = ""
 # what the trial in progress lacked of the machine, "" where nothing
 capability_lacked: text = ""
 /* the folders a run under --sandbox reads besides the current one, by the name each has there: those of wax's own compile of the
-   program (programs.wax), none while the program runs */
-class Mounted { folder: text; named: text }
+   program (programs.wax), none while the program runs; one not `written` is read only */
+class Mounted { folder: text; named: text; written: bool = yes }
 mounted: list<Mounted> = []
+# whether a run sees the mounted folders alone, the first its current one too
+closed: bool = no
 GB := 1073741824
 NO_CAP := -1
 # wasmtime reports these messages when a store passes its time cap, its GC heap or its memory cap.
@@ -112,6 +121,17 @@ GC_HEAP_PASSED := "GC heap out of memory"
 # Without a collector a full heap traps so, as does one value of 64 MB or more, whose size wasmtime cannot write down.
 ALLOCATION_REFUSED := "allocation size too large"
 MEMORY_CAP_PASSED := "out of memory"
+# and these where a counted run is at the end of its steps or of its depth
+STEPS_PASSED := "all fuel consumed"
+DEPTH_PASSED := "`unreachable` instruction executed"
+# what a counted run that ended at a limit needed more of, "" where it ended at none
+counted_past(message: text) as text := {
+	global steps_cap
+	if steps_cap == 0 then "" else if message.contains(STEPS_PASSED) then "more than ${steps_cap} steps (${CommandOption.Steps} <n> allows more)"
+	else if message.contains(DEPTH_PASSED) then "calls nested deeper than any machine is asked to follow"
+	else if message.contains(GC_HEAP_PASSED) or message.contains(ALLOCATION_REFUSED) then "more memory than its ${heap_mb} MB"
+	else ""
+}
 # The run names its input program or module when it passes a cap (driver.wax).
 run_input: text = ""
 /* `wax verify <program.wax>`: the verify tool in the seed folder, run by this wax on the program, told the seed folder,
@@ -194,6 +214,11 @@ said_vector(vector: int) as bool := {
 		eprint(STOPPED_BY_CTRL_C)
 		return yes
 	}
+	past = counted_past(message)
+	if past != "" {
+		eprint("wax: ${run_input} is not checked: it takes ${past}")
+		return yes
+	}
 	eprint(message)
 	if message.contains(TIME_CAP_PASSED) {
 		eprint(time_cap_said())
@@ -273,6 +298,8 @@ engine_started() := {
 	wasmtime_config_memory_may_move_set(config, HEAP_MAY_MOVE)
 	warp_config_wasm_stack_set(config, WASM_STACK_BYTES)
 	wasmtime_config_epoch_interruption_set(config, interruption)
+	global steps_cap
+	if steps_cap != 0 { wasmtime_config_consume_fuel_set(config, 1) }
 	if portable { checked(wasmtime_config_target_set(config, wax_system_target())) }
 	engine = wasm_engine_new_with_config(config)
 	if interruption == INTERRUPTED { epoch_ticker_started(engine) }
@@ -313,6 +340,8 @@ store_made(arguments: list<text>, input: text = "", output: text = "", errors: t
 	wasmtime_store_limiter(store, memory_cap_gb * GB, NO_CAP, NO_CAP, NO_CAP, NO_CAP)
 	context = wasmtime_store_context(store)
 	wasmtime_context_set_epoch_deadline(context, time_cap_seconds)
+	global steps_cap
+	if steps_cap != 0 { checked(wasmtime_context_set_fuel(context, steps_cap)) }
 	wasi = wasi_config_new()
 	wasi_config_set_argv(wasi, #arguments, arguments)
 	if input is empty { wasi_config_inherit_stdin(wasi) } else { wasi_config_set_stdin_bytes(wasi, byte_vector(input)) }
@@ -322,10 +351,11 @@ store_made(arguments: list<text>, input: text = "", output: text = "", errors: t
 	current = realpath(".", 0)
 	root = if sandboxed then current else "/"
 	if not sandboxed { wasi_config_inherit_env(wasi) }
-	wasi_config_preopen_dir(wasi, ".", current, 1)
-	wasi_config_preopen_dir(wasi, root, root, 1)
 	global mounted
-	for shared in mounted { wasi_config_preopen_dir(wasi, shared.folder, shared.named, 1) }
+	global closed
+	for shared in (if closed then mounted.take(1) else [Mounted(".", current), Mounted(root, root)]) + mounted {
+		wasi_config_preopen_dir(wasi, shared.folder, shared.named, if shared.written then 1 else 0)
+	}
 	checked(wasmtime_context_set_wasi(context, wasi))
 	store
 }
@@ -353,8 +383,13 @@ module_compiled(path: text) as int := {
 # the module of these bytes of the host's memory; 0 where they are none, said
 module_of(bytes: int, size: int) as int := {
 	global engine
+	global steps_cap
 	module_at = host_block(8)
-	if failed(wasmtime_module_new(engine, bytes, size, module_at), host_block(8)) then 0 else long_at(module_at)
+	error = if steps_cap == 0 then wasmtime_module_new(engine, bytes, size, module_at) else {
+		counting = counted_module(c_copied(bytes, size))
+		wasmtime_module_new(engine, host_of(c_text(counting)), byte_count(counting), module_at)
+	}
+	if failed(error, host_block(8)) then 0 else long_at(module_at)
 }
 /* the module of the file at the path `importer` instantiated in the context, what it imports by a .wasm name
    linked first, then its main run when `main` asks (a program's, a console line's), else its warp/start (a module
@@ -532,11 +567,11 @@ beside(path: text, name: text) as text := if name.starts_with("/") then name els
 folder_part(path: text) as text := folder_of(path) + "/"
 /* the module of the file at the path `importer` run with these arguments, in a store of its own, freed after the run
    (a compiler's GC heap gone before its program runs) unless the run's end calls its modules' finished(); its standard
-   input the text given, its standard error the file at `errors`, else the command's; whether it ran */
-module_ran(module: int, arguments: list<text>, importer: text, input: text = "", errors: text = "") as bool := {
+   input the text given, its standard output and error the files at `output` and `errors`, else the command's; whether it ran */
+module_ran(module: int, arguments: list<text>, importer: text, input: text = "", output: text = "", errors: text = "") as bool := {
 	global finishing
 	global interruption
-	store = store_made(arguments, input, errors: errors)
+	store = store_made(arguments, input, output, errors)
 	if interruption == UNINTERRUPTED {
 		time_cap_set(time_cap_seconds, TIME_CAP_PASSED + "\n\n" + time_cap_said(), module_file)
 	}
