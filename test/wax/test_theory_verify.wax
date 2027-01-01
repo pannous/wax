@@ -347,6 +347,7 @@ misfit = verified("carried_not", TWICE + "law off(a: nat, h: Even(a)): Even(a + 
 check("a proof at another value is refused naming the equality missing", refused_by(misfit) == "refused by value type" and misfit.contains("a == a + 1"), yes)
 # a match on a number proves each case at its own value, the recursion's proof fitted too
 check("a law by induction on a number, its cases zero and successor", lines_with(verified("number_induction", TWICE + DOUBLE_EVEN), "double_even: Proved"), 1)
+check("an equation by induction on a number, each case's own equation given", lines_with(verified("equation_induction", "double(n: nat): nat := match n { zero => 0; successor(k) => double(k) + 2 }\nlaw step(k: nat, below: double(k) == k + k): double(k) + 2 == (k + 1) + (k + 1) := by arithmetic\ntheorem doubles(n: nat): double(n) == n + n := match n { zero => refl; successor(k) => step(k, doubles(k)) }"), "doubles: Proved"), 1)
 check("a law resting on one by induction", lines_with(verified("number_induction_used", TWICE + DOUBLE_EVEN + "law next(n: nat): Even(double(n) + 2) := Even.step(double_even(n))"), "next: Proved"), 1)
 check("a false law by induction is refused", refused_by(verified("number_induction_false", TWICE + "law odd(n: nat): Even(double(n) + 1) := match n { zero => Even.zero; successor(k) => Even.step(odd(k)) }")).contains("refused by value type"), yes)
 check("a proof missing a case is refused", lines_with(verified("case_missing", TWICE + "law missing(n: nat): Even(double(n)) := match n { zero => Even.zero }"), "refused by covering"), 1)
