@@ -45,6 +45,10 @@ check("a one-letter name nothing defines is refused", unknown_named("unknown_x",
 nothing_listed(name: text, items: text): text := ran(name, "bye() := { print \"bye\" }\nprint [${items}]")
 check("a list's item that gives nothing is refused where it stands", [nothing_listed("nothing_alone", "bye").contains("line 2:8: this gives no value to hold in the list"), nothing_listed("nothing_among", "1, bye()").contains("line 2:11: this gives no value to hold in the list")], [yes, yes])
 
+# several values given to a word that takes one: the refusal shows the one text that says them (wiki/string.md)
+check("print of several values shows how one text says them", ["x = 5\nprint \"x is\", x", "x = 5\nprint(\"x is\", x)", "print(1, 2)"].map(program => ran("several_printed", program).contains("several values go in one text, `\"x is \${x}\"`")), [yes, yes, yes])
+check("the text it shows prints the value", ran("several_in_text", "x = 5\nprint \"x is \${x}\""), "x is 5")
+
 # a single capital letter that names a value is the value, not a type (wiki/enum.md, wiki/variable.md)
 check("print takes an enum's case of one letter", ran("letter_case", "enum Grade { A, B, C }\nprint A"), "A")
 check("print takes a constant of one letter", ran("letter_constant", "A := 3\nprint A"), "3")
