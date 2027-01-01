@@ -664,7 +664,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | _ => none
     | [.prim "same_object" forms], code => match self false labels slots forms code with
       | some ([.enum _, .enum _], after, .REF_EQ :: rest) => some ([.truth], after, rest)
-      | some ([one, other], after, .REF_EQ :: rest) => if one.object = true ∧ other.object = true then some ([.truth], after, rest) else none
+      | some ([one, other], after, .REF_EQ :: rest) => if one.identified = true ∧ other.identified = true then some ([.truth], after, rest) else none
       | _ => none
     | [.prim "raise_text" forms], code => match self false labels slots forms code with
       | some ([.text], after, .CALL place :: rest) => if place ∈ m.raise then some ([.never], after, rest) else none

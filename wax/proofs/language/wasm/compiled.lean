@@ -340,8 +340,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- whether two ints are one, or `apart` -/
   | equal (apart : Bool) : Compiled m size gives false labels slots forms [.int, .int] code after →
       Compiled m size gives last labels slots [.prim (if apart then "i64.ne" else "i64.eq") forms] [.truth] (code ++ [.RELOP (.inn .I64) (.int (if apart then .NE else .EQ))]) after
-  /-- whether two objects, instances of classes or lists, are one, not only equal -/
-  | itself : Compiled m size gives false labels slots forms [one, other] code after → one.object = true → other.object = true →
+  /-- whether two objects, instances of classes or lists, are one, not only equal; two that are missing are -/
+  | itself : Compiled m size gives false labels slots forms [one, other] code after → one.identified = true → other.identified = true →
       Compiled m size gives last labels slots [.prim "same_object" forms] [.truth] (code ++ [.REF_EQ]) after
   /-- whether two values of an enum are one object: the forms know their value alone, so nothing is said -/
   | alike : Compiled m size gives false labels slots forms [.enum word, .enum other] code after →
