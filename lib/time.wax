@@ -49,6 +49,7 @@ class Date { year: int, month: int, day: int }
 rule date ($year - $month - $day) => Date($year, $month, $day)
 rule (date($year - $month - $day)) => Date($year, $month, $day)
 rule date ($year - $month - $day + $time) => Date($year, $month, $day) + $time
+rule date ($year - $month - $day - $time) => Date($year, $month, $day) - $time
 rule date ($year - $month - $day is $kind) => Date($year, $month, $day) is $kind
 # a date's kind, `date 2024-06-01 is date`
 type date = Date
