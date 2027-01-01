@@ -105,6 +105,9 @@ print "first"')" $'first\nlast'
 check "a built program collects its garbage" "$(built_ran garbage 'length = 0
 for i in 1 .. 300000 { length = length + #("item ${i}".split(" ")) }
 print length')" "599998"
+# lib/regex.wax, which fields_of brings, has a class Program as the types module has: the build links the latter's program
+check "a built program reads its value's fields" "$(built_ran fields 'class Box { name: text, size: int }
+print("${fields_of(Box("x", 3))} ${program.folder != ""}")')" '{name: "x", size: 3} yes'
 check "a built program leaves no build folder" "$(ls "$stage/built here" | grep -c build)" "0"
 # its wasm2c (wax/extensions/native/wabt.sh): beside the native wax where a release of wax carries it, else downloaded once
 # into the user's cache folder; one whose checksum is not wax's is refused, and nothing of it stays
