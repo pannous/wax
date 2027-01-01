@@ -304,6 +304,12 @@ HOSTED = "(a program deployed from the page answers under wax --sandbox)"
 HOSTED_CODE = 'use router\nget "/" { "hello" }\nget "/square/:n:int" { {n: it.n, square: it.n * it.n} }\n'
 HOSTED_FOLDER = "data/hosted-check"
 HOSTED_ASKED = {"/": "hello", "/square/7": '{"n":7,"square":49}'}
+# what the download button saves (playground.js downloadModule), run alone in a folder by the native wax
+DOWNLOADED = "(a program downloaded from the page runs under wax)"
+DOWNLOADED_CODE = 'use text\nprint(title("whole module"))\n'
+DOWNLOADED_FOLDER = "data/downloaded-check"
+DOWNLOADED_PRINTED = "Whole Module"
+DOWNLOAD_WAIT_MS = 60000
 # card dev-build: a value the program wrote stays across the page's reload in a dev build (warp dev, --dev), a value
 # never written again would take the edited source's
 DEV_VALUES = "(a dev build keeps the values the program wrote across a reload)"
@@ -1414,6 +1420,40 @@ def built_site_wrong(folder=BUILT_SITE_FOLDER, options=(), reloads=False, expect
 	return [] if shown == expected else [f"headings {shown!r}, expected {expected!r}"]
 
 
+def modules_written(folder, files):
+	"""the modules a page gave, by name as base64, written into a folder of the repository: its path"""
+	folder = os.path.join(REPOSITORY, folder)
+	os.makedirs(folder, exist_ok=True)
+	for name, content in files.items():
+		with open(os.path.join(folder, name), "wb") as file:
+			file.write(base64.b64decode(content))
+	return folder
+
+
+def downloaded_program_wrong(page_url):
+	"""what the module the download button saves prints, its link's click taken before the browser saves it"""
+	open_page(page_url)
+	wait_for_isolation()
+	wait_for_first_run()
+	saved = browser("eval", f"""(async () => {{
+		await playground.runCode({json.dumps(DOWNLOADED_CODE)});
+		const made = new Promise((resolve, reject) => {{
+			const address = URL.createObjectURL;
+			URL.createObjectURL = blob => {{ URL.createObjectURL = address; resolve(blob); return address.call(URL, blob); }};
+			setTimeout(() => reject(new Error(document.getElementById("status").textContent)), {DOWNLOAD_WAIT_MS});
+		}});
+		HTMLAnchorElement.prototype.click = () => {{}};
+		document.getElementById("download").click();
+		const bytes = new Uint8Array(await (await made).arrayBuffer());
+		return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(""));
+	}})()""")
+	if not saved.startswith('"'):
+		return [f"page saved no module: {saved or browser_complaint}"]
+	folder = modules_written(DOWNLOADED_FOLDER, {"program.wasm": json.loads(saved)})
+	ran = subprocess.run(["wax", "--no-window", "--mute", os.path.join(folder, "program.wasm")], capture_output=True, text=True)
+	return [] if ran.stdout.strip() == DOWNLOADED_PRINTED else [f"prints {ran.stdout.strip()!r}, expected {DOWNLOADED_PRINTED!r}: {ran.stderr.strip()[-300:]}"]
+
+
 def hosted_program_wrong(page_url):
 	"""the answers of the page's modules, asked as web/hosting asks a program: `<mark> <bytes>`, then the request"""
 	open_page(page_url)
@@ -1427,11 +1467,7 @@ def hosted_program_wrong(page_url):
 	files = json.loads(json.loads(sent)) if sent.startswith('"') else {"error": f"page gave no answer: {sent or browser_complaint}"}
 	if "error" in files:
 		return [files["error"]]
-	folder = os.path.join(REPOSITORY, HOSTED_FOLDER)
-	os.makedirs(folder, exist_ok=True)
-	for name, content in files.items():
-		with open(os.path.join(folder, name), "wb") as file:
-			file.write(base64.b64decode(content))
+	folder = modules_written(HOSTED_FOLDER, files)
 	requests = [f"GET {path} HTTP/1.1\r\nHost: hosted.test\r\n\r\n" for path in HOSTED_ASKED]
 	ran = subprocess.run(["wax", "--sandbox", "--no-window", "--mute", "--heap-mb", "64", os.path.join(folder, "program.wasm")],
 		input="".join(f"mark {len(request)}\n{request}" for request in requests), capture_output=True, text=True)
@@ -2286,7 +2322,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = part_of(guide_snippets(), part) if GUIDE in names or not names else []
 	for name, code, value, printed in snippets:
 		verdict(name, snippet_wrong(code, value, printed, page_url))
-	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (LETTERS_KEPT, letters_kept_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
+	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (LETTERS_KEPT, letters_kept_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DOWNLOADED, lambda: downloaded_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
 		verdict(check, wrong())

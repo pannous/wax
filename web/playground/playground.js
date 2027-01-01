@@ -160,7 +160,8 @@ let showing = false; // the page is evaluating its editor's code
 let queued; // the editor's code to show once the current run is shown
 let typingTimer;
 const debugBuild = new URLSearchParams(location.search).has(DEBUG_PARAMETER);
-let lastModule; // the bytes of the last module the compiler emitted, for the download button
+let lastModule; // the bytes of the last module the compiler emitted
+let lastProgram; // the code and the file it was compiled from, which the download button compiles to a module of its own
 
 // ---- acknowledged topics, remembered in this browser ---------------------------------------------------------
 
@@ -402,6 +403,7 @@ function newWorker(restarts = 0) {
 			if (data.type === "paint") painted(pending, paintingOf(data));
 			if (data.type === "module") {
 				lastModule = data.bytes;
+				lastProgram = pending.program;
 				pending.compiled = true;
 				stopAfterTimeout(pending);
 			}
@@ -971,7 +973,7 @@ function runInWorker(code, file, asData, eventsFor) {
 	// load (7.5 s on an iPad) reacts as any run does, and Stop cancels it. Its report
 	// never waits on the loading worker itself: a stopped worker's ready never settles. Its time limit counts from the
 	// worker's start of it
-	const run = { id: ++nextRunId, printed: [], paintings: [], frame: 0, framesShown: {}, eventsFor };
+	const run = { id: ++nextRunId, program: { code, file }, printed: [], paintings: [], frame: 0, framesShown: {}, eventsFor };
 	const reported = new Promise((resolve, reject) => Object.assign(run, { resolve, reject }));
 	run.stopTimer = setTimeout(() => pending === run && showStop(true), STOP_GRACE_MS);
 	pending = run;
@@ -1706,9 +1708,13 @@ function savePicture({ path, words, width, height }) {
 	canvas.toBlob(async png => png && offerFile(path, new Uint8Array(await png.arrayBuffer()), PNG_TYPE).click(), PNG_TYPE);
 }
 
-function downloadModule() {
-	if (!lastModule) return setStatus("no module yet: a constant result needs none");
-	const link = element("a", { href: URL.createObjectURL(new Blob([lastModule], { type: "application/wasm" })), download: "program.wasm" });
+async function downloadModule() {
+	if (!lastProgram) return setStatus("no module yet: a constant result needs none");
+	setStatus("compiling the download…");
+	const { module, error } = await workerAsked({ bundle: lastProgram.code, file: lastProgram.file, download: true }); // deploy.js
+	if (error) return setStatus(`no download: ${error}`, true);
+	setStatus("");
+	const link = element("a", { href: URL.createObjectURL(new Blob([module], { type: "application/wasm" })), download: "program.wasm" });
 	link.click();
 	URL.revokeObjectURL(link.href);
 }

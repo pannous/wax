@@ -207,10 +207,18 @@ const HOSTED_LIBRARY = "library.wasm"; // web/hosting/wax_lambda.py LIBRARY
 const COMPILERS_LIBRARY = /^types-[0-9]+\.wasm$/;
 function hostedModules(code) {
 	const answering = `use "${COMPILER_LIBRARY}/lib/lambda/answers.wax"\nuse "${TYPED_FILE}"\nroutes_answered()\n`;
-	const { module, failure } = withSource(code, TYPED_FILE, () => withSource(answering, HOSTED_FILE, () => compiledProgram(HOSTED_FILE, () => {})));
+	const { module, failure } = withSource(code, TYPED_FILE, () => withSource(answering, HOSTED_FILE, () => compiledProgram(HOSTED_FILE, () => {}, [WHOLE_LIBRARY])));
 	if (failure) return { error: failure };
 	const library = importDescriptors(module).find(entry => COMPILERS_LIBRARY.test(entry.module)).module;
 	return { program: importsRenamed(module, name => name === library ? HOSTED_LIBRARY : name), library: getSync(libraryUrl(library), 0, true) };
+}
+
+// the page's download (playground.js downloadModule): the program of the last run as `{module}` or `{error}`
+async function downloadedModule(code, file = TYPED_FILE) {
+	const options = [WHOLE_LIBRARY];
+	let compiled = withSource(code, file, () => compiledProgram(file, () => {}, options));
+	if (compiled.overflowed) ({ compiled } = await compiledOnPage({ code, file, programFile: file, written: [...writtenFiles], options }));
+	return { module: compiled.module, error: compiled.failure };
 }
 
 // the members to offer after the code and a dot (completion.js): the words `dir` gives for its last statement,
@@ -295,7 +303,7 @@ async function handleMessage(data) {
 	if (data.request) return handleRequest(data);
 	if (data.bundle !== undefined) { // the running program keeps running
 		await compilerLoaded();
-		return post({ type: "bundle", bundle: (data.hosted ? hostedModules : workerBundle)(data.bundle) });
+		return post({ type: "bundle", bundle: await (data.download ? downloadedModule : data.hosted ? hostedModules : workerBundle)(data.bundle, data.file) });
 	}
 	if (data.members !== undefined) { // the running program keeps running
 		await compilerLoaded();
