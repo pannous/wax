@@ -51,6 +51,9 @@ WINDOW_STYLE := 15
 BUFFERED := 2
 SIZES_WITH_WINDOW := 18
 ANY_EVENT := -1
+APPLICATION_DEFINED := 15
+# how long the app's window waits for an event at once; a message of its page ends the wait (woken)
+LONGEST_WAIT_MS := 60000
 # the Edit menu of the app's window: each item's name, the message it sends to what has the focus, its key with Cmd
 EDIT_ITEMS := [["Cut", "cut:", "x"], ["Copy", "copy:", "c"], ["Paste", "paste:", "v"], ["Select All", "selectAll:", "a"]]
 # a global block (Clang's block layout): its isa, flags, invoke and descriptor, the descriptor's size
@@ -171,18 +174,27 @@ class_made(name: text, methods: list<ObjcMethod>): int := {
 instance_of(made: int): int := told(told(made, "alloc"), "init")
 
 # the run loop turned until done() or the milliseconds are over: no when they were
-spun(done: () -> bool, milliseconds: int): bool := turned(done, milliseconds, () => sent(told(class_named("NSRunLoop"), "currentRunLoop"), "runMode:beforeDate:", [framework_object("Foundation", "NSDefaultRunLoopMode"), soon()]))
+spun(done: () -> bool, milliseconds: int): bool := turned(done, milliseconds, left => sent(told(class_named("NSRunLoop"), "currentRunLoop"), "runMode:beforeDate:", [framework_object("Foundation", "NSDefaultRunLoopMode"), date_in(SPIN_SECONDS)]))
 # the app's events (clicks, keys) handed to its windows until done() or the milliseconds are over, as [NSApp run] would
-pumped(done: () -> bool, milliseconds: int): bool := turned(done, milliseconds, () => {
-	app_event = sent(application(), "nextEventMatchingMask:untilDate:inMode:dequeue:", [ANY_EVENT, soon(), framework_object("Foundation", "NSDefaultRunLoopMode"), 1])
+pumped(done: () -> bool, milliseconds: int): bool := turned(done, milliseconds, left => {
+	app_event = sent(application(), "nextEventMatchingMask:untilDate:inMode:dequeue:", [ANY_EVENT, date_in(float(min(left, LONGEST_WAIT_MS)) / MS_PER_SECOND), framework_object("Foundation", "NSDefaultRunLoopMode"), 1])
 	if app_event != 0 { sent(application(), "sendEvent:", [app_event]) }
 })
-turned(done: () -> bool, milliseconds: int, turn: () -> T): bool := {
+turned(done: () -> bool, milliseconds: int, turn: (int) -> T): bool := {
 	deadline = wall_clock_ms() + milliseconds
-	while not done() and wall_clock_ms() < deadline { turn() }
+	while not done() and wall_clock_ms() < deadline { turn(deadline - wall_clock_ms()) }
 	done()
 }
-soon(): int := sent_with_floats(class_named("NSDate"), "dateWithTimeIntervalSinceNow:", [], [SPIN_SECONDS])
+date_in(seconds: float): int := sent_with_floats(class_named("NSDate"), "dateWithTimeIntervalSinceNow:", [], [seconds])
+# an event of the app's own, which ends its wait for the next one
+CGEventCreate(source: i64): i64 from 'CoreGraphics'
+CGEventSetType(made: i64, type: i32): ø from 'CoreGraphics'
+woken() := {
+	made = CGEventCreate(0)
+	CGEventSetType(made, APPLICATION_DEFINED)
+	sent(application(), "postEvent:atStart:", [sent(class_named("NSEvent"), "eventWithCGEvent:", [made]), 0])
+	told(made, "release")
+}
 application(): int := told(class_named("NSApplication"), "sharedApplication")
 application_made(policy: int) := {
 	if told(application(), "activationPolicy") == POLICY_PROHIBITED or policy != POLICY_PROHIBITED { sent(application(), "setActivationPolicy:", [policy]) }
@@ -197,7 +209,7 @@ loading_failed(receiver: int, selector: int, shown_in: int, navigation: int, fai
 # left out rather than raised through WebKit's frames)
 page_message(receiver: int, selector: int, controller: int, message: int) := {
 	body = told(message, "body")
-	if is_kind(body, "NSString") { web.page_events.add(ns_text(body)) }
+	if is_kind(body, "NSString") { web.page_events.add(ns_text(body)); woken() }
 }
 page_released(receiver: int, selector: int, controller: int, message: int) := {
 	released = parse_json(ns_text(told(message, "body")))
@@ -307,7 +319,7 @@ failure_said(called: text, failure: text): text := {
 	if plain.starts_with(called) then plain else called + ": " + plain
 }
 
-window_closing(receiver: int, selector: int, notification: int) := { web.app_window_open = no }
+window_closing(receiver: int, selector: int, notification: int) := { web.app_window_open = no; woken() }
 window_event_over(): bool := #web.page_events > 0 or not web.app_window_open
 app_window_made(): int := {
 	made = sent_with_floats(told(class_named("NSWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:", [WINDOW_STYLE, BUFFERED, 0], APP_WINDOW_FRAME)
