@@ -11,10 +11,10 @@ class Library { code: Block; scopes: map<text, Scope>; signatures: list<Signatur
    word declared @read is bound at once, as the types it names say which values it reads.
    The scope is kept for each file the module's statements come from, including the files it includes. */
 library_bound(library: Block, modules: list<Module>, types: list<Signature> = []) as Library := costed(Stage.Bind, () => {
-	known = identified_program(library, types, modules)
+	known = identified_program(refitted(Block(statements_in(library).map(statement => if statement is Define and annotation(statement, Annotation.Reading) == ø then with_fact(statement, Fact.Unbound, True) else statement)), library), types, modules)
 	scopes: map<text, Scope> = {}
 	for statement in known.statements { scopes[file_of(statement) ?? ""] = known.scope }
-	Library(finished(known, statements_computed(known.statements).map(statement => if statement is Define and annotation(statement, Annotation.Reading) == ø then with_fact(statement, Fact.Unbound, True) else bound(statement, known.scope, PROGRAM_DEPTH))), scopes)
+	Library(finished(known, statements_computed(known.statements).map(statement => if has_fact(statement, Fact.Unbound) then statement else bound(statement, known.scope, PROGRAM_DEPTH))), scopes)
 })
 # A program's statements have their defining names identified and a scope to bind in.
 class Identified { code: Node; statements: list<Node>; scope: Scope; ids: Definers }
@@ -27,5 +27,5 @@ identified_program(program: Block, types: list<Signature>, modules: list<Module>
 }
 # The program contains these statements, with its definers counted.
 finished(known: Identified, statements: list<Node>) as Node := with_definers(refitted(Block(statements), known.code), known.ids)
-# Typing binds a library function in the library's scope when it reaches it; any other definition stays as it is.
-reached_bound(define: Node, scopes: map<text, Scope>) as Node := if fact_of(define, Fact.Unbound) == True then bound(with_fact(define, Fact.Unbound, False), (scopes.get(file_of(define)!) ?? raise "no scope for ${file_of(define)!} among ${scopes.keys.join(', ')}"), PROGRAM_DEPTH) else define
+# Typing gives a library function's names their ids and binds it in the library's scope when it reaches it; any other definition stays as it is.
+reached_bound(define: Node, scopes: map<text, Scope>, ids: Definers) as Node := if fact_of(define, Fact.Unbound) == True then bound(definers_identified(with_fact(define, Fact.Unbound, False), ids), (scopes.get(file_of(define)!) ?? raise "no scope for ${file_of(define)!} among ${scopes.keys.join(', ')}"), PROGRAM_DEPTH) else define
