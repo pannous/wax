@@ -536,7 +536,7 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 	True => with_type_of(n, BOOL_TERM)
 	False => with_type_of(n, BOOL_TERM)
 	Empty => with_type_of(n, EMPTY_TERM)
-	Key(name, Op.Colon, value) => refused(n, "a name with its value stands in a map or in markup, and markup's brace touches its word, `html{ … }`")
+	Key(name, Op.Colon, value) => refused(n, "a name with its value stands in a map or in braces that touch their word, `word{ name: value }`")
 	# a type written where a value stands, `vector(int, 3)`, is the type as a value
 	_ => if is_type_written(n) then written_type_value(n, s, f) else refused(n, "the typing stage reads only kernel forms")
 }
