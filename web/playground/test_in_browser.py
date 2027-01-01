@@ -1158,6 +1158,9 @@ def laws_checked_wrong(served):
 		value, started = run_code(code), time.monotonic()
 		expect(repr(code), laws_settled(lambda: held.append(memory.held(memory.processes()))), expected)
 		print(f"     {LAWS_CHECKED}: {code.splitlines()[-1]} = {value}, its laws {time.monotonic() - started:.1f} s later, the browser at {held[0] / 1e6:.0f} MB, at most {max(held) / 1e6:.0f} MB")
+	for seconds in (5, 20, 40):
+		time.sleep(seconds)
+		print(f"     {LAWS_CHECKED}: its laws given: the browser at {memory.held(memory.processes()) / 1e6:.0f} MB after {seconds} s more: {[(round(b / 1e6), k) for b, k, _ in memory.processes()[:4]]}")
 	run_code(stated)
 	expect("a check going on", laws_said(), [CHECKING_LAWS])
 	run_code(STALE_VALUE_FIRST)
