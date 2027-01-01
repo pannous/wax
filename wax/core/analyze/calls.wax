@@ -763,9 +763,9 @@ is_closed_word(called: Node) as bool := has_fact(called, CLOSED_CHOICE) or LEXIC
    module's word, and a function value's own function (its λ) is no word of a type. Another module's words come in
    only where the call's own scopes have none taking the record, so a program's own word still beats a library's */
 own_words(called: Node, given: list, scopes: list, s: TypingState) as list<Signature> := {
-	if is_closed_word(called) { return [] }
 	placed = records_placed(given.map(value_type), s)
 	records = placed.compact()
+	if is_closed_word(called) or records is empty { return [] }
 	# a word taking as many arguments, a record at its own place, by its signature alone (a library word has no Define)
 	taking = (definition: Signature) => not s.lambdas.has(definition.key) and #given <= #definition.parameters and takes_placed(definition, placed, s)
 	words = definitions_named(text(called), s).filter(taking)
