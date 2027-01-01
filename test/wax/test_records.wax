@@ -26,3 +26,6 @@ check("what is no case of an enum is refused at its line", lines_with(ran("no_en
 ENTRIES := "class Entry { key: text; type: text }\nfound(k: text) as Entry? := if k == \"a\" then Entry(\"a\", \"int\") else ø\n"
 check("a field of a value that may be missing is not read before a test", ran("field_behind_missing", ENTRIES + "print found(\"a\").type").contains("this Entry? may be missing"), yes)
 check("a field of a value known to be there is read", ran("field_there", ENTRIES + "entry = found(\"a\")\nif entry != ø { print entry.type }\nprint found(\"a\")!.type"), "int\nint")
+# a key written twice in a map is refused, where it would lose a value silently (wiki/Footguns.md "Duplicate keys")
+check("a key written twice in a map is refused, naming it", ["{a: 1, b: 2, a: 3}", "{a:1 a:2}", "{\"a\": 1, a: 2}"].map(map => matches_of(ran("key_twice", "m = ${map}\nprint m"), "duplicate key '[^']*'").join(" ")), ["duplicate key 'a'", "duplicate key 'a'", "duplicate key 'a'"])
+check("a key may come again in a map inside the map", ran("key_inside", "m = {a: 1, b: {a: 2}}\nprint m"), "{a: 1, b: {a: 2}}")

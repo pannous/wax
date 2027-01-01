@@ -198,6 +198,12 @@ all_fit(values: list, wanted: Term, s: TypingState) as bool := values.all(value 
 map_typed(n: Node, items: list, separator: Separator, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	wanted = held_type(written_as(expected))
 	typed = items.map(item => entry_typed(item, wanted, s, f))
+	# a key written out is given once; one the program computes, `{f(1): a}`, is not compared
+	given: map<text, bool> = {}
+	for key in items.map(item => entry_parts(item)#1).filter(key => key is symbol or key is Text or key is Number) {
+		if given.has(text(key)) { refused(n, "duplicate key '${text(key)}'") }
+		given[text(key)] = yes
+	}
 	values = typed.map(entry_value)
 	held = if items is empty then wanted ?? ANY_TERM else common_type(values, wanted, s)
 	if held == ø or not all_fit(values, held, s) { refused(n, "a map's values are of one type") }
