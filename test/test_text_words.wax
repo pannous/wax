@@ -18,3 +18,7 @@ check("word_count counts the words", word_count(" a b  c "), 3)
 check("indent moves each line", indent("a\nb", 2), "  a\n  b")
 check("between gives what stands inside the first pair of marks", [between("a(b)c", "(", ")"), between("a(b", "(", ")")], ["b", ""])
 check("wrap lays the words in lines of a width", wrap("aa bb cc dddddddd e", 5), "aa bb\ncc\ndddddddd\ne")
+# a byte alone, one cut off, a surrogate, a spelling longer than needed, past U+10FFFF, no byte at all
+broken := [[104, 255, 105], [195], [237, 160, 128], [192, 128], [244, 144, 128, 128], [300]]
+check("bytes that are no UTF-8 are refused, the first named", broken.map(bytes => try from_utf8(bytes) catch e { e.message.split(",")[0] }), ["from_utf8: bytes#2 is 255", "from_utf8: bytes#1 is 195", "from_utf8: bytes#1 is 237", "from_utf8: bytes#1 is 192", "from_utf8: bytes#1 is 244", "from_utf8: bytes#1 is 300"])
+check("UTF-8 of every length reads back", ["", "a", "é", "\u{800}", "€", "\u{d7ff}", "\u{e000}", "\u{10000}", "😀", "\u{10ffff}"].all(t => from_utf8(to_utf8(t)) == t), yes)
