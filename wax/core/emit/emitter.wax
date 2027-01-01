@@ -97,10 +97,10 @@ host_calls(program: Node) as list<text> := {
 	hosted = primitives_in(program).filter(operation => PRIMITIVES.has(operation) and is_imported(PRIMITIVES[operation]))
 	(RAISING_CALLS + hosted).unique
 }
-primitives_in(n: Node) as list<text> := match n {
-	Prim(operation, arguments) => [text(operation)] + arguments.flat_map(primitives_in)
-	_ => direct_parts(n).flat_map(primitives_in)
-}
+primitives_in(n: Node) as list<text> := nodes_in(n).flat_map(part => match part {
+	Prim(operation, arguments) => [text(operation)]
+	_ => []
+})
 
 /* What the emitter knows of the whole program: the module, the host functions it imported, and the functions and
    globals emitted so far, each a Placed */
