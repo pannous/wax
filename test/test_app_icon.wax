@@ -1,0 +1,8 @@
+/* The icon of a page `wax app` shows (lib/app/window.wax): the page's own `link{ rel: "icon" }`, as a browser takes it. */
+use lib.app.window
+use test.check
+
+html { link{ rel: "stylesheet" href: "page.css" }; link{ rel: "shortcut icon" href: "coin.png" }; p { "hi" } }
+check("a page's icon is the address its link names", icon(document()), "coin.png")
+html { link{ rel: "stylesheet" href: "page.css" }; p { "hi" } }
+check("a page without an icon's link has none", icon(document()), "")
