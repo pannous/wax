@@ -72,6 +72,8 @@ class Build {
 	bringers: map<text, (Language, text) -> bool> = {}
 	# shapes a used file's code by the work given, or takes it as it was kept (extensions/shaped.wax)
 	shaping: (Language, text, () -> Node) -> Node = (language, file, work) => work()
+	# whether a file is read in the grammar of a file it uses too; a laws file whose program may lie is not (prove/laws.wax)
+	joins: (text, text) -> bool = (file, used) => yes
 	# the wax folder the language is read from, whichever program reads it
 	folder: text = ""
 	memory: MemoryLayout? = ø
