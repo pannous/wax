@@ -33,11 +33,11 @@ the program with a backtrace that names the Rust functions.
 
 A crate has no stable ABI of its own, so wax generates a small wrapper crate for it. The wrapper exports every public  
 function whose types can cross into wax: texts, numbers, bools, bytes, lists, options, results, and structs the  
-crate constructs. It is built once per machine into a WebAssembly component (`~/.cache/wax/crates`) and loaded like  
-[[wasm]] components (`use wasm ./lib.wasm`). The generated interface lies next to it, as `<crate>@<version>.wit`.  
+crate constructs. It is built once per machine into a WebAssembly module (`~/.cache/wax/crates`). The words it  
+offers lie next to it, as `<crate>@<version>.wax`.  
 
-Common crates come prebuilt: the first `use` downloads the component (checked against its published SHA-256) and needs  
-no Rust at all. Any other crate is built on the first `use`, which needs cargo and `rustup target add wasm32-wasip2`  
+Common crates come prebuilt: the first `use` downloads the module (checked against its published SHA-256) and needs  
+no Rust at all. Any other crate is built on the first `use`, which needs cargo and `rustup target add wasm32-unknown-unknown`  
 and takes 10 to 60 seconds. Either way the crate loads at once after that, offline too.  
 
 A crate whose API is only traits or generics (sha2) is refused with a message that says so.  
