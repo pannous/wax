@@ -34,7 +34,7 @@ theorem int_list_taken {items : List Value} {address : Nat} (state : State) (the
     straight [part_is is, ↓counts, ↓(below _ _).calls, ↓(added _ _).calls, List.lookup]
     omega
   have slices (now : State) (range : Nat) (at_ : now.objects[address]? = some (.list items)) (is : now.objects[range]? = some (.record "Range" [("from", .int 0), ("last", .int (n - 1))])) :
-      Calls exported (key% "slice (list<int>, Range) -> list<int>") [.object address, .object range] now (Right fun value after => value = .object now.objects.length ∧ after = { now with objects := now.objects ++ [.list (items.take n)] }) := by
+      Calls exported (key% "excerpt (list<int>, Range) -> list<int>") [.object address, .object range] now (Right fun value after => value = .object now.objects.length ∧ after = { now with objects := now.objects ++ [.list (items.take n)] }) := by
     have ends := fun locals post => ends (State.mk locals now.globals now.objects now.world) range at_ is post
     refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [part_is is, List.lookup, ↓ends, ↓(subtracted _ _).calls, slice_operates at_ (Int.natCast_nonneg _) (Int.ofNat_le.mpr within)]

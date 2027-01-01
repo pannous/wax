@@ -23,7 +23,7 @@ theorem family_list_dropped {items : List Value} {address : Nat} (state : State)
     refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     straight [part_is is, ↓counts, ↓(below _ _).calls, ↓(added _ _).calls, List.lookup]
   have slices (now : State) (range : Nat) (at_ : now.objects[address]? = some (.list items)) (is : now.objects[range]? = some (.record "Range" [("from", .int n), ("last", .int (items.length - 1))])) :
-      Calls exported (key% "slice (list<BlockType>, Range) -> list<BlockType>") [.object address, .object range] now (Right fun value after => value = .object now.objects.length ∧ after = { now with objects := now.objects ++ [.list (items.drop n)] }) := by
+      Calls exported (key% "excerpt (list<BlockType>, Range) -> list<BlockType>") [.object address, .object range] now (Right fun value after => value = .object now.objects.length ∧ after = { now with objects := now.objects ++ [.list (items.drop n)] }) := by
     have ends := fun locals post => ends (State.mk locals now.globals now.objects now.world) range at_ is post
     refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [part_is is, List.lookup, ↓ends, ↓(subtracted _ _).calls]
