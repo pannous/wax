@@ -31,7 +31,7 @@ rule ($name($parameters...): html := $tag{ $items... }) => ($name($parameters...
 rule kept_class $state [$first, $others...] => class $state { at: int; ($first: any = ø); ($others: any = ø)... }
 rule kept_read $state $prefix => (get(of: $state, field: text): any := states($prefix + field)#(of.at).value)
 rule kept_write $state $prefix => (set(to: any, of: $state, field: text) := { states($prefix + field)#(of.at).value = to })
-rule kept_list $plural $state $first => ($plural := (1 to #states($first)).map(at => $state(at)))
+rule kept_list $plural $state $first => ($plural := { (1 to #states($first)).map(at => $state(at)) })
 rule markup_item ($tag{ $items... }) => element("$tag", {}, { markup_body { $items... }; ø })
 rule markup_item Looping($each, $items, $body) => for $each in $items { markup_body $body; ø }
 rule markup_item Choosing($condition, $body) => if $condition { markup_body $body; ø }
