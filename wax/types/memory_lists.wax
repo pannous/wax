@@ -83,10 +83,11 @@ pop(xs: list<T>) as T := {
 # A slice holds the items at the places of a range, counting from 0, up to the list's end: a view sharing them.
 slice(xs: list<T>, r: Range) as list<T> := {
 	at = memory_taken(HEADER_BYTES)
-	count = slice_end(xs, r) - r.from
+	part = from_start(r, #xs)
+	count = slice_end(xs, part) - part.from
 	set_memory_word(field_address(at, ListHeader.Count), count)
 	set_memory_word(field_address(at, ListHeader.Room), count)
-	set_memory_word(field_address(at, ListHeader.Items), items_at(xs) + r.from * item_bytes(xs))
+	set_memory_word(field_address(at, ListHeader.Items), items_at(xs) + part.from * item_bytes(xs))
 	set_memory_word(field_address(at, ListHeader.Shares), 1)
 	set_shares(xs, shares(xs) + 1)
 	list_like(at, xs)

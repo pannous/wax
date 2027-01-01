@@ -228,6 +228,12 @@ empty(r: Range) as bool := #r == 0
 #(r: Range, at: int) as int := r.from + at - 1
 # a range shows as written, `1..5`, and one left open as `2..` (wiki/range.md)
 text(r: Range) as text := "${r.from}..${if r.last == LAST_INT then "" else "${r.last + 1}"}"
+# whether an end of a range of places, which count from 0, is written from the end: `-2 ..`, or `0 .. -1`, whose last is -2
+from_end(r: Range) as bool := r.from < 0 or r.last < -1
+# such a range with its ends counted from the start: of 4 items `-2 ..` starts at 2 (wiki/indexing.md)
+from_start(r: Range, count: int) as Range := if from_end(r) then Range(if r.from < 0 then r.from + count else r.from, if r.last < -1 then r.last + count else r.last) else r
+# the places a range of positions takes, which count from 1 and include their last: `1 to -1` is all
+place_range(r: Range, of: T) as Range := Range(int(index(position(r.from))), (if r.last < 0 then max(r.last + #of + 1, 0) else r.last) - 1)
 # the place after the last a range takes of a list, counting from 0, the list's count where the range runs past its end
 slice_end(xs: list<T>, r: Range) as int := if r.last < #xs then r.last + 1 else (#xs)
 # a range's ints as a list, which it is read as wherever a list is wanted: `(1 to 3).filter(odd)` (wiki/conversion.md)
