@@ -316,16 +316,24 @@ function ranSaying(exports, print, exitCode, awaits = false, finishers) {
 	});
 }
 
-// wax.wasm run with the words after its own path, each run a fresh instance: { status, said }, said all it wrote to
-// standard error, its refusals included, which a run that went on prints after its output
+// wax.wasm run with the words after its own path: { status, said } (toolRan)
 function compilerRan(words, print) {
+	compilerModule ??= new WebAssembly.Module(getSync(COMPILER_URL, 0, true)); // a program compiled before asks for it while it still loads
+	return toolRan({ name: "wax.wasm", module: compilerModule, descriptors: [] }, words, print);
+}
+
+// a tool beside the compiler, as host.js compiledLibrary has it
+const libraryOf = name => ({ name, ...compiledLibrary(libraryUrl(name)) });
+// one run with the words after its own path, each run a fresh instance: { status, said }, said all it wrote to
+// standard error, its refusals included, which a run that went on prints after its output; `input` gives its standard
+// input, asked for when it is first read
+function toolRan({ name, module, descriptors }, words, print, input) {
 	let exports, wrote = "";
 	const saying = (text, stream) => stream === STDERR ? wrote += text : print(text, stream);
 	const linked = new Map(); // the lib modules its module_word linked, by name
-	const wasi = wasiImports(() => exports.memory, [COMPILER_LIBRARY + "/wax.wasm", ...words], saying, programFiles, ENVIRONMENT);
+	const wasi = wasiImports(() => exports.memory, [`${COMPILER_LIBRARY}/${name}`, ...words], saying, programFiles, ENVIRONMENT, "", input);
 	const imports = withWasi(compilerHostWords(() => exports, () => imports, linked), wasi);
-	compilerModule ??= new WebAssembly.Module(getSync(COMPILER_URL, 0, true)); // a program compiled before asks for it while it still loads
-	exports = new WebAssembly.Instance(compilerModule, imports).exports;
+	exports = new WebAssembly.Instance(module, withLinkedInstances(descriptors, imports, linked)).exports;
 	return afterwards(ranSaying(exports, print), ran => {
 		if (ran.status === 0 && wrote) print(wrote, STDERR);
 		return { ...ran, said: (wrote + ran.said).trimEnd() };

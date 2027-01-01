@@ -17,15 +17,15 @@ UNISCRIPT_RELEASE=v1.0.11
 UNISCRIPT_SHA256=2395bfb26581d5f52f3812989ac100259d8e82911477d0ceab9818c78eafb5a1
 # wax's compiler: this checkout's, built from its source by the tests' helper (test/wax/compile.sh), or --compiler
 # <module>; the sources and the types module it reads are beside it, and so are the seed's compiler, wax.wasm there, and
-# the parser, which the programs of lib/code.wax ask
-PAGE_TOOL=parse.wasm
+# the parser, which the programs of lib/code.wax ask, and the verifier of the programs' laws (law-worker.js)
+PAGE_TOOLS='parse|verify'
 COMPILER_GIVEN=()
 if [ "${1:-}" = --compiler ]; then
 	[ -f "$2" ] || { echo "error: no compiler $2 (build.sh --compiler <module>)" >&2; exit 1; }
 	COMPILER_GIVEN=("$1" "$2"); shift 2
 fi
 COMPILER=$(set +u --; source "$repository/test/wax/compile.sh" "${COMPILER_GIVEN[@]}" >/dev/null &&
-	WAX_TOOLS=($(printf '%s\n' "${WAX_TOOLS[@]}" | grep "^$PAGE_TOOL:")) && wax_tools_built "$tree" "$compiler" >&2 && echo "$compiler")
+	WAX_TOOLS=($(printf '%s\n' "${WAX_TOOLS[@]}" | grep -E "^($PAGE_TOOLS)\.wasm:")) && wax_tools_built "$tree" "$compiler" >&2 && echo "$compiler")
 INSTALLED_LIBRARY=$(dirname "$COMPILER")
 # the sources a compiler bakes in (scripts/compiler-inputs.sh: core/ and extensions/ but not core/native/, the native
 # warp's own, and lib/'s modules): one built from a commit where they differ ships its lag to the page
@@ -33,15 +33,15 @@ COMPILER_SOURCES=(core extensions ':(exclude)core/native' 'lib/*.warp')
 # what the browser cannot use of it: wasmtime's machine code, native libraries, kept values, stale compilers
 NOT_FOR_THE_BROWSER=(--exclude='*.cwasm' --exclude='*.cwasm.key' --exclude='*.dylib' --exclude='*.so' --exclude='*.kept'
 	--exclude='*.stale' --exclude='*.inputs' --exclude='warp-self.wasm*' --exclude='data/'
-	--exclude='wax[0-9].wasm' --exclude='/bin/' --exclude='/wax-seed/' --exclude=/{verify,check,usage,fix}.wasm)
+	--exclude='wax[0-9].wasm' --exclude='/bin/' --exclude='/wax-seed/' --exclude=/{check,usage,fix}.wasm)
 # what `build.sh site <folder>` collects from web/playground into the deployed site (pages.yml)
 SITE_FILES=(playground.css playground.js deploy.js assistant.js completion.js shortcuts.js entities.tsv guide.js
-	page-compiler.html guide.md guide-expert.md primer.md markup.js markup-transitions.js markup-forms.js canvas.js worker.js task-worker.js
+	page-compiler.html guide.md guide-expert.md primer.md markup.js markup-transitions.js markup-forms.js canvas.js laws.js worker.js law-worker.js task-worker.js
 	task-workers.js kept-database.js js-members.js coi-serviceworker.js host.js "host-*.js" values.js wasi.js driver.js components.js foreign_python.py python_capi.py
 	imports.js stopping.js std.js examples.js first-compile compiled codemirror-wax-mode.js codemirror lib samples.js keywords.js
 	keywords.txt assistant.json version.js candle.svg apple-touch-icon.png)
 # the workers the deployed site serves as one file each, with the scripts they import (inline_worker_scripts)
-INLINED_WORKERS=(worker.js task-worker.js)
+INLINED_WORKERS=(worker.js law-worker.js task-worker.js)
 # of the examples and samples: three took more than the memory of the slot the tests build the page in
 COMPILES_AT_ONCE=$(source "$repository/scripts/lib/platform.sh" && slot_compiles)
 COMPILE_HEAP_MB=3072 # of each: garbage fills the default 4096 whole, and two such compiles nearly the slot's memory cap
@@ -111,6 +111,7 @@ build_compiler() {
 	# not made ready is said and read from its source
 	(set +u --; source "$repository/scripts/lib/wax-beside.sh" && wax_library_ready "$page/wax-lib/wax.wasm") || true
 	slim_compiler "$page/wax-lib/wax.wasm"
+	slim_compiler "$page/wax-lib/verify.wasm"
 	uniscript_fetched
 	echo "built $page/wax-lib from $COMPILER and lib/ ($(du -sh "$page/wax-lib" | cut -f1))"
 }

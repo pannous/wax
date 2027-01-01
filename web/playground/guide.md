@@ -1118,8 +1118,8 @@ law square(-x) == square(x)
 square(3)
 ```
 
-A run does not check laws, so they cost nothing. On your computer `wax verify square.wax` does: it looks for a proof,  
-and answers Proved, or FAILED with a value that breaks the law.  
+When you run a program, wax also checks its laws beside it and says which are false, with a value that breaks the law.  
+`wax verify square.wax` gives a verdict for every law.  
 
 Examples: ; samples: laws/  
 
