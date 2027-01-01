@@ -56,7 +56,7 @@ case_term_of(name: text, enum: Record) as Term := case_shape(name, "${name} ${de
 # Each definition is shaped once with the shapes named by its written types.
 shaped_once(definition: Signature, s: TypingState) as Signature := {
 	if definition.shaped { return definition }
-	shaped = shaped_definition(reached_bound(define_of(definition, s), s.library_scopes), s)
+	shaped = shaped_definition(reached_bound(define_of(definition, s), s.library_scopes, s.ids), s)
 	s.defines[definition.key] = shaped
 	known = function_of(shaped)
 	known.shaped = yes
