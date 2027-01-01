@@ -155,6 +155,8 @@ class TypingState {
 	settled_calls: map<text, Node> = {}
 	# the functions wax refuses, each ended alone: its siblings are typed anyway, and its callers refused naming it
 	refusals: list<Refusal> = []
+	# those a trial took back of a function value inside a function, of settled types: asked again, it is refused so, its body typed no second time
+	tried: list<Refusal> = []
 	# The ids of names written once for the whole program during typing (core/stage.wax DEFINER).
 	ids: Definers = TYPED_NAMES
 	# The typed rules fire on each node as typing writes it (core/rules/typed.wax).
@@ -204,9 +206,10 @@ name_for(word: text, definer: Node, at: Node? = ø) as Node := with_fact(placed_
 TYPED_NAMES = Definers(TYPED_FILE)
 # a name typing writes once for the whole program, wherever it is wanted, with an id of its own
 name_once(word: text, at: Node, s: TypingState) as Node := identified(placed_like(symbol(word), at), s.ids)
-/* a function wax refuses: its key, the argument types it is refused for, why, the first reason of its chain, a function it calls refused first, the
+/* a function wax refuses: its key, the argument types and the wanted result it is refused for, why, the first reason of its chain, a function it calls refused first, the
    protocol words a type lacks where that is the reason, which each caller names as its own need, and the function
-   refused for a reason of its own the chain ends at, which every refusal names, so `at` has no default */
+   refused for a reason of its own the chain ends at, which every refusal names, so `at` has no default, and the refusals
+   of the functions typed for it */
 class RaisedRefusal { refusal: Refusal; raised: text }
 class Refusal {
 	key: text
@@ -215,6 +218,7 @@ class Refusal {
 	first: text
 	lacking: list<Lack>
 	at: RefusedAt
+	causes: list<Refusal>
 }
 /* a word a type lacks for a protocol a call needs: the type, the protocol and the word as a fix-it defines it,
    `compare(a: dot, b: dot)` */
@@ -469,7 +473,7 @@ refusals_kept(s: TypingState) := {
 	}
 	TYPES.refused = kept
 }
-refused_all(s: TypingState, more: list) := raise (s.retypings + s.refusals.map(each => each.message) + more).join("\n")
+refused_all(s: TypingState, more: list) := raise (s.retypings + s.refusals.map(each => each.message) + more).unique().join("\n")
 # whether a typed form gives a value: not none, not a jump that never comes back
 gives_value(n: Node) as bool := fact_of(n, TYPE) != ø and not jumps(n) and valued(value_type(n))
 /* whether a type is one of a value: not none, not ø alone

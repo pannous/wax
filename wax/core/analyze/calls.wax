@@ -1160,6 +1160,7 @@ trial_undone(trial: Trial, s: TypingState) := {
 	}
 	for key in s.conforming.keys.filter(key => not trial.conforming.contains(key)) { s.conforming.remove(key) }
 	s.functions = s.functions.take(trial.functions)
+	s.tried += s.refusals.drop(trial.refusals).filter(each => s.around_of.has(each.key) and not each.types.any(type => has_unknowns(type, s.el)))
 	s.refusals = s.refusals.take(trial.refusals)
 	s.retypings = s.retypings.take(trial.retypings)
 	s.captured = s.captured.take(trial.captured)
@@ -1278,8 +1279,10 @@ callee_refused(at: Node, definition: Signature, refusal: Refusal, library: bool,
 function_typed(definition: Signature, argument_types: list<Term?>, s: TypingState, at: Node, letters: list<Binding> = [], denoted: list<Term?> = [], result: Term? = ø) as TypedFunction := {
 	key = definition.key
 	library = has_fact(define_of(definition, s), Fact.Unbound)
-	known = s.refusals.find(each => each.key == key and each.types == argument_types)
+	asked = argument_types + [result]
+	known = (s.refusals + s.tried).find(each => each.key == key and each.types == asked)
 	if known != ø {
+		s.refusals += (known!.causes + [known!]).filter(each => not s.refusals.any(said => same_object(said, each)))
 		try callee_refused(at, definition, known!, library, s) catch (raised: text) {
 			s.reached = RaisedRefusal(known!, raised.message)
 			raise raised.message
@@ -1294,8 +1297,8 @@ function_typed(definition: Signature, argument_types: list<Term?>, s: TypingStat
 		   TODO (card verify-refused-once) the refusal itself, not its text, once a raise can carry a value: a raise is text
 		     (prelude.wax raise_text), so a later raise ending in the same words would read as this one */
 		reached = if s.reached != ø and e.message.ends_with((s.reached!).raised) then (s.reached!).refusal else ø
-		inner = if #s.refusals > before then s.refusals#(before + 1) else reached ?? Refusal(key, argument_types, e.message, e.message, if e.message == s.lacked.message then s.lacked.lacking else [], RefusedAt(key, definition.name, definition.module))
-		refusal = Refusal(key, argument_types, e.message, inner.first, inner.lacking, inner.at)
+		inner = if #s.refusals > before then s.refusals#(before + 1) else reached ?? Refusal(key, asked, e.message, e.message, if e.message == s.lacked.message then s.lacked.lacking else [], RefusedAt(key, definition.name, definition.module), [])
+		refusal = Refusal(key, asked, e.message, inner.first, inner.lacking, inner.at, s.refusals.drop(before))
 		s.refusals += [refusal]
 		s.within = enclosing; reads_entered(reading, s)
 		# a refused function's unfinished instances hold no definition: nothing reads what typing left half done
