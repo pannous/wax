@@ -6,9 +6,9 @@
 proof=checker_proof
 source "$(dirname "$0")/lean_modules.sh"
 LEAN_JOBS=2  # a large module takes up to 6.7 GB, any other up to 2.3 GB
-alone=(checker_constants program_part_{0..3} program_read tool_{loaded,joined,home,direct,store,begun,trees,sight} shipped_{began,helpers,installed,loaded,tool})  # these take 7 GB and more
+alone=(checker_constants program_part_{0..3} program_read tool_{loaded,joined_types,joined,home,direct,store,begun,trees,sight} shipped_{began,helpers,installed,loaded,tool})  # these take 7 GB and more
 large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing program_read program_loaded
-	library_loaded tool_whole tool_loaded tool_joined tool_home tool_direct tool_store tool_begun tool_trees tool_sight shipped_began shipped_helpers shipped_installed shipped_loaded shipped_tool)
+	library_loaded tool_whole tool_loaded tool_joined_types tool_joined tool_home tool_direct tool_store tool_begun tool_trees tool_sight shipped_began shipped_helpers shipped_installed shipped_loaded shipped_tool)
 
 cp "$language"/checker/*.lean "$modules/"
 [ "$wasm_checked" ] || rm "$modules"/{checker_in_wasm,calls_served,shipped_checker,shipped_tool}.lean
