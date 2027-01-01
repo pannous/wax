@@ -33,12 +33,17 @@ static void* c_function(const char* name) { return native_function("c", name); }
 #ifdef PROGRAM_HOST_WORD
 // the caller of the host word in progress, whose store the words about a program's own run answer (lib/collector.wax)
 static void* calling = NULL;
+// the trap that ends the call in progress, of a function the sandbox does not grant; NULL where it is granted
+static void* refusal = NULL;
+void wax_call_refused(const char* why) { refusal = ((void* (*)(const char*, size_t))c_function("wasmtime_trap_new"))(why, strlen(why)); }
 void* wax_host_callback(void* word, void* caller, const void* given, size_t count, void* results, size_t results_count) {
 	void* outer = calling;
 	calling = caller;
 	w2c_program_host_word(running_wasi->program, (u64)word, (u64)caller, (u64)given, count, (u64)results, results_count);
 	calling = outer;
-	return NULL;
+	void* ending = refusal;
+	refusal = NULL;
+	return ending;
 }
 static void* calling_store(void) { return ((void* (*)(void*))c_function("wasmtime_caller_context"))(calling); }
 // a collection of the calling program's heap now, and whether a full heap collects or stops its run

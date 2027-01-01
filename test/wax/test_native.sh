@@ -469,6 +469,13 @@ check "a law whose trial raises is FAILED" "$(cd "$stage" && "$native_wax" verif
 # it once, after the program
 printf '%s\n' 'on exit { eprint "left" }' 'law same(n: int): n == n + 0' 'print "runs"' >"$stage/leaving.wax"
 check "wax verify leaves a program's on exit alone" "$(cd "$stage" && "$native_wax" verify leaving.wax 2>&1 | grep -v '^rests on: ')" "same: Proved"
+# the laws wax verify tries, and the top level they need, reach no more than a program under --sandbox (wiki/cli.md "Proofs")
+mkdir -p "$stage/checked/inside" && cat >"$stage/checked/inside/writes.wax" <<PROGRAM
+write("$stage/checked/top.txt", "x")
+puts(n: int) as bool := { write("$stage/checked/law.txt", "x"); yes }
+law puts_true(n: int): puts(n)
+PROGRAM
+check "wax verify lets neither a program's top level nor its laws write outside the folder" "$(cd "$stage/checked/inside" && "$native_wax" verify writes.wax >/dev/null 2>&1; ls "$stage/checked")" "inside"
 check "wax proved runs a program's on exit once, at its end" "$(cd "$stage" && "$native_wax" proved leaving.wax 2>&1)" "runs
 left"
 # whatever the check refuses in a used module fails it too, though no law reaches it and every law is proved

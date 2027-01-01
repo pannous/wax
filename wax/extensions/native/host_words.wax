@@ -91,12 +91,16 @@ GRANTED := {
 # The C function an import's record names, of the process or a library; under --sandbox one not granted stops the run.
 function_found(word: int) as int := {
 	global sandboxed
+	global tried_program
+	global capability_lacked
 	headless_checked(word)
 	if not sandboxed { return native_function(long_at(word + LIBRARY_SLOT), long_at(word + NAME_SLOT)) }
 	name = slot_text(word, NAME_SLOT)
 	library = slot_text(word, LIBRARY_SLOT)
 	if library != "c" or not GRANTED.has(name) {
-		eprint("wax: capability denied: ${name} from ${library}, which wax --sandbox does not grant")
+		denied = "capability denied: ${name} from ${library}, which wax --sandbox does not grant"
+		if tried_program != "" { capability_lacked = "${name} from ${library}"; wax_call_refused(denied); return 0 }
+		eprint("wax: ${denied}")
 		exit(FAILED_STATUS)
 	}
 	native_function(host_of(c_library()), host_of(c_text(GRANTED[name])))
@@ -157,6 +161,8 @@ host_word_answered(word: int, caller: int, given: int, count: int, results: int,
 		set_long_at(word + FUNCTION_SLOT, function_found(word))
 	}
 	function = long_at(word + FUNCTION_SLOT)
+	# a function refused is not called: the callback ends the trial
+	if function == 0 { calling = outer; return }
 	size = long_at(word + STRUCT_SLOT)
 	# A struct passed by value is the last integer, a pointer to its bytes.
 	returned = if size > 0 then native_call_struct(function, word + INTEGERS_SLOT, integer_count - 1, long_at(word + INTEGERS_SLOT + 8 * (integer_count - 1)), size) else native_call(function, word + INTEGERS_SLOT, word + FLOATS_SLOT, if kind == KIND_F64 or kind == KIND_F32 then 1 else 0)

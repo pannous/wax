@@ -95,7 +95,7 @@ VERIFY_FORWARDED: list<CommandOption> = [Lean]
 # the options wax verify hands on to the verify tool as given: trusting no certificate, and stating the open questions in the Lean file
 TOOL_FLAGS: list<CommandOption> = [Again, Questions]
 # wax verify's options without a value, which the tool is not handed as given
-VERIFY_FLAGS: list<CommandOption> = [Strict, All] + TOOL_FLAGS
+VERIFY_FLAGS: list<CommandOption> = [Strict, All, Unsandboxed] + TOOL_FLAGS
 /* `wax usage <word> [<file|folder>]`, `wax rename <word> <new> [<file|folder>]`: the usage tool beside it, run the same way
    on the files of the place (the current folder by default), `--at <file:line:col>` told to it; its words, then the word
    arguments each takes before the place, and the option naming the new word */
@@ -199,6 +199,7 @@ proved_ran(words: list<text>) := {
    anything, the program's or a used module's, and with --strict where anything is left unproved */
 verified(words: list<text>) := {
 	strict = words.contains(Strict)
+	global trials_sandboxed = not words.contains(Unsandboxed)
 	given = words.filter(word => not VERIFY_FLAGS.any(flag => flag == word))
 	answers = option_taken(given, [Answers])
 	forwarded = forwarded_options(given, VERIFY_FORWARDED)
@@ -424,7 +425,12 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	run_cap = time_cap_seconds
 	time_cap_seconds = trial_cap_seconds
 	run_input = "the laws did not run: ${program}"
+	global trials_sandboxed
+	global sandboxed = trials_sandboxed
+	global tried_program = program
 	trapped = if laws == 0 then [] else laws_ran(laws, program, ran)
+	sandboxed = no
+	tried_program = ""
 	time_cap_seconds = run_cap
 	run_input = run_named
 	engine_back(run_engine)
@@ -652,6 +658,8 @@ script_ran(command: text) := exit(system(command) ÷ STATUS_UNIT)
    `--portable` (run.wax portable); and the options handed to the
    program's compile, `--stage-costs` (compiler.wax compile_options) */
 sandbox_given: bool = no
+# whether the laws of a program are tried under --sandbox, as all are but those of `wax verify --unsandboxed`
+trials_sandboxed: bool = yes
 options_taken(given: list<text>) as list<text> := {
 	global memory_cap_gb
 	global time_cap_seconds
