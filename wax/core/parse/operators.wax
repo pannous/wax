@@ -215,8 +215,8 @@ tokens_read(language: Language, tokens: list) as Node := {
 			i += 1
 		} else {
 			read = operator_after_operand(language, token, next)
-			# an operator's word before one that continues the phrase is a name, `if c then by else 7`, and so is one between a word leading a block and its block: `match by { … }`
-			use = if read != ø and next != ø and (read!).fixity == Infix and (continues_another(language, spelling_written(token.item), (next!).item, tokens[.. i - 1]) or is_block((next!).item) and leads_block(language, spelling_written(operands.last))) then ø else read
+			# an operator's word before one that continues the phrase is a name, `if c then by else 7`, and so is one between a word leading a block and its block or another operator's word: `match by { … }`, `for find in xs { … }`
+			use = if read != ø and next != ø and (read!).fixity == Infix and (continues_another(language, spelling_written(token.item), (next!).item, tokens[.. i - 1]) or leads_block(language, spelling_written(operands.last)) and (is_block((next!).item) or reading_as(language, (next!).item, Infix) != ø and not [token, next!].any(word => is_operator(word.item)))) then ø else read
 			if use == ø {
 				juxtaposition = juxtaposition_before(token, operands.last)
 				arrive(language, juxtaposition, operands, pending)
