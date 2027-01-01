@@ -32,6 +32,9 @@ BINARYEN_FEATURES := "--all-features --disable-compact-imports --disable-custom-
    `--trim=unused` only drops what nothing reaches, `--trim=none` keeps the module as linked. The linked module is whole,
    so a function value no call of its type can reach is dropped too (closed world) */
 TRIMMED := "-O2 --closed-world"
+/* an executable's: a small function such as a class's constructor is written out where it is called, and one given a new
+   object or a function gets a copy for it, so an object that never leaves its function becomes local values */
+EXECUTABLE_TRIMMED := "-O3 --closed-world --monomorphize -O3"
 TRIM_PASSES := { "unused": "--closed-world --remove-unused-module-elements", "none": "" }
 /* then a value nothing reads is dropped even where making it could trap, such as the text constants the start makes for
    functions already dropped. These passes only delete: with ignored traps, -O2 would move a read before what sets it */

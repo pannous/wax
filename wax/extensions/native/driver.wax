@@ -651,7 +651,7 @@ built(words: list<text>) := {
 	building = base + BUILDING_ENDING
 	system("mkdir -p ${quoted(building)}")
 	linked = "${building}/${PROGRAM_NAME}"
-	wasm_built(program, linked, trim_passes(options), [], certified, certified != "")
+	wasm_built(program, linked, trim_passes(options, EXECUTABLE_TRIMMED), [], certified, certified != "")
 	script_ran(quoted([seed_part(BUILD_PART), MODULE_OPTION, linked + MODULE_SUFFIX, base]))
 }
 /* the program compiled into app.mod.wasm (with the compiler options given, `-g`), by the check of its laws or, without
@@ -696,9 +696,9 @@ wasm_built(program: text, base: text, passes: text, compiling: list<text>, certi
 		section_added(linked, UNLINKED_SECTION, fingerprint(file_text(module)))
 	}
 }
-# wasm-opt's passes for the build's --trim, all of them where it has none
-trim_passes(options: list<text>) as text := {
-	trim = options.find(option => option.starts_with(Trim)) ?? return TRIMMED
+# wasm-opt's passes for the build's --trim, those of `all` where it has none
+trim_passes(options: list<text>, all: text = TRIMMED) as text := {
+	trim = options.find(option => option.starts_with(Trim)) ?? return all
 	passes = TRIM_PASSES.get(trim[byte_count(Trim) ..])
 	if passes == ø {
 		eprint("wax build --wasm trims all by default, or --trim=${TRIM_PASSES.keys.join(" or --trim=")}: ${trim}")
