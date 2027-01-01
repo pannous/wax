@@ -29,6 +29,9 @@ enum CommandOption {
 	Again = "--again", All = "--all", Used = "--used",
 	# `--false` (a run's own check of its laws, native/run.wax laws_begun) prints only the verdicts of the false laws.
 	OnlyFalse = "--false",
+	/* `--proof <file>`: the verify tool answers every question by this written proof alone, with `--again` by what it finds and
+	   writes there (extensions/written_proof.wax); `wax proof --accept <axiom>`: what a law may rest on without proof */
+	Proof = "--proof", Accept = "--accept",
 	# `--strict` (wax verify) refuses an obligation left to the run (wiki/strict.md).
 	Strict = "--strict",
 	# The compiler module's `--sources` reads wax's sources instead of the warm state it holds (wax/compiler.wax).

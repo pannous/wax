@@ -1,0 +1,97 @@
+/* A proof written out (`wax proof fees.laws.wax`, notes/design/hardened-certificates.md): every theorem the provers found for a
+   program, each with the whole term the kernel checks, and the lemmas it uses, in the file fees.proof. Another run
+   answers the program's questions by it alone and searches for nothing; what it reads is believed in nothing: each
+   theorem goes through the kernel's `declared` under a name no program can write, and a question is answered only
+   where the kernel finds the theorem's type to be the question's statement. */
+use kernel.terms
+use kernel.environment
+use kernel.typing
+use core.type_notation
+use core.errors
+use core.stage
+use extensions.packed
+use extensions.term_bytes
+use extensions.lasting
+
+# What a run does with its written proof: nothing, finds and writes it, or checks it.
+enum ProofUse { Unused, Writing, Checking }
+# leads the name of everything a proof file declares; no name in wax holds a space, and no search takes it for a law (goals.wax may_be_law)
+WRITTEN_PREFIX := CERTIFIED_WORD + " proof "
+# A written declaration is a list of this many parts (entry_node).
+ENTRY_PARTS := 5
+# A statement about the calls a body makes of itself has no theorem of its own: its proof stands in the body's term, which the kernel checks.
+INSIDE_WORD := "inside"
+
+# one written declaration: its name there, its levels, its kind by its word, its type and its value as bytes
+class Entry { name: text; levels: list<text>; kind: text; type: text; value: text }
+/* The written proof of a run: its file, its use, its entries by their names, the name of each statement's proof, and the
+   names being read, so one that rests on itself is refused. */
+class WrittenProof {
+	file: text = ""
+	use: ProofUse = ProofUse.Unused
+	entries: map<text, Entry> = {}
+	proofs: map<text, text> = {}
+	reading: map<text, bool> = {}
+}
+WRITTEN_PROOF: WrittenProof = WrittenProof()
+
+entry_node(entry: Entry) as Node := data_list([Text(entry.name), text_list(entry.levels), Text(entry.kind), Text(entry.type), Text(entry.value)])
+entry_of(node: Node) as Entry := {
+	parts = items_of(node)
+	if #parts != ENTRY_PARTS { raise "an entry of ${#parts} parts" }
+	Entry(text(parts#1), items_of(parts#2).map(text), text(parts#3), text(parts#4), text(parts#5))
+}
+
+/* A closed proof kept for the file, after each lemma it names that the provers declared (`is_lemma`), theirs first. */
+proof_kept(e: Environment, name: text, statement: Term, proof: Term, kind: text, is_lemma: (int) -> bool) := {
+	lemmas_kept_of(e, proof, is_lemma)
+	entry_kept(Entry(name, [], kind, term_bytes(statement, lasting(e)), term_bytes(proof, lasting(e))))
+}
+entry_kept(entry: Entry) := {
+	WRITTEN_PROOF.entries[entry.name] = entry
+	WRITTEN_PROOF.proofs.setdefault(entry.type, entry.name)
+}
+lemmas_kept_of(e: Environment, proof: Term, is_lemma: (int) -> bool) := for used in constants_in(proof) {
+	id = constant_id(used)
+	lemma = e.log#id
+	name = lasting_name(e, lemma.name, id)
+	if is_lemma(id) and not WRITTEN_PROOF.entries.has(name) {
+		value = unfolding(lemma)!
+		lemmas_kept_of(e, value, is_lemma)
+		entry_kept(Entry(name, lemma.levels, kind_word(lemma.kind), term_bytes(lemma.type, lasting(e)), term_bytes(value, lasting(e))))
+	}
+}
+proof_file_written() := write(WRITTEN_PROOF.file, pack(data_list(WRITTEN_PROOF.entries.values.map(entry_node))))
+
+# The entries of a proof file; a file that holds anything else is refused.
+proof_file_read() := {
+	entries = try items_of(unpack(read(WRITTEN_PROOF.file))).map(entry_of) catch (unread: text) { raise "${WRITTEN_PROOF.file} is no proof wax wrote: ${unread.message}" }
+	for entry in entries {
+		if WRITTEN_PROOF.entries.has(entry.name) { raise "${WRITTEN_PROOF.file} declares ${entry.name} twice" }
+		entry_kept(entry)
+	}
+}
+
+/* The proof the file holds of a closed statement, ø where it holds none: its theorem as the kernel let it in, or the term
+   of a statement inside a body */
+proof_read(e: Environment, statement: Term) as Term? := {
+	entry = WRITTEN_PROOF.entries.get(WRITTEN_PROOF.proofs.get(term_bytes(statement, lasting(e))) ?? return ø)!
+	if entry.kind == INSIDE_WORD then term_read(e, entry.value) else entry_declared(e, entry)
+}
+# a written declaration's constant, declared with its proof where this is the first to name it; the kernel refuses what is not so
+entry_declared(e: Environment, entry: Entry, levels: list<Level> = []) as Term := {
+	name = WRITTEN_PREFIX + entry.name
+	if named_id(e, name) == ø {
+		if WRITTEN_PROOF.reading.has(entry.name) { raise "${WRITTEN_PROOF.file}: ${entry.name} rests on itself" }
+		WRITTEN_PROOF.reading[entry.name] = yes
+		value = term_read(e, entry.value)
+		kind = if entry.kind == THEOREM_WORD then Theorem(value) else if entry.kind == DEFINED_WORD then Defined(value) else raise "${WRITTEN_PROOF.file}: ${entry.name} is of the kind ${entry.kind}: a proof holds theorems and definitions only"
+		declared(e, Declaration(name, entry.levels, term_read(e, entry.type), kind))
+		WRITTEN_PROOF.reading.remove(entry.name)
+	}
+	constant(named_id(e, name)!, name, levels)
+}
+term_read(e: Environment, written: text) as Term := bytes_term(written, name => {
+	entry = WRITTEN_PROOF.entries.get(if name.starts_with(WRITTEN_PREFIX) then name[#WRITTEN_PREFIX ..] else name)
+	if entry != ø then entry_declared(e, entry!) else constant_lasting(e, name)
+})
