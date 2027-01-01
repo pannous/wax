@@ -119,3 +119,6 @@ check("of in no order with a chain of one operator is refused where both reading
 # the hint that a word takes the rest shows the program's own operators, never the compiler's form (wiki/call.md)
 check("the hint of a nested braceless call shows its operators as written", ["half 3 + 4", "half -n", "sin cos 0", "half 3 as float"].map(call => matches_of(ran("nested_hint", "half(x: float) := x / 2\nn = 3\nprint " + call), "read it as [^:]*:").join("\n")), ["read it as print(half(3 + 4)):", "read it as print(half(-n)):", "read it as print(sin(cos(0))):", "read it as print(half(3 as float)):"])
 check("and the shorter reading where the types took that one", matches_of(ran("nested_shorter", "class Circle { r: int }\narea(c: Circle) := c.r * c.r\ncircle = Circle(3)\nprint area circle * 2"), "read it as [^:]*:|^18"), ["read it as print(area(circle) * 2):", "18"])
+# a line of a bracket stays one line where a phrase stands before its comma, a loop's names in a block or calls in a list
+format_check("for h in [1] {\n\tfor name, colour in { a: 1 } { print name }\n}", "for h in [1] {\n\tfor name, colour in { a: 1 } { print name }\n}")
+format_check("twice(x: int) := x * 2\nxs = [\n\ttwice 1, twice 2,\n\t3, 4\n]", "twice(x: int) := x * 2\nxs = [\n\ttwice 1, twice 2,\n\t3, 4\n]")
