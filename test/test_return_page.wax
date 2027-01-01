@@ -18,3 +18,12 @@ check("a union before a block, one of its types", union_block(3), 3)
 check("a union before a block, the other", union_block(-1), "neg")
 def union_arrow(x: int) -> int or text { if x > 0 { return x }; "neg" }
 check("a union after ->", union_arrow(-1), "neg")
+def as_value(a: int) as int := a + 1
+check("as before :=, after def", as_value(1), 2)
+def union_value(x) as int or text := if x < 0 then "negative" else x
+check("a union before :=, after def", union_value(-1), "negative")
+def optional_block(n: int) as int? { if n % 2 == 0 { return n ÷ 2 }; return ø }
+check("an optional before a block, its value", optional_block(4) ?? 0, 2)
+check("an optional before a block, missing", optional_block(3) ?? 0, 0)
+def optional_colon(n: int): text? { if n > 0 { return "yes" }; return ø }
+check("an optional after : before a block", optional_colon(1) ?? "none", "yes")
