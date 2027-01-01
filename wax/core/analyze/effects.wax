@@ -267,9 +267,9 @@ own_of(key: text, x: Joining) as Own := {
 	}
 	# A parameter assigned by the body may not hold the value given by the caller.
 	if own.divisors != ø and (own.divisors!).any(at => own.assigned.contains(at)) { own.divisors = ø }
-	result = unwrapped(match body { Block(statements) => statements.last; _ => body })
+	result = match body { Block(statements) => statements.last; _ => body }
 	own.holds = written_root(result, 0, own, x, yes)
-	own.fresh = is_made(result, x) or made_root(own.holds, own)
+	own.fresh = is_made(unwrapped(result), x) or made_root(own.holds, own)
 	x.own[key] = own
 	own
 }
