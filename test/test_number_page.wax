@@ -62,3 +62,10 @@ check("a sum of ints too big for a word raises under as, a sum of words wraps", 
 half_written: exact = 0.5
 tenth_written: Exact = 0.1
 check("a decimal's type is exact, also written Exact", "${type of 0.1} ${half_written * 2} ${tenth_written + 0.2 == 0.3}", "exact 1 yes")
+# a number keeps the value it is given, a program's own kind of number too, and shows as it does (wiki/number.md)
+class @extends(number) Coins { cents: int }
+@read number(x: Coins): number := x
+@read float(x: Coins): float := x.cents / 100.0
+show(x: Coins): text := "${x.cents} cents"
+purse: list<number> = [1, Coins(3)]
+check("a number holding a program's own kind of number shows as that", text(purse), "[1, 3 cents]")
