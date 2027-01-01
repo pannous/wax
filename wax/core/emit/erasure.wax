@@ -35,7 +35,7 @@ erased_code(n: Node, known: Erasing) as Node := if is_proof_only(n, known) then 
 		parts = signature_parts(called)
 		kept_arguments = kept(arguments, parts, unread_at(fact_of(called, DEFINED_AT) ?? called, known.unread))
 		call = refitted(Call(erased_code(called, known), kept_arguments.map(argument => erased_code(argument, known))), n)
-		run_at = (1 to #arguments).filter(at => erases(parts, at) and (not proves(arguments#at) or acts(arguments#at, known.failing)))
+		run_at = if #kept_arguments == #arguments then [] else (1 to #arguments).filter(at => erases(parts, at) and (not proves(arguments#at) or acts(arguments#at, known.failing)))
 		run = run_at.map(at => erased_code(arguments#at, known))
 		if run is empty then call else refitted(Block(run + (if proves(n) and not fails(n, known.failing) then [] else [call])), n)
 	}

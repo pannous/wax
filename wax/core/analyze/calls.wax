@@ -710,8 +710,7 @@ word_scopes(word: text, s: TypingState) as list<list<Signature>> := {
 }
 # the scopes with the extra definitions none of them holds as a last scope
 with_last_scope(scopes: list, extra: list) as list := {
-	known = scopes.flat_map(scope => scope).map(definition => definition.key)
-	scopes + [extra.filter(definition => not known.contains(definition.key))]
+	scopes + [extra.filter(definition => not scopes.any(scope => scope.any(known => known.key == definition.key)))]
 }
 # the definitions of functions of this name the typing stage holds
 definitions_named(name: text, s: TypingState) as list<Signature> := items_named(s.definition_names, s.definitions, name, definition => definition.name)
@@ -744,7 +743,7 @@ made_from_map(n: Node, called: Node, candidates: list<Signature>, given: list, e
 # the scopes a call chooses in, a type's own words first and out of the others
 owned_first(called: Node, given: list, scopes: list, s: TypingState) as list := {
 	own = own_words(called, given, scopes, s)
-	with_last_scope([own] + scopes.map(scope => scope.filter(definition => not own.any(word => word.key == definition.key))), boxed_words(called, given, s))
+	with_last_scope([own] + (if own is empty then scopes else scopes.map(scope => scope.filter(definition => not own.any(word => word.key == definition.key)))), boxed_words(called, given, s))
 }
 /* An any, a number or a union may hold a value of a record, so the words taking a record there are tested for it too, outermost: the
    library's show of a list<any> finds a program's show(p: P) */
