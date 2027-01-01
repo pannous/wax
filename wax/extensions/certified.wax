@@ -4,6 +4,7 @@
    on. */
 use kernel.forms
 use extensions.packed
+use extensions.proof_steps
 use core.paths
 use core.parse.cascade
 use core.errors
@@ -15,8 +16,6 @@ use text
 PROGRAM_KEY := 0
 # A module's certificates are in the file of its source's name with this ending.
 CERTIFICATES_ENDING := ".certs"
-# A statement starting with one of these words states a law (sugar/laws.wax).
-LAW_WORDS := ["law", "theorem"]
 
 # the file of a source's certificates, beside it
 certificates_beside(source: text) as text := source.remove_suffix(SOURCE_ENDING) + CERTIFICATES_ENDING
@@ -33,7 +32,7 @@ is_program_entry(entry: Node) as bool := int_in(items_of(entry)#1) == PROGRAM_KE
 # Whether the program's certificates hold its certificate of these sources.
 certified(program: text, digest: text) as bool := certificate_entries(certificates_beside(program)).any(entry => is_program_entry(entry) and text(items_of(entry)#3) == digest)
 # Whether a program states a law: a statement of it starts with a law's word.
-states_laws(code: Node) as bool := top_level_statements(code).any(statement => LAW_WORDS.contains(leading_word(statement)))
+states_laws(code: Node) as bool := top_level_statements(code).any(statement => LAW_HEAD_WORDS.contains(leading_word(statement)))
 leading_word(n: Node) as text := match n {
 	Key(left, op, right) => leading_word(left)
 	# a law with its proof, `law two: 1 + 1 == 2 := refl`, starts as its head does
