@@ -44,3 +44,8 @@ library = parse("{\"count\": 9, \"tags\": [\"a\", \"b\"], \"prices\": [3, 1, 2.5
 check("a list in data answers its words", "${library.tags.count} ${library.tags.last} ${library.prices.max} ${library.prices.min}", "2 b 3 1")
 check("a map in data gives its entry of a word's name", library.count, 9)
 check("a map in data without that entry has none", try library.size else "none", "none")
+# a class with a letter has a field of the same name as data's entry
+class Page<T> { items: list<T>; value: T }
+page = parse("{\"items\": [1, 2], \"value\": 5}")
+of_page(page: any) := "${page.value} ${page.items}"
+check("data and an instance give what a class with a letter calls its fields", [of_page(page), of_page(Page([3], 4))], ["5 [1, 2]", "4 [3]"])

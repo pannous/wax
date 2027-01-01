@@ -318,10 +318,12 @@ field_dispatching(key: Node, s: TypingState) as Signature? := {
 	words = definitions_named(word_aliased(key), s).filter(definition => computes(definition) and is_of_one(definition, s))
 	if holders is empty and words is empty { return ø }
 	name = name_for("${FIELD_MARK}${key}(${ANY_TYPE})", if holders is empty then words#1.definer else declared_name(held_field(holders#1, key)))
-	results = holders.map(record => written_type(declared_type(held_field(record, key))))
+	# a class with letters is read as one of any: `items: list<T>` of a Page<T> gives an any
+	holder = record => any_items(head(record_term(record)))
+	results = holders.map(record => field_type_in(held_field(record, key), holder(record), record))
 	results.add(ANY_TERM)
 	made_once(name, [ANY_TERM], results, reads => {
-		tried = holders.map(record => Choice([test_of(reads#1, record_term(record), name, s)], placed_like(Get(reads#1, key), name)))
+		tried = holders.map(record => Choice([test_of(reads#1, holder(record), name, s)], placed_like(Get(reads#1, key), name)))
 		entry = named_call(PLACE_WORD, definitions_named(PLACE_WORD, s), [reads#1, placed_like(Text(text(key)), name)], name, s)
 		if words is empty then chained(tried, entry, name) else chained(tried + [Choice([test_of(reads#1, MAP_TERM, name, s)], entry)], named_call(word_aliased(key), words, [reads#1], name, s), name)
 	}, s)
