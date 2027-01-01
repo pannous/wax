@@ -260,6 +260,9 @@ LAWS_SAID = {
 	"double(n) := 2 * n\ntheorem double_three: double(3) == 16 := refl\ndouble(3)": ["error the law double_three is false: double(3) is 6, not 16"],
 	"double(n) := 2 * n\ndouble(3)": [],
 }
+# Stop ends the check of a program that goes on, its laws' trials with it
+ENDLESS_LAWS = "law 1 + 1 == 2\nn = 0\nwhile yes { n += 1 }"
+ENDLESS_LAWS_SAID = ["warning the laws were not checked: stopped"]
 CHECKING_LAWS = "note checking the laws…"
 LAWS_WAIT_SECONDS = 150  # past laws.js LAW_CHECK_LIMIT_MS
 BESIDE_BLOCKED = "(a program answers while another tab's program blocks its worker right after writing files)"
@@ -1117,6 +1120,12 @@ def file_kept_wrong(page_url):
 	return [] if FILE_KEPT_TEXT in read else [f"read after a reload: {read!r}, expected {FILE_KEPT_TEXT!r}"]
 
 
+def laws_said():
+	"""what the page says of the program's laws, a line each"""
+	answer = browser("eval", "JSON.stringify([...document.querySelectorAll('#laws li')].map(item => `${item.querySelector('.label').textContent} ${[...item.childNodes].slice(1).map(part => part.textContent).join('')}`))")
+	return json.loads(json.loads(answer)) if answer.startswith('"') else [f"(page gave no answer: {answer or browser_complaint})"]
+
+
 def laws_checked_wrong():
 	"""what the page says of each program's laws, once its value is shown and the check beside it ended; the time it took and
 	the most memory the browser held meanwhile are printed"""
@@ -1124,13 +1133,18 @@ def laws_checked_wrong():
 	for code, expected in LAWS_SAID.items():
 		held = most = memory.held(memory.processes())
 		value, started = run_code(code), time.monotonic()
-		said = [CHECKING_LAWS]
+		said = laws_said()
 		while CHECKING_LAWS in said and time.monotonic() - started < LAWS_WAIT_SECONDS:
 			most = max(most, memory.held(memory.processes()))
-			answer = browser("eval", "JSON.stringify([...document.querySelectorAll('#laws li')].map(item => `${item.querySelector('.label').textContent} ${[...item.childNodes].slice(1).map(part => part.textContent).join('')}`))")
-			said = json.loads(json.loads(answer)) if answer.startswith('"') else [f"(page gave no answer: {answer or browser_complaint})"]
+			said = laws_said()
 		print(f"     {LAWS_CHECKED}: {code.splitlines()[-1]} = {value}, its laws {time.monotonic() - started:.1f} s later, the browser at {held / 1e6:.0f} MB, at most {most / 1e6:.0f} MB")
 		wrong += [f"{code!r}: {said}, expected {expected}"] if said != expected else []
+	browser("eval", f"playground.runCode({json.dumps(ENDLESS_LAWS)}); 1")
+	time.sleep(STOP_BUTTON_WAIT_MS / 1000)
+	checking = laws_said()
+	browser("eval", "document.getElementById('run').click(); 1")
+	stopped = laws_said()
+	wrong += [f"{ENDLESS_LAWS!r}: {checking}, after Stop {stopped}, expected {[CHECKING_LAWS]} and {ENDLESS_LAWS_SAID}"] if (checking, stopped) != ([CHECKING_LAWS], ENDLESS_LAWS_SAID) else []
 	return wrong
 
 
