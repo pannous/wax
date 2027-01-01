@@ -14,6 +14,10 @@ use prove.lean
 use prove.certificates
 use prove.bodies
 use prove.answers
+use extensions.written_proof
+use extensions.options
+use core.emit.wasm
+use extensions.certified
 use extensions.wasm.modules
 use core.paths
 use core.type_notation
@@ -70,6 +74,22 @@ proved_said(law: TypedLaw, unproven: list<text>, names: map<text, text>) as text
 	if resting_on(kernel_name(law)).any(axiom => unproven.contains(axiom)) then UNPROVEN else if resting is empty then PROVED else PROVED + RESTS_ON + resting.join(", ")
 }
 
+/* A law under `wax proof`: it holds only Proved, and only on the axioms its reader accepts by name, an assumed function among
+   them (notes/design/hardened-certificates.md). */
+NOT_ACCEPTED := "refused: it rests on "
+accepted(law: TypedLaw, shown: Shown, accept: list<text>, names: map<text, text>) as Shown := {
+	if not shown.said.starts_with("${law.name}: ${PROVED}") {
+		return Shown(if shown.said.starts_with("${law.name}: ${UNTESTED}") then "${law.name}: refused: ${WRITTEN_PROOF.file} holds no proof of it" else shown.said, yes)
+	}
+	barred = resting_named(kernel_name(law), names).filter(axiom => not accept.contains(axiom))
+	if barred is empty then shown else Shown("${law.name}: ${NOT_ACCEPTED}${barred.join(", ")}, taken without proof: ${CommandOption.Accept} names what may be", yes)
+}
+# a program checked by its written proof is source alone: what a compiled module says of itself nobody checked
+compiled_refused(modules: list<Module>, wax_folder: text) := {
+	compiled = modules.find(module => module.file.ends_with(MODULE_ENDING) and not in_wax(module.file, wax_folder)) ?? return
+	raise "${compiled.file} is a compiled module: wax proof checks source only"
+}
+
 # The answer to `axioms of name` lists its axioms, a used module's law's as a `by` finds it; a law that computes to yes rests on none.
 axioms_said(name: text, typed: LawsTyped, names: map<text, text>) as text := {
 	law = typed.laws.find(law => law.name == name)
@@ -93,13 +113,19 @@ try {
 	arguments = door_arguments(args)
 	if arguments.costs { stage_costs.on = yes; cost_charged(Stage.Compile) }
 	# a Lean file holds every proof itself, so none is taken from a certificate
-	if arguments.certificates { certificates_taken(arguments.wax_folder, door_program(arguments), arguments.certify, arguments.signed, arguments.again or arguments.lean != "") }
+	if arguments.certificates { certificates_taken(arguments.wax_folder, door_program(arguments), arguments.certify, arguments.signed, arguments.again and arguments.proof == "" or arguments.lean != "") }
 	if arguments.questions { questions_kept(arguments.wax_folder, door_program(arguments)) }
 	RUN_STEPS.kept = arguments.lean != ""
+	if arguments.proof != "" {
+		WRITTEN_PROOF.file = arguments.proof
+		WRITTEN_PROOF.use = if arguments.again then Writing else Checking
+		if WRITTEN_PROOF.use == Checking { proof_file_read() }
+	}
 	if arguments.answers != "" { answers_taken(arguments.answers, arguments.wax_folder, door_program(arguments)) }
 	# what the used modules export for a host is typed where the program is built, or its proofs written, never for its laws alone
 	typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: arguments.module != "", hosted: arguments.built + arguments.lean + arguments.certify != "")
 	writes_refused(typed.front.modules, arguments.wax_folder)
+	if arguments.proof != "" { compiled_refused(typed.front.modules, arguments.wax_folder) }
 	laws = typed.laws
 	/* the modules of source the program uses, for `wax verify --all` to check in turn: the program's own is the last, the
 	   language's are left out, and the trial callers' library unless the program uses it itself */
@@ -122,11 +148,13 @@ try {
 	barred = barred_axioms(typed.front.modules)
 	# a law asked for is judged first: judging enters the proof whose axioms its answer lists
 	for law in laws.filter(law => typed.asked.contains(law.name)) { verdict(law, typed.unproven, names, barred) }
+	if arguments.proof != "" and laws is empty { raise "${door_program(arguments)} states no law" }
 	for answer in typed.answers + typed.asked.map(name => axioms_said(name, typed, names)) { print answer }
 	# each printed as it is judged, so a check that stops keeps those before
 	verdicts = laws.map(law => {
 		if arguments.unsearched { print "${law.name}: ${JUDGING}" }
-		shown = verdict(law, typed.unproven, names, barred)
+		judged = verdict(law, typed.unproven, names, barred)
+		shown = if arguments.proof == "" then judged else accepted(law, judged, arguments.accept, names)
 		print shown.said
 		shown
 	})
@@ -146,6 +174,7 @@ try {
 		}
 	}
 	certificates_written()
+	if WRITTEN_PROOF.use == Writing and not verdicts.any(shown => shown.fails) { proof_file_written() }
 	lookups_said()
 	answers_said()
 	# the build carries the laws proved as theorems, which close the conditions they state in the programs using it
