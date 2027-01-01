@@ -31,12 +31,12 @@ rings = shader {
 		let angle = atan2(p.y, p.x);
 
 		// bright bands where a sine of the radius, travelling outward, is high
-		let traveling = radius * 16.0 - $time * 1.25;
+		let traveling = radius * 16.0 - 1.0 * 1.25;
 		let band = 0.5 + 0.5 * sin(traveling);
 		let on_ring = smoothstep(0.35, 0.8, band);
 
 		// colour along each ring from the noise (polar wrap so the texture follows the circle)
-		let along = vec2f(angle / 6.2831853, radius - $time * 0.12);
+		let along = vec2f(angle / 6.2831853, radius - 1.0 * 0.12);
 		let ring = textureSampleLevel(values.noise, bilinear_repeat, along, 0.0).rgb;
 
 		// the space between rings takes a slower sample from the haze

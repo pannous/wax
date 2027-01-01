@@ -7,4 +7,3 @@ picture = image(./picture.bmp)
 evening = mirror picture |> tint(rgb(255, 120, 60), 0.3)
 save evening ./evening.bmp
 print "saved evening.bmp, ${evening.width}×${evening.height}"
-paint evening

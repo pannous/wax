@@ -2,5 +2,5 @@
 use math
 use wgsl
 # simple-most shader: assign a color to each pixel 
-stripes(x, y) := [sin x, cos y, 1] # RGB 0-1
+stripes(x, y) := [0, 0, 1] # RGB 0-1
 paint(stripes, 64, 32)
