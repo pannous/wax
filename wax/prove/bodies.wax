@@ -429,6 +429,11 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 		}
 		if refusal != "" { raise refusal }
 	}
+	# a proof no reading took, in code that acts or that the kernel has no term of, was judged by nobody
+	for typed in s.functions.filter(typed => typed.define is Define and annotation(typed.define, Proof) == ø) {
+		unjudged = nodes_in(body_of(typed)).find(n => is_judged(n) and term_written(n) == ø)
+		if unjudged != ø { rule_refused(unjudged!, UNPROVED_CONDITION_RULE, "nothing judges this proof: the kernel reads no term of the code around it") }
+	}
 	if TYPES.judged_all { for function in by_key.values() { instance_entered(function, by_key, s) } }
 	for typed in own.filter(typed => TYPES.proving or annotation(typed.define, Proof) == ø) { instance_entered(typed, by_key, s) }
 	if RUN_STEPS.kept { for typed in by_key.values().filter(calls_itself) { step_entered(typed, by_key) } }

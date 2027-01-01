@@ -438,6 +438,12 @@ check("refl of a false equation is refused where its value is dropped", lines_wi
 check("refl of a name's earlier value is refused", lines_with(verified("refl_renamed", SAME + "f(x: int): int := { k = 1; k = 2; same(k, 1, refl) }"), "k == 1 is wanted"), 1)
 check("refl of a value a loop changes is refused", lines_with(verified("refl_loop", SAME + "f(x: int): int := { total = 1; for i in 1 to 3 { print same(total, 1, refl); total += 1 }; total }"), "total == 1 is wanted"), 1)
 check("refl is taken where both sides are one value", lines_with(verified("refl_true", SAME + "print same(2, 1 + 1, refl)\nif 1 > 0 { print same(3, 3, refl) }\nf(x: int): int := { total = 0; for i in 1 to 3 { total += same(x, x, refl) }; total }\nprint f(1)"), "refused"), 0)
+# a proof given by a function that acts, which has no term the kernel checks, is judged all the same
+GIVEN := HALVED + "given(a: nat, b: nat, c: nat, same: a == b, h: Even(a)): Even("
+check("a proof of another value is refused as the result of a function that prints", lines_with(verified("acting_other", GIVEN + "c) := { print a; h }"), "a == c"), 1)
+check("a proof of another value is refused in the arms of an if that ends a function that prints", lines_with(verified("acting_arms", GIVEN + "c) := { print a; if a > 1 then h else h }"), "a == c"), 1)
+check("a proof of another value is refused under a name given before a function prints", lines_with(verified("acting_named", GIVEN + "c) := { kept = h; print a; kept }"), "nothing judges this proof"), 1)
+check("a proof of an equal value is taken as the result of a function that prints", lines_with(verified("acting_equal", GIVEN + "b) := { print a; h }"), "refused"), 0)
 check("a proof is taken in a function's body where a condition or the provers make the values equal", lines_with(verified("body_equal", HALVED + "same(k: nat, j: nat, q: Even(j)): int := if k == j then halved(k, q) else 7\nsum(k: nat, q: Even(k + 2)): int := halved(2 + k, q)"), "refused"), 0)
 check("a program stating a sum as a nat builds", ran("stated_builds", TWICE + "law next(k: nat, h: Even(double(k))): Even(double(k + 1)) := Even.step(h)\nprint \"ends\""), "ends")
 # a function whose calls the provers do not show falling holds up no law beside it
