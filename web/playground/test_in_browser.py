@@ -278,6 +278,9 @@ html{ div{
 } }"""
 TYPING_KEPT_SHOWN = [["first", False], ["first and more", True], ["set", False]]  # drawn, typed before the answer comes, set
 TYPING_WAIT_MS = 10000
+LETTERS_KEPT = "(the answer to a letter leaves the letters typed since)"  # card redraw-answers-numbered: markup.js eventNumber
+LETTERS_KEPT_CODE = 'name = ""\nhtml{ div{ input{ bind: name } p{ "Hello " + name } } }'
+LETTERS_TYPED = ["A", "Ad", "Ada"]
 HANDLER_SLEEPS = "(a click's handler may sleep)"  # card handler-sleeps-chrome: driver.js toldProgram
 HANDLER_SLEEPS_CODE = """use time
 global clicks = 0
@@ -1321,6 +1324,27 @@ def typing_kept_wrong():
 	return [] if shown == TYPING_KEPT_SHOWN else [f"the fields held {shown!r}, expected {TYPING_KEPT_SHOWN!r}"]
 
 
+def letters_kept_wrong():
+	"""what a bound field holds at each answer, all its letters typed before the first"""
+	run_code(LETTERS_KEPT_CODE)
+	shown = browser("eval", f"""(async () => {{
+		const root = document.getElementById("rendered").shadowRoot;
+		const field = root.querySelector("input"), greeting = root.querySelector("p");
+		const shown = [];
+		new MutationObserver(() => shown.push([greeting.textContent, field.value])).observe(greeting, {{ characterData: true, childList: true, subtree: true }});
+		for (const text of {json.dumps(LETTERS_TYPED)}) {{
+			field.value = text;
+			field.dispatchEvent(new Event("input", {{ bubbles: true, composed: true }}));
+		}}
+		const deadline = Date.now() + {TYPING_WAIT_MS};
+		while (shown.length < {len(LETTERS_TYPED)} && Date.now() < deadline) await new Promise(done => setTimeout(done, 50));
+		return JSON.stringify(shown);
+	}})()""")
+	shown = json.loads(json.loads(shown)) if shown.startswith('"') else f"(page gave no answer: {shown or browser_complaint})"
+	expected = [[f"Hello {typed}", LETTERS_TYPED[-1]] for typed in LETTERS_TYPED]
+	return [] if shown == expected else [f"at each answer the field held {shown!r}, expected {expected!r}"]
+
+
 PLAYGROUND_PAGE = 'document.getElementById("rendered").shadowRoot'
 
 
@@ -2262,7 +2286,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = part_of(guide_snippets(), part) if GUIDE in names or not names else []
 	for name, code, value, printed in snippets:
 		verdict(name, snippet_wrong(code, value, printed, page_url))
-	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
+	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (RESTARTED, restarted_wrong), (STOPPED_RESTS, stopped_rests_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (PAGE_TIMER, page_timer_wrong), (HANDLER_SLEEPS, handler_sleeps_wrong), (TYPING_KEPT, typing_kept_wrong), (LETTERS_KEPT, letters_kept_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (ATOMICS_DRAWN, lambda: field_passes_wrong(ATOMICS_DRAWN, ATOMICS_DRAWN_CODE, ATOMICS_DRAWN_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (MADE_BEFORE, lambda: made_before_wrong(page_url)), (OWN_MODULE, own_module_wrong), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, lambda: stale_deploy_wrong(reloading_url)), (DEFINED_NAMES, defined_names_wrong), (APPLIED_CHANGE, applied_change_wrong), *([(BUILT_SITE, built_site_wrong), (SITE_TIMER, site_timer_wrong), (HOSTED, lambda: hosted_program_wrong(page_url)), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [(BUILD_GONE, lambda: build_gone_wrong(page_url, site))] if site else [])) if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
 		verdict(check, wrong())

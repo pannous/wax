@@ -15,7 +15,9 @@ EXIT_CLOSED := 0
 
 called_in_view(module: text, member: text, arguments: list<any>) as any := foreign_call(JS_RUNTIME, module, member, 1, arguments)
 
-page_opened(html => called_in_view("globalThis", SHOW_PAGE, [html]))
+# the number of the event the next page drawn answers, for the page to keep what is typed since (markup.js eventNumber)
+global event_answered: any = ø
+page_opened(html => called_in_view("globalThis", SHOW_PAGE, [html, event_answered]))
 
 # the page as it is now in the window, under its own title
 window_drawn() := {
@@ -35,6 +37,7 @@ window_run() := {
 # an event of the page, `{"event": "click·1", "detail": {…}}`, a key's or the tick of a timer
 page_happened(happened: map<text, any>) := {
 	event = "${happened["event"]}"
+	event_answered = happened.get("number")
 	if event == TICK_EVENT { return ø }
 	detail = happened["detail"] as map<text, any>
 	if event == KEY_EVENT { emitted(KEY_EVENT, key_named("${detail["key"]}")); return ø }

@@ -228,16 +228,16 @@ function memberNames(code) {
 }
 
 // a page event (playground.js): the live run's handler
-async function handleEvent({ event, detail }) {
-	if (live) return showPageEvent(await pageEventHandled(live, event, detail));
+async function handleEvent({ event, detail, number }) {
+	if (live) return showPageEvent(await pageEventHandled(live, event, detail), number);
 	post({ type: "handled", value: `on ${event}: no running page handles it`, error: true });
 }
 
 // a request of the page (playground.js servedRequest): the live run's routes answer it
-async function handleRequest({ request, referer }) {
+async function handleRequest({ request, referer, number }) {
 	try {
 		const served = await requestAnswered(live, request);
-		post({ type: "served", served, method: request.method, referer });
+		post({ type: "served", served, method: request.method, referer, number });
 		return listeningTo(pageEventsOf(served));
 	} catch (failure) {
 		return post({ type: "handled", value: raisedMessage(live.exports, failure), error: true });
@@ -245,8 +245,8 @@ async function handleRequest({ request, referer }) {
 }
 
 // a page of markup after its handler (driver.js pageEventHandled): the value, the page, the handlers it has now
-function showPageEvent({ value, html, error, events }) {
-	post({ type: "handled", value, html, error });
+function showPageEvent({ value, html, error, events }, number) {
+	post({ type: "handled", value, html, error, number });
 	if (events) listeningTo(events);
 }
 
