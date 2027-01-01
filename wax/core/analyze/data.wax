@@ -133,7 +133,7 @@ list_typed(n: Node, items: list, separator: Separator, s: TypingState, f: TypeFr
 	# items all ø are of an optional the list's uses settle, as a name given only ø holds one: `[ø]` added to a list<int?>
 	if item == EMPTY_TERM { item = optional_type(unknown_type(s)) }
 	if item == ø or not all_fit(typed, item, s) {
-		for value in typed { value_of(value, "to hold in the list") }
+		for value in typed { value_of(value, "to hold in the list${if #items > 1 and value === typed#1 and value is Call then "; " + SEVERAL_SAID else ""}") }
 		refused(n, "a list's items are of one type")
 	}
 	values = typed.map(value => read_as(value, item, s, f))
