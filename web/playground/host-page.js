@@ -24,6 +24,13 @@ addHostPart({
 			return decode(bytes.slice(0, bytes.indexOf(0)));
 		};
 		const jsonAt = address => given(JSON.parse(textAt(address)));
+		// a shader's values, each list handed over before them (floats_handed) as the Float32Array it was copied into
+		let handed = [];
+		const valuesAt = address => {
+			const values = JSON.parse(textAt(address), (name, value) => value?.handed === undefined ? value : name === INDICES_NAME || name === INDIRECT_NAME ? Array.from(handed[value.handed]) : handed[value.handed]);
+			handed = [];
+			return given(values);
+		};
 		// a list's 32-bit cells copied out of and into the program's memory, where a list may start at any byte
 		const cellsAt = (address, count) => new Int32Array(memory().slice(Number(address), Number(address) + count * Int32Array.BYTES_PER_ELEMENT));
 		const cellsGiven = (address, values) => new Uint8Array(memory(), Number(address)).set(new Uint8Array(Int32Array.from(values).buffer));
@@ -58,17 +65,18 @@ addHostPart({
 			}),
 			shader_painted: frame((shader, width, height, values) => {
 				[width, height] = painting([Number(width), Number(height)]);
-				shaderShown((holder.gpuPainted ?? holder.gpuRendered)(textAt(shader), width, height, jsonAt(values)), width, height);
+				shaderShown((holder.gpuPainted ?? holder.gpuRendered)(textAt(shader), width, height, valuesAt(values)), width, height);
 			}),
 			shader_rendered: (shader, width, height, values, pixels) =>
-				cellsGiven(pixels, holder.gpuRendered(textAt(shader), Number(width), Number(height), jsonAt(values))),
+				cellsGiven(pixels, holder.gpuRendered(textAt(shader), Number(width), Number(height), valuesAt(values))),
+			floats_handed: (floats, count) => BigInt(handed.push(new Float32Array(cellsAt(floats, Number(count)).buffer)) - 1),
 			gpu_ready: () => BigInt(gpuPaints(holder)),
 			fields_made: (width, height, names) => holder.gpuFields.made(width, height, jsonAt(names)),
-			pass_recorded: (shader, fields, into, values) => holder.gpuFields.recorded(given(textAt(shader)), fields, given(textAt(into)), jsonAt(values)),
+			pass_recorded: (shader, fields, into, values) => holder.gpuFields.recorded(given(textAt(shader)), fields, given(textAt(into)), valuesAt(values)),
 			fields_shown: frame((shader, fields, width, height, values) =>
-				shaderShown(holder.gpuFields.shown(given(textAt(shader)), fields, width, height, jsonAt(values)), Number(width), Number(height))),
+				shaderShown(holder.gpuFields.shown(given(textAt(shader)), fields, width, height, valuesAt(values)), Number(width), Number(height))),
 			fields_pictured: (shader, fields, width, height, values, pixels) =>
-				cellsGiven(pixels, holder.gpuFields.pictured(given(textAt(shader)), fields, width, height, jsonAt(values))),
+				cellsGiven(pixels, holder.gpuFields.pictured(given(textAt(shader)), fields, width, height, valuesAt(values))),
 			fields_narrow: () => BigInt(holder.gpuFields.format() === "rgba8unorm"),
 			arrays_computed: (shader, arrays, workgroups) => {
 				answer = holder.gpuArraysComputed(textAt(shader), JSON.parse(textAt(arrays)), Number(workgroups));
