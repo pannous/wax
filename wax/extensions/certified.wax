@@ -2,6 +2,7 @@
    no law of the program is refused or FAILED: the sha256 of the sources the program reads outside the wax folder. A
    run of a program with laws looks for it and says where there is none, or the program has changed since; the run goes
    on. */
+use kernel.forms
 use extensions.packed
 use core.paths
 use core.parse.cascade
@@ -35,6 +36,8 @@ certified(program: text, digest: text) as bool := certificate_entries(certificat
 states_laws(code: Node) as bool := top_level_statements(code).any(statement => LAW_WORDS.contains(leading_word(statement)))
 leading_word(n: Node) as text := match n {
 	Key(left, op, right) => leading_word(left)
+	# a law with its proof, `law two: 1 + 1 == 2 := refl`, starts as its head does
+	Call(called, items) => if text(called) == text(Op.Define) then leading_word(items#1) else ""
 	List(items, bracket, separator) => if items is empty then "" else leading_word(items#1)
 	Symbol(name) => text(n)
 	_ => ""

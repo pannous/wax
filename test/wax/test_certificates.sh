@@ -146,6 +146,19 @@ check "a run with verify's warm state says what the run without it said" "$(cold
 printf 'law two: 1 + 1 == 2\nprint 3\n' >"$folder/certified.wax"
 certified_ran() { "$wax" --no-window --mute "$folder/certified.wax" 2>&1; }
 check "a program with laws is not certified until wax verify certifies it" "$(certified_ran | grep -c 'certified.wax is not certified: wax verify') $(certified_ran | grep -c 'is not certified') $(certified_ran | tail -1) $("$wax" verify "$folder/certified.wax" >/dev/null 2>&1; certified_ran)" "1 1 3 3"
+# a run in a terminal checks the program's own laws beside it and says the false ones; the run's exit status is the program's (wiki/law.md)
+printf 'double(n: nat): nat := n + n\ntheorem double_three: double(3) == 16 := refl\nlaw positive(n: nat): double(n) > 0\nlaw grows(n: nat): double(n) >= n\nlaw three: 1 + 2 = 4\nprint double(3)\nexit(3)\n' >"$folder/false_laws.wax"
+in_terminal() { if [ "$(uname)" = Darwin ]; then script -q /dev/null "$@"; else script -qec "$(printf '%q ' "$@")" /dev/null; fi </dev/null | tr -d '\r\004\010' | sed 's/^\^D//'; return "${PIPESTATUS[0]}"; }
+check "a run in a terminal says the program's false laws" "$(in_terminal "$wax" --no-window --mute "$folder/false_laws.wax" | grep -v '^checking the laws of'; echo "${PIPESTATUS[0]}")" "6
+double_three: FAILED, double(3) is 6, not 16
+positive: FAILED, counterexample n = 0
+three: FAILED, 1 + 2 is 3, not 4
+3"
+printf 'theorem two: 1 + 1 == 3 := refl\nprint 5\n' >"$folder/false_theorem.wax"
+check "a run in a terminal says a false theorem where the program states nothing else" "$(in_terminal "$wax" --no-window --mute "$folder/false_theorem.wax" | grep -v '^checking the laws of')" "5
+two: FAILED, 1 + 1 is 2, not 3"
+printf 'law two: 2 + 2 == 4\nlaw grows(x: float): x * x >= 0.0\nprint 3\n' >"$folder/true_laws.wax"
+check "a run in a terminal says nothing of laws that are not false" "$(in_terminal "$wax" --no-window --mute "$folder/true_laws.wax" | grep -v '^checking the laws of')" "3"
 # wax verify --stage-costs says what each stage of its compile cost, as a compile's --stage-costs does, or that the host
 # has no instructions clock to count them
 check "wax verify --stage-costs says each stage's cost" "$("$wax" "$seed/verify.wasm" --seed "$seed" --stage-costs "$folder/let_result.wax" 2>&1 >/dev/null | grep -cE '^type and typed rules: [0-9]|^stage costs: unavailable')" "1"
