@@ -35,6 +35,16 @@ fits(x: int) as bool := {
 	inside
 }
 check("a line ending in and continues on the lines indented below it", [fits(3), fits(5), fits(12)], [yes, no, no])
+one_fits(a: int, b: int, c: int) as bool := fits(a) or
+	fits(b) or
+	fits(c)
+all_fit(a: int, b: int, c: int) as bool := {
+	fits(a) and
+		[fits(b)]#1 and
+		(c > 0) and
+		fits(c)
+}
+check("calls and brackets before or and and go on below as well", [one_fits(5, 12, 3), one_fits(5, 12, 5), all_fit(1, 2, 3), all_fit(1, 2, 5)], [yes, no, yes, no])
 if fits(5) or
 		fits(3) { check("a condition ending its line in or goes on below", yes, yes) }
 digit(d: int where it > 0 and
