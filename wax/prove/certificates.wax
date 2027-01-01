@@ -149,8 +149,8 @@ lemmas_kept(e: Environment, search: () -> Term?) as Term? := {
 	for id in before + 1 to #e.log { CERTIFICATES.searched[e.log#id.name] = yes }
 	proof
 }
-# A lemma the provers declared in this run, which a proof written out takes along; one the proof file declared is there already.
-is_searched(e: Environment, id: int) as bool := CERTIFICATES.searched.has(e.log#id.name) and e.log#id.kind is Theorem and not e.log#id.name.starts_with(CERTIFIED_WORD)
+# A lemma or a definition the provers declared in this run, which a proof written out takes along; one the proof file declared is there already.
+is_searched(e: Environment, id: int) as bool := CERTIFICATES.searched.has(e.log#id.name) and unfolding(e.log#id) != ø and not e.log#id.name.starts_with(CERTIFIED_WORD)
 /* The proof of a closed statement: the written one the run has, else, where the run finds proofs, the one this search
    finds, kept and then answered by as a reader's run answers by it, so both type the same terms. */
 written_or(e: Environment, name: text, statement: Term, search: () -> Term?, kind: text = THEOREM_WORD) as Term? := {
