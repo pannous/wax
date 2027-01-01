@@ -124,7 +124,7 @@ effects_written(s: TypingState, statements: list) := {
 		typed.define = with_fact(typed.define, EFFECTS, Text(effects_text(found, failing_claim(own_of(key, joining), typed))))
 		if typed.sets { typed.define = with_fact(typed.define, SETS, text_list(typed.sets)) }
 		# a value named by `:=` is computed at every read where that has an effect (wiki/charged.md "Effectful getters"), a block in braces on purpose
-		acting = if is_value_defined(typed.define) and not body_of(typed) is Block and typed.function.module == s.program and acts(key, joining) then own_of(key, joining).calls.find(call => acts(call.key, joining)) else ø
+		acting = if is_value_defined(typed.define) and valued(typed.result) and not body_of(typed) is Block and typed.function.module == s.program and acts(key, joining) then own_of(key, joining).calls.find(call => acts(call.key, joining)) else ø
 		if acting != ø { noted(warning_of(typed.define, "${typed.function.name} runs ${joining.by_key[acting!.key].function.name}() at every read; write ${typed.function.name} = … for one value")) }
 		counted = if found is empty then [PURE_WORD] else found.map(text)
 		for effect in counted { TYPES.effects[effect] = (TYPES.effects.get(effect) ?? 0) + 1 }
@@ -246,8 +246,8 @@ kernel_defined(typed: TypedFunction, group: list<text>, x: Joining) as bool := {
 is_definition(name: text) as bool := (declaration(TYPES.environment, name) ?? return no).kind is Defined
 # `effects of` includes State when a typed function writes into a value it is given.
 shown_of(key: text, x: Joining) as list<Effect> := found_of(key, x) + (if own_of(key, x).written is empty and own_of(key, x).captured is empty then [] else [Effect.State])
-# whether a typed function does more than compute its value
-acts(key: text, x: Joining) as bool := shown_of(key, x).any(effect => not COMPUTING_EFFECTS.contains(effect))
+# whether a typed function does more than compute its value; a word of the types module has State no program sees but what it writes into what it is given
+acts(key: text, x: Joining) as bool := shown_of(key, x).any(effect => if effect == Effect.State then not own_of(key, x).library or own_of(key, x).written is not empty else not COMPUTING_EFFECTS.contains(effect))
 # A typed function's effects are available after every function it calls has been joined.
 found_of(key: text, x: Joining) as list<Effect> := x.found.get(key) ?? raise "effects: ${key} is read before its group is joined"
 # A typed function's body is read once for its own effects and calls.
