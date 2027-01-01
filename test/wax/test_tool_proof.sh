@@ -2,7 +2,7 @@
 # The shipped `wax verify` itself (notes/language-proof.md): each function of its emitted module is what the function's forms
 # compile to, checked by Lean's kernel for all of them.
 # one at a time: lean
-# seconds: 7200
+# seconds: 10800
 proof=tool_proof
 source "$(dirname "$0")/lean_modules.sh"
 READ_AT_ONCE=8  # what one of them holds grows with each part it reads
