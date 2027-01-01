@@ -2,6 +2,8 @@
    in the module's memory (memory_texts.wax). */
 use types.host
 
+# whether two texts are at one address: then equal without reading a byte
+one_text(a: text, b: text) as bool := address_of(a) == address_of(b)
 # one byte of a text set, from 0
 set_text_byte(t: text, at: int, b: int) := {
 	owned(t)

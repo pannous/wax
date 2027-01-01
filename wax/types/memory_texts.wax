@@ -27,8 +27,6 @@ set_shares(t: text, count: int) := set_memory_word(field_address(address_of(t), 
 # a text's byte count, a byte (from 0)
 byte_count(t: text) as int := memory_word(field_address(address_of(t), TextHeader.Count))
 byte_at(t: text, at: int) as int := memory_byte(bytes_address(t) + at)
-# whether two texts are at one address: then equal without reading a byte
-one_text(a: text, b: text) as bool := address_of(a) == address_of(b)
 # a text of `count` zero bytes (the memory grown is zero), its own
 text_made(count: int) as text := {
 	at = memory_taken(TEXT_HEADER_BYTES + count + 1)
