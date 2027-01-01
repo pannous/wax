@@ -212,9 +212,10 @@ lowered_module(language: Language, module: Module, modules: list<Module>, types:
 	uses = modules_of_uses(language, module, modules)
 	read_in(language, module.file, () => lowered_program(language, declared_rewritten(language, module, uses.flat_map(used => used.signatures) + library_around(module, types))))
 }
-# the modules a declared module uses, of a standard module it names without its `use` only the words it names, then the words these add to
+# the modules a declared module uses, one its own `use` names whole, of a standard module it names without one only the words it names, then the words these add to
 modules_of_uses(language: Language, module: Module, modules: list<Module>) as list<Module> := {
-	used = module.uses.map(file => narrowed(module_of(file, modules), module.named.filter(name => file in standard_sources(name)).map(text)))
+	written = uses_of(module.code)
+	used = module.uses.unique.map(file => narrowed(module_of(file, modules), if file in written then [] else module.named.filter(name => file in standard_sources(name)).map(text)))
 	added = words_added_to(language, module, used)
 	used + keys(added).map(file => narrowed(module_of(file, modules), added[file]))
 }

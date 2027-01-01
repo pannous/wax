@@ -1,0 +1,12 @@
+# A page naming another module's word without its `use`, one markup defines too, keeps every word of markup: its click stays the page's
+use markup
+use signals
+use test.check
+
+count = signal(0)
+html {
+	h1 { title("ann lee") }
+	button { on click { count += 1 }; "+1" }
+}
+check("the library title of a text", words(elements(document().root)#2), "Ann Lee")
+check("the page hears its click", elements(document().root).map(made => #made.handlers), [0, 0, 1])
