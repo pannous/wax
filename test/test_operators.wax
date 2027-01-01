@@ -27,6 +27,10 @@ infix operator plus(label: text, count: int) := "${label} and ${count} more"
 check("a word that names another operator is the program's own once it declares it", "Ann" plus 2, "Ann and 2 more")
 by = 3
 check("a variable named like a word operator stands before an operator: if by > 0", [if by > 0 then 5 else 6, if by - 3 > 0 then 5 else 6], [5, 6])
+walked_names = []
+for find in [1, 2] { walked_names += [find] }
+for times in [3, 4]: walked_names += [times + 1]
+check("a loop may name its item like a word operator: for find in xs", [walked_names, [mod for mod in [5, 6] if mod > 5]], [[1, 2, 4, 5], [6]])
 # a line ending in an operator written as a word continues on a line indented deeper too (wiki/syntax.md)
 fits(x: int) as bool := {
 	inside = x > 0 and
