@@ -15,5 +15,5 @@ class Screen {
 	# the diagonal as a length: its nearest whole pixel at the density
 	diagonal(): Quantity := round(hypotenuse(width, height)) * px / dpi
 }
-display := screen_of(display_now())
+display := { screen_of(display_now()) }
 screen_of(shown: Display): Screen := Screen(shown.width, shown.height, shown.dpi * dpi)
