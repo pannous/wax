@@ -1,5 +1,7 @@
 # Calls have other forms (notes/agents/wax-owner.md sugar/): `x.f(y)` is f(x, y), for any function and value, and
 # `x.f` is x's part named f, either a field or f(x) (kernel/forms.wax Get). A chain reads in order: `xs.map(f).sum`
+# and `xs.pop()(4)` calls what xs.pop() gives, as `pop(xs)(4)` does.
+rule $x.$f($given...)($arguments...) => ($x.$f($given...))($arguments...)
 rule $x.$f($arguments...) => $f($x, $arguments...)
 # a block after a method call is its last argument, `xs.fold(0) { … }` (wiki/it.md)
 rule $x.$f($arguments...) $block: Braces => $f($x, $arguments..., $block)
