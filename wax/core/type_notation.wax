@@ -378,13 +378,13 @@ case_shape(shown: text, key: text, enum: Term) as Term := {
 	word
 }
 /* a record's word: its own, named by its declaration's place, so it means that record wherever the name is declared
-   again; the types module's record of a record word, the first of its name, is the core word, and a record named as another core word is refused. A bare word, written without a declaration, has none: the typing state
+   again; the types module's record of a record word is the core word, and a record named as another core word is refused. A bare word, written without a declaration, has none: the typing state
    finds the record it means (core/stage.wax record_named) */
 declared_word(name: text, declared: Node) as Term := {
 	languages = RECORD_WORDS.contains(name)
 	own = if languages and same_declaration(TYPES.declared.get(constant_id(word_term(name))) ?? declared, declared) then word_term(name) else word_keyed(name, "${name} ${declaration_place(declared)}", kernel_header(record_header(declared, record_sort(declared) ?? DATA_TERM)), yes)
 	id = constant_id(own)
-	if not TYPES.declared.has(id) {
+	if TYPES.names.get(name) != id and not TYPES.shared.has(id) {
 		if core_place(name) != ø and not languages { refused(declared, "${name} is a type of the language's own: give yours another name") }
 		# of the types that share a name the first read shows by it, the program's own before the language's; each later one by its key
 		if TYPES.names.has(name) { TYPES.shared[id] = yes } else { TYPES.names[name] = id }
@@ -392,6 +392,8 @@ declared_word(name: text, declared: Node) as Term := {
 	TYPES.declared[id] = declared
 	own
 }
+# the types module's records of the record words are the core words, whatever a program names its own
+record_words_declared(signatures: list<Signature>) := for each in signatures.filter(each => each.kind == DefinitionKind.Record and RECORD_WORDS.contains(each.name)) { TYPES.declared[constant_id(core_word(each.name))] = each.definer }
 # the declaration of the word heading a type or any other term; ø where none does
 head_declared(t: Term) as Declaration? := declared_at(TYPES.environment, constant_id(head(t)))
 # This checker reads the kernel's closed types and terms in the compile's environment without level variables.
