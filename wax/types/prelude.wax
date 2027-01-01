@@ -256,7 +256,7 @@ map(m: map<K, V>) as map<K, U> := {
 	for key, value in m { out[key] = U(value) }
 	out
 }
-map(m: map<K, V>, as_given: bool) as map<K, U> := {
+map_given(m: map<K, V>) as map<K, U> := {
 	out: map<K, U> = {}
 	for key, value in m { item: U = value; out[key] = item }
 	out
