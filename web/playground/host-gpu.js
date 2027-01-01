@@ -979,23 +979,25 @@ async function gpuFields(job) {
 	for (const set of fieldSets.values()) {
 		if (set.width === width && set.height === height && set.label === label) return { id: set.id, width, height, format: choice.name };
 	}
-	const fields = {};
+	// a field of an earlier set is the one of its name and size, so what one list of passes drew the next one reads
+	const earlier = Object.assign({}, ...[...fieldSets.values()].filter(set => set.width === width && set.height === height).map(set => set.fields));
+	const added = {};
 	const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
-	for (const name of names) {
-		fields[name] = {
+	for (const name of names.filter(name => !(name in earlier))) {
+		added[name] = {
 			front: gpuTexture(device, { size: [width, height], format: choice.name, usage }),
 			back: gpuTexture(device, { size: [width, height], format: choice.name, usage }),
 		};
 	}
 	const encoder = device.createCommandEncoder();
-	for (const field of Object.values(fields)) {
+	for (const field of Object.values(added)) {
 		for (const texture of [field.front, field.back]) {
 			const pass = encoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
 			pass.end();
 		}
 	}
 	device.queue.submit([encoder.finish()]);
-	const set = { id: ++nextFieldId, width, height, label, order: names, fields };
+	const set = { id: ++nextFieldId, width, height, label, order: names, fields: Object.fromEntries(names.map(name => [name, earlier[name] ?? added[name]])) };
 	fieldSets.set(set.id, set);
 	return { id: set.id, width, height, format: choice.name };
 }
@@ -1020,11 +1022,12 @@ async function finishPasses(device) {
 	await gpuDrawn(device);
 	releasePending();
 }
+// each pixel with its alpha, as natively: a field's numbers are read as pixels, all 32 bits of them
 function packedPixels(bytes, width, height, rowBytes) {
 	const pixels = new Uint32Array(width * height);
 	for (let row = 0, pixel = 0; row < height; row++)
 		for (let at = row * rowBytes; at < row * rowBytes + width * PIXEL_BYTES; at += PIXEL_BYTES)
-			pixels[pixel++] = (OPAQUE | bytes[at] << 16 | bytes[at + 1] << 8 | bytes[at + 2]) >>> 0;
+			pixels[pixel++] = (bytes[at + 3] << 24 | bytes[at] << 16 | bytes[at + 1] << 8 | bytes[at + 2]) >>> 0;
 	return pixels;
 }
 async function gpuShow(job) {
@@ -1365,7 +1368,7 @@ addHostPart({
 		// the page canvas the fields were drawn into, by its id, else their pixels, as gpuPainted gives them
 		const fieldsPainted = (...pass) => {
 			const job = sizedJob(...pass);
-			return shownAt(job) ? paintCanvas.id : pixelsOf(job);
+			return shownAt(job) ? paintCanvas.id : pixelsOf(job).map(pixel => pixel | OPAQUE);
 		};
 		// the same for the page's own library (host-page.js), whose values are read already
 		holder.gpuFields = { made: fieldsMade, recorded: passRecorded, shown: fieldsPainted, pictured: (...pass) => pixelsOf(sizedJob(...pass)), format: formatNamed };
