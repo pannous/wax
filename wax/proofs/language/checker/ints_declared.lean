@@ -220,7 +220,7 @@ theorem int_declared_goes (depth : Nat) {state : State} (fine : Fine G s beside 
   generalize objects1.length + 1 + 1 + 1 = written at writes block_there ⊢
   clear old old1 old2 old3 old4 old5
   onward (block_onward depth (now := State.mk _ _ _ _) (by exact three.fine) (written := intsWritten counting.number) (by rw [shown_whole]; exact writes) (by rw [shown_whole]; exact block_there) (by rw [shown_whole]; exact levels_there)).keeps
-  rintro facts ⟨_, globals3, objects3, world3⟩ ⟨⟨larger, depends, four, counting_same, signs_same, counted, holds⟩, rfl⟩
+  rintro facts ⟨_, globals3, objects3, world3⟩ ⟨⟨larger, depends, waits, four, counting_same, signs_same, counted, holds⟩, rfl⟩
   clear writes block_there levels_there
   have three := three.then four
   have settled := three.fine.good.settled
@@ -228,15 +228,15 @@ theorem int_declared_goes (depth : Nat) {state : State} (fine : Fine G s beside 
   obtain ⟨int_id, first, second, plain, blocks, types, real, signed⟩ := holds.signed counted ((settled.whole.counting _ same_counting _ (by simp)).closed) same_counting
   have real := real settled.whole.unnamed
   straight []
-  onward (building_begun (s := s.on larger depends) (state := State.mk _ _ _ _) (by exact three.fine)).keeps
+  onward (building_begun (s := s.on larger depends waits) (state := State.mk _ _ _ _) (by exact three.fine)).keeps
   rintro b ⟨_, globals4, objects4, world4⟩ ⟨⟨m, more, same, four, building⟩, rfl⟩
   try dsimp only at same four building
   cases same
-  have sees : Sees ((s.whole beside).seen objects3) ((((s.on larger depends).with ((m, .list []) :: (s.on larger depends).r.beside)).whole beside).seen (objects3 ++ more)) := four.seen
+  have sees : Sees ((s.whole beside).seen objects3) ((((s.on larger depends waits).with ((m, .list []) :: (s.on larger depends waits).r.beside)).whole beside).seen (objects3 ++ more)) := four.seen
   have blocks := blocks.seen sees
   have types := types.seen sees
   have three := three.then four
-  obtain ⟨next, next_is⟩ : ∃ next, next = (s.on larger depends).with ((m, .list []) :: (s.on larger depends).r.beside) := ⟨_, rfl⟩
+  obtain ⟨next, next_is⟩ : ∃ next, next = (s.on larger depends waits).with ((m, .list []) :: (s.on larger depends waits).r.beside) := ⟨_, rfl⟩
   have world_is : next.world = larger := next_is ▸ rfl
   have record_is : next.r.record = s.r.record := next_is ▸ rfl
   have unsigned : next.world.signs = none := (congrArg World.signs world_is).trans (signs_same.trans unsigned)

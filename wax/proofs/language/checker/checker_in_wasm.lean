@@ -28,28 +28,28 @@ theorem declared_in_wasm (core : Bool) (hosting : Hosting one other kept) (h : S
 rests_on declared_in_wasm
 
 /-- So does its `promise`: the axiom that waits for its declaration. -/
-theorem promise_in_wasm (core named : Bool) (axiomatic : Axiomatic (r.across places state.objects) d) (bare : offered = none) (hosting : Hosting one other kept) (h : Started world r waits all places state) (env : Like places e (.object r.record)) (offers : Offers (r.across places state.objects) declared law offered d)
+theorem promise_in_wasm (core named : Bool) (axiomatic : Axiomatic (r.across places state.objects) d) (bare : offered = none) (hosting : Hosting one other kept) (h : Started world r waits all places state) (env : Like places e (.object r.record)) (offers : Offers (r.across places state.objects) declared law offered d) (promisable : ∀ name, Bears (r.across places state.objects) d name → Promisable name)
     (call : Checked one other kept state promiseKey [anEnvironment, aDeclaration, .truth, .truth] [e, d, .truth core, .truth named] stop answer) :
     Lets one other kept state promiseKey .nothing [e, d, .truth core, .truth named] stop answer fun after _ => PromiseStarts world r waits all places declared law offered after :=
-  (called_finished hosting call).leaves rfl program_compiles (by decide +kernel) fun runs => promise_started core named axiomatic bare h env offers runs
+  (called_finished hosting call).leaves rfl program_compiles (by decide +kernel) fun runs => promise_started core named axiomatic bare h env offers promisable runs
 rests_on promise_in_wasm
 
 /-- Its `inductive_declared` lets types in with their cases and recursors as the rules make them. -/
-theorem inductive_in_wasm {w levels : Value} (core : Bool) (hosting : Hosting one other kept) (h : Started world r waits all places state) (env : Like places e (.object r.record)) (writes : Writes (r.across places state.objects) written w)
-    (called_ : BlockCalled (Unawaited waits state.objects e) (r.across places state.objects) w) (apart_ : ∀ type, Unawaited waits state.objects e (type ++ ".recursor")) (levelled : Levelled (r.across places state.objects) levels w)
+theorem inductive_in_wasm {called : String → Prop} {w levels : Value} (core : Bool) (hosting : Hosting one other kept) (h : Started world r waits all places state) (env : Like places e (.object r.record)) (writes : Writes (r.across places state.objects) written w)
+    (called_ : BlockCalled called (r.across places state.objects) w) (clear_ : ∀ name id, called name → waits id → Under state.objects e name id → world.Word id) (levelled : Levelled (r.across places state.objects) levels w)
     (named : Items (r.across places state.objects) (names.map .text) levels) (call : Checked one other kept state inductiveKey [anEnvironment, .record "InductiveBlock", .truth] [e, w, .truth core] stop answer) :
     Lets one other kept state inductiveKey (.record "InductiveFacts") [e, w, .truth core] stop answer fun after _ => InductiveStarts world r waits all places names written after :=
-  (called_finished hosting call).leaves rfl program_compiles (by decide +kernel) fun runs => inductive_started core h env writes called_ apart_ levelled named runs
+  (called_finished hosting call).leaves rfl program_compiles (by decide +kernel) fun runs => inductive_started core h env writes called_ clear_ levelled named runs
 rests_on inductive_in_wasm
 
 /-- And its `quotients_declared` the quotients. -/
-theorem quotients_in_wasm {others : List Level} {x : Value} (hosting : Hosting one other kept) (h : Started world r waits all places state) (env : Like places e (.object r.record)) (clear_ : ∀ name ∈ Quotients.names, Unawaited waits state.objects e name)
+theorem quotients_in_wasm {others : List Level} {x : Value} (hosting : Hosting one other kept) (h : Started world r waits all places state) (env : Like places e (.object r.record))
     (hx : Kernel.Held (r.across places state.objects) (.constant equality others) x) (call : Checked one other kept state quotientsKey [anEnvironment, .record "Term"] [e, x] stop answer) :
     Lets one other kept state quotientsKey .nothing [e, x] stop answer fun after _ => QuotientsStart world r waits all places equality after :=
-  (called_finished hosting call).leaves rfl program_compiles (by decide +kernel) fun runs => quotients_started h env clear_ hx runs
+  (called_finished hosting call).leaves rfl program_compiles (by decide +kernel) fun runs => quotients_started h env hx runs
 rests_on quotients_in_wasm
 
-/-! What the kernel declares by itself, from an environment in which no promise waits. -/
+/-! What the kernel declares by itself, from an environment in which only words for types wait. -/
 variable {s : Setting}
 /-- Equality with its laws. -/
 theorem equality_in_wasm (hosting : Hosting one other kept) (h : LawsReady s places state) (env : Like places e (.object s.r.record)) (call : Checked one other kept state equalityKey [anEnvironment] [e] stop answer) :

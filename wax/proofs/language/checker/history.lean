@@ -66,6 +66,17 @@ theorem World.Became.then {one two three : World} {a b c : Dependences} {before 
   | counts _ none_ are settled ih => exact .counts ih none_ are settled
   | signs _ none_ are settled ih => exact .signs ih none_ are settled
   | binds _ calm apart binds ih => exact .binds ih calm apart binds
+/-- What the checker declares and binds only adds to the world. -/
+theorem World.Became.within {one two : World} {a b : Dependences} {before after : Int → Prop} (h : one.Became a before two b after) : one.Within two := by
+  induction h with
+  | same => exact .here
+  | declares _ free _ _ _ _ _ ih | promises _ free _ _ _ _ _ ih => exact ih.then (World.with_within free)
+  | block _ _ blocked _ ih => obtain ⟨_, _, -, rfl, ⟨_, _, _, _, _, _, _, _, _, _, -, -, -, opens, -, -, -, -, opens', -⟩, -⟩ := blocked; exact ih.then (opens.within.then opens'.within)
+  | quotients _ none_ _ opens _ _ _ ih => exact ih.then (opens.within.then (World.making_within ((World.grown_made).trans none_) _))
+  | literals _ none_ bare _ _ _ _ _ _ _ ih => exact ih.then ⟨fun is => ⟨_, is, .inr rfl⟩, (·), (·), (·), (·), fun is => absurd (none_.symm.trans is) nofun, fun is => absurd (bare.symm.trans is) nofun, (·)⟩
+  | counts _ none_ _ _ ih => exact ih.then ⟨fun is => ⟨_, is, .inr rfl⟩, (·), (·), fun is => absurd (none_.symm.trans is) nofun, (·), (·), (·), (·)⟩
+  | signs _ none_ _ _ ih => exact ih.then ⟨fun is => ⟨_, is, .inr rfl⟩, (·), (·), (·), fun is => absurd (none_.symm.trans is) nofun, (·), (·), (·)⟩
+  | binds _ _ _ _ ih => exact ih.then (World.binding_within _ _)
 /-- The world where nothing is declared. -/
 def World.empty : World := ⟨fun _ => none, fun _ => none, fun _ _ => False, none, none, none, none, none, 0⟩
 /-- A world that came of nothing by steps the rules license, where these promises are not kept yet. -/

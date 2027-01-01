@@ -11,7 +11,7 @@ local notation "G" => ground signed kept_ given_signed apart
 variable {s two : Setting} {beside beside' : List (Nat × Object)} {globals : List (String × Value)} {objects : List Object} {values : List Value} {key : String}
 
 /-- The environment with these beside it. -/
-def Setting.with (s : Setting) (beside : List (Nat × Object)) : Setting := ⟨s.world, s.r.with beside, s.all⟩
+def Setting.with (s : Setting) (beside : List (Nat × Object)) : Setting := ⟨s.world, s.r.with beside, s.all, s.waits⟩
 theorem Setting.own_moved (all : List.Perm (beside ++ s.r.beside) (beside' ++ two.r.beside)) (same : ∀ p, p ≠ .beside → s.r.places p = two.r.places p) : s.own beside = two.own beside' := by
   funext address
   rw [Setting.own_is, Setting.own_is, Bool.eq_iff_iff, Roll.with_own, Roll.with_own]
@@ -22,12 +22,12 @@ theorem Setting.own_moved (all : List.Perm (beside ++ s.r.beside) (beside' ++ tw
 theorem Setting.Good.moved {after : List (Nat × Object)} (h : s.Good beside globals objects) (all : List.Perm (beside ++ s.r.beside) (beside' ++ after)) : (s.with after).Good beside' globals objects := by
   have lone : (s.with []).Good (beside ++ s.r.beside) globals objects := by
     have : (s.with []).r.with ((beside ++ s.r.beside) ++ (s.with []).r.beside) = s.r.with (beside ++ s.r.beside) := by simp [Setting.with, Roll.with]
-    unfold Setting.Good; rw [this]; exact h
+    exact ⟨by rw [this]; exact h.toUpright, h.words⟩
   have turned := lone.perm all
   have : (s.with []).r.with ((beside' ++ after) ++ (s.with []).r.beside) = (s.with after).r.with (beside' ++ (s.with after).r.beside) := by simp [Setting.with, Roll.with]
-  unfold Setting.Good at turned ⊢; rw [this] at turned; exact turned
+  exact ⟨this ▸ turned.toUpright, turned.words⟩
 theorem with_grows {after : List (Nat × Object)} (lists : ∀ place items, (place, .list items) ∈ s.r.beside → ∃ items', (place, .list items') ∈ after) : s.Grows (s.with after) :=
-  ⟨⟨⟨s.r.counts, after, rfl⟩, lists, fun is => ⟨_, _, is⟩⟩, .same, rfl⟩
+  ⟨⟨⟨s.r.counts, after, rfl⟩, lists, fun is => ⟨_, _, is⟩, fun _ is => is⟩, .same, rfl⟩
 /-- A list of the state's own filled further. -/
 theorem Setting.Good.refilled {place : Nat} {items : List Value} (items' : List Value) (h : s.Good beside globals objects) (among : (place, .list items) ∈ s.r.beside) : ∃ after, s.Grows (s.with after) ∧ (place, .list items') ∈ after ∧
     (s.with after).Good beside globals (objects.set place (.list items')) ∧ (s.with after).own beside = s.own beside := by

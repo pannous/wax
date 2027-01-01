@@ -105,7 +105,7 @@ theorem environment_new (state : State) (equipped : Equipped (Roll.new state.obj
       after = { state with objects := state.objects ++ environment_objects state.objects.length }) := by
   have goes : Upright World.empty (Roll.new state.objects.length) (fun _ => False) (fun _ => none) { state with objects := state.objects ++ environment_objects state.objects.length } :=
     have sees : Sees ((Roll.new state.objects.length).seen state.objects) ((Roll.new state.objects.length).seen (state.objects ++ environment_objects state.objects.length)) := environment_new_sees state.objects
-    ⟨World.empty_settled, World.empty_counted, (environment_enrolled _).known fun _ is => is ▸ Rooted.start fun _ => rfl, ⟨equipped.rows.imp fun _ is => ⟨is.1, is.2.seen sees⟩, equipped.constants.seen sees⟩, kept.seen sees⟩
+    ⟨World.empty_settled, World.empty_counted, (Enrolled.fits (r := { Roll.new state.objects.length with means := fun name _ => False → Promisable name }) (means := (Roll.new state.objects.length).means) (environment_enrolled _) fun _ _ _ _ is => is.elim).known fun _ is => is ▸ Rooted.start fun _ => rfl, ⟨equipped.rows.imp fun _ is => ⟨is.1, is.2.seen sees⟩, equipped.constants.seen sees⟩, kept.seen sees⟩
   straight []
   refine (environment_made _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _).so ?_
   rintro _ _ ⟨rfl, rfl⟩

@@ -183,19 +183,22 @@ theorem Roll.Promised.one {objects : List Object} {name : String} {id other : In
 theorem Enrolled.nonzero {objects : List Object} {id : Int} {declared : Declared} (h : Enrolled world r objects) (known : world.declared id = some declared) : id ≠ 0 := by
   obtain ⟨_, _, _, all, _⟩ := h.facts .log
   have := (all id declared known).1; omega
-/-- An id is found under no name but those told of. -/
-theorem Enrolled.means {objects : List Object} {name : String} {id : Int} (h : Enrolled world r objects) (called : r.Called objects name (.int id)) (nonzero : id ≠ 0) : r.means name id := by
-  have given {m : MapPlaces} (names : Naming.Names (r.Fits world) objects m) (gives : Naming.Gives objects m name (.int id)) : r.means name id := by
+/-- What the scopes give for a name fits it: none, or an id declared and told of under that name. -/
+theorem Enrolled.fitting {objects : List Object} {name : String} {id : Int} (h : Enrolled world r objects) (called : r.Called objects name (.int id)) : r.Fits world name id := by
+  have given {m : MapPlaces} (names : Naming.Names (r.Fits world) objects m) (gives : Naming.Gives objects m name (.int id)) : r.Fits world name id := by
     obtain ⟨keys, values, mapped, -, each⟩ := names
     obtain ⟨_, _, mapped', got⟩ := gives
     obtain ⟨rfl, rfl⟩ := MapHeld.once (fun _ _ is => by cases is; rfl) mapped mapped'
     rcases got with ⟨no, _⟩ | holds
     · cases no
-    · exact ((each _ _ holds).resolve_left nonzero).2
+    · exact each _ _ holds
   rcases called with ⟨is, -⟩ | ⟨-, ⟨is, -⟩ | ⟨-, is⟩⟩
   · exact given (h.facts .ids) is
   · exact given (h.facts .outer) is
   · exact given (h.facts .core) is
+/-- An id is found under no name but those told of. -/
+theorem Enrolled.means {objects : List Object} {name : String} {id : Int} (h : Enrolled world r objects) (called : r.Called objects name (.int id)) (nonzero : id ≠ 0) : r.means name id :=
+  ((h.fitting called).resolve_left nonzero).2
 /-- A promise found is an assumption of the world, and none is found only where none waits. -/
 theorem promise_told (depth : Nat) (name : String) (state : State) (h : Enrolled world r state.objects) :
     Calls (checking depth) (key% "promise_of (Environment, text) -> int?") [.object r.record, .text name] state (Right fun value after => after = state ∧ (value = .nothing ∧ (∀ id, ¬ r.Promised state.objects name id) ∨
