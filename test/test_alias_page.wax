@@ -10,11 +10,14 @@ type Long = int
 check("a type alias names the same type", [3 is Long, "a" is Long], [yes, no])
 type Color < int
 text(c: Color): text := "color " + (c as int)
+tagged(n: T): text where T is int := "<" + text(n) + ">"
 check("a subtype's own words replace its base's: text(5 as Color)", text(5 as Color), "color 5")
 check("a subtype's value is a value of its base: (5 as Color) + 1", (5 as Color) + 1, 6)
 check("a base's value is its subtype's only once as makes it one: 3 is Color", [3 is Color, (3 as Color) is Color], [no, yes])
 shade(x: Color): text := "color"
 shade(x: int): text := "int"
+check("a subtype prints by its own text, joined and in a list and a map", [(5 as Color) + "!", text([5 as Color]), text({a: 5 as Color}), 255 as hex + "!"], ["color 5!", "[color 5]", "{a: color 5}", "0xff!"])
+check("a letter bound to a type takes that type and the types made of it, each as itself", [tagged(5 as Color), tagged(7)], ["<color 5>", "<7>"])
 check("a subtype's overload is chosen for its values, its base's for the base's", [shade(5 as Color), shade(5)], ["color", "int"])
 
 check("a type alias as a value is the type it names: Long == int", Long == int, yes)

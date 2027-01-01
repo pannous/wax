@@ -957,9 +957,14 @@ converted_at(written: Term?, bound: Term?, given: Term?, s: TypingState) as bool
 	if is_unsettled(wanted, s) then wraps(wanted, given) else conversion(given, wanted, s) != Conversion.Same
 }
 more_specific(one: Candidate, other: Candidate, s: TypingState) as bool := {
-	mine = one.definition.parameters
-	theirs = other.definition.parameters
+	mine = ranked_parameters(one.definition, s)
+	theirs = ranked_parameters(other.definition, s)
 	one_way(one.converted.all(at => at in other.converted), other.converted.all(at => at in one.converted)) ?? one_way(converts_into(mine, theirs, s), converts_into(theirs, mine, s)) ?? (derived(other.definition, s) > derived(one.definition, s))
+}
+# the parameter types a definition is ranked by: a bound letter's, `n: T where T is int`, as its bound
+ranked_parameters(definition: Signature, s: TypingState) as list<Term?> := {
+	bound = bound_letter(definition, s) ?? return definition.parameters
+	definition.parameters.map(type => if type == ø then ø else letters_given(type!, [bound!]))
 }
 # what a relation holding one way says: yes where it holds forward only, no where back only, ø where both or neither
 one_way(forward: bool, back: bool) as bool? := if forward == back then ø else forward
@@ -1111,7 +1116,7 @@ claim_checked(claim: Signature, s: TypingState) := {
 words_lacking(given: Term, protocol: Record, s: TypingState) as list<Lack> := fields_of(protocol).filter(word => not does_word(given, word, s)).map(word => Lack(type_text(given), record_name(protocol), "${declared_name(word)}(${parameters_proposed(word_taken(word, given))})"))
 /* the lacking words as wiki/trait.md "Conforming" says what a caller needs, each with the fix-it defining it:
    `dot is not Comparable: < needs to define compare(a: dot, b: dot) := …` */
-lacks_text(lacking: list<Lack>, caller: text) as text := lacking.map(lack => "${lack.type} is not ${lack.protocol}: ${caller} needs ${lack.word}; define ${lack.word} := …").join("; ")
+lacks_text(lacking: list<Lack>, caller: text) as text := lacking.map(lack => "${lack.type} is not ${lack.protocol}" + (if lack.word is empty then ", which ${caller} takes" else ": ${caller} needs ${lack.word}; define ${lack.word} := …")).join("; ")
 # the parameters a fix-it proposes for values of these types, `a: dot, b: dot`
 parameters_proposed(types: list) as text := (1 to #types).map(at => "${PARAMETER_NAMES#at}: ${type_text(types#at)}").join(", ")
 does_word(given: Term, word: Node, s: TypingState) as bool := {

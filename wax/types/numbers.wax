@@ -34,7 +34,7 @@ odd(n: int) as bool := not even(n)
 ²(x: T) as T := x * x
 
 # a value in warp notation, as a program's result shows it: an int, a float by its shortest digits, yes or no
-show(n: int) as text := text(n)
+show(n: T) as text where T is int := text(n)
 show(x: float) as text := text(x)
 show(b: bool) as text := text(b)
 # a narrow number, as a list<int32> or list<float32> holds one, shown as its full-width number
