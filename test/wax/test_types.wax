@@ -50,3 +50,4 @@ check("print takes an enum's case of one letter", ran("letter_case", "enum Grade
 check("print takes a constant of one letter", ran("letter_constant", "A := 3\nprint A"), "3")
 check("a function takes a constant of one letter", ran("letter_even", "N := 4\nprint even N").ends_with("yes"), yes)
 check("a letter nothing names is a type still, beside a constant", ran("letter_type", "first_one(xs: list<T>): T := xs[0]\nN = 4\nprint even N\nprint first_one([1])").ends_with("yes\n1"), yes)
+check("a name of the program's own that a library type has too is its value", ran("own_path", "path := \"a/b\"\nprint path\nif path == \"a/b\" { print \"same\" }"), "a/b\nsame")
