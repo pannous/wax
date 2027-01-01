@@ -935,12 +935,12 @@ most_specific(definitions: list<Signature>, types: list, s: TypingState, written
 	candidates = candidates_of(definitions, types, s, written)
 	candidates.filter(one => not candidates.any(other => more_specific(other, one, s))).map(one => one.definition)
 }
-# a definition with the places where it converts an argument, its letters as the call binds them
-class Candidate { definition: Signature; converted: list<int> }
+# a definition with the parameter types it is ranked by and the places where it converts an argument, its letters as the call binds them
+class Candidate { definition: Signature; parameters: list<Term?>; converted: list<int> }
 candidates_of(definitions: list<Signature>, types: list, s: TypingState, written: Written = UNWRITTEN) as list<Candidate> := definitions.map(definition => {
 	letters = taken_back(s.el, () => letters_bound(definition, types, s, [], written)) ?? []
 	wanted = opened(definition, letters, s)
-	Candidate(definition, (1 to #types).filter(at => converted_at(parameter_type_at(definition, at), place_type(wanted, at), types#at, s)))
+	Candidate(definition, ranked_parameters(definition, s), (1 to #types).filter(at => converted_at(parameter_type_at(definition, at), place_type(wanted, at), types#at, s)))
 })
 /* an argument converted to its parameter's type: wrapped where the parameter is written as an optional or becomes one
    as the call binds its letters (`==(a: T, b: T)` of a Node? and a Node wraps the Node), else converted to a type
@@ -956,9 +956,7 @@ converted_at(written: Term?, bound: Term?, given: Term?, s: TypingState) as bool
 	if is_unsettled(wanted, s) then wraps(wanted, given) else conversion(given, wanted, s) != Conversion.Same
 }
 more_specific(one: Candidate, other: Candidate, s: TypingState) as bool := {
-	mine = ranked_parameters(one.definition, s)
-	theirs = ranked_parameters(other.definition, s)
-	one_way(one.converted.all(at => at in other.converted), other.converted.all(at => at in one.converted)) ?? one_way(converts_into(mine, theirs, s), converts_into(theirs, mine, s)) ?? (derived(other.definition, s) > derived(one.definition, s))
+	one_way(one.converted.all(at => at in other.converted), other.converted.all(at => at in one.converted)) ?? one_way(converts_into(one.parameters, other.parameters, s), converts_into(other.parameters, one.parameters, s)) ?? (derived(other.definition, s) > derived(one.definition, s))
 }
 # the parameter types a definition is ranked by: a bound letter's, `n: T where T is int`, as its bound
 ranked_parameters(definition: Signature, s: TypingState) as list<Term?> := {
