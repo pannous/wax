@@ -92,6 +92,34 @@ theorem load_ends {s : store} {m : moduleinst} {stack : List val} (outside : Out
     have four : ((world.memory.drop address.toNat).take 4).length = 4 := by simp; omega
     simpa [nbytes_decode, number_bytes four, number, val_to_instr] using h
 
+/-- A byte of the memory, as a word. -/
+theorem load_byte_ends {s : store} {m : moduleinst} {stack : List val} {narrow : loadop .I32} (outside : Outside place start s world) (at_memory : m.MEMS[0]? = some place) (flat : arg.offset = 0)
+    (one_byte : narrow.size = .S8) (unsigned : narrow.sx = .U) (reads : world.bytes address.toNat 1 = some bytes)
+    (h : Within d (s, ⟨locals, m⟩) (pushed (number (.I32 address) :: stack)) (.LOAD .I32 (some narrow) 0 arg :: rest) after outcome) :
+    Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (UInt32.ofNat (Language.Host.number bytes))) :: stack)) rest after outcome := by
+  obtain ⟨under, held, between, given, shape, ⟨i, kept, rfl, rfl, found, rule⟩, h⟩ := follows.ends rfl rfl h
+  rw [pushed_cons] at shape
+  obtain ⟨rfl, same⟩ := List.append_inj' shape rfl
+  cases same
+  obtain ⟨⟨kept', pages, there, holds, _⟩, _, _⟩ := outside
+  obtain rfl : kept' = kept := by simpa [mem_z, at_memory, there] using found
+  simp only [World.bytes, Option.ite_none_right_eq_some, Option.some.injEq] at reads
+  obtain ⟨fits, rfl⟩ := reads
+  have count : kept'.BYTES.size = world.memory.length := by rw [← holds]; rfl
+  have width : narrow.size.toNat = 8 := by rw [one_byte]; rfl
+  have flat' : arg.offset.toNat = 0 := by rw [flat]; rfl
+  have same : (numval.I32 address).toBits.toNat = address.toNat := by simp [numval.toBits]
+  rw [width, flat', same, Nat.add_zero, unsigned] at rule
+  rcases rule with ⟨no, _⟩ | ⟨c, bytes_are, rfl⟩
+  · omega
+  · refine one_more ?_
+    rw [_root_.Wasm.ByteArray.toList_eq_data_toList, holds, ibytes_, ibytes_] at bytes_are
+    simp only [Nat.add_zero, Nat.reduceDiv, Nat.reduceSub, Nat.zero_div, ite_true, ite_false, Nat.succ_ne_self] at bytes_are
+    rw [← bytes_are]
+    have small : (UInt64.ofNat (c % 256)).toNat = c % 256 := by rw [UInt64.toNat_ofNat']; omega
+    have byte : (numval.ofBits .I32 (UInt64.ofNat (c % 256))) = .I32 (UInt32.ofNat (c % 256)) := by show numval.I32 (UInt32.ofNat _) = _; rw [small]
+    simpa [extend__, iextend_, byte, Language.Host.number, number, val_to_instr] using h
+
 theorem store_ends {s : store} {m : moduleinst} {stack : List val} (outside : Outside place start s world) (at_memory : m.MEMS[0]? = some place) (flat : arg.offset = 0)
     (writes : world.put address.toNat (Language.Host.letters word) = some world')
     (h : Within d (s, ⟨locals, m⟩) (pushed (number (.I32 word) :: number (.I32 address) :: stack)) (.STORE .I32 none 0 arg :: rest) after outcome) :

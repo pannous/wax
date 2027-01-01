@@ -182,7 +182,7 @@ theorem Enrolled.telling {world : World} {r : Roll} {s : State} (h : Enrolled wo
   rcases number with ⟨rfl, -⟩ | ⟨counting, counted, ⟨n, words, shortcuts, truth, equality, rfl, there, number, zero, successor, yes, no, shortcuts_is, bounds, truth_is, equality_is, ⟨e_id, e_levels, block, rfl, blocks, equates⟩, truths⟩⟩
   · exact .inl (by rw [reads, numbers_is])
   have parts : ∀ field, s.part field (.object n) = words.lookup field := fun field => part_is (there _ Shows.rolled) s field rfl
-  rcases literal with rfl | ⟨l, text, truth', split, yes', no', b, y, z, t, rfl, l_there, -, -, -, -, truths', -, -, split_id, split_levels, split_held, chooses⟩
+  rcases literal with ⟨rfl, -⟩ | ⟨l, text, truth', split, yes', no', b, y, z, t, rfl, l_there, -, -, -, -, truths', -, -, split_id, split_levels, split_held, chooses⟩
   · exact absurd (together rfl) nofun
   have shows_ {field : String} {term : Term} (reads : Reads (r.seen s.objects) words field term) : State.Shows s r.own n field term := let ⟨value, at_, held⟩ := reads; ⟨value, by rw [parts, at_], held⟩
   obtain ⟨rfl, rfl⟩ : y = counting.yes ∧ z = counting.no := by have := truths.symm.trans truths'; simp only [Option.some.injEq, Prod.mk.injEq] at this; exact ⟨this.1.symm, this.2.symm⟩

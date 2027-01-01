@@ -10,8 +10,8 @@ set_option maxHeartbeats 8000000
 variable {world : World} {r : Roll}
 
 /-- A declaration made, and what the world has with it under whatever id. -/
-def Readied (objects : List Object) (one : Entry) (value : Value) : Prop := Declares objects one.1 value ∧ ∀ (world : World) id, Founds (world.with id one.1 one.2) objects id value
-theorem Readied.seen {objects others : List Object} {one : Entry} {value : Value} (sees : Sees objects others) (h : Readied objects one value) : Readied others one value := ⟨h.1.seen sees, fun world id => (h.2 world id).seen sees⟩
+def Readied (objects : List Object) (one : Entry) (value : Value) : Prop := Declares objects one.1 value ∧ ∀ (world : World) id, world.block id = none → Founds (world.with id one.1 one.2) objects id value
+theorem Readied.seen {objects others : List Object} {one : Entry} {value : Value} (sees : Sees objects others) (h : Readied objects one value) : Readied others one value := ⟨h.1.seen sees, fun world id bare => (h.2 world id bare).seen sees⟩
 
 macro "together% " : term => `(key% "λ (fn λ<Environment, list<text>, (list<int>) -> list<Declaration>, bool, (Declaration, int) -> int>) -> list<Declaration>?")
 macro "all% " name:str : term => `(variable% $name ∈ "λ (fn λ<Environment, list<text>, (list<int>) -> list<Declaration>, bool, (Declaration, int) -> int>) -> list<Declaration>?")
@@ -34,6 +34,12 @@ theorem Goes.anew {first last : World} {r : Roll} {waits : Int → Prop} {keeps 
   ⟨two.globals.trans one.globals, two.output.trans one.output, Sees.then one.sees two.sees, two.enrolled⟩
 /-- Each of these ids is new in the world with those before it, or waits for its declaration. -/
 def World.Vacant (world : World) (waits : Int → Prop) (added : List (Int × Entry)) : Prop := ∀ (place : Nat) one, added[place]? = some one → (world.grown (added.take place)).declared one.1 = none ∨ waits one.1 ∧ ∀ before ∈ added.take place, before.1 ≠ one.1
+theorem World.grown_declared {id : Int} : ∀ {added : List (Int × Entry)} {world : World}, world.declared id ≠ none → (world.grown added).declared id ≠ none
+  | [], _, is => is
+  | one :: added, world, is => World.grown_declared (added := added) (world := world.with one.1 one.2.1 one.2.2) (by
+    by_cases same : id = one.1
+    · rw [same, World.with_here]; nofun
+    · rwa [World.with_apart same])
 /-- Each of these ids is new in the world with those before it. -/
 def World.Fresh (world : World) (added : List (Int × Entry)) : Prop := ∀ (place : Nat) one, added[place]? = some one → (world.grown (added.take place)).declared one.1 = none
 /-- What is new in this world, and none of those before, is new beside them. -/
@@ -54,7 +60,7 @@ def Grants (core : Bool) (world : World) (names : List String) (says : List Int 
 
 /-- The attempt itself. -/
 theorem together_attempt (depth : Nat) (core : Bool) {names : List String} {list : Nat} {made checked : String} {making checking_ : List (String × Value)} {says : List Int → List Entry → List Object → Value → Prop} {lets : World → Declared → Prop} {on : Entry → Dependence → Prop} {state : State}
-    (seen : ∀ {ids entries objects others value}, Sees objects others → says ids entries objects value → says ids entries others value) (h : Enrolled world r state.objects) (named : (r.seen state.objects)[list]? = some (.list (names.map .text)))
+    (seen : ∀ {ids entries objects others value}, Sees objects others → says ids entries objects value → says ids entries others value) (h : Enrolled world r state.objects) (unmet : ∀ name id, world.declared id = none → r.means name id) (named : (r.seen state.objects)[list]? = some (.list (names.map .text)))
     (makes : ∀ less, less < depth → ∀ (now : State) (ids : List Int) (given : Nat), Goes world r state now → ids.length = names.length → r.Meant world names ids → (r.seen now.objects)[given]? = some (.list (ids.map .int)) → Calls (checking less) made [.object given] now
       (Right fun value after => ∃ objects', after = { now with objects := objects' } ∧ Sees now.objects objects' ∧ ∃ entries items, Items (r.seen objects') items value ∧ Paired (Readied (r.seen objects')) entries items ∧ says ids entries (r.seen objects') value) making)
     (granted : Grants core world names says lets)
@@ -109,7 +115,7 @@ theorem together_attempt (depth : Nat) (core : Bool) {names : List String} {list
     cases item_at.symm.trans item_is
     have readied := readied.seen sees4
     turning [ids_reads, declarations_reads, first_reads, e_reads, core_reads, checked_reads, read_made, write_made]
-    onward (added_told (r := ((r.noting on ((ids.zip entries).take done)).having ((ids.zip entries).take done)).exactly now_kept) depth core (block := entry.2) (State.mk _ _ _ _) (by exact enrolled) (by exact readied.1) (by exact fun id => readied.2 _ id)).keeps
+    onward (added_told (r := ((r.noting on ((ids.zip entries).take done)).having ((ids.zip entries).take done)).exactly now_kept) depth core (block := entry.2) (State.mk _ _ _ _) (by exact enrolled) (by exact readied.1) (by exact fun id bare => readied.2 _ id bare) (by exact fun name _ id none => unmet name id (Classical.byContradiction fun known => World.grown_declared known none))).keeps
     rintro _ ⟨_, _, objects5, _⟩ ⟨⟨id, rfl, nonzero, last_id, room, free, goes⟩, rfl⟩
     obtain ⟨globals_are, output_is, sees5, enrolled5⟩ := goes
     dsimp only [State.write] at globals_are output_is
@@ -187,7 +193,7 @@ rests_on together_attempt
 /-- Declarations made together become part of the environment together. -/
 theorem declared_together_goes (depth : Nat) (core : Bool) {names : List String} {list : Nat} {made checked : String} {making checking_ : List (String × Value)} {says : List Int → List Entry → List Object → Value → Prop} {lets : World → Declared → Prop} {on : Entry → Dependence → Prop} {state : State}
     (seen : ∀ {ids entries objects others value}, Sees objects others → says ids entries objects value → says ids entries others value) (some_ : ∀ {ids entries objects value}, says ids entries objects value → ∃ address, value = .object address)
-    (h : Enrolled world r state.objects) (named : (r.seen state.objects)[list]? = some (.list (names.map .text)))
+    (h : Enrolled world r state.objects) (unmet : ∀ name id, world.declared id = none → r.means name id) (named : (r.seen state.objects)[list]? = some (.list (names.map .text)))
     (makes : ∀ less, less < depth → ∀ (now : State) (ids : List Int) (given : Nat), Goes world r state now → ids.length = names.length → r.Meant world names ids → (r.seen now.objects)[given]? = some (.list (ids.map .int)) → Calls (checking less) made [.object given] now
       (Right fun value after => ∃ objects', after = { now with objects := objects' } ∧ Sees now.objects objects' ∧ ∃ entries items, Items (r.seen objects') items value ∧ Paired (Readied (r.seen objects')) entries items ∧ says ids entries (r.seen objects') value) making)
     (granted : Grants core world names says lets)
@@ -201,7 +207,7 @@ theorem declared_together_goes (depth : Nat) (core : Bool) {names : List String}
   straight []
   refine Calls.go (kept_if_given_is depth (gives := Together core world r names says on (State.mk locals0 globals objects output)) (State.mk _ _ _ _) (by exact h) (fun ⟨_, _, _, _, is, _⟩ => some_ is) (fun ⟨ids, entries, a, b, c, d, n, m, f, e⟩ => ⟨ids, entries, a, b, c, d, n, m, f, e.globals, e.output, e.sees, e.enrolled⟩) fun less low more locals => ?_) (by easily) ?_
   · have grown := h.grows (state := State.mk locals0 globals objects output) more rfl
-    refine Calls.rightly (together_attempt (says := says) (lets := lets) (on := on) less core seen (by exact grown.enrolled) (by exact grown.sees named (by nofun)) (fun less' low' now ids given goes => ?_) granted (fun less' low' world waits now entry id kept d told goes => checks less' (by omega) world waits now entry id kept d told ⟨goes.globals, goes.output, Sees.then grown.sees goes.sees, goes.enrolled⟩)) ?_
+    refine Calls.rightly (together_attempt (says := says) (lets := lets) (on := on) less core seen (by exact grown.enrolled) unmet (by exact grown.sees named (by nofun)) (fun less' low' now ids given goes => ?_) granted (fun less' low' world waits now entry id kept d told goes => checks less' (by omega) world waits now entry id kept d told ⟨goes.globals, goes.output, Sees.then grown.sees goes.sees, goes.enrolled⟩)) ?_
     · exact makes less' (by omega) now ids given (grown.then ⟨goes.globals, goes.output, goes.sees, goes.enrolled⟩)
     · rintro _ _ ⟨ids, entries, a, b, c, d, n, m, f, e⟩
       exact ⟨ids, entries, a, b, c, d, n, m, f, e.globals, e.output, Sees.then grown.sees e.sees, e.enrolled⟩

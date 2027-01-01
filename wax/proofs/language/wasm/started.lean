@@ -25,6 +25,12 @@ theorem left_function (is : leaves s module eas = some (s', m)) {x : Nat} {f : f
   obtain ⟨_, _, _, allocates⟩ := loading_allocates loaded
   rw [begin_functions runs]; exact function_there allocates own there
 
+/-- The store holds this module, given so many functions: its types are those it writes, and each function of its own stands there as it is written. -/
+structure Installation (s : store) (m : moduleinst) (module : module_) (imported : Nat) : Prop where
+  typed : Loaded (written_types module.types) m.TYPES.toList
+  function : ∀ {x : Nat} {f : func}, imported ≤ x → module.funcs[x - imported]? = some f → ∃ address type, m.FUNCS[x]? = some address ∧ s.FUNCS[address]? = some ⟨type, m, .wasm f⟩ ∧ m.TYPES[f.typeidx_.toNat]? = some type
+theorem leaves_installs (is : leaves s module eas = some (s', m)) (types : types_right module.types = true) : Installation s' m module (funcsxa eas).length := ⟨leaves_typed is types, left_function is⟩
+
 /-- The function type written at this place takes and gives so many values. -/
 def function_type (written : Option subtype) (takes gives : Nat) : Bool := match written with
   | some (.SUB _ _ (.FUNC a b)) => decide (a.length = takes) && decide (b.length = gives)
@@ -40,22 +46,25 @@ theorem function_is {sources : List subtype} (loaded : Loaded sources m.TYPES.to
 /-- So many bits hold each place of a module's lists, or the last ones are searched together. -/
 def PLACE_BITS : Nat := 11
 /-- The items of a list, by their places. -/
-def placed (items : List α) : Nat → Option α := (Index.among (by_places 0 items) PLACE_BITS).at_
+noncomputable def placed (items : List α) : Nat → Option α := (Index.among (by_places 0 items) PLACE_BITS).at_
+/-- The places' types are looked up in a tree: a walk through the list for each takes 9 GB for the tool. -/
+theorem shapes_from {sources : List subtype} {places : Places} (check : shapes_shown (placed sources) sources.length places = true) : shapes_written sources places = true := by
+  rwa [placed, Index.at_is] at check
 /-- The module's own functions at the entries' places take and give what the entries say. -/
-def entries_written (sources : List subtype) (imported : Nat) (entries : List Entry) : Bool :=
+noncomputable def entries_written (sources : List subtype) (imported : Nat) (entries : List Entry) : Bool :=
   entries.all fun (_, signature, f) => decide (imported ≤ signature.place.toNat) && function_type (placed sources f.typeidx_.toNat) signature.takes.length signature.gives.size
 
 /-- Entries read off a module's file are the functions the loaded module calls. -/
-theorem entries_installed {entries : List Entry} (is : leaves s module eas = some (s', m)) (types : types_right module.types = true)
-    (code : entries.map (fun entry => some entry.2.2) = entries.map fun entry => placed module.funcs (entry.2.1.place.toNat - (funcsxa eas).length))
-    (check : entries_written (written_types module.types) (funcsxa eas).length entries = true) : Installed s'.FUNCS m entries := by
+theorem entries_installed {entries : List Entry} {imported : Nat} (is : Installation s' m module imported)
+    (code : entries.map (fun entry => some entry.2.2) = entries.map fun entry => placed module.funcs (entry.2.1.place.toNat - imported))
+    (check : entries_written (written_types module.types) imported entries = true) : Installed s'.FUNCS m entries := by
   intro key signature f member
   have same := List.map_inj_left.mp code _ member
   simp only [entries_written, placed, Index.at_is] at same check
   have written := List.all_eq_true.mp check _ member
   simp only [Bool.and_eq_true, decide_eq_true_eq] at written
-  obtain ⟨address, type, at_address, found, known⟩ := left_function is written.1 same.symm
-  obtain ⟨takes, gives, expands, b, a⟩ := function_is (leaves_typed is types) written.2 known
+  obtain ⟨address, type, at_address, found, known⟩ := is.function written.1 same.symm
+  obtain ⟨takes, gives, expands, b, a⟩ := function_is (is.typed) written.2 known
   exact ⟨address, _, takes, gives, at_address, found, rfl, rfl, expands, b, a, known⟩
 rests_on entries_installed
 
@@ -71,9 +80,9 @@ def lettering (s : store) (address : structaddr) : arrayaddr := match s.STRUCTS[
 def struct_of (m : moduleinst) (x : typeidx) (fields : Array fieldval) : Option structinst := (m.TYPES[x.toNat]?).map (⟨·, fields⟩)
 def array_of (m : moduleinst) (x : typeidx) (fields : Array fieldval) : Option arrayinst := (m.TYPES[x.toNat]?).map (⟨·, fields⟩)
 /-- The globals a half's flags are: whether a constant is there. -/
-def Places.flags (places : Places) : List globalidx := places.kept.map (·.filled) ++ places.shared.filterMap (·.2.filled)
+def Places.flags (places : Places) : List globalidx := places.kept.map (·.filled) ++ places.shared.items.filterMap (·.2.filled)
 /-- The globals the start writes once. -/
-def Places.started (places : Places) : List globalidx := places.texts.map (·.2) ++ places.built.map (·.2) ++ places.base.toList
+def Places.started (places : Places) : List globalidx := places.texts.items.map (·.2) ++ places.built.map (·.2) ++ places.bases.map (·.1)
 /-- The table's function references. -/
 def tabled_at (s : store) (m : moduleinst) (place : Nat) : Option ref_ := ((m.TABLES[0]?).bind (s.TABLES[·]?)).bind fun table : tableinst => (table.REFS[place]? : Option ref_)
 
@@ -96,24 +105,31 @@ def Places.functionConstants (places : Places) : List (String × globalidx) := p
 /-- The texts that are parts of the cases a start leaves, each with its case's global and its place in it. -/
 def Places.within (places : Places) : List (String × globalidx × Nat) := places.caseConstants.flatMap fun ((_, parts), x) => parts.zipIdx.filterMap fun | (.text t, i) => some (t, x, i) | _ => none
 
+/-- Whether the struct a value points at starts with this place in the table. -/
+def standing_at (s : store) (value : Option val) (slot : Nat) : Bool := match (s.STRUCTS[pointed value]?).bind fun kept => (kept.FIELDS[0]? : Option fieldval) with
+  | some (.val (.num (.CONST (.I32 n)))) => n = UInt32.ofNat slot
+  | _ => false
+
+/-- The place in the table that a function built as a constant says. -/
+def Closure.constant_at (made : Closure) (s : store) (v : Option val) : Option (Nat × String) := made.slots.find? fun (slot, kind) => kind = made.kind && standing_at s v slot
 /-- What the start of a module leaves for one half of its program: its texts, its constants, its texts' bytes, its functions that
     are values, and no constant there yet. -/
 structure Began (s : store) (m : moduleinst) (places : Places) : Prop where
-  texts : places.texts.map (fun (_, x) => text_seen s (value_at s m x)) = places.texts.map fun (t, x) => text_meant s m (places.spelling.getD ⟨0, 0⟩) t (value_at s m x)
-  few : (places.texts.map (·.1) ++ places.within.map (·.1)).all (fun t => decide (t.toUTF8.size < 2 ^ 32)) = true
-  spelled : (places.spelling.isSome || places.texts.isEmpty && places.within.isEmpty) = true
+  texts : places.texts.items.map (fun (_, x) => text_seen s (value_at s m x)) = places.texts.items.map fun (t, x) => text_meant s m (places.spelling.getD ⟨0, 0⟩) t (value_at s m x)
+  few : (places.texts.items.map (·.1) ++ places.within.map (·.1)).all (fun t => decide (t.toUTF8.size < 2 ^ 32)) = true
+  spelled : (places.spelling.isSome || places.texts.items.isEmpty && places.within.isEmpty) = true
   cases : places.caseConstants.map (fun ((word, _), x) => ((places.cases.lookup word).map fun made : Shape => made.parts.map some, value_at s m x, s.STRUCTS[pointed (value_at s m x)]?)) =
     places.caseConstants.map fun ((word, parts), x) => ((places.cases.lookup word).map fun _ => parts.map Literal.left, some (.ref (.REF_STRUCT_ADDR (pointed (value_at s m x)))),
       (places.cases.lookup word).bind fun made => struct_of m made.place (.val (number (.I32 made.tag)) :: (parts.zipIdx.map (Literal.inside s (value_at s m x))).map .val).toArray)
   functions : places.functionConstants.map (fun (_, x) => (value_at s m x, s.STRUCTS[pointed (value_at s m x)]?)) = places.functionConstants.map fun (key, x) => (some (.ref (.REF_STRUCT_ADDR (pointed (value_at s m x)))),
-    (do struct_of m (← places.closing) #[.val (number (.I32 (UInt32.ofNat (← (← places.closures.lookup key).slot)))), .val (.ref .REF_NULL_ADDR)]))
-  alone : ((places.functionConstants.isEmpty || places.closing.isSome) && places.functionConstants.all fun (key, _) => (places.closures.lookup key).any fun made => made.kept.isNone && made.slot.isSome) = true
+    (do struct_of m (← places.closing) #[.val (number (.I32 (UInt32.ofNat (← (← places.closures.lookup key).constant_at s (value_at s m x)).1))), .val (.ref .REF_NULL_ADDR)]))
+  alone : ((places.functionConstants.isEmpty || places.closing.isSome) && places.functionConstants.all fun (key, x) => (places.closures.lookup key).any fun made => made.kept.isNone && (made.constant_at s (value_at s m x)).isSome) = true
   within : places.within.map (fun (_, x, i) => text_seen s (part_at s (value_at s m x) i)) =
     places.within.map fun (t, x, i) => text_meant s m (places.spelling.getD ⟨0, 0⟩) t (part_at s (value_at s m x) i)
-  literals : places.literals.map (fun (_, x) => (m.DATAS[x.toNat]?).bind (s.DATAS[·]?)) = places.literals.map fun (t, _) => some ⟨t.toUTF8⟩
-  base : places.base.map (value_at s m) = places.base.map fun _ => some (number (.I32 0))
-  tabled : places.table.zipIdx.map (fun (_, place) => tabled_at s m (0 + UInt32.ofNat place).toNat) = places.table.zipIdx.map fun (x, _) => (m.FUNCS[x.toNat]?).map fun address => (.REF_FUNC_ADDR address : ref_)
-  listed : places.table.all (fun x => decide (x.toNat < m.FUNCS.size)) = true
+  literals : places.literals.items.map (fun (_, x) => (m.DATAS[x.toNat]?).bind (s.DATAS[·]?)) = places.literals.items.map fun (t, _) => some ⟨t.toUTF8⟩
+  base : places.bases.map (fun (x, _) => value_at s m x) = places.bases.map fun (_, far) => some (number (.I32 (0 + UInt32.ofNat far)))
+  tabled : places.table.items.zipIdx.map (fun (_, place) => tabled_at s m (0 + UInt32.ofNat place).toNat) = places.table.items.zipIdx.map fun (x, _) => (m.FUNCS[x.toNat]?).map fun address => (.REF_FUNC_ADDR address : ref_)
+  listed : places.table.items.all (fun x => decide (x.toNat < m.FUNCS.size)) = true
   flags : places.flags.map (value_at s m) = places.flags.map fun _ => some (number (.I32 0))
 
 theorem value_at_is (h : value_at s m x = some v) : ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ kept.VALUE = v ∧ Layout.address m x = address := by
@@ -135,8 +151,8 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
       v = some (.ref (.REF_STRUCT_ADDR (pointed v))) ∧ layout.spells first (.ref (.REF_STRUCT_ADDR (pointed v))) t := by
     simp only [text_seen, text_meant, Prod.mk.injEq] at same
     obtain ⟨is, struct, array⟩ := same
-    simp only [shapes_written, Bool.and_eq_true] at shapes
-    obtain ⟨bytes, writes⟩ := Bool.and_eq_true_iff.mp (all_in shapes.1.1.1.1.1.1.1 spelling :)
+    simp only [shapes_written, shapes_shown, Bool.and_eq_true] at shapes
+    obtain ⟨bytes, writes⟩ := Bool.and_eq_true_iff.mp (holds_known shapes.1.1.1.1.1.1.1 spelling :)
     obtain ⟨struct_type, _, struct_known, _⟩ := struct_is loaded writes
     obtain ⟨array_type, array_known, _⟩ := bytes_are loaded bytes
     simp only [struct_of, struct_known, Option.map_some] at struct
@@ -152,14 +168,14 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
     · cases (named.spelling.symm.trans spelling).symm.trans is; exact typed_at.trans struct_known
   constructor
   · intro t x known
-    have member := lookup_mem known
+    have member := known
     obtain ⟨made, spelling⟩ := Option.isSome_iff_exists.mp ((Bool.or_eq_true _ _ ▸ began.spelled).resolve_right fun none => by
       rw [List.isEmpty_iff.mp (Bool.and_eq_true_iff.mp none).1] at member; cases member)
     obtain ⟨is, there_spelled⟩ := spells spelling (of_decide_eq_true (List.all_eq_true.mp began.few t (List.mem_append_left _ (List.mem_map_of_mem member)))) (by have is := List.map_inj_left.mp began.texts _ member; rw [spelling] at is; exact is)
     obtain ⟨address, kept, at_address, there, value, is_address⟩ := value_at_is is
     exact ⟨address, kept, at_address, is_address ▸ none_own x (by simp only [Places.started, List.mem_append, List.mem_map]; exact .inl (.inl ⟨_, member, rfl⟩)), there, value ▸ there_spelled⟩
   · intro one x known
-    have listed := lookup_mem known
+    have listed := known
     have mine_not {address : globaladdr} (is : Layout.address m x = address) := is ▸ none_own x (by simp only [Places.started, List.mem_append, List.mem_map]; exact .inl (.inr ⟨_, listed, rfl⟩))
     cases one with
     | function key =>
@@ -172,13 +188,17 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
       obtain ⟨made, at_closure, rfl⟩ := Option.map_eq_some_iff.mp typed
       have alone := Bool.and_eq_true_iff.mp began.alone
       obtain ⟨place, closing⟩ := Option.isSome_iff_exists.mp ((Bool.or_eq_true _ _ ▸ alone.1).resolve_left fun none => by rw [List.isEmpty_iff.mp none] at member; cases member)
-      have at_places : places.closures.lookup key = some made := (congrArg (List.lookup key) named.closures).trans at_closure
+      have at_places : places.closures.lookup key = some made := (congrArg (Table.lookup · key) named.closures).trans at_closure
       have keeps := List.all_eq_true.mp alone.2 _ member
       simp only [at_places, Option.any_some, Bool.and_eq_true, Option.isNone_iff_eq_none] at keeps
-      obtain ⟨slot, placed⟩ := Option.isSome_iff_exists.mp keeps.2
-      simp only [shapes_written, Bool.and_eq_true] at shapes
-      obtain ⟨type, _, type_known, _⟩ := struct_is loaded (all_in (p := (struct_written sources · 2)) shapes.1.1.1.2 closing)
-      simp only [closing, at_places, placed, struct_of, type_known, Option.bind_eq_bind, Option.bind_some, Option.map_some] at struct
+      simp only [shapes_written, shapes_shown, Bool.and_eq_true] at shapes
+      obtain ⟨type, _, type_known, _⟩ := struct_is loaded (holds_known (p := (struct_written sources · 2)) shapes.1.1.1.2 closing)
+      obtain ⟨slot, found⟩ := Option.isSome_iff_exists.mp keeps.2
+      have placed := List.mem_of_find?_eq_some found
+      have as_made := List.find?_some found
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at as_made
+      rw [← as_made.1]
+      simp only [closing, at_places, found, struct_of, type_known, Option.bind_eq_bind, Option.bind_some, Option.map_some] at struct
       rw [value]
       exact .closure (beside := .ref .REF_NULL_ADDR) at_closure placed (named.closing.symm.trans closing) (typed_at.trans type_known) (by rw [struct]; simp [heap, no_base]) (.free at_closure keeps.1)
     | case word parts =>
@@ -189,11 +209,11 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
     obtain ⟨address, kept, at_address, there, value, is_address⟩ := value_at_is is
     refine ⟨address, kept, at_address, mine_not is_address, there, fun type typed => ?_⟩
     obtain ⟨made, at_case, rfl⟩ := Option.map_eq_some_iff.mp typed
-    have at_places : places.cases.lookup word = some made := (congrArg (List.lookup word) named.cases).trans at_case
+    have at_places : places.cases.lookup word = some made := (congrArg (Table.lookup · word) named.cases).trans at_case
     simp only [at_places, Option.map_some, Option.some.injEq, Option.bind_some] at types_are struct
     have count : parts.length = made.parts.length := by simpa using (congrArg List.length types_are).symm
-    simp only [shapes_written, Bool.and_eq_true] at shapes
-    have written := Bool.and_eq_true_iff.mp (List.all_eq_true.mp shapes.1.1.1.1.1.1.2 _ (lookup_mem at_places))
+    simp only [shapes_written, shapes_shown, Bool.and_eq_true] at shapes
+    have written := Bool.and_eq_true_iff.mp (List.all_eq_true.mp shapes.1.1.1.1.1.1.2 _ (Table.mem at_places))
     obtain ⟨type, _, type_known, _⟩ := struct_is loaded written.1
     simp only [struct_of, type_known, Option.map_some] at struct
     rw [value]
@@ -215,15 +235,14 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
       simp only [Function.comp, Literal.inside, Nat.zero_add]
       exact .text (spells spelling (of_decide_eq_true (List.all_eq_true.mp began.few t (List.mem_append_right _ (List.mem_map_of_mem inside)))) (by have is := List.map_inj_left.mp began.within _ inside; rw [spelling] at is; exact is)).2
   · intro t x known
-    have same := List.map_inj_left.mp began.literals _ (lookup_mem known)
+    have same := List.map_inj_left.mp began.literals _ known
     simpa [Option.bind_eq_some_iff] using same
-  · intro x known
-    have is := began.base
-    simp only [known, Option.map_some, Option.some.injEq] at is
+  · intro x far known
+    have is : value_at first m x = some (number (.I32 (0 + UInt32.ofNat far))) := List.map_inj_left.mp began.base _ known
     obtain ⟨address, kept, at_address, there, value, is_address⟩ := value_at_is is
-    exact ⟨address, kept, at_address, is_address ▸ none_own x (by simp [Places.started, known]), there, by rw [value, no_base]⟩
+    exact ⟨address, kept, at_address, is_address ▸ none_own x (List.mem_append_right _ (List.mem_map_of_mem known)), there, by rw [value, no_base]⟩
   · intro place x known
-    have member : (x, place) ∈ places.table.zipIdx := List.mem_zipIdx_iff_getElem?.mpr known
+    have member : (x, place) ∈ places.table.items.zipIdx := List.mem_zipIdx_iff_getElem?.mpr known
     have same := List.map_inj_left.mp began.tabled _ member
     have inside := of_decide_eq_true (List.all_eq_true.mp began.listed x (List.mem_of_getElem? known))
     obtain ⟨address, at_address⟩ : ∃ address, m.FUNCS[x.toNat]? = some address := ⟨_, Array.getElem?_eq_getElem inside⟩

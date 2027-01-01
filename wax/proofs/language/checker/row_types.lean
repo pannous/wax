@@ -67,7 +67,7 @@ theorem text_row_comes (depth : Nat) (operation : String) {state : State} (h : S
   rintro _ _ ⟨rfl, ⟨a, b, rfl⟩ | ⟨is, rfl⟩⟩
   · straight [↓none_there.calls]
     exact ⟨types, _, ⟨shares.symm, rfl⟩, .here h, a, b⟩
-  rcases speaks with rfl | ⟨record, x, y, _, _, _, b, _, _, t, rfl, there, hx, -, -, known, -, hy, of, -⟩
+  rcases speaks with ⟨rfl, -⟩ | ⟨record, x, y, _, _, _, b, _, _, t, rfl, there, hx, -, -, known, -, hy, of, -⟩
   · rcases is with rfl | rfl <;> straight [environment_is, ↓(name_there _).calls, optional_text, part, literals_is]
     all_goals
       onward literals_taken_from_nothing _

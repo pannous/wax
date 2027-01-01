@@ -8,15 +8,13 @@ source "$(dirname "$0")/lean_modules.sh"
 LEAN_JOBS=2  # a large module takes up to 7 GB, any other up to 2.6 GB
 large=(shared program_read printed program_loaded)
 
-# a program's functions as Lean's definitions (`wax verify --lean`)
-functions_exported() { "$wax" verify --lean "$folder/$1.export.lean" "$language/$1.wax" >"$modules/$1.said" 2>&1; }
-
 cp "$language"/kernel/*.lean "$modules/"
 [ -z "$wasm_checked" ] || cp "$language"/wasm/*.lean "$modules/"
 # a program's own emitted module read beside its forms: <program> <Lean file>..., the files put between the two
 module_read() {
 	local name=$1; shift
 	forms_module "$name"
+	meanings_asked "$name"
 	{ printf 'import %s\n' decoded "${name}_forms"; [ $# = 0 ] || cat "$@"; cat "$language/wasm/$name.lean"; } >"$modules/$name.lean"
 	module_emitted "$name" || { rm "$modules/$name.lean"; return; }
 	large=("$name" "${large[@]}")
@@ -45,11 +43,13 @@ functions_exported levels && { echo 'import Lean'; cat "$folder/levels.export.le
 if [ "$wasm_checked" ]; then
 	functions_exported factorial
 	module_read factorial "$folder/factorial.export.lean" "$language/integers.lean" "$language/factorial.lean"
-	for program in loops cases sentences accounts squares shared; do module_read "$program"; done
+	for program in loops cases matched sentences accounts squares shared; do module_read "$program"; done
 fi
 program_read terms
+meanings_asked terms terms_forms
 modules_built
 check "Lean takes every module, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
+check "no function but makers of texts and messages comes to an operation without a meaning, of whose runs a theorem would say nothing" "$(without_meaning terms ${wasm_checked:+factorial loops cases matched sentences accounts squares shared})" ""
 
 check "the kernel's rules of universe levels are right: simplifying, a function type's level, comparing and equating levels" "$(theorems_said levels)" \
 "isZero_sound rests on propext
@@ -173,11 +173,7 @@ check_read "loops, counted loops, break, continue, early returns, raises and % a
   greatest_divisor(int, int) → int"
 check "the kernel's emitted module, the runtime in it, is what their forms compile to, and does what is asked of a heap" "$(theorems_said program_read)" \
 "program_compiles rests on Classical.choice, Quot.sound, propext
-runtime_compiles rests on Classical.choice, Quot.sound, propext
-program_answered rests on propext
-program_spelled rests on propext
-program_serves rests on Classical.choice, Quot.sound, propext
-program_refusing rests on Quot.sound, propext"
+runtime_compiles rests on Classical.choice, Quot.sound, propext"
 check "a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels" "$(theorems_said terms)" \
 "level_same_in_wasm rests on Classical.choice, Quot.sound, propext
 placed_all_in_wasm rests on Classical.choice, Quot.sound, propext
@@ -190,9 +186,7 @@ check "the kernel's emitted module, once loaded and started, has the store those
 "program_loaded rests on Classical.choice, Quot.sound, propext
 begins rests on Classical.choice, Quot.sound, propext
 program_installed rests on Classical.choice, Quot.sound, propext
-joins rests on Classical.choice, Quot.sound, propext
-tells rests on Classical.choice, Quot.sound, propext
-compares rests on Classical.choice, Quot.sound, propext
+program_comparer rests on Classical.choice, Quot.sound, propext
 loaded_serves rests on Classical.choice, Quot.sound, propext
 hosting_own rests on Classical.choice, Quot.sound, propext
 called_finished rests on Classical.choice, Quot.sound, propext
@@ -241,6 +235,11 @@ check_read "functions that match an enum's cases, literals and cases inside case
 "  value(Expression) → int
   negated(Expression) → Expression
   simplified(Expression) → Expression"
+check_read "functions that match lists by their first and last items, with what is between them, and cases and nodes by the lists, texts and nodes in them are compiled to what their forms mean" matched \
+"matched_compile rests on Classical.choice, Quot.sound, propext" \
+"  total(list<int>) → int
+  ends(Shape) → int
+  spoken(Node) → text"
 check_read "functions that join texts are compiled to what their forms mean" sentences \
 "sentences_compile rests on Classical.choice, Quot.sound, propext" \
 "  greeting(text) → text

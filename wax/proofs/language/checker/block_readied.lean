@@ -15,13 +15,13 @@ theorem Kinded.computes {kind : Value} {of : Kind} (h : Kinded objects kind of) 
     | (intro is; injection is with name; exact absurd name (by decide))
 /-- A declaration that computes is of no block. -/
 theorem Declares.readied {declared : Declared} {value : Value} (h : Declares objects declared value) (computes : declared.kind ≠ .postulate) : Readied objects (declared, none) value := by
-  refine ⟨h, fun world id => ?_⟩
+  refine ⟨h, fun world id bare => ?_⟩
   obtain ⟨address, name, levels, type, kind, rfl, there, -, -, kinded⟩ := h
-  exact ⟨address, _, levels, type, kind, rfl, there, fun facts is => absurd is (kinded.computes computes facts)⟩
+  exact ⟨address, _, levels, type, kind, rfl, there, fun facts is => absurd is (kinded.computes computes facts), fun _ => bare⟩
 /-- A type is declared with its block. -/
 theorem Declares.readied_type {declared : Declared} {block : Block} {address : Nat} {name levels type facts : Value} (h : Declares objects declared (.object address))
     (there : objects[address]? = some (.record "Declaration" [("name", name), ("levels", levels), ("type", type), ("kind", .case (case% "Inductive") [facts])])) (blocks : Blocks objects block facts) : Readied objects (declared, some block) (.object address) :=
-  ⟨h, fun _ _ => ⟨address, name, levels, type, _, rfl, there, fun other is => by cases is; exact ⟨block, World.with_block, blocks⟩⟩⟩
+  ⟨h, fun _ _ _ => ⟨address, name, levels, type, _, rfl, there, fun other is => by cases is; exact ⟨block, World.with_block, blocks⟩, fun other => absurd rfl (other facts)⟩⟩
 /-- Every type and every case of the block. -/
 theorem WrittenBlock.readied {written : WrittenBlock} {names : List String} {ids : List Int} {indices : List Nat} {found : List (List CaseFound)} {plain : Bool} {facts : Value} {groups : List (List Value)} (blocks : Blocks objects (written.block names ids indices found plain) facts)
     (long : groups.length = (written.declarations names ids indices found).length) (paired : ∀ (place : Nat) one group, (written.declarations names ids indices found)[place]? = some one → groups[place]? = some group → Paired (Declares objects) one group) (heads : ∀ group ∈ groups, Heads objects facts group) :

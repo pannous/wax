@@ -20,11 +20,11 @@ abbrev environment_ground : Ground (lexicon Signed kept_types) Setting := ground
 noncomputable abbrev environment_lexicon : Lexicon := lexicon Signed kept_types
 theorem shortcut_door : Door environment_ground (key% "shortcut_fixed (Building, Shortcut, text, list<text>) -> ø") [tBuilding, .atom "FixedShortcut", .text, .list .text] (.plain .any) := shortcut_fixed_door (given_signed := given_signed) (apart := kept_beside) (by constructor)
 typed_functions environment_ground doors bound_door free_door universe_door apply_door lambda_door pi_door let_in_door projection_door constant_door bound_from_door prop_door type_level_door first_door second_door cases_door refused_door
-  named_id_door named_door declared_door inductive_door shortcut_door checker_door entered_door arguments_door bound_function_door
+  named_id_door declared_door inductive_door shortcut_door checker_door entered_door arguments_door bound_function_door
 theorem kept_once : (kept_types.map (·.1)).Nodup := by decide +kernel
 /-- Each of these functions keeps the promise of what it takes and gives. -/
 theorem environment_typed : Typing.Typed environment_ground exported := ⟨by rfl, kept_once, signed_typed⟩
 rests_on environment_typed
-typed_stretches environment_lexicon count_lines int_lines
+typed_stretches environment_lexicon count_lines int_lines logic_lines
 rests_on int_lines_typed2
 end Language.Kernel

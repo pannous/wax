@@ -19,18 +19,18 @@ theorem numbered_fine {counting : Counting} {fields held : List (String × Value
     (equality_is : Reads ((G).shown s beside objects) held "equality" equality) (equates : s.world.Equality equality) :
     ∃ s', Onward G s s' beside objects ⟨[], globals, (objects ++ [Object.list [], Object.record "Numbers" held]).set s.r.record (.record "Environment" (replaced "numbers" (.object (objects.length + 1)) fields)), world⟩ := by
   rw [shown_whole] at number zero successor yes no truth_is equality_is
-  obtain ⟨settled, counted, enrolled, ⟨rows, constants⟩, kept⟩ := fine.good
+  obtain ⟨⟨settled, counted, enrolled, ⟨rows, constants⟩, kept⟩, words⟩ := fine.good
   have truths : s.world.truths = some (counting.yes, counting.no) := let ⟨_, _, _, _, _, _, _, truths, _⟩ := of; truths
   obtain ⟨sees_, enrolled'⟩ := Enrolled.numbered (r := s.tells beside) (counting := counting) enrolled there none_ literate shortcuts number zero successor yes no truth_is equality_is equates truths
   have settled' := settled.numbering counted of
-  let s' : Setting := ⟨s.world.numbering counting, s.r.counting (objects.length + 1) objects.length held [], s.all⟩
-  have became : s.world.Became s.all (fun _ => False) s'.world s'.all (fun _ => False) := .counts .same uncounted of settled'
-  have grows : s.Grows s' := ⟨⟨⟨_, _, rfl⟩, fun _ items is => ⟨items, is⟩, fun at_ => by (rw [none_] at at_; cases at_)⟩, became, rfl⟩
+  let s' : Setting := ⟨s.world.numbering counting, s.r.counting (objects.length + 1) objects.length held [], s.all, s.waits⟩
+  have became : s.world.Became s.all s.waits s'.world s'.all s'.waits := .counts .same uncounted of settled'
+  have grows : s.Grows s' := ⟨⟨⟨_, _, rfl⟩, fun _ items is => ⟨items, is⟩, fun at_ => by (rw [none_] at at_; cases at_), fun _ is => is⟩, became, rfl⟩
   have sees : Sees ((G).shown s beside objects) ((G).shown s' beside ((objects ++ [Object.list [], Object.record "Numbers" held]).set s.r.record (.record "Environment" (replaced "numbers" (.object (objects.length + 1)) fields)))) := by
     rw [shown_whole, shown_whole]; exact sees_
   have within := World.numbering_within (counting := counting) uncounted
   refine ⟨s', grows, within, sees, fine.later (world' := s') ?_ grows sees⟩
-  exact ⟨settled', fun other block is family among own => (counted other block is family among own).wider within, enrolled'.known fun _ is => ⟨is.exact_, is.told, is.names, is.waits⟩, ⟨rows.imp fun _ is => ⟨is.1, is.2.seen sees_⟩, constants.seen sees_⟩, kept.seen sees_⟩
+  exact ⟨⟨settled', fun other block is family among own => (counted other block is family among own).wider within, enrolled'.known fun _ is => ⟨is.exact_, is.told, is.names, is.waits⟩, ⟨rows.imp fun _ is => ⟨is.1, is.2.seen sees_⟩, constants.seen sees_⟩, kept.seen sees_⟩, fun id is => (words id is).within within⟩
 rests_on numbered_fine
 
 /-- The environment's own places are among the objects. -/
@@ -65,15 +65,15 @@ theorem building_begun {state : State} (fine : Fine G s beside state.globals sta
 /-- A block without levels declared from an environment that stands leaves one that stands, in a world that knows the block. -/
 theorem block_onward (depth : Nat) {written : WrittenBlock} {w l : Nat} {parameters types : Value} {now : State} (fine : Fine G s beside now.globals now.objects) (writes : Writes ((G).shown s beside now.objects) written (.object w))
     (there : ((G).shown s beside now.objects)[w]? = some (.record "InductiveBlock" [("levels", .object l), ("parameters", parameters), ("types", types)])) (bare : ((G).shown s beside now.objects)[l]? = some (.list [])) :
-    Calls (checking depth) (key% "inductive_declared (Environment, InductiveBlock, bool) -> InductiveFacts") [.object s.r.record, .object w, .truth false] now (Right fun value after => ∃ (larger : World) (all : Dependences), Onward G s (s.on larger all) beside now.objects after ∧
+    Calls (checking depth) (key% "inductive_declared (Environment, InductiveBlock, bool) -> InductiveFacts") [.object s.r.record, .object w, .truth false] now (Right fun value after => ∃ (larger : World) (all : Dependences) (waits : Int → Prop), Onward G s (s.on larger all waits) beside now.objects after ∧
       larger.counting = s.world.counting ∧ larger.signs = s.world.signs ∧ larger.Counted ∧ larger.Holds [] written ((s.whole beside).seen after.objects) value) := by
   rw [shown_whole] at writes there bare
-  have good := good_upright (world := now.world) fine.good
-  refine Calls.rightly (inductive_unawaited (r := s.tells beside) good.settled good.counted (fun _ => id) depth false good.enrolled ⟨good.equipped.rows, good.equipped.constants⟩ writes ⟨w, _, rfl, there, rfl⟩ (names := []) ⟨l, rfl, bare⟩) ?_
+  have good : Upright s.world (s.whole beside) s.waits s.all now := ⟨fine.good.settled, fine.good.counted, fine.good.enrolled, fine.good.equipped, fine.good.kept⟩
+  refine Calls.rightly (inductive_worded good (Setting.Good.words fine.good) depth false writes ⟨w, _, rfl, there, rfl⟩ (names := []) ⟨l, rfl, bare⟩) ?_
   rintro value after ⟨-, let_in⟩
   obtain ⟨added, larger, more, within, settled, counted, holds, ⟨counting, signs⟩, vacant, blocked, goes⟩ := let_in.settled good.settled good.counted
   obtain ⟨grows, sees, fine'⟩ := onward_good fine (.block .same vacant blocked settled) signs (good.after settled counted ⟨goes.globals, goes.output, goes.sees, goes.enrolled⟩) goes
-  exact ⟨larger, more, ⟨grows, within, sees, fine'⟩, counting, signs, counted, holds⟩
+  exact ⟨larger, more, _, ⟨grows, within, sees, fine'⟩, counting, signs, counted, holds⟩
 rests_on building_begun
 rests_on block_onward
 /-- A state is inside a function where each of its locals is of its variable's type. -/

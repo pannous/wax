@@ -1,5 +1,6 @@
 /- The statement that declares the quotients: it stands once, on an equality of the right shape, and adds four well-formed constants. -/
 import quotients_noted
+import rooted
 namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
@@ -7,8 +8,6 @@ set_option maxHeartbeats 8000000
 variable {world : World} {r : Roll} {equality : Int}
 
 macro "quotients_key% " : term => `(key% "quotients_declared (Environment, Term) -> ø")
-/-- The names the four constants get. -/
-def Quotients.names : List String := ["quotient", "quotient.of", "quotient.lift", "quotient.induct"]
 /-- The four declarations, for these ids. -/
 def Quotients.Told (equality : Int) (ids : List Int) (entries : List Entry) (_ : List Object) (value : Value) : Prop :=
   (∃ address, value = .object address) ∧ ∃ a b c d, ids = [a, b, c, d] ∧ entries = Quotients.entries equality a b
@@ -101,7 +100,7 @@ theorem Roll.Meant.free {names : List String} {ids : List Int} (h : r.Meant worl
   have name_is := List.getElem?_eq_getElem (show place < names.length by rw [← long]; exact (List.getElem?_eq_some_iff.mp is).1)
   exact (h place _ _ name_is is).resolve_right fun ⟨waits, means⟩ => clear_ _ (List.mem_of_getElem? name_is) _ waits means
 /-- The statement adds the quotients once, as the rules allow. -/
-theorem quotients_declared_goes (settled : world.Settled) (counted : world.Counted) (clear_ : ∀ name ∈ Quotients.names, ∀ id, r.waits id → ¬ r.means name id) (depth : Nat) {others : List Level} {x : Value} {state : State} (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects) (kept : LevelsKept (r.seen state.objects) state.globals)
+theorem quotients_declared_goes (settled : world.Settled) (counted : world.Counted) (unmet : ∀ name id, world.declared id = none → r.means name id) (clear_ : ∀ name ∈ Quotients.names, ∀ id, r.waits id → ¬ r.means name id) (depth : Nat) {others : List Level} {x : Value} {state : State} (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects) (kept : LevelsKept (r.seen state.objects) state.globals)
     (hx : Held (r.seen state.objects) (.constant equality others) x) : Calls (checking depth) (quotients_key%) [.object r.record, x] state (Right fun _ after => QuotientsLetIn world r equality state after) := by
   obtain ⟨locals0, globals, objects, output⟩ := state
   obtain ⟨fields, record_there, is⟩ := h.facts .record
@@ -127,7 +126,7 @@ theorem quotients_declared_goes (settled : world.Settled) (counted : world.Count
   have went : Goes world r (State.mk locals0 globals objects output) (State.mk locals0 globals (objects ++ more ++ [.list (Quotients.names.map .text)]) output) := h.grows (more ++ [.list (Quotients.names.map .text)]) (by simp)
   have names_there : (r.seen (objects ++ more ++ [.list (Quotients.names.map .text)]))[objects.length + more.length]? = some (.list (Quotients.names.map .text)) := by
     rw [List.append_assoc, Roll.seen, hide_more fun address is => let ⟨p, among⟩ := Roll.own_is.mp is; h.inside p _ among, List.getElem?_append_right (by simp [hide])]; simp [hide]
-  onward (declared_together_goes depth true (names := Quotients.names) (says := Quotients.Told equality) (lets := fun world declared => world.Settled ∧ Fit world [] 0 declared.type) (on := Entry.Rests) (state := State.mk _ _ _ _) (fun _ is => is) (fun is => is.1) (by exact went.enrolled) (by exact names_there)
+  onward (declared_together_goes depth true (names := Quotients.names) (says := Quotients.Told equality) (lets := fun world declared => world.Settled ∧ Fit world [] 0 declared.type) (on := Entry.Rests) (state := State.mk _ _ _ _) (fun _ is => is) (fun is => is.1) (by exact went.enrolled) unmet (by exact names_there)
     (fun less _ now ids given goes long free ids_there => by
       have goes := went.then goes.wherever
       exact quotient_entries less goes.enrolled (equipped.after goes) (kept_after kept goes) (hx.seen goes.sees) equal ids_there long (free.free clear_ long))

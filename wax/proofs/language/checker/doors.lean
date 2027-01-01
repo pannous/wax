@@ -159,14 +159,14 @@ theorem bound_from_door : Door G (key% "bound_from (Term, int, int, bool) -> Ter
 theorem prop_door : Door G (key% "PROP () -> Term") [] (.plain tTerm) := by
   door_of
   rintro s beside globals objects world _ after value fine (_ | _) runs
-  obtain ⟨prop, is, held⟩ := Upright.equipped fine.good |>.constants.prop
+  obtain ⟨prop, is, held⟩ := (Setting.Good.toUpright fine.good).equipped |>.constants.prop
   obtain ⟨same, rfl⟩ := told (post := fun outcome after => outcome = .value prop ∧ after = _) ((prop_kept (state := ⟨[], globals, objects, world⟩) is [] objects _).mpr ⟨rfl, rfl⟩) runs
   cases same
   exact left_same fine rfl rfl (.atom (.term (Setting.seen_is ▸ held)))
 theorem type_level_door : Door G (key% "TYPE_LEVEL () -> Level") [] (.plain (.atom "Level")) := by
   door_of
   rintro s beside globals objects world _ after value fine (_ | _) runs
-  have is := Upright.equipped fine.good |>.constants.level
+  have is := (Setting.Good.toUpright fine.good).equipped |>.constants.level
   have calls : Calls exported (key% "TYPE_LEVEL () -> Level") [] ⟨[], globals, objects, world⟩ (fun outcome after => outcome = .value (Level.held (.successor .zero)) ∧ after = ⟨[], globals, objects, world⟩) := by
     refine Calls.of_does (function := _) (by known) (by rfl) ?_
     straight [is]
@@ -186,21 +186,21 @@ theorem quantified_is {s : Setting} {objects : List Object} {value : Value} {id 
 theorem first_door : Door G (key% "FOR_M () -> Quantified") [] (.plain (.record "Quantified" [("id", .int), ("binder", .text)])) := by
   door_of
   rintro s beside globals objects world _ after value fine (_ | _) runs
-  obtain ⟨first, is, held⟩ := Upright.equipped fine.good |>.constants.first
+  obtain ⟨first, is, held⟩ := (Setting.Good.toUpright fine.good).equipped |>.constants.first
   obtain ⟨same, rfl⟩ := told (kept_read (state := ⟨[], globals, objects, world⟩) (by known) is) runs
   cases same
   exact left_same fine rfl rfl (quantified_is (Setting.seen_is ▸ held))
 theorem second_door : Door G (key% "FOR_N () -> Quantified") [] (.plain (.record "Quantified" [("id", .int), ("binder", .text)])) := by
   door_of
   rintro s beside globals objects world _ after value fine (_ | _) runs
-  obtain ⟨second, is, held⟩ := Upright.equipped fine.good |>.constants.second
+  obtain ⟨second, is, held⟩ := (Setting.Good.toUpright fine.good).equipped |>.constants.second
   obtain ⟨same, rfl⟩ := told (kept_read (state := ⟨[], globals, objects, world⟩) (by known) is) runs
   cases same
   exact left_same fine rfl rfl (quantified_is (Setting.seen_is ▸ held))
 theorem cases_door : Door G (key% "INT_CASES () -> list<text>") [] (.plain (.list .text)) := by
   door_of
   rintro s beside globals objects world _ after value fine (_ | _) runs
-  obtain ⟨-, list, is, there⟩ := Upright.kept fine.good
+  obtain ⟨-, list, is, there⟩ := (Setting.Good.toUpright fine.good).kept
   obtain ⟨same, rfl⟩ := told (kept_read (state := ⟨[], globals, objects, world⟩) (by known) is) runs
   cases same
   exact left_same fine rfl rfl (.list (Setting.seen_is ▸ there) (by simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro item (rfl | rfl) <;> exact .text _))

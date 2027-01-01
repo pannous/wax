@@ -12,6 +12,20 @@ variable {functions : Array funcinst} {heap : Heap functions}
 
 /-! ### A list in the store -/
 
+/-- A list that may be only read is a list of items of some type. -/
+theorem Stands.of_list (stands : Stands heap s type value [v]) (lists : type.lists = true) : ∃ item, Stands heap s (.list item) value [v] := by
+  cases stands with
+  | list there => exact ⟨_, .list there⟩
+  | seen there => exact ⟨_, .list there⟩
+  | _ => cases lists
+
+theorem Stands.one_of_object (stands : Stands heap s type value vs) (object : type.object = true) : ∃ v, vs = [v] := by cases stands <;> first | exact ⟨_, rfl⟩ | cases object
+/-- An object is held by its place. -/
+theorem Stands.placed (stands : Stands heap s type value [v]) (object : type.object = true) : ∃ (place : Nat) (address : structaddr) (kept : Ty), value = .object place ∧ v = .ref (.REF_STRUCT_ADDR address) ∧ s.placed[place]? = some (address, kept) := by
+  cases stands with
+  | record there | list there | seen there => exact ⟨_, _, _, rfl, rfl, there⟩
+  | _ => cases object
+
 /-- A list in the store: the struct it is, its span and its items' array. -/
 theorem Held.list_ {objects : List Object} (held : Held heap objects globals world s) (stands : Stands heap s (.list item) value [v]) :
     ∃ (place : Nat) (address : structaddr) (type : deftype) (span : Span) (kept : arrayinst) (items : List Value), value = .object place ∧ v = .ref (.REF_STRUCT_ADDR address) ∧ s.placed[place]? = some (address, .list item) ∧

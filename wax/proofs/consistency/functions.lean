@@ -71,21 +71,6 @@ theorem rank_after_low {level most : Metalean.Level ℓ} (each : ∀ place, .ima
     have := low ν
     simp only [Metalean.Level.eval_imax] at this ⊢
     unfold Nat.imax; split <;> split <;> first | omega | exact max_le_max le_rfl this
-theorem rank_after_high {level : Metalean.Level ℓ} {ν : Param ℓ → Nat} (some_ : level.eval ν ≠ 0) : level.eval ν ≤ (rank_after count ranks level).eval ν ∧ ∀ place, (ranks place).eval ν ≤ (rank_after count ranks level).eval ν := by
-  induction count generalizing level with
-  | zero => exact ⟨Nat.le_refl _, fun place => place.elim0⟩
-  | succ count ih =>
-    have is : (Metalean.Level.imax (ranks (Fin.last _)) level).eval ν = max ((ranks (Fin.last _)).eval ν) (level.eval ν) := by
-      simp only [Metalean.Level.eval_imax]; unfold Nat.imax; exact ite_eq_right some_
-    obtain ⟨low, each⟩ := ih (ranks := fun place => ranks place.castSucc) (level := .imax (ranks (Fin.last _)) level) (by rw [is]; omega)
-    rw [is] at low
-    exact ⟨le_trans (le_max_right _ _) low, Fin.lastCases (le_trans (le_max_left _ _) low) each⟩
-/-- And where the whole lies no higher than what it gives, neither does any part. -/
-theorem rank_after_each {level : Metalean.Level ℓ} (low : rank_after count ranks level ≤ level) (place : Fin count) : .imax (ranks place) level ≤ level := fun ν => by
-  simp only [Metalean.Level.eval_imax]; unfold Nat.imax
-  split
-  · exact Nat.zero_le _
-  · next some_ => exact max_le (le_trans ((rank_after_high some_).2 place) (low ν)) (Nat.le_refl _)
 theorem interpret_after {E : Env ζ} {F : Eliminator ζ ℓ n ι} {field : PosField ζ ℓ (n + count) d} {choice : FieldElim ζ ℓ (n + count) d} : (field_after count types ranks field).interpret E F (choice_after count choice) = lifting_after count types ranks (field.interpret E (F.subst (Subst.wkN count)) choice) := by
   induction count generalizing d with
   | zero => exact congrArg (field.interpret E · choice) (Eliminator.subst_id F).symm
@@ -103,10 +88,6 @@ theorem choice_after_same {E : Env ζ} {Γ : Ctx ζ ℓ 0 n} {F F' : Eliminator 
     rw [Eliminator.subst_subst, Eliminator.subst_subst]; exact same
 end
 variable {count : Nat} {types : (place : Fin count) → Expr ζ ℓ (n + place)} {ranks : Fin count → Metalean.Level ℓ} {lifting : Lifting ζ ℓ (n + count)}
-theorem lifting_after_type : (lifting_after count types ranks lifting).type = (Ctx.ofEntries types).pi lifting.type := by
-  induction count with
-  | zero => rfl
-  | succ count ih => exact ih
 theorem lifting_after_subst {σ : Subst ζ ℓ n m} : (lifting_after count types ranks lifting).subst σ = lifting_after count (fun place => (types place).subst (σ.liftN place)) ranks (lifting.subst (σ.liftN count)) := by
   induction count with
   | zero => rfl
@@ -167,14 +148,6 @@ theorem lam_inverted (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {Δ : Ctx ζ ℓ n 
     obtain ⟨_, _, body, same⟩ := Defeq.lam_inv inner
     obtain ⟨t_, T_⟩ := same.forallE_inj sane whole
     exact ⟨whole.snoc t_.left, T_.1.symm.conv body⟩
-/-- What stands under binders and names nothing of a value outside them stands without it. -/
-theorem under_strengthen (sane : E ⊢ ok) {B : Expr ζ ℓ n} {k : Nat} {Δ : Ctx ζ ℓ n (n + k)} (good : E[Γ.snoc B ++ Ctx.substN Subst.wk k Δ] ⊢ ok) (whole : E[Γ.snoc B] ⊢ ok) {e T : Expr ζ ℓ (n + k)} (typed : E[Γ.snoc B ++ Ctx.substN Subst.wk k Δ] ⊢ e.subst (Subst.wk.liftN k) : T.subst (Subst.wk.liftN k)) : E[Γ ++ Δ] ⊢ e : T := by
-  have inner := (TeleWF.of_append good.teleWF).2
-  rw [Tele.nil_append] at inner
-  have closed := Ctx.lam_congr inner typed
-  rw [← Ctx.lam_subst, ← Ctx.pi_subst, Expr.subst_wk, Expr.subst_wk] at closed
-  have .snoc before _ := whole
-  exact (lam_inverted sane before (Defeq.strengthen sane whole closed)).2
 /-- A function given all it takes, where these stand last, is what it gives. -/
 theorem reached_same {Δ : Ctx ζ ℓ n (n + m)} (good : E[Γ ++ Δ] ⊢ ok) {f g : Expr ζ ℓ n} {T : Expr ζ ℓ (n + m)} (same : E[Γ] ⊢ f ≡ g : Δ.pi T) : E[Γ ++ Δ] ⊢ reached f m ≡ reached g m : T := by
   have vars : Fin.append (fun v : Fin n => (.var (v.castAdd m) : Expr ζ ℓ (n + m))) (fun place => .var (place.natAdd n)) = Expr.var := Fin.append_castAdd_natAdd (f := Expr.var)

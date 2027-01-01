@@ -29,22 +29,22 @@ def mark : Nat → deftype → List Nat
     | none => []
 /-- The types of a half's objects and texts are none of the types whose structs nobody writes. -/
 def separated (types : Array deftype) (places : Places) : Bool :=
-  (places.classes.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place)).all fun place => (frozenOf places.cases places.closing places.closures places.boxes).all fun other =>
+  (places.classes.items.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place)).all fun place => (frozenOf places.cases places.closing places.closures places.boxes).all fun other =>
     match types[place.toNat]?, types[other.toNat]? with
     | some one, some two => mark 2 one != mark 2 two
     | _, _ => true
-theorem holder_in {classes : List (String × Class)} {lists : List (Ty × Listing)} (is : holder classes lists object = some place) : place ∈ classes.map (·.2.place) ++ lists.map (·.2.place) := by
+theorem holder_in {classes : Table Class} {lists : List (Ty × Listing)} (is : holder classes lists object = some place) : place ∈ classes.items.map (·.2.place) ++ lists.map (·.2.place) := by
   unfold holder at is
   split at is <;> try cases is
   all_goals
     obtain ⟨one, known, rfl⟩ := Option.map_eq_some_iff.mp is
     simp only [List.mem_append, List.mem_map]
-  · exact .inl ⟨_, lookup_mem known, rfl⟩
+  · exact .inl ⟨_, Table.mem known, rfl⟩
   · exact .inr ⟨_, lookup_mem known, rfl⟩
 theorem separate_of {m : moduleinst} {places : Places} (check : separated m.TYPES places = true) {place other : typeidx} {type : deftype} (is : Changing places.classes places.lists places.spelling place)
     (typed : m.TYPES[place.toNat]? = some type) (member : other ∈ frozenOf places.cases places.closing places.closures places.boxes) : m.TYPES[other.toNat]? ≠ some type := by
   intro same
-  have inside : place ∈ places.classes.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place) := by
+  have inside : place ∈ places.classes.items.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place) := by
     rcases is with ⟨_, is⟩ | ⟨made, known, rfl⟩
     · exact List.mem_append_left _ (holder_in is)
     · exact List.mem_append_right _ (by simp [known])
@@ -118,8 +118,8 @@ theorem started_apart (member : x ∈ program.started ++ runtime.started) : ¬ b
 variable {functions : Array funcinst} {sources : List subtype}
 /-- The program's half finds what it asks for. -/
 theorem half (outward : Layout.Outward functions m program) (numbers : begins.layout.Numbers begins.mine begins.other functions s.fresh) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources program = true)
-    (raising : ∀ place, program.raise = some place → Layout.Raising functions m s place) (catching : Layout.Catching m program) (refusing : Layout.Refusing program) (joining : Layout.Joined functions m program)
-    (telling : ∀ place, program.tells = some place → Telling functions m program place) : begins.layout.Half numbers m program where
+    (raising : ∀ place ∈ program.raise, Layout.Raising functions m s place) (catching : Layout.Catching m program) (refusing : Layout.Refusing program) (joining : Layout.Joined functions m program)
+    (telling : ∀ place ∈ program.tells, ∃ x, Relayed functions m 1 place x ∧ Telling functions m program x) : begins.layout.Half numbers m program where
   named := Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   shaped := Layout.shaped numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl loaded shapes
   starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl loaded shapes rfl (memory_at begins.memory) outward begins.one ⟨rfl, rfl⟩
@@ -132,8 +132,8 @@ theorem half (outward : Layout.Outward functions m program) (numbers : begins.la
   telling := telling
 /-- And the runtime's half. -/
 theorem other_half (outward : Layout.Outward functions m runtime) (numbers : begins.layout.Numbers begins.other begins.mine functions s.fresh.turned) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources runtime = true)
-    (raising : ∀ place, runtime.raise = some place → Layout.Raising functions m s place) (catching : Layout.Catching m runtime) (refusing : Layout.Refusing runtime) (joining : Layout.Joined functions m runtime)
-    (telling : ∀ place, runtime.tells = some place → Telling functions m runtime place) : begins.layout.Half numbers m runtime where
+    (raising : ∀ place ∈ runtime.raise, Layout.Raising functions m s place) (catching : Layout.Catching m runtime) (refusing : Layout.Refusing runtime) (joining : Layout.Joined functions m runtime)
+    (telling : ∀ place ∈ runtime.tells, ∃ x, Relayed functions m 1 place x ∧ Telling functions m runtime x) : begins.layout.Half numbers m runtime where
   named := Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same
   shaped := Layout.shaped numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same) rfl loaded shapes
   starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same) rfl loaded shapes rfl (memory_at begins.memory) outward begins.two ⟨rfl, rfl⟩
@@ -200,14 +200,14 @@ theorem function_there_ {sources : List subtype} {m : moduleinst} (loaded : Load
   have known : m.TYPES[x.toNat]? = some type := by simpa using known
   exact ⟨type, _, _, known, (function_is loaded check known).choose_spec.choose_spec⟩
 /-- A function written so raises the text it is given. -/
-theorem raising_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} (is : leaves s module eas = some (s', m)) (types : types_right module.types = true) {x : funcidx} {place q : typeidx} {thrown : tagidx}
-    (own : (funcsxa eas).length ≤ x.toNat) (written : module.funcs[x.toNat - (funcsxa eas).length]? = some ⟨place, [], [.LOCAL_GET 0, .LOCAL_GET 0, .THROW thrown]⟩)
+theorem raising_from {s' : store} {module : module_} {m : moduleinst} {imported : Nat} (is : Installation s' m module imported) {x : funcidx} {place q : typeidx} {thrown : tagidx}
+    (own : imported ≤ x.toNat) (written : module.funcs[x.toNat - imported]? = some ⟨place, [], [.LOCAL_GET 0, .LOCAL_GET 0, .THROW thrown]⟩)
     (takes : function_written (written_types module.types) place 1 gives = true) (tag : (tag_z (s', ⟨#[], m⟩) thrown).bind (as_deftype ·.TYPE) = m.TYPES[q.toNat]?)
     (tagged : function_written (written_types module.types) q 2 0 = true) (by_first : thrown = 0 := by rfl) : Layout.Raising s'.FUNCS m s' x := by
   subst by_first
-  obtain ⟨address, type, at_address, found, known⟩ := left_function is own written
-  obtain ⟨one, _, expands, _, length⟩ := function_is (leaves_typed is types) takes known
-  obtain ⟨tag_type, two, none_, tag_known, tag_expands, no_results, both⟩ := function_there_ (leaves_typed is types) tagged
+  obtain ⟨address, type, at_address, found, known⟩ := is.function own written
+  obtain ⟨one, _, expands, _, length⟩ := function_is is.typed takes known
+  obtain ⟨tag_type, two, none_, tag_known, tag_expands, no_results, both⟩ := function_there_ is.typed tagged
   obtain ⟨a, rfl⟩ := List.length_eq_one_iff.mp length
   obtain ⟨b, c, rfl⟩ : ∃ b c, two = [b, c] := by
     match two, both with
@@ -219,24 +219,24 @@ theorem raising_from {s s' : store} {module : module_} {m : moduleinst} {eas : L
   exact ⟨address, _, a, _, place, 0, tag, tag_type, b, c, at_address, found, rfl, expands, rfl, at_tag, is_type, tag_expands, at_own.trans (by simp [Layout.first_tag, show m.TAGS[0]? = some own_tag from at_own])⟩
 rests_on raising_from
 /-- A module that catches by its first tag, in blocks of a type written so, catches what is raised. -/
-theorem catching_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} {places : Places} (is : leaves s module eas = some (s', m)) (types : types_right module.types = true)
+theorem catching_from {s' : store} {module : module_} {m : moduleinst} {imported : Nat} {places : Places} (is : Installation s' m module imported)
     (check : (match places.catching with | some (x, place) => x == 0 && (m.TAGS[0]?).isSome && function_written (written_types module.types) place 0 2 | none => true) = true) : Layout.Catching m places := by
   intro x place known
   simp only [known, Bool.and_eq_true, beq_iff_eq] at check
   obtain ⟨⟨rfl, there⟩, written⟩ := check
   obtain ⟨own, at_own⟩ := Option.isSome_iff_exists.mp there
-  obtain ⟨type, takes, gives, at_type, expands, two, none_⟩ := function_there_ (leaves_typed is types) written
+  obtain ⟨type, takes, gives, at_type, expands, two, none_⟩ := function_there_ is.typed written
   cases List.length_eq_zero_iff.mp none_
   obtain ⟨a, b, rfl⟩ : ∃ a b, gives = [a, b] := by
     match gives, two with
     | [a, b], _ => exact ⟨a, b, rfl⟩
   exact ⟨by simp [Layout.first_tag, at_own], type, a, b, at_type, expands⟩
 /-- A function of the module is there with the code written for it. -/
-theorem coded_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} (is : leaves s module eas = some (s', m)) (types : types_right module.types = true) {x : funcidx} {place : typeidx} {declared : List local_} {code : List instr}
-    (own : (funcsxa eas).length ≤ x.toNat) (written : module.funcs[x.toNat - (funcsxa eas).length]? = some ⟨place, declared, code⟩)
+theorem coded_from {s' : store} {module : module_} {m : moduleinst} {imported : Nat} (is : Installation s' m module imported) {x : funcidx} {place : typeidx} {declared : List local_} {code : List instr}
+    (own : imported ≤ x.toNat) (written : module.funcs[x.toNat - imported]? = some ⟨place, declared, code⟩)
     (takes : function_written (written_types module.types) place taken given = true) : Coded s'.FUNCS m x taken given declared.length code := by
-  obtain ⟨address, type, at_address, found, known⟩ := left_function is own written
-  obtain ⟨takes, gives, expands, b, a⟩ := function_is (leaves_typed is types) takes known
+  obtain ⟨address, type, at_address, found, known⟩ := is.function own written
+  obtain ⟨takes, gives, expands, b, a⟩ := function_is is.typed takes known
   exact ⟨address, _, takes, gives, place, declared, at_address, found, rfl, expands, a, b, rfl, rfl⟩
 rests_on coded_from
 /-- A function written so compares two texts, where the code past its first line reads as the wax there. -/
@@ -244,11 +244,11 @@ def compared (signatures : Module) (declared : List local_) (code : List instr) 
   match reads signatures [] (2 + declared.length) .truth 1000 true [] (entered 0 [Layout.firstText, Layout.secondText] [.text, .text]) [Kernel.Runtime.comparing] code with
   | some ([type], _, []) => decide (Ty.truth.or_never type.plain)
   | _ => false
-theorem compares_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} {signatures : Module} (is : leaves s module eas = some (s', m)) (types : types_right module.types = true) {x : funcidx} {place : typeidx} {declared : List local_} {code : List instr}
-    (own : (funcsxa eas).length ≤ x.toNat) (written : module.funcs[x.toNat - (funcsxa eas).length]? = some ⟨place, declared, oneText ++ code⟩)
+theorem compares_from {s' : store} {module : module_} {m : moduleinst} {imported : Nat} {signatures : Module} (is : Installation s' m module imported) {x : funcidx} {place : typeidx} {declared : List local_} {code : List instr}
+    (own : imported ≤ x.toNat) (written : module.funcs[x.toNat - imported]? = some ⟨place, declared, oneText ++ code⟩)
     (takes : function_written (written_types module.types) place 2 1 = true) (check : compared signatures declared code = true) : Layout.Compares s'.FUNCS m signatures x := by
-  obtain ⟨address, type, at_address, found, known⟩ := left_function is own written
-  obtain ⟨takes, gives, expands, b, a⟩ := function_is (leaves_typed is types) takes known
+  obtain ⟨address, type, at_address, found, known⟩ := is.function own written
+  obtain ⟨takes, gives, expands, b, a⟩ := function_is is.typed takes known
   unfold compared at check
   split at check <;> try cases check
   next ended after read =>
@@ -340,10 +340,9 @@ structure Comes (own : frame) (under rest : List instr) (d : Nat) (final : _root
     expanddt callee'.TYPE = some (.FUNC takes' gives') → vs.length = takes'.length → Within d (between.1, own) (under ++ pushed vs ++ [.REF_FUNC_ADDR address']) (.CALL_REF type :: rest) final outcome
 /-- Each call of the function that runs a program's statements comes past the first of them, which make the runtime's variables, to a store in which the
     program's heap is ready, with nothing made and no big int kept. -/
-theorem Begins.opened {s s' : store} {module : module_} {eas : List externaddr} {program runtime : Places} {entries : List Entry} (begins : Begins s' m program runtime) (is : leaves s module eas = some (s', m))
-    (types : types_right module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = none ∧ runtime.digits = none)
+theorem Begins.opened {s' : store} {module : module_} {imported : Nat} {program runtime : Places} {entries : List Entry} (begins : Begins s' m program runtime) (is : Installation s' m module imported) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = [] ∧ runtime.digits = [])
     (half : ∀ numbers : begins.layout.Numbers begins.other begins.mine s'.FUNCS s'.fresh.turned, begins.layout.Half numbers m runtime)
-    {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : (funcsxa eas).length ≤ x) (there : module.funcs[x - (funcsxa eas).length]? = some ⟨place, locals, body⟩)
+    {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : imported ≤ x) (there : module.funcs[x - imported]? = some ⟨place, locals, body⟩)
     (takes : function_written (written_types module.types) place 0 0 = true) {form : Form} {read : Ty} {after : Slots} {fuel : Nat}
     (reading : reads (moduleOf exported runtime entries) [] locals.length .nothing fuel false [] [] [form] body = some ([read], after, dropped read ++ further)) {done : State} {values : List Value} (gave : Give Kernel.inWords { world := first_world s' m } [form] done values)
     (numbering : Kernel.Runtime.Numbering done []) {kept : List Int} {d : Nat} {address : funcaddr} {own : frame} {under rest : List instr} {type : typeuse} {final : _root_.Wasm.state} {outcome : Outcome}
@@ -355,9 +354,9 @@ theorem Begins.opened {s s' : store} {module : module_} {eas : List externaddr} 
   let numbers : begins.layout.Numbers begins.other begins.mine s'.FUNCS s'.fresh.turned := Layout.runtime_from s'.fresh
   have carries : Carries Kernel.inWords s'.FUNCS m (begins.layout.heap numbers) (moduleOf exported runtime entries) :=
     compiles_carries (room := .words) check installed ((half numbers).serves (fun _ is => by cases is) (fun _ is => by rw [alone.2] at is; cases is) fun _ is => by rw [alone.1] at is; cases is)
-  obtain ⟨address', declared, at_address', found, known⟩ := left_function is own_ there
+  obtain ⟨address', declared, at_address', found, known⟩ := is.function own_ there
   cases at_address.symm.trans at_address'
-  obtain ⟨_, gives, expands, none_, nothing⟩ := function_is (leaves_typed is types) takes known
+  obtain ⟨_, gives, expands, none_, nothing⟩ := function_is is.typed takes known
   obtain ⟨lower, between, inside, less, ends, fallen, valued, called⟩ := reference_ends (arguments := []) found expands rfl nothing.symm (by simpa [vals_to_instrs] using h)
   obtain ⟨used, body_is, compiled⟩ := reads_compiled fuel reading
   have there {x} (is : x ∈ runtime.globals) : ∃ kept, s'.GLOBALS[Layout.address m x]? = some kept := by
@@ -372,10 +371,9 @@ theorem Begins.opened {s s' : store} {module : module_} {eas : List externaddr} 
   exact ⟨lower, s.turned, locals, between, inside, less, ready', ⟨good.size_is, held, nofun⟩, go, fallen, fun vs none => valued vs (by omega), called⟩
 /-- And so the run of the whole program comes to what its other statements do, begun with nothing made: they give their value and the run goes on after the
     call, or they stop or raise and so does the run. -/
-theorem Begins.ran {s s' : store} {module : module_} {eas : List externaddr} {program runtime : Places} {entries mine : List Entry} (begins : Begins s' m program runtime) (is : leaves s module eas = some (s', m))
-    (types : types_right module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = none ∧ runtime.digits = none)
+theorem Begins.ran {s' : store} {module : module_} {imported : Nat} {program runtime : Places} {entries mine : List Entry} (begins : Begins s' m program runtime) (is : Installation s' m module imported) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = [] ∧ runtime.digits = [])
     (half : ∀ numbers : begins.layout.Numbers begins.other begins.mine s'.FUNCS s'.fresh.turned, begins.layout.Half numbers m runtime)
-    {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : (funcsxa eas).length ≤ x) (there : module.funcs[x - (funcsxa eas).length]? = some ⟨place, locals, body⟩)
+    {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : imported ≤ x) (there : module.funcs[x - imported]? = some ⟨place, locals, body⟩)
     (takes : function_written (written_types module.types) place 0 0 = true) {form others : Form} {read type' : Ty} {after last : Slots} {fuel fuel' : Nat}
     (reading : reads (moduleOf exported runtime entries) [] locals.length .nothing fuel false [] [] [form] body = some ([read], after, dropped read ++ further)) {done : State} {values : List Value}
     (gave : Give Kernel.inWords { world := first_world s' m } [form] done values) (numbering : Kernel.Runtime.Numbering done []) {kept : List Int}
@@ -384,7 +382,7 @@ theorem Begins.ran {s s' : store} {module : module_} {eas : List externaddr} {pr
     {d : Nat} {address : funcaddr} {own : frame} {under rest : List instr} {type : typeuse} {final : _root_.Wasm.state} {outcome : Outcome}
     (short : d ≤ 2 ^ 62) (at_address : m.FUNCS[x]? = some address) (h : Within d (s', own) (under ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome) :
     ∃ s : Memory, Returned (exported.within (.machine kept)) (begins.layout.heap (Layout.machine (first := s'.fresh) (functions := s'.FUNCS) kept begins.apart)) .nothing { world := done.world } others s own under rest d final outcome := by
-  obtain ⟨lower, s, locals', between, inside, less, ready, good, go, comes⟩ := begins.opened is types check installed alone half own_ there takes reading gave numbering (kept := kept) short at_address h
+  obtain ⟨lower, s, locals', between, inside, less, ready, good, go, comes⟩ := begins.opened is check installed alone half own_ there takes reading gave numbering (kept := kept) short at_address h
   obtain ⟨used, body_is, compiled⟩ := reads_compiled fuel' reading'
   rw [List.append_nil] at body_is; subst body_is
   exact ⟨s, body_meets carries (by omega) (fun e low => (calls_meet carries e (by omega)).1) (fun e low => (calls_meet carries e (by omega)).2) rfl fits compiled ready good go (Nat.le_of_lt less) comes.fallen comes.valued comes.called⟩

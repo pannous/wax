@@ -90,10 +90,14 @@ theorem range_word (ready : heap.ready s) (from_holds : heap.holds s one p) (cou
   · have := b (by omega); have := d (by omega); omega
   · have := b (a.mpr (by omega)); have := d (c.mpr (by omega)); omega
 
-/-- The function that takes a slice does what the forms say of it. -/
-theorem slice_operates {made : Listing} {callee : funcinst} (known : heap.lists.lookup item = some made) (listed : heap.Listed m) (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee)
+/-- The function that takes a slice does what the forms say of it. The new list may be one whose items may be missing where the old one's may not. -/
+theorem slice_operates {made : Listing} {callee : funcinst} (known : heap.lists.lookup item = some made) (wide : wider = item ∨ item.refers = true ∧ wider = .optional item) (held_as : heap.holder (.list wider) = some made.place) (listed : heap.Listed m) (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee)
     (typed : expanddt callee.TYPE = some (.FUNC takes gives)) (sizes : takes.length = 3 ∧ gives.length = 1) (code : callee.CODE = .wasm ⟨place, [], slice_code made base refusal⟩) (home : callee.MODULE = m)
-    (refuses : heap.Refuses m refusal noSuchItem) : heap.Operates m x "list_slice" [.list item, .int, .int] (.list item) := by
+    (refuses : heap.Refuses m refusal noSuchItem) : heap.Operates m x "list_slice" [.list item, .int, .int] (.list wider) := by
+  have widened {s : Memory} {value : Value} {vs : List val} (stands : Stands heap s item value vs) : Stands heap s wider value vs := by
+    rcases wide with rfl | ⟨refers, rfl⟩
+    · exact stands
+    · obtain ⟨_, rfl⟩ := stands.reference refers; exact .present refers stands
   subst home
   refine ⟨address, at_address, fun {d s own under values vs type rest after outcome state} ready objects stands h => ?_⟩
   cases stands with | cons list more =>
@@ -169,16 +173,16 @@ theorem slice_operates {made : Listing} {callee : funcinst} (known : heap.lists.
   have body := struct_ends (stack := []) (vs := [number (.I32 slice.shares), number (.I32 slice.start), .ref (.REF_ARRAY_ADDR slice.array), number (.I32 slice.count)]) in_module expands plain_fields four.symm body
   obtain ⟨rfl, rfl⟩ := ends_done body
   have there1 := later.2.2.2.2 _ _ there
-  have next := object_later (new := ⟨type, slice.fields⟩) (type := .list item) later.1 (by simp [Heap.holder, holder, known]) at_type
+  have next := object_later (new := ⟨type, slice.fields⟩) (type := .list wider) later.1 held_as at_type
   have at_new : (s1.STRUCTS ++ #[⟨type, slice.fields⟩])[s1.STRUCTS.size]? = some ⟨type, slice.fields⟩ := by simp
   have own1 := held.own_array there1 ⟨_, at_now⟩
-  have made_ := held.made (entry := (s1.STRUCTS.size, .list item)) (object := .list ((items.drop one.toNat).take two.toNat)) next rfl rfl (fun entry member => let ⟨_, _, _, there, _⟩ := heap.placed later.1 entry member; kept_grown there) (fun array member => ⟨member, rfl⟩)
+  have made_ := held.made (entry := (s1.STRUCTS.size, .list wider)) (object := .list ((items.drop one.toNat).take two.toNat)) next rfl rfl (fun entry member => let ⟨_, _, _, there, _⟩ := heap.placed later.1 entry member; kept_grown there) (fun array member => ⟨member, rfl⟩)
     (.list (span := slice) (held := source) ⟨type, at_new⟩ own1 at_source1 few plain (by show two.toUInt32.toNat = _; simp; omega) (by show (span.start + one.toUInt32).toNat + two.toUInt32.toNat ≤ _; omega) (by show (UInt32.ofNat _).toNat ≤ _; omega) (.inr length) fun i value is => by
       have low := (List.getElem?_eq_some_iff.mp is).1
       simp only [List.length_take, List.length_drop] at low
       rw [List.getElem?_take_of_lt (by omega), List.getElem?_drop] at is
       obtain ⟨v, at_v, stands⟩ := are _ _ is
-      exact ⟨v, by show source.FIELDS[(span.start + one.toUInt32).toNat + i]? = _; rw [first, Nat.add_assoc]; exact at_v, (stands.later later).later next⟩)
+      exact ⟨v, by show source.FIELDS[(span.start + one.toUInt32).toNat + i]? = _; rw [first, Nat.add_assoc]; exact at_v, widened ((stands.later later).later next)⟩)
     (fun _ is => is.as rfl rfl) (fun {_ span'} _ is address other second member spans same => by
       obtain rfl : span' = slice := is.one ⟨type, at_new⟩
       obtain ⟨place, at_other⟩ := List.getElem?_of_mem member
