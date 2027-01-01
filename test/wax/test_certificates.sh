@@ -61,7 +61,8 @@ cited_axioms() { "$wax" verify "$folder/√2_irrational.wax" 2>&1 | grep -cE '^c
 check "a proof by a module's axioms turns no certificate down in the next run" "$(cited_axioms; cited_axioms)" "1
 1"
 printf 'grown(n: int) as int := n - 5\nlaw grows(n: int): grown(n) > n\nlaw again(n: int): grown(n) > n := by grows\n' >"$folder/later.wax"
-check "a changed definition gets the changed program's verdicts" "$(later | grep -v '^certificates:')" "grows: FAILED, counterexample n = 0
+check "a changed definition gets the changed program's verdicts" "$(later | grep -v '^certificates:')" "again: refused by unproved law: grows is not proved, so it proves nothing
+grows: FAILED, counterexample n = 0
 again: FAILED, counterexample n = 0"
 # a wax without its certificate file, or with one wax's key did not sign, says so in a line and proves by searching
 cloned "$(dirname "$wax")" "$folder/bin" && rm -f "$folder/bin/wax-seed/types/types.certs"*
