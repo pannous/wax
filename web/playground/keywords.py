@@ -13,7 +13,7 @@ HARD = ["if", "then", "else", "while", "for", "in", "return", "break", "continue
 	"let", "const", "val", "global", "true", "false", "ø", "null", "nil", "use", "import", "include", "data"]
 SOFT = ["emit", "send", "broadcast", "every", "whenever", "init", "new", "root", "listeners", "stored", "undo", "redo",
 	"try", "catch", "except", "switch", "match", "case", "when", "do", "yield", "await", "go", "elif", "elsif", "elseif",
-	"end", "until", "law", "theorem", "lemma", "corollary", "axiom", "unproven", "assume", "on", "once", "within", "after", "of", "from", "to", "upto", "times", "is", "as", "with",
+	"end", "until", "law", "conjecture", "claim", "theorem", "lemma", "corollary", "axiom", "postulate", "unproven", "sorry", "pending", "assume", "on", "once", "within", "after", "of", "from", "to", "upto", "times", "is", "as", "with",
 	"extends", "mixin", "static", "trait", "interface", "protocol", "struct", "record", "operator", "nonlocal", "lambda",
 	"define", "function", "func", "result", "print", "assert", "linear", "shared", "ref", "meta", "raise", "throw",
 	"fail", "panic", "warn", "require", "and", "or", "not", "xor", "fire", "trigger", "signal", "where", "loop", "alias",
