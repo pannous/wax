@@ -11,6 +11,9 @@ use router
 use web
 use lib.site.command
 
+# common words of this program's own, which never bring it into another
+USED_ONLY := ["answered", "changed"]
+
 THIS_FILE := "dev/server.wax"
 USAGE := "wax dev <page.wax> [port]  the page served at http://localhost:8008, rebuilt and reloaded when it changes"
 DEV_PORT := 8008

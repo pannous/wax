@@ -10,6 +10,9 @@ use json
 use regex
 use lib.host.native.platform
 
+# common words of this program's own, which never bring it into another
+USED_ONLY := ["fields_of"]
+
 DEPLOY_FILE := "lambda/command.wax"
 DEPLOY_USAGE := "wax deploy [--name <name>] [--address <https address>] <app.wax>  the program at an address of its own\nwax deploy --remove <name>  the program taken away"
 ANSWERS_MODULE := "/lambda/answers.wax"

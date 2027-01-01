@@ -7,6 +7,9 @@ use file
 use lib.host.native.webview
 use lib.host.native.platform
 
+# common words of this program's own, which never bring it into another
+USED_ONLY := ["page_html"]
+
 THIS_FILE := "app/command.wax"
 CHECK_WORD := "check"
 USAGE := "wax app [check] <page.wax>  the page in a window of the system's web view (check: the text it shows, or its # check: lines checked, no window)"

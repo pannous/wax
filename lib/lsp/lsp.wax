@@ -8,6 +8,9 @@ use path
 use url
 use lib.host.native.platform
 
+# common words of this program's own, which never bring it into another
+USED_ONLY := ["answer", "changed", "found", "member", "name_at"]
+
 THIS_FILE := "lsp/lsp.wax"
 CHUNK_BYTES := 65536
 LENGTH_HEADER := "Content-Length: "

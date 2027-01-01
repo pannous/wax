@@ -27,6 +27,7 @@ READ_AFTER := "use \"raising.wax\"\nclass Fraction { top: int; bottom: int }\n@r
 check("a file's own @read holds after a used module's function was tried on a list and then on its items", ran("read_after_trial", READ_AFTER).split("\n").last, "23")
 check("a library file of another folder than the compiler's own is compiled as the library's", said([script.wax, script.compiler, path_join(script.tree, "lib/extra/real_field.wax"), module_of("other_library")]), "")
 check("a used module's function for other types is passed over silently", ran("module_beside", "use math\nprint abs(-3)"), "3")
+check("a library word brings in no program of the library that has one of its name", ran("fields_beside_markup", "row_of(part: T) as list<any> := fields_of(part)!.values\nuse markup\nprint(1)"), "1")
 write(staged("ping.wax"), "use \"pong.wax\"\nping() := print(\"ping\")\nserve() := rally()\n")
 write(staged("pong.wax"), "use \"ping.wax\"\npong() := print(\"pong\")\nrally() := {\n	ping()\n	pong()\n}\n")
 check("modules may use each other", ran("use_each_other", "use \"ping.wax\"\nserve()"), "ping\npong")
