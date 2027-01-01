@@ -919,4 +919,6 @@ check "a program's wax command is the wax that runs it" "$(cd "$words" && PATH="
 # lib/file.wax append_file adds at the file's end, so programs adding to one file at once keep every line
 printf '%s\n' 'use file' 'for i in 1 to 1000 { append_file("both.txt", "${args#1} ${i}\n") }' >"$words/adding.wax"
 check "two programs adding 1000 lines each to one file at once leave 2000" "$(cd "$words" && { "$native_wax" adding.wax a & "$native_wax" adding.wax b & wait; } 2>&1; grep -cE '^[ab] [0-9]+$' both.txt)" "2000"
+printf '%s\n' 'use file' 'append_file("fresh.txt", "one\n")' 'append_file("fresh.txt", "two\n")' 'print file_lines("fresh.txt")' >"$words/adding_twice.wax"
+check "append_file makes a missing file and adds to it, under --sandbox too" "$(cd "$words" && "$native_wax" --sandbox adding_twice.wax 2>&1)" '["one", "two"]'
 exit $((failures > 0))
