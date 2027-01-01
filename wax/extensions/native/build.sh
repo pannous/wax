@@ -30,6 +30,8 @@ C_COMPILER=cc
 # to a GNU dialect
 C_FLAGS="-O2 -std=gnu2x"
 MODULE_NAME=program
+# clang writes a called function out in place up to this size, 225 by itself: a list's read and the checks in it
+INLINED_SIZE=700
 WASM2C_RUNTIME=share/wabt/wasm2c
 WABT_HEADERS=include
 STANDALONE_OPTION=--standalone
@@ -108,6 +110,9 @@ unused_dropped() {
 		*) echo "-Wl,--gc-sections -Wl,-s" ;;
 	esac
 }
+written_in_place() {
+	case $("$C_COMPILER" --version) in *clang*) echo "-mllvm -inline-threshold=$INLINED_SIZE" ;; esac
+}
 # compiled <C file> <object> [<flag>…]
 compiled() {
 	local file=$1 object=$2
@@ -134,7 +139,7 @@ if [ -n "$module" ]; then
 	"$wabt/bin/wasm2c" --enable-gc "$module" -n "$MODULE_NAME" -o "$building/$MODULE_NAME.c"
 	awk -f "$here/glue.awk" "$building/$MODULE_NAME.h" >"$building/glue.c"
 	runtime=$(runtime_compiled)
-	compiled "$building/$MODULE_NAME.c" "$building/$MODULE_NAME.o" $HIDDEN
+	compiled "$building/$MODULE_NAME.c" "$building/$MODULE_NAME.o" $HIDDEN $(written_in_place)
 	compiled "$here/program.c" "$building/entry.o"
 	"$C_COMPILER" $C_FLAGS $(system_linked) $(unused_dropped) -o "$executable" "$building/$MODULE_NAME.o" "$building/entry.o" "$runtime"/*.o -lm "$@"
 	rm -rf "$building"
