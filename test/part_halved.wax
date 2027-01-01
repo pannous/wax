@@ -1,0 +1,2 @@
+# used by test_rule_reach.wax: plain division, in a file that uses no module with a rule about it
+halved(n: int): int := n ÷ 2
