@@ -64,3 +64,13 @@ tea = parse("{\"name\": \"tea\", \"price\": 0.1}") cast Ware
 check("a decimal field is the decimal the JSON writes", [text(tea), text(tea.price * 3)], ["Ware{name: \"tea\", price: 0.1}", "0.3"])
 check("a decimal field takes a whole number, a text of one and a small one", [parse("{\"name\": \"a\", \"price\": 3}"), parse("{\"name\": \"b\", \"price\": \"2.5\"}"), parse("{\"name\": \"c\", \"price\": -2.5e-7}")].map(ware => Ware(ware).price * 2), [6, 5, -0.0000005])
 check("a decimal field given a word says which field", try text(Ware(parse("{\"name\": \"a\", \"price\": \"x\"}"))) catch (e: text) { e.message }, "price must be exact, received text \"x\"")
+
+# a map's values are each made into the type
+class Shop { prices: map<text, float>; stock: map<text, int>?; tags: map<text, list<text>> = {} }
+shop := Shop(parse("{\"prices\": {\"tea\": 2, \"milk\": 1.5}, \"stock\": {\"tea\": \"3\"}, \"tags\": {\"tea\": [\"hot\", \"green\"]}}"))
+shop_read(json: text) := try "${Shop(parse(json)).prices}" catch (e: text) { e.message }
+check("a class's map holds each value made into its type", [shop.prices["tea"] / 4, shop.prices["milk"]], [0.5, 1.5])
+check("an optional map and a map of lists in a class", "${(shop.stock!)["tea"] + 1} ${shop.tags["tea"].join(" ")}", "4 hot green")
+check("a map left out of a class is missing or its default", Shop(parse("{\"prices\": {}}")).tags.keys, [])
+check("a map's value of another type is named by its key", shop_read("{\"prices\": {\"tea\": \"dear\"}}"), "prices.tea must be float, received text \"dear\"")
+check("a value that is no map is named where a map is wanted", shop_read("{\"prices\": 5}"), "prices must be a map, received number 5")
