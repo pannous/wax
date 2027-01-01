@@ -1,7 +1,7 @@
 # bee.splat  
 
-A Gaussian-splatting capture of a Japanese honeybee (Apis cerana japonica), read by gaussian_splats.wax: 24000  
-splats in the .splat layout lib/splats.warp reads (32 bytes each, 768000 bytes).  
+A Gaussian-splatting capture of a Japanese honeybee (Apis cerana japonica), read by gaussian_splats.wax: 49754  
+splats in the .splat layout lib/splats.wax reads (32 bytes each, 1592128 bytes).  
 
 ## Source  
 
@@ -24,9 +24,10 @@ Attribution: "Japanese Bee" by YUMA株式会社, https://superspl.at/scene/ae58e
 
 Decoded from that SOG (PlayCanvas SOG v2: positions, scales, quaternions, DC color and opacity) into the .splat  
 layout. The higher-order spherical harmonics are not kept: .splat stores one color. Splats with opacity below  
-0.05 were dropped (928043 remained). Those were binned in a 40×40×40 grid over the box of their 1st–99th  
-percentile positions (13430 cells held one). Each cell kept its two highest scores of opacity × geometric-mean  
-scale, and of that set the 24000 highest scores were written, largest first.  
+0.05 were dropped (928043 remained). Those were binned in a grid of cubes, and the splats of each cube merged into one:  
+its middle, color and covariance are theirs, weighted by opacity × area (the product of the two longer axes), and its  
+opacity is their summed weight over its own area, at most 1. The cube's size was chosen so that about 50000 remain; merged  
+splats with opacity below 0.05 were dropped.  
 
 ## Full model  
 
