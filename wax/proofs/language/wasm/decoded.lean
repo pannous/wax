@@ -1165,11 +1165,18 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
           join := places.join.filter fun x => !runtime || runs.contains x
           tells := places.tells.filter fun x => !runtime || runs.contains x } (entries.filter fun (_, signature, _) => !runtime || runs.contains signature.place)
         write (name.getId ++ part) places
-        let there := entries.map fun (_, signature, _) => signature.place
-        let among := all_entries.map fun (_, signature, _) => there.contains signature.place
+        /- two functions of one code stand at one place, and only one of them may be right here -/
+        let there := Std.HashSet.ofList (entries.map fun (key, signature, _) => (key, signature.place.toNat))
+        let among := all_entries.map fun (key, signature, _) => there.contains (key, signature.place.toNat)
         written (name.getId ++ part ++ `entries) (toTypeExpr (List Entry)) (listed (standing among all))
-      half `runtime true
-      half `program false
+        return Std.HashSet.ofList (entries.map (·.1))
+      let in_runtime ← half `runtime true
+      let in_program ← half `program false
+      /- what reads the runtime's own variables, as the text of a big int does, and what calls it is right in the whole module and in neither half -/
+      let in_neither := (once_each (all_entries.map (·.1))).filter fun key => !in_runtime.contains key && !in_program.contains key
+      let apart := Std.HashSet.ofList in_neither
+      let itself (key : String) : Bool := (look.function key).any fun f => (calledIn f.body ++ (closedIn f.body).map (·.1)).all (!apart.contains ·)
+      logInfo m!"in neither half: {in_neither.length} of {(once_each (all_entries.map (·.1))).length} functions{"".intercalate (in_neither.map fun key => s!"\n  {inForms key}{if itself key then ": itself" else ""}")}"
     let raising := places.raise.head?.bind fun place => funcs[place.toNat - taken]?
     written (name.getId ++ `raising) (toTypeExpr (Option func)) (toExpr raising)
 end Language.Wasm
