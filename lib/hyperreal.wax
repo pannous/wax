@@ -12,8 +12,8 @@ OMEGA_GLYPH := "ω"
 # the sum of parts[i]·ε^(low + i); neither end of parts is zero, zero has none
 class Hyperreal { low: int, parts: list<Real> }
 
-ε := Hyperreal(1, [real(1)])
-ω := Hyperreal(-1, [real(1)])
+ε := Hyperreal(1, [ONE])
+ω := Hyperreal(-1, [ONE])
 epsilon := ε
 omega := ω
 hyper(x: Real): Hyperreal := hyperreal(0, [x])

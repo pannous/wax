@@ -43,6 +43,7 @@ type real = Real
 
 ZERO := Real([], [])
 ONE_TERM := Term(exact(1), exact(0), ZERO, 1, [])
+ONE := Real([ONE_TERM], [])
 
 # --- sums of terms
 
@@ -189,8 +190,9 @@ fraction(above: list<Term>, below: list<Term>): Real := {
 }
 real(x: exact): Real := Real(summed([Term(x, exact(0), ZERO, 1, [])]), [])
 real(n: int): Real := real(exact(n))
+# the constants written as the terms they are, so each is made once: 1·π, 2·π and 1·ℯ^1
 exact_pi := Real([Term(exact(1), exact(1), ZERO, 1, [])], [])
-exact_tau := 2 * exact_pi
+exact_tau := Real([Term(exact(2), exact(1), ZERO, 1, [])], [])
 # ℯ^x, for every real x: ℯ^(q·log(b)) of a rational q is b^q
 exp(x: Real): Real := {
 	if not (x.below is empty) { return Real([Term(exact(1), exact(0), x, 1, [])], []) }
@@ -200,7 +202,7 @@ exp(x: Real): Real := {
 }
 # q·log(b) for a rational q
 is_rational_log(t: Term): bool := #t.powers == 1 and t.powers[0].exponent == 1 and t.powers[0].root.function == Function.logarithm and t.radicand == 1 and t.pi_power == 0 and t.e_power.terms is empty
-exact_e := exp(real(1))
+exact_e := Real([Term(exact(1), exact(0), ONE, 1, [])], [])
 has_roots(x: Real): bool := not ((x.terms + x.below).filter(t => not (t.powers is empty)) is empty)
 # the rational a real is, ø for any other; refused for a real with roots, where that is not decided yet
 rational(x: Real): exact? := {
