@@ -108,7 +108,7 @@ theorem Unnests.restores (neat : nesting.Neat) {term made : Term} (unnests : Unn
 theorem Nesting.Restores.loose (neat : nesting.Neat) {term made : Term} (restores : nesting.Restores term made) : term.loose = made.loose := by
   induction restores with
   | partless => rfl
-  | container among => exact (Nat.le_zero.mp (Pattern.applied_loose (Nat.le_refl _) fun value among => by obtain ⟨_, _, rfl⟩ := List.mem_map.mp among; exact Nat.le_refl _)).trans (neat.containers _ among).1.symm
+  | container among => exact (Nat.le_zero.mp (applied_loose (Nat.le_refl _) fun value among => by obtain ⟨_, _, rfl⟩ := List.mem_map.mp among; exact Nat.le_refl _)).trans (neat.containers _ among).1.symm
   | apply _ _ ih jh | lambda _ _ ih jh | pi _ _ ih jh => simp only [Term.loose]; rw [ih, jh]
   | letIn _ _ _ ih jh kh => simp only [Term.loose]; rw [ih, jh, kh]
   | projection _ _ _ ih => exact ih
@@ -119,7 +119,7 @@ theorem Nesting.Restores.inside {some_ : Int → Prop} (scope : ∀ id ∈ nesti
   | partless => exact id
   | container among =>
     exact fun _ id at_ => (Nesting.given_frees at_).elim (fun is => scope id (is ▸ List.mem_append_right _ (List.mem_append_right _ (List.mem_map_of_mem (f := (·.1)) among)))) fun is => scope id (List.mem_append_left _ is)
-  | apply _ _ ih jh | lambda _ _ ih jh | pi _ _ ih jh => exact fun inside id at_ => (List.mem_append.mp at_).elim (ih (parts inside).1 id) (jh (parts inside).2 id)
+  | apply _ _ ih jh | lambda _ _ ih jh | pi _ _ ih jh => exact fun inside id at_ => (List.mem_append.mp at_).elim (ih (Language.Kernel.parts inside).1 id) (jh (Language.Kernel.parts inside).2 id)
   | letIn _ _ _ ih jh kh => exact fun inside id at_ => (List.mem_append.mp at_).elim (fun at_ => (List.mem_append.mp at_).elim (ih (parts3 inside).1 id) (jh (parts3 inside).2.1 id)) (kh (parts3 inside).2.2 id)
   | projection _ _ _ ih => exact ih
 /-- A function type is one for the other too. -/
@@ -151,7 +151,7 @@ theorem Term.replaced_apart {key : Int} {value term : Term} (no : key ∉ term.f
 theorem Inside.replaced {some_ : Int → Prop} {key : Int} {value : Term} {term : Term} (inside : Inside some_ term) (value_ : Inside some_ value) : Inside some_ (Term.replaced key value term) := by
   induction term with
   | free held => by_cases same : held = key <;> simp only [Term.replaced, same, ↓reduceIte] <;> first | exact value_ | exact inside
-  | apply _ _ ih jh | lambda _ _ ih jh | pi _ _ ih jh => exact fun id at_ => (List.mem_append.mp at_).elim (ih (parts inside).1 id) (jh (parts inside).2 id)
+  | apply _ _ ih jh | lambda _ _ ih jh | pi _ _ ih jh => exact fun id at_ => (List.mem_append.mp at_).elim (ih (Language.Kernel.parts inside).1 id) (jh (Language.Kernel.parts inside).2 id)
   | letIn _ _ _ ih jh kh => exact fun id at_ => (List.mem_append.mp at_).elim (fun at_ => (List.mem_append.mp at_).elim (ih (parts3 inside).1 id) (jh (parts3 inside).2.1 id)) (kh (parts3 inside).2.2 id)
   | projection _ _ _ ih => exact ih inside
   | _ => exact inside
@@ -334,7 +334,7 @@ theorem Nesting.Restores.matching (standing : nesting.Standing) {term made : Ter
     have becomes := fun h' => (standing.container (world := world) among (h' := h')).2
     have whole : container.loose = 0 := (standing.toNeat.containers _ among).1
     have whole' : ((Term.over true nesting.parameters container).applied nesting.given).loose = 0 :=
-      Nat.le_zero.mp (Pattern.applied_loose (Nat.le_of_eq (Term.over_loose whole standing.parameters)) fun value among => by obtain ⟨_, _, rfl⟩ := List.mem_map.mp among; exact Nat.le_refl _)
+      Nat.le_zero.mp (applied_loose (Nat.le_of_eq (Term.over_loose whole standing.parameters)) fun value among => by obtain ⟨_, _, rfl⟩ := List.mem_map.mp among; exact Nat.le_refl _)
     rw [is, Term.placed_none (by omega), Term.placed_none (by omega)]
     refine ⟨whole', whole, fun _ _ _ => .computed (fun id at_ => .named ?_) (becomes _) (.here _)⟩
     by_cases parameter : id ∈ nesting.parameters.map (·.1)
@@ -346,7 +346,7 @@ theorem Nesting.Restores.matching (standing : nesting.Standing) {term made : Ter
     refine ⟨(wholes matching low low').1, (wholes matching low low').2, fun listed inside inside' => ?_⟩
     rw [Term.instead_apply] at low inside ⊢
     simp only [Term.loose] at low low'
-    exact .apply ((ih (raw.part fun _ at_ => List.mem_append_left _ at_) matching (by omega) (by omega)).equal listed (parts inside).1 (parts inside').1) ((jh (raw.part fun _ at_ => List.mem_append_right _ at_) matching (by omega) (by omega)).equal listed (parts inside).2 (parts inside').2)
+    exact .apply ((ih (raw.part fun _ at_ => List.mem_append_left _ at_) matching (by omega) (by omega)).equal listed (Language.Kernel.parts inside).1 (Language.Kernel.parts inside').1) ((jh (raw.part fun _ at_ => List.mem_append_right _ at_) matching (by omega) (by omega)).equal listed (Language.Kernel.parts inside).2 (Language.Kernel.parts inside').2)
   | projection owner field _ ih =>
     intro raw pairs matching low low'
     refine ⟨(wholes matching low low').1, (wholes matching low low').2, fun listed inside inside' => ?_⟩
@@ -360,8 +360,8 @@ theorem Nesting.Restores.matching (standing : nesting.Standing) {term made : Ter
     obtain ⟨key, new⟩ := another keys
     have inner := jh (raw.part fun _ at_ => List.mem_append_right _ at_) (matching.next (variable_ key)) (by simp; omega) (by simp; omega)
     rw [← (matching.read (other := .free key) _ (.bound 0)).1, ← (matching.read (one := .free key) (.bound 0) _).2] at inner
-    exact .lambda ((ih (raw.part fun _ at_ => List.mem_append_left _ at_) matching (by omega) (by omega)).equal listed (parts inside).1 (parts inside').1) (listed.fresh new (by simp only [List.mem_cons, List.not_mem_nil, or_false]; exact fun _ is => is.elim (· ▸ (parts inside).1) fun is => is.elim (· ▸ (parts inside).2) (· ▸ (parts inside').2)))
-      (inner.equal (listed.with (parts inside).1) (under (parts inside).2) (under (parts inside').2))
+    exact .lambda ((ih (raw.part fun _ at_ => List.mem_append_left _ at_) matching (by omega) (by omega)).equal listed (Language.Kernel.parts inside).1 (Language.Kernel.parts inside').1) (listed.fresh new (by simp only [List.mem_cons, List.not_mem_nil, or_false]; exact fun _ is => is.elim (· ▸ (Language.Kernel.parts inside).1) fun is => is.elim (· ▸ (Language.Kernel.parts inside).2) (· ▸ (Language.Kernel.parts inside').2)))
+      (inner.equal (listed.with (Language.Kernel.parts inside).1) (under (Language.Kernel.parts inside).2) (under (Language.Kernel.parts inside').2))
   | pi _ _ ih jh =>
     intro raw pairs matching low low'
     refine ⟨(wholes matching low low').1, (wholes matching low low').2, fun {_ keys} listed inside inside' => ?_⟩
@@ -370,8 +370,8 @@ theorem Nesting.Restores.matching (standing : nesting.Standing) {term made : Ter
     obtain ⟨key, new⟩ := another keys
     have inner := jh (raw.part fun _ at_ => List.mem_append_right _ at_) (matching.next (variable_ key)) (by simp; omega) (by simp; omega)
     rw [← (matching.read (other := .free key) _ (.bound 0)).1, ← (matching.read (one := .free key) (.bound 0) _).2] at inner
-    exact .pi ((ih (raw.part fun _ at_ => List.mem_append_left _ at_) matching (by omega) (by omega)).equal listed (parts inside).1 (parts inside').1) (listed.fresh new (by simp only [List.mem_cons, List.not_mem_nil, or_false]; exact fun _ is => is.elim (· ▸ (parts inside).1) fun is => is.elim (· ▸ (parts inside).2) (· ▸ (parts inside').2)))
-      (inner.equal (listed.with (parts inside).1) (under (parts inside).2) (under (parts inside').2))
+    exact .pi ((ih (raw.part fun _ at_ => List.mem_append_left _ at_) matching (by omega) (by omega)).equal listed (Language.Kernel.parts inside).1 (Language.Kernel.parts inside').1) (listed.fresh new (by simp only [List.mem_cons, List.not_mem_nil, or_false]; exact fun _ is => is.elim (· ▸ (Language.Kernel.parts inside).1) fun is => is.elim (· ▸ (Language.Kernel.parts inside).2) (· ▸ (Language.Kernel.parts inside').2)))
+      (inner.equal (listed.with (Language.Kernel.parts inside).1) (under (Language.Kernel.parts inside).2) (under (Language.Kernel.parts inside').2))
   | letIn _ _ _ ih jh kh =>
     intro raw pairs matching low low'
     refine ⟨(wholes matching low low').1, (wholes matching low low').2, fun listed inside inside' => ?_⟩
@@ -439,11 +439,11 @@ theorem Nesting.Restores.fields (neat : nesting.Neat) {term rest : Term} {entere
 theorem Term.fields_inside {some_ : Int → Prop} : ∀ {keys : List Int} {term : Term}, term.loose = 0 → Inside some_ term → (∀ key ∈ keys, some_ key) → (∀ field ∈ (term.fields keys).1, field.loose = 0 ∧ Inside some_ field) ∧ (term.fields keys).2.loose = 0 ∧ Inside some_ (term.fields keys).2
   | key :: keys, .pi domain body, whole, inside, all => by
     simp only [Term.loose] at whole
-    obtain ⟨each, last⟩ := Term.fields_inside (keys := keys) (term := body.read key) (read_closed (by omega)) ((parts inside).2.placed fun value among id at_ => by
+    obtain ⟨each, last⟩ := Term.fields_inside (keys := keys) (term := body.read key) (read_closed (by omega)) ((Language.Kernel.parts inside).2.placed fun value among id at_ => by
       obtain rfl := List.mem_singleton.mp among
       obtain rfl := List.mem_singleton.mp at_
       exact all _ List.mem_cons_self) fun other among => all other (List.mem_cons_of_mem _ among)
-    exact ⟨fun field among => (List.mem_cons.mp among).elim (fun is => is ▸ ⟨by omega, (parts inside).1⟩) (each field), last⟩
+    exact ⟨fun field among => (List.mem_cons.mp among).elim (fun is => is ▸ ⟨by omega, (Language.Kernel.parts inside).1⟩) (each field), last⟩
   | [], term, whole, inside, _ => by cases term <;> exact ⟨fun _ among => (List.not_mem_nil among).elim, whole, inside⟩
   | _ :: _, .bound _, whole, inside, _ | _ :: _, .free _, whole, inside, _ | _ :: _, .sort _, whole, inside, _ | _ :: _, .constant .., whole, inside, _ | _ :: _, .apply .., whole, inside, _ | _ :: _, .lambda .., whole, inside, _ | _ :: _, .letIn .., whole, inside, _ | _ :: _, .numeral _, whole, inside, _ | _ :: _, .large _, whole, inside, _ | _ :: _, .quoted _, whole, inside, _ | _ :: _, .projection .., whole, inside, _ =>
     ⟨fun _ among => (List.not_mem_nil among).elim, whole, inside⟩
