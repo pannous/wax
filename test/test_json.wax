@@ -39,3 +39,8 @@ check("instances in a list and a map are written by their fields", [[Pet("Rex")]
 # numbers in data are added and multiplied as they are, whole and not
 bill = parse("{\"items\": [{\"price\": 2.5, \"n\": 2}, {\"price\": 1, \"n\": 3}]}")
 check("numbers from data are summed and multiplied", "${bill.items.map(item => item.price * item.n).sum} ${bill.items.map(item => item.price).product}", "8 2.5")
+# a word after the dot of data: a map gives its entry, any other value what the word says of it (wiki/map.md)
+library = parse("{\"count\": 9, \"tags\": [\"a\", \"b\"], \"prices\": [3, 1, 2.5], \"title\": \"wax\"}")
+check("a list in data answers its words", "${library.tags.count} ${library.tags.last} ${library.prices.max} ${library.prices.min}", "2 b 3 1")
+check("a map in data gives its entry of a word's name", library.count, 9)
+check("a map in data without that entry has none", try library.size else "none", "none")

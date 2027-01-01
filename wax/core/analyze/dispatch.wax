@@ -12,6 +12,7 @@ use core.errors
 use core.stage
 use core.bindings
 use core.type_notation
+use core.parse.operator_table
 use kernel.forms
 use kernel.terms
 use core.rules.typed
@@ -309,18 +310,20 @@ dispatcher_retyped(dispatch: Dispatch, s: TypingState) := {
 	s.instances[key] = []
 	for instance in typed { function_typed(instance.function, instance.arguments, s, dispatch.name) }
 }
-/* A read of this field on an any uses the dispatching function `.name(any)`, a value of no record holding it read by
-   its `#` as a map's entry, `json.parse(t).name`; ø means no record has the field. */
+/* A read of this field on an any uses the dispatching function `.name(any)`: a value of no record holding it gives a
+   map's entry by its `#`, `json.parse(t).name`, and one that is no map what a word of that name says of it,
+   `json.parse(t).tags.count`; ø means no record has the field and no word the name. */
 field_dispatching(key: Node, s: TypingState) as Signature? := {
 	holders = s.records.items.filter(record => cases_of(record) is empty and not is_protocol(record) and field_named(record, key) != ø)
-	if holders is empty { return ø }
-	held = held_field(holders#1, key)
-	name = name_for("${FIELD_MARK}${key}(${ANY_TYPE})", declared_name(held))
+	words = definitions_named(word_aliased(key), s).filter(definition => computes(definition) and is_of_one(definition, s))
+	if holders is empty and words is empty { return ø }
+	name = name_for("${FIELD_MARK}${key}(${ANY_TYPE})", if holders is empty then words#1.definer else declared_name(held_field(holders#1, key)))
 	results = holders.map(record => written_type(declared_type(held_field(record, key))))
 	results.add(ANY_TERM)
 	made_once(name, [ANY_TERM], results, reads => {
 		tried = holders.map(record => Choice([test_of(reads#1, record_term(record), name, s)], placed_like(Get(reads#1, key), name)))
-		chained(tried, named_call(PLACE_WORD, definitions_named(PLACE_WORD, s), [reads#1, placed_like(Text(text(key)), name)], name, s), name)
+		entry = named_call(PLACE_WORD, definitions_named(PLACE_WORD, s), [reads#1, placed_like(Text(text(key)), name)], name, s)
+		if words is empty then chained(tried, entry, name) else chained(tried + [Choice([test_of(reads#1, MAP_TERM, name, s)], entry)], named_call(word_aliased(key), words, [reads#1], name, s), name)
 	}, s)
 }
 field_missing(key: Node, at: Node, s: TypingState) as Node := raised("${key}: no record of this value's type has this field", at, s)

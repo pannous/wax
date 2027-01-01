@@ -629,16 +629,11 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 	# a word no function has read as its alias's word, `xs.length` count(xs), beside a type named length too
 	word = if definitions_named(text(key), s).any(definition => computes(definition) and (definition.module == file_of(key) ?? "" or not has_fact(key, ALIASED))) then key else refitted(symbol(word_aliased(key)), key)
 	named = definitions_named(text(word), s)
-	if named is empty or read_as_any and not named.any(definition => is_of_one(definition, s)) {
+	if named is empty or read_as_any {
 		# an any's key named like no word is a map's entry, chosen when the program runs (wiki/map.md): `json.parse(t).name`;
 		# a value whose type a `#` reads by a text key, its entry too: a tag's, `cat.x` (wiki/data.md)
 		if read_as_any or text_keyed(record, s) { return entry_read_typed(n, if holds_map(held) then converted(typed, ANY_TERM, s, typed, ITEM_HOLDS, f) else typed, key_text(key), TEXT_TERM, s, f) }
 		return (if record == ø then ø else self_told(n, definitions_named(record_name(record!), s), key, yes, s, f)) ?? refused_for(n, key, "nothing defines ${key}, neither as a function nor as a field of ${type_text(held)}${near_said(key, cases_listed(typed, s).map(text) + (if record == ø then [] else fields_of(record!).map(name_text)) + s.definitions.map(definition => definition.name))}", s, [typed])
-	}
-	# an any may hold a map: its entry or the word, read two ways
-	if read_as_any {
-		value = written_span(match n { Get(subject, _) => subject; _ => typed }) ?? "${typed}"
-		refused(n, "${value} is any, so .${key} reads two ways: the entry ${value}[\"${key}\"] or the word ${word}(${value}): write one, or give ${value} its type")
 	}
 	# a function only a module this file does not use defines, called or after a dot: name that module
 	if has_fact(n, WRITTEN_CALL) or s.kind_rules != ø and named_in(s.library_scopes.get(file_of(n) ?? "") ?? (s.kind_rules!).scope, text(word)) is empty { refused(n, unused_module_said(text(key), named#1.module, file_of(n) ?? ".")) }
