@@ -67,7 +67,6 @@ dispatching(called: Node, definitions: list<Signature>, arguments: list<Node>, t
 	placed = records_placed(types, s)
 	own = definitions.filter(definition => takes_placed(definition, placed, s) or tested_places(definition, types, s).any(at => placed#at != ø))
 	if #own < #definitions and own.any(definition => generic_place(definition, types, s) == ø and tested_places(definition, types, s) == [] and (1 to #types).all(at => takes_held(types#at, definition.parameters#at, s))) { return dispatching(called, own, arguments, types, s, f) }
-	for at in 1 to #types { untaken_part(called, counted, types#at, at, s) }
 	# A value of a parent is tested at run time where a definition wants its narrowing.
 	for definition in counted {
 		for at in tested_places(definition, types, s) {
@@ -121,15 +120,6 @@ items_tested(given: Term?, wanted: Term?, s: TypingState) as bool := given != wa
 names_type_letter(parameter: Node) as bool := is_type_parameter(parameter) and is_letter_text(name_text(parameter))
 # A definition can test for a refinement only where its argument has another type.
 refined_at(definition: Signature, types: list, el: Elaboration) as bool := (1 to min(#types, #definition.parameters)).any(at => definition.parameters#at != types#at and definition.parameters#at != ø and subset_condition(definition.parameters#at!) != ø and not (types#at != ø and not has_unknowns(types#at, el) and kernel_equal(definition.parameters#at!, types#at!)))
-/* a union given where no definition takes one of its parts is refused when compiling, naming the part (wiki/type.md
-   "Optional values and unions") */
-untaken_part(called: Node, counted: list<Signature>, type: Term, at: int, s: TypingState) := {
-	if not is_union(type) { return }
-	untaken = union_parts(type).find(part => not is_error(part) and not counted.any(definition => takes_held(part, definition.parameters#at, s)))
-	if untaken != ø {
-		refused(called, "this may be given ${type_text(untaken)}, which no ${called} takes: define ${called} for ${type_text(untaken)}")
-	}
-}
 # (a type given as an argument, the int of `made(3, int)`, is in the name, as each has a dispatcher of its own)
 dispatcher_name(called: Node, counted: list<Signature>, types: list, s: TypingState, denoted: list<Term?> = []) as Node := name_for("${called}(${types_text(types + denoted.compact, yes)})", defined_name(define_of(counted#1, s)), called)
 # The dispatching function of that name covers the definitions that take the number of arguments given; a body typed for its result that calls the word on such values makes it first.
