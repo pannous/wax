@@ -58,29 +58,49 @@ depths_of(scene: list<Splat>, eye: list<float>, forward: list<float>): list<floa
 order_by_depth(depths: list<float>, nearest: float): list<int> := (0 .. #depths).filter(i => depths[i] >= nearest).sort(by: i => depths[i])
 
 # the indices of the splats in centres (xyz and opacity each, a SplatFrame's) whose depth is at least nearest, the
-# nearest first: a stable 16-bit counting sort (antimatter15/splat runSort), so equal bins keep the lower index first,
-# as a stable sort would except where two different depths share a bin. Its depths quantized as runSort does,
-# trunc(depth · DEPTH_STEPS), then spread over the DEPTH_LEVELS + 1 bins between the nearest and the farthest kept
-DEPTH_STEPS := 4096.0
+# nearest first: a stable counting sort over DEPTH_LEVELS + 1 even steps between the nearest and the farthest kept
+# (antimatter15/splat runSort), so splats of one step keep the lower index first. Plain loops over numbers, no list a
+# splat: this runs every frame
 DEPTH_LEVELS := 65535
 view_order(centres: list<float32>, eye: list<float>, forward: list<float>, nearest: float): list<int> := {
 	if #centres % SPLAT_FLOATS != 0 { raise "view_order: a centre is four floats" }
-	depths = (0 .. #centres /! SPLAT_FLOATS).map(i => vec_dot(vec_sub(centres[SPLAT_FLOATS * i .. SPLAT_FLOATS * i + 3].map(x => float(x)), eye), forward))
-	kept = (0 .. #depths).filter(i => depths[i] >= nearest)
-	if #kept == 0 { return [] }
-	steps = kept.map(i => trunc(depths[i] * DEPTH_STEPS))
-	low = steps.min
-	span = steps.max - low
-	scale = if span > 0 then DEPTH_LEVELS / span else 0.0
-	bins = steps.map(step => clamp(trunc((step - low) * scale), 0, DEPTH_LEVELS))
-	counts = [0 for bin in 0 .. DEPTH_LEVELS + 1]
-	for bin in bins { counts[bin] += 1 }
-	starts = [0 for bin in 0 .. DEPTH_LEVELS + 1]
-	for bin in 1 .. DEPTH_LEVELS + 1 { starts[bin] = starts[bin - 1] + counts[bin - 1] }
-	order = [0 for i in 0 .. #kept]
-	for k in 0 .. #kept {
-		order[starts[bins[k]]] = kept[k]
-		starts[bins[k]] += 1
+	count = #centres /! SPLAT_FLOATS
+	ahead_x = forward[0]
+	ahead_y = forward[1]
+	ahead_z = forward[2]
+	eye_depth = vec_dot(eye, forward)
+	depths = [0.0 for i in 0 .. count]
+	low = 1.0 / 0.0
+	high = 0.0
+	for i in 0 .. count {
+		at = SPLAT_FLOATS * i
+		depth = float(centres[at]) * ahead_x + float(centres[at + 1]) * ahead_y + float(centres[at + 2]) * ahead_z - eye_depth
+		depths[i] = depth
+		if depth >= nearest {
+			low = min(low, depth)
+			high = max(high, depth)
+		}
+	}
+	scale = if high > low then DEPTH_LEVELS / (high - low) else 0.0
+	# where the splats of a step start in the order: after those of every nearer step
+	starts = [0 for step in 0 .. DEPTH_LEVELS + 2]
+	steps = [0 for i in 0 .. count]
+	kept = 0
+	for i in 0 .. count {
+		if depths[i] >= nearest {
+			step = trunc((depths[i] - low) * scale)
+			steps[i] = step
+			starts[step + 1] += 1
+			kept += 1
+		}
+	}
+	for step in 1 .. DEPTH_LEVELS + 2 { starts[step] += starts[step - 1] }
+	order = [0 for i in 0 .. kept]
+	for i in 0 .. count {
+		if depths[i] >= nearest {
+			order[starts[steps[i]]] = i
+			starts[steps[i]] += 1
+		}
 	}
 	order
 }
