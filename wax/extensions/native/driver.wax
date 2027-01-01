@@ -466,8 +466,8 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	sandboxed = trials_sandboxed
 	tried_program = program
 	trapped = if laws == 0 then [] else laws_ran(laws, program, ran)
-	global sandboxed = no
-	global tried_program = ""
+	sandboxed = no
+	tried_program = ""
 	time_cap_seconds = run_cap
 	run_input = run_named
 	engine_back(run_engine)
