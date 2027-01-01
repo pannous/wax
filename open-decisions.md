@@ -35,3 +35,4 @@
 - Kernel soundness in Lean (card lean-soundness): start a cloud fleet on the free API tokens? Lean proofs of the four  
   departures from Lean 4's kernel rules, then that the checker obeys the rules; Lean files only, no core change.  
   Choices: cloud fleet / Grok / later. Recommend: cloud fleet.  
+- Landing runs first: in /Users/me/.config/wax/machine.sh, MACHINE_LANDING_TREES names a folder that no longer exists; should it name /Volumes/Worktrees/wax-integration-landing and /Volumes/Worktrees/wax-integration? Recommended: yes.  
