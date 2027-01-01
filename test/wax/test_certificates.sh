@@ -64,6 +64,12 @@ printf 'grown(n: int) as int := n - 5\nlaw grows(n: int): grown(n) > n\nlaw agai
 check "a changed definition gets the changed program's verdicts" "$(later | grep -v '^certificates:')" "again: refused by unproved law: grows is not proved, so it proves nothing
 grows: FAILED, counterexample n = 0
 again: FAILED, counterexample n = 0"
+# a law is proved by the certificate of that very law, not by one of a law like it in all but a number
+printf 'law same(m: int): m + 5 == 5 + m\n' >"$folder/number.wax"
+numbered() { "$wax" verify "$folder/number.wax" 2>/dev/null | head -1; }
+first=$(numbered)
+printf 'law same(m: int): m + 5 == 1073741829 + m\n' >"$folder/number.wax"
+check "a false law is not proved by the certificate of a true one that had another number" "$first, then $(numbered)" "same: Proved, then same: FAILED, counterexample m = 0"
 # a wax without its certificate file, or with one wax's key did not sign, says so in a line and proves by searching
 cloned "$(dirname "$wax")" "$folder/bin" && rm -f "$folder/bin/wax-seed/types/types.certs"*
 cloned_verified() { "$folder/bin/wax" verify "$folder/let_result.wax"; }
