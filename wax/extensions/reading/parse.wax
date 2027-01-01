@@ -10,8 +10,8 @@ use core.parse.reader
 # the file a text `parse` reads is said to come from
 PARSED_FILE := "parse"
 language = base_language()
-parse(code: text) as Node := match notation(code, PARSED_FILE) {
+export parse(code: text) as Node := match notation(code, PARSED_FILE) {
 	Error(Key(Text(why), op, place)) => raise why
 	read => operated(language, read)
 }
-written_code(n: Node) as text := formatted(language, n)
+export written_code(n: Node) as text := formatted(language, n)
