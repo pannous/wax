@@ -168,12 +168,9 @@ function counted(bytes, make) {
 	};
 	return made;
 }
-// the page goes on showing the canvases of a finished run: Firefox empties one nothing here refers to any more
-let shownCanvases = [];
 // everything the run before left on the GPU (task-worker.js), its compiled shaders kept
 function gpuGivenBack() {
 	givesBackMemory();
-	if (paintCanvases.size) shownCanvases = [...paintCanvases.values()];
 	[fields, fieldSets, previousFrames, paintCanvases, arrivingCanvases].forEach(kept => kept.clear());
 	keptDepth = keptPyramid = openEncoder = undefined;
 	pendingBuffers.length = 0;

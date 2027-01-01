@@ -823,7 +823,6 @@ function workerEnded(ended, why) {
 	startWorker();
 }
 function stopRun(run, message, failed = !run.animating, said = [], timedOut = false) {
-	keepGpuPictures(run.paintings);
 	worker.terminate();
 	startWorker();
 	finish(run, { ...stoppedReport(run, message, failed, said), timedOut });
@@ -847,7 +846,6 @@ function stopProgram(why, failed = false) {
 	retiredWorkers.forEach(retire);
 	silence();
 	if (pending) return stopRun(pending, why, failed);
-	keepGpuPictures(listened?.report.paintings);
 	worker.terminate();
 	startWorker();
 	listenTo([]);
@@ -1220,16 +1218,6 @@ function sendPaintCanvas({ id, width, height, taskWorkerId, replaces }) {
 	paintCanvases.set(id, canvas);
 	const offscreen = canvas.transferControlToOffscreen();
 	worker.postToTaskWorker(taskWorkerId, { paintCanvas: { id, canvas: offscreen } }, [offscreen]);
-}
-
-// the shown canvases the GPU draws into, each an ordinary one from now on: Firefox empties them with their Worker
-function keepGpuPictures(paintings = []) {
-	for (const canvas of [...$("paintings").querySelectorAll("canvas")].filter(canvas => canvas.gpu)) {
-		const kept = paintingElement(canvas);
-		kept.getContext("2d").drawImage(canvas, 0, 0);
-		canvas.replaceWith(kept);
-		paintings.filter(painting => painting.canvas === canvas).forEach(painting => painting.canvas = kept);
-	}
 }
 
 // ⛶: the last painting fills the screen at its own aspect ratio, Esc or ⛶ again leaves; a click
