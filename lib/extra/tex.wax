@@ -1,4 +1,2 @@
 # TeX's names of signs: `use tex`
-use types.floats
-∞ := infinity()
 rule \infinity => ∞

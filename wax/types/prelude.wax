@@ -330,8 +330,10 @@ i32(n: int) as i32 := {
 
 # a float's text: its shortest digits that read back (types/floats.wax)
 text(x: float) as text := float_text(x)
+# the float above every number; -∞ is below every one
+∞ := infinity()
 # a float other than ∞, -∞ and NaN
-is_finite(x: float) as bool := x == x and x != infinity() and x != -infinity()
+is_finite(x: float) as bool := -∞ < x and x < ∞
 
 # `sin(π) ≈ 0` (wiki/operator.md, equality.md): two floats equal up to rounding; `100 ~ 100.5` within 1%
 ≈(a: float, b: float) as bool := close_within(a, b, RELATIVE_TOLERANCE)

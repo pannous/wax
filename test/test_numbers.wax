@@ -137,3 +137,6 @@ check("a negated decimal of a whole value takes a power first", "${-2.0 ^ 2} ${-
 check("two numbers make an exact one in lowest terms", "${exact(2, 8)} ${exact(3, -6)} ${exact(4, 2)} ${exact(0, 5)}", "1/4 -1/2 2 0")
 check("it equals the decimal of its value", exact(2, 8) == .25, yes)
 check("an exact number over zero is raised", try "${exact(1, 0)}" catch e { e.message }, "divide by zero")
+# ∞ is the float above every number, in every program (wiki/number.md)
+length: float = 3
+check("∞ is above and -∞ below every number, and an exact number stays exact beside it", "${length < ∞} ${2^100 < ∞} ${1/3 < ∞} ${-∞ < ∞} ${∞} ${-∞} ${0.1 + 0.2 == 0.3}", "yes yes yes yes ∞ -∞ yes")
