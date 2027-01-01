@@ -125,9 +125,9 @@ adapted_name(own: Term, wanted: Term, s: TypingState) as Node? := {
 	# The name fixes the type, so a type with open unknowns waits until they settle (member_settled).
 	if has_unknowns(wanted, s.el) { return ø }
 	typed = value_function_typed(parts.parameters, own, s, parts.result) ?? return ø
-	# A function that gives nothing fits a type giving ø, as in `back: () -> ø = () => print("x")`.
+	# A function fits a type giving ø whatever it gives, its value dropped, as in `back: () -> ø = () => print("x")`.
 	way = conversion(result_given(typed) ?? return ø, parts.result, s)
-	if not way in STATIC_CONVERSIONS { return ø }
+	if not way in STATIC_CONVERSIONS and parts.result != EMPTY_TERM { return ø }
 	adapting = if way == Conversion.Same and typed.arguments[#typed.arguments - #parts.parameters ..] == parts.parameters then typed else shape_taking(typed, parts, s)
 	declared_name(signed_name(adapting, s))
 }

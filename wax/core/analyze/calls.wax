@@ -947,8 +947,9 @@ candidates_of(definitions: list<Signature>, types: list, s: TypingState, written
 converted_at(written: Term?, bound: Term?, given: Term?, s: TypingState) as bool := {
 	if wraps(written, given) { return yes }
 	wanted = bound ?? return no
-	# a function value is typed for a function type, converted where the last value it is handed takes a default's place
+	# a function value is typed for a function type, converted where its value is dropped or the last value it is handed takes a default's place
 	parts = function_parts(wanted)
+	if parts != ø and (parts!).result == EMPTY_TERM and valued(result_given(value_function_typed((parts!).parameters, given, s) ?? return no)) { return yes }
 	if parts != ø { return #parts.parameters > 0 and takes_count(definition_keyed(function_value_key(given ?? return no) ?? return no, s) ?? return no, #parts.parameters - 1, s) }
 	# a value is typed for a protocol its type does, never converted
 	if protocol_named(s.records, wanted) != ø { return no }

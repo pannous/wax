@@ -237,6 +237,19 @@ rung: () -> ø = () => print("ring")
 bell() := print("bell")
 belled: () -> ø = bell
 check("a lambda or a function that gives nothing is held by a name of a function type giving ø", (rung(); belled(); "both rang"), "both rang")
+# a value where none is wanted is unused, so it is taken: a block, a function called before for its value, a generic block
+worked: list<text> = []
+run_named(name: text, work: () -> ø) := { work(); worked.add(name) }
+scored() := { worked.add("scored"); 4 }
+check("a function keeps its value where it is called for it", scored(), 4)
+run_named("block", () => { scored() })
+run_named("function", scored)
+check("a block or a function giving a value is called for what it does where none is wanted", worked, ["scored", "scored", "block", "scored", "function"])
+each_done(xs: list<T>, f: (T) -> ø) as int := { for x in xs { f(x) }; #xs }
+check("a generic function wanting nothing of its block takes one giving a value", each_done([1, 2], x => x * 2), 2)
+asked(work: () -> int) := "value ${work()}"
+asked(work: () -> ø) := { work(); "none" }
+check("of two definitions the one that takes the value is called", [asked(() => 4), asked(() => print("nothing"))], ["value 4", "none"])
 sum_down(n: int, total: int): int := if n == 0 then total else sum_down(n - 1, total + n)
 check("a function calling itself in last place runs a million deep", sum_down(1000000, 0), 500000500000)
 even_down(n: int): bool := if n == 0 then yes else odd_down(n - 1)
