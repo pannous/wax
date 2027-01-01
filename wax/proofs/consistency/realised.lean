@@ -217,13 +217,31 @@ theorem Fits.called (at_ : η.Kinded E text) (right : text.Right E) (good : E[Γ
 /-- Each of them has the type of its place. -/
 theorem Fits.lying (fits : Fits E Γ text (Branching.calls text η levels) levels ps case held held') (place : Fin (t.size case)) : E[Γ] ⊢ held place ≡ held' place : text.lying η levels ps (Branching.others held) place :=
   places (motive := fun place => E[Γ] ⊢ held place ≡ held' place : text.lying η levels ps (Branching.others held) place) (fun field => lying_field (η := η) field ▸ fits.others field) (fun own => lying_own (η := η) own ▸ fits.owns own) place
+theorem fits_wkN {k m : Nat} {Δ : Ctx ζ ℓ 0 m} {xs : Subst ζ ℓ m n} {Ξ : Ctx ζ ℓ n (n + k)} (fit : E[Γ] ⊢ xs ⊣ Δ) : E[Γ ++ Ξ] ⊢ (fun p => (xs p).wkN k) ⊣ Δ := fun p => by
+  have := (fit p).wkN (Δ := Ξ)
+  rw [Expr.wkN_eq_subst ((Ctx.get _ _).subst _), Expr.subst_subst, show (xs.comp fun v => Expr.var (Ren.wkN k v)) = fun p => (xs p).wkN k from funext fun p => (Expr.wkN_eq_subst _ _).symm] at this
+  exact this
+theorem liftN_append {k count : Nat} {ps : Subst ζ ℓ count n} : ps.liftN k = Fin.append (fun p => (ps p).wkN k) fun place => .var (place.natAdd n) := funext fun v => by
+  induction v using Fin.addCases with
+  | left p => rw [Fin.append_left]; exact Subst.liftN_castAdd ..
+  | right i => rw [Fin.append_right]; exact Subst.liftN_var ..
 /-- All a case holds, wherever its parameters are. -/
 def Text.held_at (text : t.Text ζ) (η : Realised t ζ) (levels : Fin t.levels → Metalean.Level ℓ) (case : t.Case) {k : Nat} (lead : Subst ζ ℓ t.params k) : Ctx ζ ℓ k (k + t.size case) := Ctx.substN lead _ (text.entries η levels case)
-theorem held_at_right (at_ : η.Kinded E text) (right : text.Right E) {k : Nat} {Δ : Ctx ζ ℓ 0 k} {lead : Subst ζ ℓ t.params k} (good : E[Δ] ⊢ ok) (fit : E[Δ] ⊢ lead ⊣ text.params{levels}) : E[Δ ++ text.held_at η levels case lead] ⊢ ok := by
-  let entries : (place : Fin (t.size case)) → Expr ζ ℓ (k + place) := fun place => (text.entry η levels case place).subst (lead.liftN place)
-  have is : text.held_at η levels case lead = .ofEntries entries := by rw [Text.held_at, Text.entries, Ctx.ofEntries_substN]
-  rw [is]
-  suffices ∀ count (low : count ≤ t.size case), E[Δ ++ Ctx.ofEntries fun place : Fin count => entries (place.castLE low)] ⊢ ok from this _ le_rfl
+/-- What stands before a place of a case, each a variable, seen from there. -/
+def sighted (n : Nat) (case : t.Case) (count : Nat) : Fin (t.size case) → Expr ζ ℓ (n + count) := fun place => if is : place.val < count then .var ⟨n + place.val, by omega⟩ else .prop
+/-- What a case holds before a place, wherever its parameters are. -/
+def Text.held_before (text : t.Text ζ) (η : Realised t ζ) (levels : Fin t.levels → Metalean.Level ℓ) (case : t.Case) {k : Nat} (lead : Subst ζ ℓ t.params k) (count : Nat) (low : count ≤ t.size case) : Ctx ζ ℓ k (k + count) := .ofEntries fun place : Fin count => (text.entry η levels case (place.castLE low)).subst (lead.liftN place)
+/-- Each of them has the type of its place. -/
+theorem sighted_typed {k : Nat} {Δ : Ctx ζ ℓ 0 k} {lead : Subst ζ ℓ t.params k} {count : Nat} {low : count ≤ t.size case} (before : E[Δ ++ text.held_before η levels case lead count low] ⊢ ok) (place : Fin (t.size case)) (is : place.val < count) :
+    E[Δ ++ text.held_before η levels case lead count low] ⊢ sighted k case count place : (text.entry η levels case place).subst (Fin.append (fun p => (lead p).wkN count) fun earlier : Fin place => sighted k case count (earlier.castLE place.isLt.le)) := by
+  have := var_fits before (Fin.natAdd k ⟨place.val, is⟩)
+  have type := Ctx.get_subst_append_right Δ (text.held_before η levels case lead count low) (fun v => .var (v.castAdd count)) (fun f => .var (f.natAdd k)) ⟨place.val, is⟩
+  rw [show Fin.append (fun v : Fin k => (.var (v.castAdd count) : Expr ζ ℓ (k + count))) (fun f => .var (f.natAdd k)) = Expr.var from Fin.append_castAdd_natAdd (f := Expr.var), Text.held_before, Ctx.proj_ofEntries] at type
+  rw [Text.held_before, type, Expr.subst_subst, Subst.liftN_comp_append] at this
+  have same : (fun earlier : Fin place => (sighted k case count (earlier.castLE place.isLt.le) : Expr ζ ℓ _)) = fun j : Fin place => .var (Fin.natAdd k (j.castLE is.le)) := funext fun j => dite_eq_left (show j.val < count by have := j.isLt; omega)
+  rw [same, show (sighted k case count place : Expr ζ ℓ _) = .var (Fin.natAdd k ⟨place.val, is⟩) from dite_eq_left is, show (fun p => (lead p).wkN count) = lead.comp fun v => .var (v.castAdd count) from funext fun p => Expr.wkN_eq_subst _ _]
+  exact this
+theorem held_before_right (at_ : η.Kinded E text) (right : text.Right E) {k : Nat} {Δ : Ctx ζ ℓ 0 k} {lead : Subst ζ ℓ t.params k} (good : E[Δ] ⊢ ok) (fit : E[Δ] ⊢ lead ⊣ text.params{levels}) : ∀ count (low : count ≤ t.size case), E[Δ ++ text.held_before η levels case lead count low] ⊢ ok := by
   intro count
   induction count with
   | zero => exact fun _ => good
@@ -231,37 +249,18 @@ theorem held_at_right (at_ : η.Kinded E text) (right : text.Right E) {k : Nat} 
     intro low
     have before := ih (Nat.le_of_succ_le low)
     refine before.snoc ?_
-    -- the values before it, each a variable of its type
-    let vars : Fin (t.size case) → Expr ζ ℓ (k + count) := fun place => if is : place.val < count then .var ⟨k + place.val, by omega⟩ else .prop
-    let ps_ : Subst ζ ℓ t.params (k + count) := lead.comp fun v => .var (v.castAdd count)
-    have fit_ : E[Δ ++ Ctx.ofEntries fun place : Fin count => entries (place.castLE (Nat.le_of_succ_le low))] ⊢ ps_ ⊣ text.params{levels} := fun p => by
-      have := (fit p).wkN (Δ := Ctx.ofEntries fun place : Fin count => entries (place.castLE (Nat.le_of_succ_le low)))
-      rw [Expr.wkN_eq_subst, Expr.wkN_eq_subst, Expr.subst_subst] at this
-      exact this
-    have entry_is : ∀ place : Fin (t.size case), (entries place).subst (Fin.append (fun v => .var (v.castAdd count)) fun earlier : Fin place => vars (earlier.castLE place.isLt.le)) = (text.entry η levels case place).subst (Fin.append ps_ fun earlier : Fin place => vars (earlier.castLE place.isLt.le)) := fun place => by
-      rw [Expr.subst_subst, Subst.liftN_comp_append]
-    have typed : ∀ place : Fin (t.size case), place.val < count → E[Δ ++ Ctx.ofEntries fun place : Fin count => entries (place.castLE (Nat.le_of_succ_le low))] ⊢ vars place : (text.entry η levels case place).subst (Fin.append ps_ fun earlier : Fin place => vars (earlier.castLE place.isLt.le)) := fun place is => by
-      have := var_fits before (Fin.natAdd k ⟨place.val, is⟩)
-      have type := Ctx.get_subst_append_right Δ (Ctx.ofEntries fun place : Fin count => entries (place.castLE (Nat.le_of_succ_le low))) (fun v => .var (v.castAdd count)) (fun f => .var (f.natAdd k)) ⟨place.val, is⟩
-      rw [show Fin.append (fun v : Fin k => (.var (v.castAdd count) : Expr ζ ℓ (k + count))) (fun f => .var (f.natAdd k)) = Expr.var from Fin.append_castAdd_natAdd (f := Expr.var), Ctx.proj_ofEntries] at type
-      rw [type] at this
-      rw [← entry_is]
-      have same : (fun earlier : Fin place => vars (earlier.castLE place.isLt.le)) = fun j : Fin place => .var (Fin.natAdd k (j.castLE is.le)) := funext fun j => dite_eq_left (show j.val < count by have := j.isLt; omega)
-      rw [same, show vars place = .var (Fin.natAdd k ⟨place.val, is⟩) from dite_eq_left is]
-      exact this
-    have fields_ : ∀ field : Fin (t.fields case), (at_field field).val < count → E[Δ ++ Ctx.ofEntries fun place : Fin count => entries (place.castLE (Nat.le_of_succ_le low))] ⊢ others vars field : text.lies levels ps_ (others vars) field := fun field is => by
-      have := typed _ is; rwa [entry_field] at this
-    have last : ∀ place : Fin (t.size case), place.val = count → ∃ u, E[Δ ++ Ctx.ofEntries fun place : Fin count => entries (place.castLE (Nat.le_of_succ_le low))] ⊢ (text.entry η levels case place).subst (Fin.append ps_ fun earlier : Fin place => vars (earlier.castLE place.isLt.le)) : .sort u := by
+    have fit_ := fits_wkN (Ξ := text.held_before η levels case lead count (Nat.le_of_succ_le low)) fit
+    have fields_ : ∀ field : Fin (t.fields case), (at_field field).val < count → E[Δ ++ text.held_before η levels case lead count (Nat.le_of_succ_le low)] ⊢ others (sighted k case count) field : text.lies levels (fun p => (lead p).wkN count) (others (sighted k case count)) field := fun field is => by
+      have := sighted_typed before _ is; rwa [entry_field] at this
+    have last : ∀ place : Fin (t.size case), place.val = count → ∃ u, E[Δ ++ text.held_before η levels case lead count (Nat.le_of_succ_le low)] ⊢ (text.entry η levels case place).subst (Fin.append (fun p => (lead p).wkN count) fun earlier : Fin place => sighted k case count (earlier.castLE place.isLt.le)) : .sort u := by
       refine places (fun field is => ?_) (fun own is => ?_)
       · rw [entry_field]; exact ⟨_, lies_typed right fit_ field fun earlier less => fields_ earlier (is ▸ t.early case earlier field less)⟩
       · rw [entry_own]; exact have ⟨good_, fit⟩ := aims_fit right before fit_ own fun earlier less => fields_ earlier (is ▸ t.behind case own earlier less); Ctx.pi_isType good_ (called_is at_ right fit).left
     obtain ⟨u, last⟩ := last ⟨count, low⟩ rfl
-    rw [← entry_is] at last
-    refine ⟨u, ?_⟩
-    have still : Fin.append (fun v : Fin k => (.var (v.castAdd count) : Expr ζ ℓ (k + count))) (fun earlier : Fin count => vars (earlier.castLE (Nat.le_of_succ_le low))) = Expr.var := by
-      refine Eq.trans (congrArg _ (funext fun j => dite_eq_left j.isLt)) (Fin.append_castAdd_natAdd (f := Expr.var))
-    rw [show (fun earlier : Fin (⟨count, low⟩ : Fin (t.size case)) => vars (earlier.castLE (Fin.isLt ⟨count, low⟩).le)) = fun earlier : Fin count => vars (earlier.castLE (Nat.le_of_succ_le low)) from rfl, still] at last
-    exact (congrArg (fun e => Defeq E _ e e _) (Expr.subst_id _)).mp last
+    refine ⟨u, (congrArg (fun σ => E[_] ⊢ Expr.subst σ (text.entry η levels case ⟨count, low⟩) : .sort u) ?_).mp last⟩
+    refine Eq.trans (congrArg _ (funext fun j => dite_eq_left j.isLt)) liftN_append.symm
+theorem held_at_right (at_ : η.Kinded E text) (right : text.Right E) {k : Nat} {Δ : Ctx ζ ℓ 0 k} {lead : Subst ζ ℓ t.params k} (good : E[Δ] ⊢ ok) (fit : E[Δ] ⊢ lead ⊣ text.params{levels}) : E[Δ ++ text.held_at η levels case lead] ⊢ ok := by
+  rw [Text.held_at, Text.entries, Ctx.ofEntries_substN]; exact held_before_right at_ right good fit _ le_rfl
 theorem fits_places (fits : Fits E Γ text (calls text η levels) levels ps case held held') (place : Fin (t.size case)) :
     E[Γ] ⊢ held place ≡ held' place : ((text.held_at η levels case ps).proj place).subst (Fin.append Subst.id fun earlier => held (earlier.castLE place.isLt.le)) := by
   rw [Text.held_at, Ctx.proj_substN, Expr.subst_subst, Subst.liftN_comp_append, Text.entries, Ctx.proj_ofEntries, show ps.comp Subst.id = ps from funext fun p => Expr.subst_id _]
@@ -363,18 +362,10 @@ structure Takes (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (text : t.Text ζ) (η : Real
   params : E[Γ] ⊢ ps ⊣ text.params{levels}
   what : ∀ s, E[Γ] ⊢ motive s : text.claims levels ps into s (kind η levels)
   shows : ∀ case, E[Γ] ⊢ shown case : asked text η levels ps motive case
-theorem fits_wkN {k m : Nat} {Δ : Ctx ζ ℓ 0 m} {xs : Subst ζ ℓ m n} {Ξ : Ctx ζ ℓ n (n + k)} (fit : E[Γ] ⊢ xs ⊣ Δ) : E[Γ ++ Ξ] ⊢ (fun p => (xs p).wkN k) ⊣ Δ := fun p => by
-  have := (fit p).wkN (Δ := Ξ)
-  rw [Expr.wkN_eq_subst ((Ctx.get _ _).subst _), Expr.subst_subst, show (xs.comp fun v => Expr.var (Ren.wkN k v)) = fun p => (xs p).wkN k from funext fun p => (Expr.wkN_eq_subst _ _).symm] at this
-  exact this
 theorem asked_wkN {k : Nat} : (asked text η levels ps motive case).wkN k = asked text η levels (fun p => (ps p).wkN k) (fun s => (motive s).wkN k) case := by
   rw [Expr.wkN_eq_subst, asked_subst]; exact congrArg₂ (asked text η levels · · case) (funext fun p => (Expr.wkN_eq_subst _ _).symm) (funext fun s => (Expr.wkN_eq_subst _ _).symm)
 theorem goal_wkN {k : Nat} : (text.claims levels ps into s (kind η levels)).wkN k = text.claims levels (fun p => (ps p).wkN k) into s (kind η levels) := by
   rw [Expr.wkN_eq_subst, claims_subst (type := fun {_} => kind η levels) kind_subst]; exact congrArg (text.claims levels · into s _) (funext fun p => (Expr.wkN_eq_subst _ _).symm)
-theorem liftN_append {k count : Nat} {ps : Subst ζ ℓ count n} : ps.liftN k = Fin.append (fun p => (ps p).wkN k) fun place => .var (place.natAdd n) := funext fun v => by
-  induction v using Fin.addCases with
-  | left p => rw [Fin.append_left]; exact Subst.liftN_castAdd ..
-  | right i => rw [Fin.append_right]; exact Subst.liftN_var ..
 variable {shown : t.Case → Expr ζ ℓ n}
 /-- A value of the type itself that a case holds, taken apart for all it is a function of. -/
 def onward (text : t.Text ζ) (η : Realised t ζ) (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ ℓ t.params n) (into : Metalean.Level ℓ) (motive : Fin t.sorts → Expr ζ ℓ n) (shown : t.Case → Expr ζ ℓ n) {case : t.Case} (held : Fin (t.size case) → Expr ζ ℓ n) (own : Fin (t.holds case)) : Expr ζ ℓ n :=

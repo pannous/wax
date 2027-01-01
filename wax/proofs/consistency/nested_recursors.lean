@@ -4,11 +4,13 @@ namespace Language.Kernel
 open Metalean
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
-/-- What values are taken apart with is well said but for what shows it: the types' parameters, what is to be shown of these and of each opened one, and what is chosen for each field that holds values of the types. -/
-structure Framed (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
+/-- What is to be shown of values taken apart is well said: the types' parameters, and what is to be shown of these and of each opened one. -/
+structure Aimed (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
   params : ∀ p, E[Γ] ⊢ F.args.params p : (E.get F.args.head).block.paramType F.args.levels F.args.params p
   inputs : ∀ i, PredicateEq E (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i) ((E.get F.args.head).block.inputLevels i){F.args.levels} (inputLifting F i) (inputLifting F i)
   motive : ∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E
+/-- And so is what is chosen for each field that holds values of the types: what they are taken apart with is, but for what shows it. -/
+structure Framed (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop extends Aimed E Γ F where
   choices : ∀ s c j, E[Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params] ⊢ [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j ≡ [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j
 /-- And so are what shows it of each opened parameter, how far it goes, and what shows it at each case. -/
 structure Eliminates (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop extends Framed E Γ F where
@@ -54,27 +56,25 @@ theorem shown_argument {i : Fin κ.nnestables} {ys : Subst ζ ℓ (κ.arity i) n
 /-! ### The recursor of an added type -/
 
 variable {Δ : Ctx ζ ι.nlevels 0 m} {ps' : Subst ζ ι.nlevels ι.nparams m} {σ : Subst ζ ℓ m n} {us : Fin κ.nlevels → Metalean.Level ι.nlevels} {qs : Subst ζ ι.nlevels κ.nparams m} {args' : (i : Fin κ.nnestables) → PosField ζ ι.nlevels (m + κ.arity i) (ds i)} {is' : Subst ζ ι.nlevels (κ.nindices t) m}
-/-- Where the types' own recursor is well said, so is the one of each type added for a container that a case of theirs asks for, with the choice made there. -/
-theorem Eliminates.added (right : Eliminates E Γ F) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (early : E[Δ] ⊢ ok) (given_ : Subst.comp ps'{F.args.levels} σ = F.args.params) (fits : E[Γ] ⊢ σ ⊣ Δ{F.args.levels})
-    (asked : PosFieldWF E (E.get F.args.head).block Δ ps' (.nested η us qs args' is'))
-    (chosen : E[Γ] ⊢ [F; (PosField.nested η us qs args' is'){F.args.levels}.subst σ] .nested b es ≡ [F; (PosField.nested η us qs args' is'){F.args.levels}.subst σ] .nested b es) :
-    Eliminates E Γ (Kernel.added E F η us{F.args.levels} (Subst.comp qs{F.args.levels} σ) (fun i => (args' i){F.args.levels}.subst (σ.liftN _)) b es) := by
+/-- What is to be shown of the values of an added type is well said where that of the types' own is, once what is chosen for its arguments is; and so is what shows it of each argument where the types' own recursor is. -/
+theorem Aimed.added_inputs (aimed : Aimed E Γ F) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (early : E[Δ] ⊢ ok) (given_ : Subst.comp ps'{F.args.levels} σ = F.args.params) (fits : E[Γ] ⊢ σ ⊣ Δ{F.args.levels})
+    (params_ : ∀ p, E[Δ] ⊢ qs p : (E.get η).block.paramType us qs p) (args_ : ∀ i, PosFieldWF E (E.get F.args.head).block (Δ ++ (E.get η).block.inputTele us qs i) (ps'.comp (Subst.wkN _)) (args' i)) (levels_ : ∀ i, (args' i).level E (E.get F.args.head).block Metalean.Level.param = ((E.get η).block.inputLevels i){us})
+    (chosen_ : ∀ i, E[Γ ++ (E.get η).block.inputTele us{F.args.levels} (Subst.comp qs{F.args.levels} σ) i] ⊢ [F.subst (Subst.wkN _); (args' i){F.args.levels}.subst (σ.liftN _)] es i ≡ [F.subst (Subst.wkN _); (args' i){F.args.levels}.subst (σ.liftN _)] es i) :
+    (∀ p, E[Γ] ⊢ Subst.comp qs{F.args.levels} σ p : (E.get η).block.paramType us{F.args.levels} (Subst.comp qs{F.args.levels} σ) p) ∧ ∀ i, 
+      let G := Kernel.added E F η us{F.args.levels} (Subst.comp qs{F.args.levels} σ) (fun i => (args' i){F.args.levels}.subst (σ.liftN _)) b es
+      PredicateEq E (Γ ++ (E.get η).block.inputTele us{F.args.levels} (Subst.comp qs{F.args.levels} σ) i) ((E.get η).block.inputLevels i){us{F.args.levels}} (inputLifting G i) (inputLifting G i) ∧
+        (Eliminates E Γ F → E[(Γ ++ (E.get η).block.inputTele us{F.args.levels} (Subst.comp qs{F.args.levels} σ) i).snoc (G.args.inputs i)] ⊢ G.sections i : G.predicates i) := by
   have same : E[Γ] ⊢ σ ≡ σ ⊣ Δ{F.args.levels} := fits
-  cases asked with
-  | nested params_ args_ levels_ _ =>
-  cases chosen with
-  | nested chosen_ allowed_ motive_ minor_ choices_ =>
   have params (p) : E[Γ] ⊢ Subst.comp qs{F.args.levels} σ p : (E.get η).block.paramType us{F.args.levels} (Subst.comp qs{F.args.levels} σ) p := by
     simpa using! ((params_ p).instLevel F.args.levels).substitution_congr (.ofEq (early.instLevel _) same)
   have block := (sane.entryWF η).block
-  have inputs (i : Fin κ.nnestables) := by
-    have := ((args_ i).interpret (chosen_ i) sane rfl ((block.inputTele i params_).appendCtxWF early) ((block.inputTele i params).appendCtxWF good)
-      (Inductive.params_lift given_) (Inductive.params_lift given_) rfl rfl (Defeq.params_wkN right.params) (PredicateEq.inputs_wkN fun i => (right.inputs i)) rfl
-      (Defeq.motives_wkN right.motive) (block.liftInput i params_ same)).2 (Defeq.sections_wkN fun i => (right.values i)) right.allowed (Defeq.minors_wkN right.minor) (ChoiceEq.choices_wkN right.choices)
-    rw [levels_ i, Metalean.Level.inst_inst] at this
-    exact this
-  exact ⟨⟨params, fun i => (inputs i).toPredicateEq, motive_, choices_⟩, fun i => (inputs i).value, allowed_, minor_⟩
-
+  refine ⟨params, fun i => ?_⟩
+  have read := (args_ i).interpret (chosen_ i) sane rfl ((block.inputTele i params_).appendCtxWF early) ((block.inputTele i params).appendCtxWF good)
+    (Inductive.params_lift given_) (Inductive.params_lift given_) rfl rfl (Defeq.params_wkN aimed.params) (PredicateEq.inputs_wkN fun i => (aimed.inputs i)) rfl
+    (Defeq.motives_wkN aimed.motive) (block.liftInput i params_ same)
+  rw [levels_ i, Metalean.Level.inst_inst] at read
+  obtain ⟨into, what, premises, choices⟩ := b
+  exact ⟨read.1, fun right => (read.2 (Defeq.sections_wkN fun i => (right.values i)) right.allowed (Defeq.minors_wkN right.minor) (ChoiceEq.choices_wkN right.choices)).value⟩
 /-! ### Without the environment -/
 
 variable {d : FieldSig ι.toIndArity} {ζ' : Sigs} {ℓ' : Nat}
@@ -133,7 +133,7 @@ theorem tied_instL (put_ : Param ℓ → Metalean.Level ℓ') : (tied F η ls ps
   simp only [tied, Eliminator.ofLiftings_instL, shown_instL]; simp
 theorem tied_map (within : ζ ≤ ζ') : (tied F η ls ps args b es).map within = tied (F.map within) (η.map within) ls (ps.map within) (fun i => (args i).map within) (b.map within) fun i => (es i).map within := by
   simp only [tied, Eliminator.ofLiftings_map, shown_map]; simp
-#print axioms Eliminates.added
+#print axioms Aimed.added_inputs
 #print axioms Eliminates.computes
 #print axioms tied_is
 #print axioms tied_subst
