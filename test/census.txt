@@ -836,33 +836,33 @@ functions	typed 46 of 46 functions (6 typed by their calls), 0 places typed any
 type	as wax/kernel/forms.wax, which it holds: this map has no key "192#502 char (text) -> char: text where #it == 1"; write m[key] default 0 or m.get(key)
 ok	35 statements, 16 lowered, 16 bound, typed: no, emitted: no
 functions	typed 16 of 16 functions (0 typed by their calls), 0 places typed any
-closure	6289 ms	wax/extensions/options.wax and the 0 modules it reaches, typed: no
-closure	5994 ms	wax/extensions/schedule.wax and the 0 modules it reaches, typed: no
-closure	5781 ms	wax/kernel/surface.wax and the 0 modules it reaches, typed: no
-closure	5654 ms	wax/laws/types/prelude.wax and the 0 modules it reaches, typed: no
-closure	5591 ms	wax/extensions/c/foreign.wax and the 0 modules it reaches, typed: no
-closure	5429 ms	lib/foreign.wax and the 0 modules it reaches, typed: no
-closure	5415 ms	wax/kernel/forms.wax and the 0 modules it reaches, typed: no
-closure	5129 ms	wax/sugar/conditions.wax and the 0 modules it reaches, typed: no
-closure	4155 ms	lib/bits.wax and the 0 modules it reaches, typed: no
-closure	4111 ms	wax/kernel/terms.wax and the 0 modules it reaches, typed: no
-closure	3825 ms	wax/core/paths.wax and the 0 modules it reaches, typed: no
-closure	3467 ms	wax/core/emit/memory.wax and the 0 modules it reaches, typed: no
-closure	3439 ms	wax/core/analyze/groups.wax and the 0 modules it reaches, typed: no
-closure	2915 ms	wax/extensions/all.wax and the 0 modules it reaches, typed: no
-closure	2850 ms	wax/extensions/law_runs.wax and the 0 modules it reaches, typed: no
-closure	743 ms	wax/types/operators.wax and the 0 modules it reaches, typed: no
-closure	580 ms	wax/kernel/opcodes.wax and the 0 modules it reaches, typed: no
-closure	172 ms	wax/extensions/static.wax and the 0 modules it reaches, typed: no
-closure	160 ms	wax/extensions/text_pieces.wax and the 0 modules it reaches, typed: no
-closure	160 ms	wax/extensions/type_keys.wax and the 0 modules it reaches, typed: no
-closure	158 ms	wax/extensions/schemas.wax and the 0 modules it reaches, typed: no
-closure	157 ms	wax/laws/types/algebra.wax and the 0 modules it reaches, typed: no
-closure	148 ms	wax/core/sections.wax and the 0 modules it reaches, typed: no
-closure	146 ms	wax/extensions/law_statements.wax and the 0 modules it reaches, typed: no
-closure	146 ms	wax/extensions/laws.wax and the 0 modules it reaches, typed: no
-closure	145 ms	wax/extensions/fallbacks.wax and the 0 modules it reaches, typed: no
-closure	143 ms	wax/extensions/narrowed.wax and the 0 modules it reaches, typed: no
+closure	5420 ms	wax/extensions/options.wax and the 0 modules it reaches, typed: no
+closure	5358 ms	wax/laws/types/prelude.wax and the 0 modules it reaches, typed: no
+closure	5313 ms	lib/foreign.wax and the 0 modules it reaches, typed: no
+closure	5183 ms	wax/extensions/schedule.wax and the 0 modules it reaches, typed: no
+closure	5125 ms	wax/extensions/c/foreign.wax and the 0 modules it reaches, typed: no
+closure	5092 ms	wax/kernel/surface.wax and the 0 modules it reaches, typed: no
+closure	4985 ms	wax/kernel/forms.wax and the 0 modules it reaches, typed: no
+closure	4875 ms	wax/sugar/conditions.wax and the 0 modules it reaches, typed: no
+closure	3869 ms	wax/kernel/terms.wax and the 0 modules it reaches, typed: no
+closure	3778 ms	lib/bits.wax and the 0 modules it reaches, typed: no
+closure	3657 ms	wax/core/paths.wax and the 0 modules it reaches, typed: no
+closure	3386 ms	wax/core/emit/memory.wax and the 0 modules it reaches, typed: no
+closure	3335 ms	wax/core/analyze/groups.wax and the 0 modules it reaches, typed: no
+closure	2802 ms	wax/extensions/law_runs.wax and the 0 modules it reaches, typed: no
+closure	2720 ms	wax/extensions/all.wax and the 0 modules it reaches, typed: no
+closure	594 ms	wax/types/operators.wax and the 0 modules it reaches, typed: no
+closure	473 ms	wax/kernel/opcodes.wax and the 0 modules it reaches, typed: no
+closure	139 ms	wax/laws/types/algebra.wax and the 0 modules it reaches, typed: no
+closure	124 ms	wax/extensions/text_pieces.wax and the 0 modules it reaches, typed: no
+closure	123 ms	wax/extensions/schemas.wax and the 0 modules it reaches, typed: no
+closure	123 ms	wax/extensions/type_keys.wax and the 0 modules it reaches, typed: no
+closure	120 ms	wax/extensions/static.wax and the 0 modules it reaches, typed: no
+closure	117 ms	wax/core/sections.wax and the 0 modules it reaches, typed: no
+closure	115 ms	wax/extensions/narrowed.wax and the 0 modules it reaches, typed: no
+closure	114 ms	wax/extensions/fallbacks.wax and the 0 modules it reaches, typed: no
+closure	114 ms	wax/extensions/law_statements.wax and the 0 modules it reaches, typed: no
+closure	114 ms	wax/extensions/laws.wax and the 0 modules it reaches, typed: no
 family	1 blocked by year (line 109 of time.wax)	no owner in notes/agents/wax-owner.md	lib/time.wax line 109:41: year is defined in time, which this file does not use: add use time: year(t: DateTime | Zoned): int := t.wall.year
 family	1 blocked by hour (line 110 of time.wax)	no owner in notes/agents/wax-owner.md	lib/time.wax line 110:41: hour is defined in time, which this file does not use: add use time: hour(t: DateTime | Zoned): int := t.wall.hour
 family	1 blocked by minute (line 111 of time.wax)	no owner in notes/agents/wax-owner.md	lib/time.wax line 111:43: minute is defined in time, which this file does not use: add use time: minute(t: DateTime | Zoned): int := t.wall.minute
@@ -5428,7 +5428,7 @@ front	6 refusals of reading, lowering or binding wax's own source
 wax cannot compile what it is written in: 6 refusals of reading, lowering or binding its own source
 ratchet:
 ✓ the census runs to its total line
-the census took 2361.861 CPU seconds, its cap 5400 s
+the census took 2299.717 CPU seconds, its cap 5400 s
 measured: theory files typed whole 31, instances defined 4064, enums defined 323
 meters: walked 5, rejected 359, empty roots 3, by effect 2
 ✗ every node the term maker reads holds its term: got walked 5, rejected 359, empty roots 3, by effect 2, expected walked 0, rejected 0, empty roots 0, by effect 0
