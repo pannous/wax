@@ -649,7 +649,7 @@ only_term(parts: list<Term>?) as Term? := if parts != ø and #parts == 1 then pa
 /* a function as the kernel's runtime words name it, `write(text, int, bool)`, when it is one of them
    (kernel/primitives.wax RUNTIME_WORDS), its types spelled only for a name among theirs */
 runtime_word(name: text, types: list<Term?>) as text? := if name in RUNTIME_NAMES then RUNTIME_WORDS.find(word => word == "${name}(${types.map(type => type_text(type)).join(", ")})") else ø
-RUNTIME_NAMES := RUNTIME_WORDS.map(word => word.split("(")#1).unique
+RUNTIME_NAMES = RUNTIME_WORDS.map(word => word.split("(")#1).unique # by =, as unique asks whether two texts are one object, so := would make the list at each read
 /* a type as a message writes it, as a program writes it: `int?`, `list<(int) -> int>`; whole, a function value's own
    type spelled with its key and captures, `fn f.wax 3:5<int>`, and a record's word sharing its name with another by
    its declaration, as a key tells instances apart by them; else such a record by its place, `Set (line 1 of bag.wax)` */
@@ -734,7 +734,7 @@ passing_types(type: Term, declared: list<Read>) as list<Term> := if is_union(typ
 new_reads(type: Term, declared: list<Read>) as list<Read> := declared.filter(read => not read.passes and reads_toward(read, type))
 list_type(item: Term) as Term := apply_all(LIST_TERM, [item])
 # a list of anys, which a function reading one takes a list of any items as
-ANY_LIST := list_type(ANY_TERM)
+ANY_LIST = list_type(ANY_TERM)
 # a type an error says is wanted, a list's with the way a list of other items is given
 wanted_said(type: text) as text := "${type} wanted" + (if type.starts_with("${LIST_TYPE}<") then " (write `as ${type}` to copy a list of other items, `cast ${type}` to make a class of each map in it)" else "")
 # the word a type is named by, `list` of list<int>, `text` of text

@@ -94,11 +94,7 @@ forms_built(language: Language, n: Node) as Node := {
 # the file whose rule spells a word, what its DERIVED fact holds (core/rules/lowering.wax embedded_text)
 rule_place(word: Node) as Node := fact_of(word, SOURCE_FILE) ?? True
 # A template text replaces each hole with the spelling of what it took, longest name first ($fx before $f).
-interpolated(value: text, bindings: map<text, Node>) as text := {
-	filled = value
-	for name in sorted(bindings.keys.filter(name => name.starts_with(HOLE_SIGN)), name => -#name) { filled = filled.replace(name, text(bindings[name])) }
-	filled
-}
+interpolated(value: text, bindings: map<text, Node>) as text := sorted(bindings.keys.filter(name => name.starts_with(HOLE_SIGN) and value.contains(name)), name => -#name).fold(value, (filled, name) => filled.replace(name, text(bindings[name])))
 
 /* the items a rest hole took, written as one node where the template names it without dots: `$a` for `$a...` is the
    phrase `print "a"` (core/parse/cascade.wax phrase_of) */
