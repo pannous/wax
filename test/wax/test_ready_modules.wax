@@ -96,6 +96,15 @@ DEPTH_READ := "use \"ready_settings.wax\"\nuse \"ready_deeper.wax\"\nprint depth
 check("a module gives a part of another module's value", ran("ready_depth", DEPTH_READ), "5")
 check("both modules are made ready", ["ready_settings", "ready_deeper"].map(name => made_ready(name)), ["", ""])
 check("a ready module gives a part of another module's value", ran("ready_depth", DEPTH_READ), "5")
+# a value of a file that two modules and the program use exists once: each sees what the others changed
+written("ready_tally", "class Tally { n: int }\ntally = Tally(0)\nseen: list<text> = []")
+written("ready_by_one", "use \"ready_tally.wax\"\nby_one() := { tally.n += 1; seen.add(\"one\") }")
+written("ready_by_ten", "use \"ready_tally.wax\"\nby_ten() := { tally.n += 10; seen.add(\"ten\") }")
+TALLY_READ := "use \"ready_tally.wax\"\nuse \"ready_by_one.wax\"\nuse \"ready_by_ten.wax\"\nby_one()\nby_ten()\ntally.n += 100\nseen.add(\"program\")\nby_one()\nprint tally.n\nprint seen"
+TALLY_SHOWN := "112\n[\"one\", \"ten\", \"program\", \"one\"]"
+check("two modules and the program share the value of a file they use", ran("ready_tallied", TALLY_READ), TALLY_SHOWN)
+check("the three modules are made ready", ["ready_tally", "ready_by_one", "ready_by_ten"].map(name => made_ready(name)), ["", "", ""])
+check("two ready modules and the program share the value of a file they use", ran("ready_tallied", TALLY_READ), TALLY_SHOWN)
 # a module's own type shares its name with one of the language's, `Op`, and its functions and values keep it
 written("ready_ops", "enum Op { Halt, Jump }\nlast_op: Op = Jump\nsaid_op(op: Op) as text := match op { Halt => \"halt\"; Jump => \"jump\" }")
 OPS_READ := "use \"ready_ops.wax\"\nprint said_op(last_op)"
