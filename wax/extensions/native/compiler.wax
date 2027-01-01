@@ -21,13 +21,13 @@ CHUNK_BYTES := 4096
 compile_options: list<text> = []
 /* The compiler's module compiles the program to the module: the named file, or the given code, which the
    compiler reads on standard input. A refusal is reported, and so is a file with laws wax verify has not certified, a fast build's aside
-   (extensions/certified.wax). What the compiler says goes to the file at `errors` where one is given, and is said from
+   (extensions/certified.wax): a run has its laws checked beside it, a build only says so. What the compiler says goes to the file at `errors` where one is given, and is said from
    there. */
-compiled(compiler: int, program: text, module: text, code: text = "", errors: text = "") as bool := {
+compiled(compiler: int, program: text, module: text, code: text = "", errors: text = "", builds: bool = no) as bool := {
 	done = module_ran(compiler, [compiler_path] + (if code is empty and not compile_options.contains(Fast) then [text(CommandOption.Certified)] else []) + [source_named(program, code), module, text(CommandOption.Shaped), shaped_stem()] + compile_options, compiler_path, code, errors)
 	if errors is not empty { said_again(errors) }
 	said = if done then uncertified_note(module) else ""
-	if said != "" { laws_begun(program, said) }
+	if said != "" { if builds then eprint(said) else laws_begun(program, said) }
 	done
 }
 # What a compile said, kept in the file at the path, is said as it was; nothing where there is no file.

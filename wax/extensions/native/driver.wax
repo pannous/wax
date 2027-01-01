@@ -466,8 +466,8 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	sandboxed = trials_sandboxed
 	tried_program = program
 	trapped = if laws == 0 then [] else laws_ran(laws, program, ran)
-	sandboxed = no
-	tried_program = ""
+	global sandboxed = no
+	global tried_program = ""
 	time_cap_seconds = run_cap
 	run_input = run_named
 	engine_back(run_engine)
@@ -641,7 +641,7 @@ built(words: list<text>) := {
 	# `--certificates`: the build proves what it compiles with the certificates that still hold, writing the rest (wiki/cli.md)
 	certified = (if options.contains(Certificates) then certificates_given([]) else "") + (if options.contains(WholeLibrary) then " ${WholeLibrary}" else "")
 	if options.contains(Wasm) {
-		return wasm_built(program, base, trim_passes(options), options.filter(option => option == Debug), certified)
+		return wasm_built(program, base, trim_passes(options), options.filter(option => option == Debug), certified, yes)
 	}
 	# (its garbage collected values are not tried on Windows yet: a program of none, in the module's memory)
 	if getenv("OS") == WINDOWS {
@@ -651,17 +651,18 @@ built(words: list<text>) := {
 	building = base + BUILDING_ENDING
 	system("mkdir -p ${quoted(building)}")
 	linked = "${building}/${PROGRAM_NAME}"
-	wasm_built(program, linked, trim_passes(options), [], certified)
+	wasm_built(program, linked, trim_passes(options), [], certified, certified != "")
 	script_ran(quoted([seed_part(BUILD_PART), MODULE_OPTION, linked + MODULE_SUFFIX, base]))
 }
-# the program compiled into app.mod.wasm (with the compiler options given, `-g`), linked with the modules it uses into app.full.wasm, trimmed into app.wasm
-wasm_built(program: text, base: text, passes: text, compiling: list<text>, certificates: text) := {
+/* the program compiled into app.mod.wasm, as a run compiles it or, where its laws are checked, by that check (with the compiler options given, `-g`), linked with the modules it uses into app.full.wasm, trimmed into app.wasm */
+wasm_built(program: text, base: text, passes: text, compiling: list<text>, certificates: text, checks_laws: bool) := {
 	module = base + MOD_ENDING
-	/* app.wasm, compiled for others to use, carries its laws' verdicts, checked once here: a use never checks them again.
+	/* A module compiled for others to use carries its laws' verdicts, checked once here: a use never checks them again.
 	   The check builds it, each condition it proved without its run check and each law it proved carried as a theorem
 	   for the programs using it; a build given compiler options, or one the check could not build, is compiled, and says why.
 	   Only the check keeps the whole library, so a build that asks for it is refused without the check's */
-	checked = laws_checked(program, built: if compiling is empty then module else "", certificates: certificates)
+	checked = if checks_laws then laws_checked(program, built: if compiling is empty then module else "", certificates: certificates) else LawsChecked([], [], no)
+	if not checks_laws and not compiled_collecting(program, module, builds: yes) { exit(1) }
 	unchecked = compiling is not empty or access(module, EXISTS) != 0
 	reason = "wax build: ${program} is not built by the check of its laws" + (if compiling is empty then [""] + checked.said else [", which takes no ${compiling.join(" ")}"]).join("\n")
 	if unchecked and certificates.contains(WholeLibrary) { eprint("${reason}\nwax build: ${WholeLibrary} needs that check"); exit(1) }
