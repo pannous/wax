@@ -66,3 +66,15 @@ check("a key named like no word reads an any's map entry", "${held_map().name}",
 mixed_fields = {count: 1, inner: {u: 5}}
 check("a value of a union is a map where it holds one", [mixed_fields["inner"] is map, mixed_fields["count"] is map], [yes, no])
 check("a missing key's error names the key", (try text({Ada: 36}["Alan"]) catch e { e.message }).contains("\"Alan\""), yes)
+# a map's keys are of any type (wiki/SPECIFICATION.md)
+numbered = {1: "one", 2: "two"}
+check("a number is a map's key: {1: \"one\", 2: \"two\"}[2]", numbered[2], "two")
+check("a map keyed by numbers shows them as numbers", text(numbered), "{1: \"one\", 2: \"two\"}")
+key_sum = 0
+for key in {10: yes, 20: no} { key_sum += key }
+check("a map written with numbers gives numbers as its keys", key_sum, 30)
+squares = {1: 1, 2: 4}
+squares[3] = 9
+check("a map written with numbers takes another", squares[3] + #squares, 12)
+halves: map<float, text> = {0.5: "half", 2: "two"}
+check("a map of floats reads its written keys as floats", halves[0.5], "half")

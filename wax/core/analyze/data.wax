@@ -201,11 +201,11 @@ map_typed(n: Node, items: list, separator: Separator, s: TypingState, f: TypeFra
 	values = typed.map(entry_value)
 	held = if items is empty then wanted ?? ANY_TERM else common_type(values, wanted, s)
 	if held == ø or not all_fit(values, held, s) { refused(n, "a map's values are of one type") }
+	keys = (if items is empty then key_type(written_as(expected)) else common_type(typed.map(entry_name), key_type(written_as(expected)), s)) ?? ANY_TERM
 	read = typed.map(entry => match entry {
-		Key(key, Colon, value) => refitted(Key(key, Colon, read_as(value, held, s, f)), entry)
+		Key(key, Colon, value) => refitted(Key(read_as(key, keys, s, f), Colon, read_as(value, held, s, f)), entry)
 		_ => refused(entry, NOT_AN_ENTRY)
 	})
-	keys = if items is empty then key_type(written_as(expected)) ?? ANY_TERM else TEXT_TERM
 	if memory_of(s) != ø {
 		return built_in_memory(n, (memory_of(s)!).built_by["map"], read.map(entry_parts), map_type(keys, held), s, f)
 	}
@@ -215,11 +215,12 @@ entry_typed(entry: Node, expected: Term?, s: TypingState, f: TypeFrame) as Node 
 	Key(key, Colon, value) => refitted(Key(entry_key(key, s, f), Colon, held_as(typed_form(value, s, f, expected), expected, s, f)), entry)
 	_ => refused(entry, NOT_AN_ENTRY)
 }
-# A map's key is a text. A word gives its spelling, another key gives its text, and `'a'` is a text too.
+# A map's key that is a word is its spelling, one that reads as a text, `'a'`, that text; a number is itself.
 entry_key(key: Node, s: TypingState, f: TypeFrame) as Node := {
 	typed = typed_form(if key is symbol and not is_case_name(key) then placed_like(Text(text(key)), key) else key, s, f, TEXT_TERM)
-	converted(typed, TEXT_TERM, s, key, "a map's key is", f)
+	if conversion(value_type(typed), TEXT_TERM, s) == ø then typed else converted(typed, TEXT_TERM, s, key, "a map's key is", f)
 }
+entry_name(entry: Key) as Node := match entry { Key(key, op, value) => key }
 entry_value(entry: Key) as Node := match entry { Key(key, op, value) => value }
 entry_parts(entry: Key) as list<Node> := match entry { Key(key, op, value) => [key, value] }
 # A map's value by its key, `m["a"]` or `m.a`, uses the types module's `#` with the key typed as the map's keys.
