@@ -8,8 +8,12 @@
 #   scripts/fuel.sh here:here here:seed origin/main:origin/main
 cd "$(dirname "$0")/.." || exit 1
 source scripts/lib/wax-beside.sh
-WASMTIME_LIBRARY=$(dirname "$(readlink -f "$(command -v wax)")")/lib
-WASMTIME_HEADERS=$WASMTIME_LIBRARY/include
+# the folder of wasmtime's library beside a native wax
+library_beside() { echo "$(dirname "$(readlink -f "$1")")/lib"; }
+WASMTIME_LIBRARY=$(library_beside "$(command -v wax)")
+# the headers installed beside the library of the first wax on PATH that has them: a tree's own wax, which leads PATH in
+# the tests, has a copy of the library alone (test/wax/compile.sh native_wax_built)
+WASMTIME_HEADERS=$(type -aP wax | while read -r wax; do headers=$(library_beside "$wax")/include; [ ! -f "$headers/wasmtime.h" ] || { echo "$headers"; break; }; done)
 # what runs leave in a compiler's and a tree's folders: certificates, machine code, shaped modules
 LEFTOVERS=(-name '*.certs*' -o -name '*.cwasm' -o -name '*.shaped')
 folder=$PWD/data/fuel
@@ -30,9 +34,10 @@ clean_copy() {
 mkdir -p "$folder"
 # the structs of another version's header may differ, and nothing else would say so; the library names its own version in
 # the paths of its sources
+[ -n "$WASMTIME_HEADERS" ] || { echo "fuel: no wax on PATH has wasmtime.h in the lib/include beside it" >&2; exit 1; }
 header_version=$(sed -n 's/^#define WASMTIME_VERSION "\(.*\)"/\1/p' "$WASMTIME_HEADERS/wasmtime.h")
 library_version=$(grep -aoE -m1 'wasmtime-c-api-impl-[0-9]+\.[0-9]+\.[0-9]+' "$WASMTIME_LIBRARY"/libwarp_wasmtime.dylib | sed -n '1s/.*-//p')
-[ -n "$header_version" ] && [ "$header_version" = "$library_version" ] || { echo "fuel: $WASMTIME_HEADERS/wasmtime.h is version ${header_version:-unknown}, the library beside it ${library_version:-unknown}: install both of one version" >&2; exit 1; }
+[ -n "$header_version" ] && [ "$header_version" = "$library_version" ] || { echo "fuel: $WASMTIME_HEADERS/wasmtime.h is version ${header_version:-unknown}, $WASMTIME_LIBRARY has ${library_version:-unknown}: install both of one version" >&2; exit 1; }
 # built each time, in under a second: the library an earlier one was linked with goes with its build
 clang -O1 -I"$WASMTIME_HEADERS" scripts/lib/fuel.c -o "$folder/fuel" -L"$WASMTIME_LIBRARY" -lwarp_wasmtime -Wl,-rpath,"$WASMTIME_LIBRARY" || exit 1
 status=0
