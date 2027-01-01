@@ -18,8 +18,9 @@ items_tagged(t: Tag, name: text) as list<Tag> := {
 text(t: Tag) as text := tag_text(t, [])
 # a tag as written, one it stands in by its name, so data holding a cycle shows as written: `a{c{parent: a}}`
 tag_text(t: Tag, above: list<Tag>) as text := {
-	within = above + [t]
-	shown = (value: any) => if value is Tag then (if within.any(tag => same_object(tag, value)) then value.name else tag_text(value, within)) else show(value)
+	# only a tag that stands in itself gets a yes, so equal tags have one text
+	if above.any(tag => if prim ref.eq(tag, t) then yes else no) { return t.name }
+	shown = (value: any) => if value is Tag then tag_text(value, above + [t]) else show(value)
 	t.name + "{" + (keys(t.entries).map(key => key + ": " + shown(t.entries#key)) + t.items.map(shown)).join(", ") + "}"
 }
 # a tag made empty given its entries and items, so data can name its own nodes: `a{ b: 2, c{ parent: a } }`
