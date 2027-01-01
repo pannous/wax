@@ -570,10 +570,9 @@ is_whole(value: Node, x: Joining) as bool := match value {
 	_ => no
 }
 # a call of a record's maker, `Pair2([], [])`, its name defined where the record is declared
-makes_record(called: Node, x: Joining) as bool := {
-	defined = fact_of(called, DEFINED_AT) ?? return no
-	items_named(x.s.records.names, x.s.records.items, text(called), record_name).any(record => same_declaration(record_declared(record), defined))
-}
+makes_record(called: Node, x: Joining) as bool := declares_record(fact_of(called, DEFINED_AT) ?? return no, x.s)
+# whether the name a function is defined by is a class's own, as its maker's is
+declares_record(definer: Node, s: TypingState) as bool := items_named(s.records.names, s.records.items, text(definer), record_name).any(record => same_declaration(record_declared(record), definer))
 # A name identifies a function parameter by its position, or 0 if it identifies none.
 parameter_at(n: Node, own: Own) as int := if fact_of(n, DEFINED_AT) == ø then 0 else own.parameters.index_of(local_key(n))
 # the parameter a condition finds to be 0, b of `b == 0`: a raise there fails as a division by it does
