@@ -90,7 +90,9 @@ element(tag: text, set: map<text, any>, content: () -> any) as Element := {
 		made.attributes[STYLE] = css_part(name, made.attributes[name]) + attribute_text(made.attributes.get(STYLE) ?? "")
 	}
 	if tag == "select" and set.has("bind") { chosen(made, set["bind"]) }
-	if open is not empty { open.last.children.add(made) }
+	# the title written in a page's markup is the page's own, `title{ "Shop" }` as `title: "Shop"`
+	if tag == TITLE and #open == 1 and open.last.tag == BODY { open.last.attributes[TITLE] = words(made) }
+	else if open is not empty { open.last.children.add(made) }
 	made
 }
 /* what an element's block ended in, put into it: a text or number as text, a signal as its value, a list as the
@@ -204,6 +206,7 @@ happened(event: PageEvent, here: map<text, Handler>, there: map<text, Handler>) 
 # the page as drawn last, `document.title`: the page's own
 global drawn_last: Page? = ø
 document() as Page := drawn_last ?? raise "no page is drawn"
+title(content: block) as Element := element(TITLE, {}, content)
 title(page: Page) as text := "${page.facts.get(TITLE) ?? ""}"
 # an element named by its id in the page's code, `who`: the page's element of that id as drawn last; as text its value
 class IdentifiedElement { id: text }
