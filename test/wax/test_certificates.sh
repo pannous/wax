@@ -167,6 +167,9 @@ check "a run in a terminal says a false theorem where the program states nothing
 two: FAILED, 1 + 1 is 2, not 3"
 printf 'law two: 2 + 2 == 4\nlaw grows(x: float): x * x >= 0.0\nprint 3\n' >"$folder/true_laws.wax"
 check "a run in a terminal says nothing of laws that are not false" "$(in_terminal "$wax" --no-window --mute "$folder/true_laws.wax" | grep -v '^checking the laws of')" "3"
+# a law is checked under each of its words (wiki/keyword.md)
+words_checked() { for word in law theorem lemma corollary conjecture claim; do printf '%s two: 1 + 1 == 2 := refl\nprint 3\n' "$word" >"$folder/worded.wax"; "$wax" --no-window --mute "$folder/worded.wax" 2>&1 | grep -q 'is not certified' && echo "$word"; done | xargs; }
+check "a run notes a law written with any of its words" "$(words_checked)" "law theorem lemma corollary conjecture claim"
 # wax verify --stage-costs says what each stage of its compile cost, as a compile's --stage-costs does, or that the host
 # has no instructions clock to count them
 check "wax verify --stage-costs says each stage's cost" "$("$wax" "$seed/verify.wasm" --seed "$seed" --stage-costs "$folder/let_result.wax" 2>&1 >/dev/null | grep -cE '^type and typed rules: [0-9]|^stage costs: unavailable')" "1"
