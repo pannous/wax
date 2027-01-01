@@ -18,6 +18,11 @@ check("set_path leaves the data unchanged", show([original, changed]), "[{a: {b:
 # TODO (card one-char-literal) ["b"] inline once a one-character text literal is a text where a list<text> is wanted
 just_b: list<text> = ["b"]
 check("merge, pick, omit", show([merge({a: 1, b: 2}, {b: 3}), pick({a: 1, b: 2}, just_b), omit({a: 1, b: 2}, just_b)]), "[{a: 1, b: 3}, {b: 2}, {a: 1}]")
+# an entry that holds ø is an entry (wiki/standard-library.md "map")
+unplaced: map<text, float?> = {lat: ø}
+placed: map<text, float?> = {lat: 5.0, long: 2.0}
+check("merge takes an entry that holds ø, whether the first map has the key or not", [merge(placed, unplaced), merge({} as map<text, float?>, unplaced)].map(m => m.has("lat") and m["lat"] == ø), [yes, yes])
+check("get_or gives the fallback only for a missing key", [get_or(unplaced, "lat", 1.0) == ø, get_or(unplaced, "long", 1.0) == 1.0], [yes, yes])
 check("invert, entries, from_pairs", show([invert({a: 1, b: 2}), entries({a: 1}), from_pairs([["x", 1], ["y", 2]])]), "[{1: \"a\", 2: \"b\"}, [[\"a\", 1]], {x: 1, y: 2}]")
 check("get_or, find_key, filter_values, map_values", show([get_or({a: 1}, "b", 0), find_key({a: 1, b: 2}, v => v > 1), filter_values({a: 1, b: 2}, v => v > 1), map_values({a: 1}, v => v * 10)]), "[0, \"b\", {b: 2}, {a: 10}]")
 first_map = {a: 1}

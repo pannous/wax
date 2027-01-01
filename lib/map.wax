@@ -25,7 +25,7 @@ map_of(items: list<T>, key_of: (T) -> K, value_of: (T) -> V): map<K, V> := {
 # a new map of the same entries, which grows apart from the first, the lists and maps inside copied too
 copy(m: map<K, V>): map<K, V> := map_of(keys(m), key => key, key => copied_inside(m[key]))
 # a's entries, then b's, b winning a key both have
-merge(a: map<K, V>, b: map<K, V>): map<K, V> := map_of(keys(a) + keys(b), key => key, key => b.get(key) ?? a[key])
+merge(a: map<K, V>, b: map<K, V>): map<K, V> := map_of(keys(a) + keys(b), key => key, key => if b.has(key) then b[key] else a[key])
 # the entries f(key, value) holds for
 filter_entries(m: map<K, V>, f: (K, V) -> bool): map<K, V> := map_of(keys(m).filter(key => f(key, m[key])), key => key, key => m[key])
 filter_values(m: map<K, V>, f: (V) -> bool): map<K, V> := filter_entries(m, (key, value) => f(value))
@@ -41,7 +41,7 @@ entries(m: map<K, V>): list<list<any>> := keys(m).map(key => pair(key, m[key]))
 items(m: map<K, V>): list<list<any>> := entries(m)
 pair(key: any, value: any): list<any> := [key, value]
 from_pairs(pairs: list<list<any>>): map<text, any> := map_of(pairs, entry => "${entry[0]}", entry => entry[1])
-get_or(m: map<K, V>, key: K, fallback: V): V := m.get(key) ?? fallback
+get_or(m: map<K, V>, key: K, fallback: V): V := if m.has(key) then m[key] else fallback
 # the first key whose value f holds for, ø for none
 find_key(m: map<K, V>, f: (V) -> bool): any := {
 	for key in keys(m) {
