@@ -42,13 +42,13 @@ PROGRAM_NAME := "program"
 BINARYEN_PART := "../binaryen/bin"
 BINARYEN_MISSING := "wax build: linking or trimming failed; it runs Binaryen's wasm-merge, wasm-metadce and wasm-opt (brew install binaryen)"
 
-/* the path of the module a name names, beside the importing module unless it starts at the root, else the file of
-   its name beside the importer (a seed's tools and its modules move together), else in the folder of the library a
-   compiled importer records, else in the seed folder, whose compiler compiled a program run from its source; where
-   no module is there, that is said and ends the run */
+/* the path of the module a name names, beside the importing module unless it starts at the root, else in the folder of
+   the library a compiled importer records, from its own folder, else in the seed folder, whose compiler compiled a
+   program run from its source, else the file of its name beside the importer (a seed's tools and its modules move
+   together); where no module is there, that is said and ends the run */
 module_path(name: text, importer: text) as text := {
 	recorded = if importer.ends_with(MODULE_SUFFIX) then section_text(importer, LIBRARY_SECTION) else ""
-	found = [beside(importer, name), beside(importer, name.split("/").last), recorded + "/" + name, seed_part(name)].find(path => access(path, EXISTS) == 0)
+	found = [beside(importer, name), beside(importer, recorded + "/" + name), seed_part(name), beside(importer, name.split("/").last)].find(path => access(path, EXISTS) == 0)
 	if found == ø {
 		eprint("wax: no module ${name} at ${beside(importer, name)}, as ${importer} names it${if importer.ends_with(MODULE_SUFFIX) then "; where another version of wax made it, make it again: ${build_command(importer)}" else ""}")
 		exit(1)

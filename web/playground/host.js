@@ -317,9 +317,9 @@ const UNICODE_MODULE = "warp/unicode";
 const compiledLibraries = new Map(); // by url: {module, descriptors}, compiled once per worker
 // (a deployed site has no compiler folder: its runtime and modules beside the page)
 function libraryUrl(file) { return typeof COMPILER_FOLDER === "undefined" ? file : `../../${COMPILER_FOLDER}/${file}`; }
-// (wax's modules beside the compiler, which a program imports by their file names: the types module, its runtime, and
-// parse.wasm, the parser lib/code.wax asks)
-const MODULE_BESIDE_COMPILER = /^(types-[0-9]+|parse)\.wasm$/;
+// (wax's modules beside the compiler, which a program imports by their paths from there: the types module, its runtime,
+// parse.wasm, the parser lib/code.wax asks, and the library's modules made ready, `lib/math.wasm`)
+const MODULE_BESIDE_COMPILER = /^(types-[0-9]+|parse|lib\/.+)\.wasm$/;
 function libraryFile(name) {
 	if (MODULE_BESIDE_COMPILER.test(name)) return name;
 	if (name === RUNTIME_MODULE) return "runtime.wasm";
@@ -357,13 +357,13 @@ function withLinkedInstances(descriptors, imports, instances) {
 	return new Proxy(imports, { get: (modules, module) => linked[module] ?? modules[module] });
 }
 // a module linked by its import's name: a standard one's file, or a program's own module warp built (`import shapes`
-// beside shapes.wasm, imported by its path), which imports runtime.wasm's words as a standard module does
+// beside shapes.wasm, a library's module made ready, imported by its path), which imports the runtime's or the library's words as a standard module does
 function linkedUrl(name) {
 	const file = libraryFile(name);
 	if (file) return libraryUrl(file);
 	if (!MODULE_PATH.test(name)) return null;
 	const url = servedModuleUrl(name);
-	return compiledLibrary(url).descriptors.some(entry => entry.module === RUNTIME_MODULE) ? url : null;
+	return compiledLibrary(url).descriptors.some(entry => entry.module === RUNTIME_MODULE || MODULE_BESIDE_COMPILER.test(entry.module)) ? url : null;
 }
 function compiledLibrary(url) {
 	if (!compiledLibraries.has(url)) {

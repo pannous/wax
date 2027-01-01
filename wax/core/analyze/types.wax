@@ -354,7 +354,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	reads_seen(s)
 	givers_held(library + statements_in(program), s)
 	s.reads_proofs = TERMS.defines != ø or nodes_in(program).any(n => question_word(n, AXIOMS_OF_WORD))
-	s.changed_globals = statements_in(program).flat_map(statement => global_changes(statement, no).map(change => change.key) + fact_items(statement, SETS).map(text)).unique
+	s.changed_globals = (statements_in(program).flat_map(statement => global_changes(statement, no).map(change => change.key)) + (library + statements_in(program)).flat_map(statement => fact_items(statement, SETS).map(text))).unique
 	runtime_typed(defines, s, TEXT_WORDS)
 	# the declared subtypes' conditions enter before the code, so a function entered while typing reads them (terms.wax obligation_statement);
 	# they may call the program's own records and definitions, held first
@@ -365,6 +365,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	library_typed = library_values(library).map(value => typed_form(value, s, top_frame(s)))
 	noted = #widened
 	typed = try typed_form(program, s, top_frame(s)) catch (e: text) { refused_all(s, [e.message]) }
+	typed_alone(defines.filter(define => annotation(define, Exported) != ø), s)
 	global_reads_checked(noted, s)
 	/* A build proves nothing (wiki/proof.md): where the provers answer, wax verify's, the library's laws tell the kernel
 	   what the words their statements call compute; only those calling a word the program
@@ -442,7 +443,7 @@ runtime_words_held(n: Node) as list<text> := match n {
 values_read(values: list, code: list<Node>) as list := {
 	# each value's name, yes once some code read it
 	read: map<text, bool> = {}
-	for value in values { read[name_text(value)] = no }
+	for value in values { read[name_text(value)] = has_fact(value, STARTS) }
 	reading = code
 	while reading is not empty {
 		found = reading.flat_map(names_used).filter(name => read.get(name) == no).unique
@@ -452,11 +453,11 @@ values_read(values: list, code: list<Node>) as list := {
 	values.filter(value => read[name_text(value)])
 }
 /* the globals of a compiled library declared with their type, a host value `c_outs: int = prim foreign(…)` or a table
-   the library keeps (types/big.wax kept_bigs): typed before the program, and those its code reads run before its first statements, so the program
-   imports each as it imports a used module's, and they hold before it reads one */
+   the library keeps (types/big.wax kept_bigs), and the link of a compiled module's start: typed before the program, and those its code reads run
+   before its first statements, so the program imports each as it imports a used module's, and they hold before it reads one; a link stays unread */
 library_values(library: list) as list := library.filter(statement => match statement {
 	Set(place, value) => declared_type(place) != ø
-	_ => no
+	_ => statement is If
 })
 # the names that came to hold any, then every function wax refuses and what else stopped the program, said together
 refusals_kept(s: TypingState) := {
@@ -751,6 +752,8 @@ records_added(statements: list, s: TypingState) := {
 	if statements.any(statement => annotation(statement, Annotation.Reading) != ø) { reads_seen(s) }
 	if statements.any(statement => statement is Record) {
 		s.records.items = s.records.items.map(record => record_shaped(record, s))
+		# each type's record is found anew among the shaped ones
+		s.records.by_word = {}
 		enums_entered(s.records.items, s)
 	}
 }
@@ -935,7 +938,7 @@ name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, 
 	declared = if written != ø and shaped(written, s) == ANY_TERM and not is_changed(name, s) then ø else written
 	key = variable_key(name)
 	if is_bound(name, Global) and f.typed_function != ø and not key in f.sets { f.sets += [key] }
-	if declared != ø or is_kind_word(fact_of(n, Fact.Assigns), DefinitionKind.Local) { s.fixed.add(key) }
+	if declared != ø and not has_fact(n, INFERRED) or is_kind_word(fact_of(n, Fact.Assigns), DefinitionKind.Local) { s.fixed.add(key) }
 	wanted = if declared != ø then shaped(declared, s) else variable_type(name, s, f) ?? widened_type(name, s)
 	# a type written where the name holds another is a binding of its own, as a value of another type is
 	if declared != ø and not is_definer(name) and not key in s.unset and (variable_type(name, s, f) ?? wanted!) != wanted! { rebound(name, s, f) }

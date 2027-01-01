@@ -1,6 +1,5 @@
 # The window a program's paintings show in: its state, and what follows from it alone. The host's own calls are in
 # lib/host/native/window.wax, over SDL3 natively, over the canvas in the playground (web/playground/native/window.wax)
-use lib.host.native.window
 
 DEFAULT_WIDTH := 640
 DEFAULT_HEIGHT := 480
@@ -29,27 +28,19 @@ class Window {
 	# samples/graphics/gaussian_splats.warp --times sets this. The upload and the draw then print their milliseconds
 	paint_timing: bool = no
 }
-# the module window's `window`, its size the one it has now
-host_window(): Window := {
-	size_kept()
-	window
-}
 # the window's size as it is now: its painting's, where the program gave it none, or the one its user dragged it to
-size_taken(width: int, height: int) := {
+size_taken(window: Window, width: int, height: int) := {
 	window.width = width
 	window.height = height
 	window.taken_width = width
 	window.taken_height = height
 }
-# `window.width = 800` resizes the window, and the fields follow a window its user drags
-size_kept() := {
-	if window.width != window.taken_width or window.height != window.taken_height { window_size_set(window.width, window.height) }
-	else if window.open_now { size_taken(window_side(yes), window_side(no)) }
+# `window.width = 800` resizes the window, and the fields follow a window its user drags: the host resizes it, and tells
+# its width (across), else its height
+size_kept(window: Window, resized: (int, int) -> ø, side: (bool) -> int) := {
+	if window.width != window.taken_width or window.height != window.taken_height { resized(window.width, window.height) }
+	else if window.open_now { size_taken(window, side(yes), side(no)) }
 }
-# the open window's size as its user made it, in points (a painting without a size follows it); before it opens, the
-# size the program set
-window_width(): int := host_window().width
-window_height(): int := host_window().height
 
 # the primary display: its sides in pixels and its density
 class Display { width: int, height: int, dpi: float }
