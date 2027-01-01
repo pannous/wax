@@ -130,13 +130,12 @@ line_comment(r: Reader, opener: int) := {
 # indentation up to its text's column, keeping what they are indented beyond it. Code after it on its line puts it above the line.
 block_comment(r: Reader) := {
 	margin = r.at - r.line_start + 3
-	opener = slice_of(r, r.at, r.at + 2)
-	closer = r.code[r.at + 1] + "/"
+	mark = peek(r, 1)
 	depth = 0
 	start = r.at
 	while r.at < r.n {
-		if slice_of(r, r.at, r.at + 2) == opener { depth += 1; r.at += 2 }
-		else if slice_of(r, r.at, r.at + 2) == closer { depth -= 1; r.at += 2; if depth == 0 { break } }
+		if r.code[r.at] == "/" and peek(r, 1) == mark { depth += 1; r.at += 2 }
+		else if r.code[r.at] == mark and peek(r, 1) == "/" { depth -= 1; r.at += 2; if depth == 0 { break } }
 		else { if r.code[r.at] == "\n" { r.line += 1; r.line_start = r.at + 1 }; r.at += 1 }
 	}
 	if depth > 0 { r.at = start; failed(r, "this comment is never closed") }

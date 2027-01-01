@@ -77,7 +77,7 @@ past_blanks(r: Reader, at: int) as int := {
 	at
 }
 # whether this word is written at `at`
-spelled_at(r: Reader, at: int, word: text) as bool := slice_of(r, at, min(at + #word, r.n)) == word
+spelled_at(r: Reader, at: int, word: text) as bool := (1 to #word).all(place => peek_at(r, at + place - 1) == word#place)
 /* A type starting at `at` ends here: a word with its glued type list, or `(types) -> type`, either with an
    optional mark or a rest mark. The result is -1 if there is no type. */
 type_end(r: Reader, at: int) as int := {
