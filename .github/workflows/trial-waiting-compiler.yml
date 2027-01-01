@@ -6,44 +6,11 @@ on:
     branches: [wip-waiting-compiler]
 permissions:
   contents: read
+  actions: read
 env:
-  WASMTIME: v49.0.2
-  BINARYEN: version_133
-  MAIN: a9e69a031b44e5f108f5f9d43214ad8d200bf1e8
+  BUILT: 53201502321 # the run that built both pages
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        page: [before, site]
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    timeout-minutes: 60
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-    - uses: actions/checkout@v7
-      with:
-        ref: ${{ matrix.page == 'before' && env.MAIN || github.sha }}
-    - name: wasmtime, wasm-opt, the seed and a wax that runs modules on wasmtime
-      run: |
-        native="$RUNNER_TEMP/native" && mkdir -p "$native/wax-seed" && cd "$RUNNER_TEMP"
-        gh release download "$WASMTIME" --repo bytecodealliance/wasmtime --pattern "wasmtime-$WASMTIME-x86_64-linux.tar.xz"
-        tar -xJf "wasmtime-$WASMTIME-x86_64-linux.tar.xz" && echo "$RUNNER_TEMP/wasmtime-$WASMTIME-x86_64-linux" >>"$GITHUB_PATH"
-        bash "$GITHUB_WORKSPACE/scripts/cloud-toolchain.sh" --fetch "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/binaryen-$BINARYEN-x86_64-linux.tar.gz" "binaryen-$BINARYEN-x86_64-linux.tar.gz"
-        tar -xzf "binaryen-$BINARYEN-x86_64-linux.tar.gz" && echo "$RUNNER_TEMP/binaryen-$BINARYEN/bin" >>"$GITHUB_PATH"
-        cd "$native/wax-seed"
-        gh release download "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/wax-seed.lock")" --repo pannous/wax --pattern wax.wasm --pattern wax-seed-beside.tar.gz
-        tar -xzf wax-seed-beside.tar.gz && rm wax-seed-beside.tar.gz
-        source "$GITHUB_WORKSPACE/scripts/lib/wax-host.sh" && wasmtime_wax_written "$native/wax"
-        echo "$native" >>"$GITHUB_PATH"
-    - run: scripts/sample-assets.sh fetch
-    - name: The page
-      run: time web/playground/build.sh && web/playground/build.sh site _site
-    - uses: actions/upload-artifact@v7
-      with: { name: "${{ matrix.page }}", path: _site, retention-days: 3 }
   measure:
-    needs: build
     strategy:
       fail-fast: false
       matrix:
@@ -54,9 +21,9 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - uses: actions/download-artifact@v8
-      with: { name: before, path: before }
+      with: { name: before, path: before, run-id: "${{ env.BUILT }}", github-token: "${{ github.token }}" }
     - uses: actions/download-artifact@v8
-      with: { name: site, path: after }
+      with: { name: site, path: after, run-id: "${{ env.BUILT }}", github-token: "${{ github.token }}" }
     - name: Playwright
       working-directory: probes/prepared
       run: npm install --no-save playwright@1.66.0 && npx playwright install --with-deps chromium

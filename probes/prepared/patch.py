@@ -1,6 +1,6 @@
 """the site's worker timed: patch.py <site folder>. Each step says itself as `split-watch {json}` in the worker's console"""
-import sys
-site = sys.argv[1] + "/"
+import glob, sys
+[site] = glob.glob(sys.argv[1] + "/builds/*/web/playground/")
 def patched(file, *changes):
 	text = open(site + file).read()
 	for old, new in changes:
