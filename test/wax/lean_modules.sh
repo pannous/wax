@@ -188,11 +188,14 @@ modules_built() (
 	} >Makefile
 	made() {
 		for module in $(/usr/bin/grep -xF "$(printf '%s\n' "${alone[@]}")" <<<"$in_order"); do  # in that order, so none is built as what another waits for
-			make --keep-going --jobs "$1" $(sed -nE "s/^$module\.olean: (\| )?//p" Makefile); make "$module.olean"
+			make --keep-going --jobs "$1" $(sed -nE "s/^$module\.olean: (\| )?//p" Makefile); make "$module.olean" || return  # those after it wait for it, and each would build it again
 		done
 		make --keep-going --jobs "$1" all
 	} >>"$folder/make.said" 2>&1
-	made "$LEAN_JOBS" || made 1  # a module that found too little memory beside another is taken alone
+	made "$LEAN_JOBS" || /usr/bin/grep -q "error" ./*.said || made 1  # a module that found too little memory beside another is taken alone
+	for module in *.said; do
+		[ ! -f "${module%.said}.lean" ] || [ -f "${module%.said}.olean" ] || /usr/bin/grep -q "error" "$module" || echo "error: Lean was stopped here before it said anything" >>"$module"
+	done
 )
 # what Lean says of these modules' theorems: the axioms each rests on, or its errors
 theorems_said() {
