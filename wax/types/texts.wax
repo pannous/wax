@@ -71,6 +71,12 @@ LINE_FEED := 10
 axiom joined_bytes(a: text, b: text): byte_count(a + b) == byte_count(a) + byte_count(b)
 axiom made_bytes(count: int, held: count >= 0): byte_count(text_made(count)) == count
 axiom byte_held(t: text, at: int, from: at >= 0, below: at < byte_count(t)): byte_at(t, at) <= 255
+/* what + promises of characters. joined_size rests on two things: # counts each byte by itself while + keeps every byte,
+   and a text never changes once made (only types.text_writes, and raw memory in a native build, can write into one), so
+   the count kept of it stays right */
+axiom joined_size(a: text, b: text): #(a + b) == #a + #b
+axiom joined_none(t: text): t + "" == t
+axiom none_joined(t: text): "" + t == t
 # texts: equal when their bytes are (at once when they are one text), joined by +; a new text of the bytes from `start` up to `stop`
 ==(a: text, b: text) as bool := prim text.equal(a, b)
 # the comparison's bytes, the emitter's call for =='s row (kernel/primitives.wax TEXT_EQUALITY)
