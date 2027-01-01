@@ -44,9 +44,9 @@ units_known(language: Language, code: Node) as list<text> := {
 names_defined(code: Node) as list<text> := nodes_in(code).flat_map(named_by)
 unit_names(language: Language, code: Node) as list<text> := used_files(code).flat_map(file => units_named(top_level_statements(language.operated[file].code)))
 units_named(statements: list<Node>) as list<text> := if statements.any(statement => defined_with(Op.Define, statement) == UNITS_NOTE) then statements.map(statement => defined_with(Op.Assign, statement)).compact() else []
-# the name a statement whose operators are read defines with an operator, `m = …`
+# the name a statement whose operators are read defines with an operator, `m = …` or a compiled module's `m: Quantity = …`
 defined_with(op: Op, statement: Node) as text? := match statement {
-	Call(called, parts) => if text(called) == text(op) and parts#1 is symbol then text(parts#1) else ø
+	Call(called, parts) => if text(called) == text(op) and declared_name(parts#1) is symbol then name_text(parts#1) else ø
 	_ => ø
 }
 

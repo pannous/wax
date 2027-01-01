@@ -11,6 +11,7 @@ use kernel.environment
 use kernel.forms
 use kernel.terms
 use folder
+use hash
 use strsim
 use types.operators
 
@@ -54,15 +55,17 @@ named_once(name: Node, named: list<Definition>) as list<Definition> := {
 # The used modules declaring a class of this name, where no nearer definition has it.
 declaring_modules(named: list<Definition>) as list<text> := named.filter(definition => definition.kind == DefinitionKind.Record and definition.depth == MODULE_DEPTH and named#1.depth == MODULE_DEPTH).map(definition => file_module_name(file_of(definition.definer) ?? ""))
 # An earlier module defines a word identically if the definitions are alike and their code reads alike.
-defines_identically(earlier: Module, module: Module, signature: Signature) as bool := alike_in(earlier, module, signature).any(other => definition_text(earlier.code, other) == definition_text(module.code, signature))
+defines_identically(earlier: Module, module: Module, signature: Signature) as bool := beside_in(earlier, module, signature).any(other => code_hash(defining(earlier, other)) == code_hash(defining(module, signature)))
 /* A module's definition of a word reads as code without its places, with each fresh name as the rule wrote it.
    Two identical definitions read alike, as do the expansions of one rule. */
-definition_text(module: Node, signature: Signature) as text := text(as_written(defining_statement(module, signature) ?? signature.definer))
+code_hash(statement: Node) as Node := fact_of(statement, CODE_HASH) ?? Text(sha256(text(as_written(statement))))
+defining(module: Module, signature: Signature) as Node := defining_statement(module.code, signature) ?? signature.definer
 as_written(n: Node) as Node := fact_of(n, FRESH) ?? with_parts(unwrapped(n), as_written)
 /* The words of a module that no other module can define beside it: of the same name, functions of the same parameter
    and result types or neither a function; one giving another result is an overload, chosen by the type expected.
    The maker and the functions of a class each module declares for itself are its own. */
-alike_in(earlier: Module, module: Module, signature: Signature) as list<Signature> := items_named(earlier.names, earlier.signatures, signature.name, each => each.name).filter(other => is_function(other) == is_function(signature) and (not is_function(other) or other.result == signature.result and #other.parameters == #signature.parameters and (1 to #other.parameters).all(at => other.parameters#at == signature.parameters#at) and not of_own_class(earlier, module, signature)))
+alike_in(earlier: Module, module: Module, signature: Signature) as list<Signature> := beside_in(earlier, module, signature).filter(other => not is_function(other) or other.result == signature.result)
+beside_in(earlier: Module, module: Module, signature: Signature) as list<Signature> := items_named(earlier.names, earlier.signatures, signature.name, each => each.name).filter(other => is_function(other) == is_function(signature) and (not is_function(other) or #other.parameters == #signature.parameters and (1 to #other.parameters).all(at => other.parameters#at == signature.parameters#at) and not of_own_class(earlier, module, signature)))
 of_own_class(earlier: Module, module: Module, signature: Signature) as bool := module.signatures.any(own => own.kind == DefinitionKind.Record and (own.name == signature.name or (signature.parameters + [signature.result]).any(type => type != ø and occurs(named_word(own.name), type!))) and earlier.signatures.any(other => other.kind == own.kind and other.name == own.name) and not defines_identically(earlier, module, own))
 # A word two modules cannot both define is described as `twice(int)`, or as a type's or a variable's bare name.
 described(signature: Signature) as text := if is_function(signature) then "${signature.name}(${signature.parameters.map(type => (if type == ø then "" else type_text(type!))).join(", ")})" else signature.name
