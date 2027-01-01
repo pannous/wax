@@ -1,0 +1,36 @@
+# samples/geometry/cloud.wax by hand with one list per field
+use fast
+use random
+COUNT := 1_000_000
+GUSTS := 10
+RADIUS := 0.05
+blow() := {
+	seed(7)
+	xs: list<float> = []
+	ys: list<float> = []
+	zs: list<float> = []
+	for i in 1 to COUNT { xs.add(random()); ys.add(random()); zs.add(random()) }
+	found = 0
+	x = 0.0
+	y = 0.0
+	z = 0.0
+	for gust in 0 to GUSTS {
+		if gust > 0 { for i in 0 .. COUNT { xs[i] = xs[i] + 0.01; ys[i] = ys[i] + 0.02; zs[i] = zs[i] - 0.01 } }
+		x = 0.0
+		y = 0.0
+		z = 0.0
+		for i in 0 .. COUNT { x += xs[i]; y += ys[i]; z += zs[i] }
+		x = x / COUNT
+		y = y / COUNT
+		z = z / COUNT
+		if gust > 0 { for i in 0 .. COUNT {
+			dx = xs[i] - x
+			dy = ys[i] - y
+			dz = zs[i] - z
+			if sqrt(dx * dx + dy * dy + dz * dz) < RADIUS { found += 1 }
+		} }
+	}
+	print "the center is at ${round(x, 3)}, ${round(y, 3)}, ${round(z, 3)}"
+	print "${found} points were near it"
+}
+blow()

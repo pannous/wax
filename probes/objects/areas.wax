@@ -1,0 +1,21 @@
+# the shapes package at the work of its README: unions of two areas, a union of many round ones, buffers
+use fast
+use "pkg/shapes.wax"
+
+blob(at: int): Area := {
+	x = (at * 37 % 100) as float
+	y = (at * 61 % 100) as float
+	polygon((0 .. 40).map(i => {
+		angle = 2.0 * π * (i as float) / 40.0
+		radius = 5.0 + sin(3.0 * angle + (at as float))
+		[x + radius * cos(angle), y + radius * sin(angle)]
+	}))
+}
+blobs = (0 .. 300).map(blob)
+total = 0.0
+for round in 1 to 3 {
+	for at in 0 .. 299 { total += area(union(blobs[at], blobs[at + 1])) }
+	total += area(union(blobs))
+	for each in blobs { total += area(buffer(each, 0.5)) }
+}
+print round(total, 3)
