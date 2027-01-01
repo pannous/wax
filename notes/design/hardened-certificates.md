@@ -176,7 +176,7 @@ wean's kernel built to count, by wean's own measurement:
 | a proof of 17 MB | 135 billion | 28 s | 104 MB |  
 
 So two small laws fit Tally's 10 seconds and 1 GB, and a proof of 17 MB does not: the size of the proof file decides.  
-What a ledger's laws take is open, and so is whether the steps are equal on ARM and Intel. Instructions of the processor vary  
+The steps are the same on an Intel Linux and an ARM Mac, by wean's report. What a ledger's laws take is open. Instructions of the processor vary  
 by about 10% from run to run and are no basis for a shared limit; counted WebAssembly steps are.  
 
 ## Not measured yet  
