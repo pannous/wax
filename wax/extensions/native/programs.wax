@@ -153,7 +153,7 @@ named_hashed(hash: int, path: text, bytes: int, size: int, mark: text) as int :=
 		end = if ends == 0 then bytes + size else ends
 		written = c_copied(start, end - start)
 		gone_on = sources_hashed(gone_on, if quoted then beside(path, written) else file_named(path, first_word(written)))
-		found = memmem(end, bytes + size - end, c_text(mark), byte_count(mark))
+		found = memmem(name, bytes + size - name, c_text(mark), byte_count(mark))
 	}
 	gone_on
 }
