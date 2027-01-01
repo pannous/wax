@@ -1,5 +1,5 @@
 /* The native wax keeps a program's machine code beside wax.wasm (compiler.wax) for driver.wax to run.
-   program-<hash>.cwasm uses the hash of the compiler, the program's source and each file it uses or includes beside it.
+   program-<hash>.cwasm uses the hash of the compiler, the program's source and each file it uses or includes.
    An unchanged program runs at once without compilation; a library module the compiler finds by name
    changes only with an install, which removes all machine code (scripts/refresh-seed.sh). */
 use foreign
@@ -8,10 +8,14 @@ use extensions.native.run
 use extensions.native.linking
 use extensions.native.compiler
 
-USE_MARK := "use "
-INCLUDE_MARK := "include "
+# the words before a file's name, each of wiki/use.md's spellings
+NAMING_MARKS := ["use ", "import ", "require ", "include "]
 QUOTE := 34
 NEWLINE := 10
+# what ends a name written without quotes before its line does
+STATEMENT_END := ";"
+# `use folder` names every source beside the program, one added later too
+FOLDER_SCOPE := "folder"
 PROGRAM_CACHE := "program"
 # one compiled under --sandbox, which holds no file from outside the folder
 SANDBOXED_CACHE := "sandboxed"
@@ -27,6 +31,8 @@ PROGRAM_FETCHED := "program"
 PACKAGES_FOLDER := "packages"
 PINS_FILE := "packages.wax"
 package_named = no
+# whether the program names files this hash cannot tell, so its machine code is not kept
+folder_named = no
 # The real paths of the files hashed so far.
 hashed_files: list<text> = []
 
@@ -36,9 +42,10 @@ hashed_files: list<text> = []
 program_module(program: text, compiler_hash: int, code: text = "") as int := {
 	global module_file
 	global package_named
+	global folder_named
 	cache = program_cache(compiler_hash, program, code)
 	# a compile given options runs anew, so it says what they ask for, and is not kept: its code is not the plain one's
-	is_kept = compile_options is empty and keeps_code(seed_part(""))
+	is_kept = compile_options is empty and not folder_named and keeps_code(seed_part(""))
 	cached = if is_kept then deserialized(cache) else 0
 	if cached != 0 { said_again(said_beside(cache)); return cached }
 	stage = stage_made(program, code)
@@ -113,7 +120,7 @@ program_hashed(hash: int, program: text, code: text) as int := {
 	if package_named then sources_hashed(sources, found_above(source_named(program, code), PINS_FILE)) else sources
 }
 /* The hash covers the file's real path and bytes because its module names that path in errors. It also covers each
-   file named after a use or an include, once per real path: files that use each other are hashed once,
+   file named after a mark (NAMING_MARKS), once per real path: files that use each other are hashed once,
    however many paths reach them. */
 sources_hashed(hash: int, path: text) as int := {
 	global hashed_files
@@ -127,13 +134,14 @@ sources_hashed(hash: int, path: text) as int := {
 	free(bytes)
 	gone_on
 }
-# The hash covers source bytes read from the path and each file they name after a use or an include.
+# The hash covers source bytes read from the path and each file they name.
 bytes_hashed(hash: int, path: text, bytes: int, size: int) as int := {
-	used = named_hashed(hash_of(hash, bytes, size), path, bytes, size, USE_MARK)
-	named_hashed(used, path, bytes, size, INCLUDE_MARK)
+	gone_on = hash_of(hash, bytes, size)
+	for mark in NAMING_MARKS { gone_on = named_hashed(gone_on, path, bytes, size, mark) }
+	gone_on
 }
 /* The hash covers each file the bytes name after the mark, beside the file's path: a quoted path, `use "a.wax"`,
-   or a module's name, `use helper`, `use shapes.round`, as the path of its file. */
+   or a name, `use helper; use shapes.round`, as the path of its file. */
 named_hashed(hash: int, path: text, bytes: int, size: int, mark: text) as int := {
 	gone_on = hash
 	found = memmem(bytes, size, c_text(mark), byte_count(mark))
@@ -144,11 +152,23 @@ named_hashed(hash: int, path: text, bytes: int, size: int, mark: text) as int :=
 		ends = memchr(start, if quoted then QUOTE else NEWLINE, bytes + size - start)
 		end = if ends == 0 then bytes + size else ends
 		written = c_copied(start, end - start)
-		gone_on = sources_hashed(gone_on, if quoted then beside(path, written) else module_named(path, module_path(written)))
+		gone_on = sources_hashed(gone_on, if quoted then beside(path, written) else file_named(path, first_word(written)))
 		found = memmem(end, bytes + size - end, c_text(mark), byte_count(mark))
 	}
 	gone_on
 }
+/* the file a name without quotes means from a path: the file of that very name beside it, `use helper.wax`, one in a
+   folder above for a name with dots, `use shapes.round`, else a module's */
+file_named(path: text, name: text) as text := {
+	global folder_named
+	if name == FOLDER_SCOPE { folder_named = yes; return "" }
+	if (name.ends_with(WAX_SUFFIX) or name.ends_with(MODULE_SUFFIX)) and access(beside(path, name), EXISTS) == 0 { return beside(path, name) }
+	file = module_path(name)
+	above = if file.contains("/") then found_above(path, file) else ""
+	if above is empty then module_named(path, file) else above
+}
+# the name a line goes on with, before the next statement or a space
+first_word(written: text) as text := written.trim().split(STATEMENT_END)#1.split(" ")#1
 /* the file a module's name means from a path: beside it, else the package of that name in the nearest folder above, noted
    where the library has none; "" where neither is */
 module_named(path: text, file: text) as text := {
@@ -169,4 +189,4 @@ found_above(path: text, name: text) as text := {
 	""
 }
 # A module name gives its file's path, with dots for folders: "shapes.round" is "shapes/round.wax".
-module_path(name: text) as text := name.trim().split(" ")#1.replace(".", "/") + WAX_SUFFIX
+module_path(name: text) as text := name.replace(".", "/") + WAX_SUFFIX
