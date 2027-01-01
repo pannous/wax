@@ -137,6 +137,9 @@ check("a _ in a pattern is any value there, never an open argument", [match [1, 
 squared(n: int): int := n * n
 check("a function before all maps", squared all [1, 2], [1, 4])
 check("a function before all maps a named list, its result a list like any other", (squared all [1, 2, 3]).filter(n => n > 1), [4, 9])
+how_many(items: list<int>) := items.length
+counted(all: list<int>) := how_many all
+check("a name all is the program's own after a function", counted([5, 6, 7]), 3)
 check("a text word needs no `use text`", [pad_left("7", 3), "ann".capitalize], ["  7", "Ann"])
 export doubled_as(n: int) as int := n * 2
 export doubled_to(n: int) -> int := n * 2
