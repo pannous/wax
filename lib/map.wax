@@ -32,8 +32,8 @@ filter_values(m: map<K, V>, f: (V) -> bool): map<K, V> := filter_entries(m, (key
 pick(m: map<K, V>, wanted: list<K>): map<K, V> := filter_entries(m, (key, value) => wanted.contains(key))
 omit(m: map<K, V>, unwanted: list<K>): map<K, V> := filter_entries(m, (key, value) => not unwanted.contains(key))
 # the same values under the keys f gives; of two entries given one key the later wins
-transform_keys(m: map<K, V>, f: (K) -> K): map<K, V> := map_of(keys(m), f, key => m[key])
-map_values(m: map<K, V>, f: (V) -> V): map<K, V> := map_of(keys(m), key => key, key => f(m[key]))
+transform_keys(m: map<K, V>, f: (K) -> W): map<W, V> := map_of(keys(m), f, key => m[key])
+map_values(m: map<K, V>, f: (V) -> W): map<K, W> := map_of(keys(m), key => key, key => f(m[key]))
 # the values become the keys (as texts), the keys the values: {a: 1, b: 2} gives {1: "a", 2: "b"}
 invert(m: map<K, V>): map<text, K> := map_of(keys(m), key => "${m[key]}", key => key)
 # {a: 1, b: 2} gives [["a", 1], ["b", 2]]; from_pairs turns them back
