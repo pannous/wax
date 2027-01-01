@@ -58,3 +58,6 @@ check("the loop's own name after where is its item, never a variable of that nam
 many_legged = ""
 for name, legs in {rex: 4, tom: 3, ann: 4} where legs > 3 and name != "ann" { many_legged += name }
 check("both names of a loop over a map work after where", many_legged, "rex")
+above_five = []
+for place, item in [5, 6, 7] where it > 5 { above_five += [item] }
+check("it after where is the item in a loop that names its place too", above_five, [6, 7])
