@@ -27,7 +27,7 @@ key_place(m: map<K, V>, key: K) as int := {
 	}
 	0
 }
-/* a key's hash, a slot of a table of that size: a text's by its bytes, an int's by itself, a list of ints' by its items,
+/* a key's hash, a slot of a table of that size: a text's by its bytes, an int's by itself, a list's by its items' slots,
    and any other key's by its text.
    A power-of-two size, as in a map's slots, keeps the low bits to find the remainder without dividing. */
 hashed(t: text, size: int) as int := {
@@ -40,10 +40,12 @@ hashed(t: text, size: int) as int := {
 	hash
 }
 hashed(n: int, size: int) as int := (n % size + size) % size
-hashed(xs: list<int>, size: int) as int := xs.fold(0, (hash, x) => hashed(hash * 31 + x, size))
+hashed(xs: list<T>, size: int) as int := xs.fold(0, (hash, x) => hashed(hash * 31 + slot_of(x, size), size))
 hashed(key: T, size: int) as int := hashed(text(key), size)
-# a key's slot in a map's power-of-two table: an int's spread, any other key's hash
+# a key's slot in a map's power-of-two table: an int's spread, a whole float's the one of the int it equals, another
+# float's by its bits, any other key's hash
 slot_of(n: int, size: int) as int := word_and(high_folded(word_product(n, SLOT_SPREAD), SLOT_FOLD), size - 1)
+slot_of(x: float, size: int) as int := slot_of(if is_finite(x) and floor(x) == x then int(x) else bits_of(x), size)
 slot_of(key: T, size: int) as int := hashed(key, size)
 /* A map with this many keys holds no slots for a few keys, or a power of two at least twice the count, so that
    the slots follow from the keys alone. */

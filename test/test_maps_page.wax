@@ -78,3 +78,12 @@ squares[3] = 9
 check("a map written with numbers takes another", squares[3] + #squares, 12)
 halves: map<float, text> = {0.5: "half", 2: "two"}
 check("a map of floats reads its written keys as floats", halves[0.5], "half")
+# equal keys are one key, however many a map holds (wiki/map.md)
+whole_keyed: map<any, text> = {}
+for n in 1 to 20 { whole_keyed[n * 100] = "other" }
+whole_keyed[1] = "one"
+whole_keyed[0.0] = "zero"
+check("a whole float finds the int it equals in a map of any keys", [whole_keyed.get(1.0), whole_keyed.get(0), whole_keyed.get(-0.0), whole_keyed.get(0.5)], ["one", "zero", "zero", ø])
+pointed: map<list<float>, int> = {}
+for n in 1 to 50 { pointed[[n * 0.5, n * 0.25]] = n }
+check("a list of floats is a key", [pointed.get([12.5, 6.25]), pointed.get([1.0, 0.5]), pointed.get([0.5, 1.0])], [25, 2, ø])
