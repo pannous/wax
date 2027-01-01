@@ -533,3 +533,12 @@ info: nests_typed.lean:368:0: 'Language.Kernel.Branching.Nest.Typed.stands' depe
 info: grove_stands.lean:139:0: 'Language.Kernel.Grove.groves_declared' depends on axioms: [propext, Classical.choice, Quot.sound]
 info: wood_stands.lean:322:0: 'Language.Kernel.Wood.wood_declared' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
+
+## At commit `0897bda`
+
+A fresh checkout without `.lake`, MetaLean built from source here, Mathlib's modules from its cache: `lake build` (2539 jobs), exit code 0, no `error` and no `sorry` in what it prints; `python3 take_rules.py --check`: exit code 0.
+With `put_back.lean` and the two definitions it takes of the checker (2541 jobs): the same, and
+
+```
+info: put_back.lean:49:0: 'Language.Kernel.Equal.put_back' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
