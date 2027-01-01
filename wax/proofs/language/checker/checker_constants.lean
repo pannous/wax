@@ -97,7 +97,7 @@ def keptKeys : Form → List String
   | .set _ form | .give form | .get form _ | .share _ form => keptKeys form
   | .count _ a b | .loop a b | .put a _ b | .tried a _ b => keptKeys a ++ keptKeys b
   | .choose a b c => keptKeys a ++ keptKeys b ++ keptKeys c
-  | .apply form forms | .fits form _ forms => keptKeys form ++ allKeptKeys forms
+  | .apply form forms | .fits form _ forms | .sifts form _ forms => keptKeys form ++ allKeptKeys forms
   | _ => []
 def allKeptKeys : List Form → List String
   | [] => []
@@ -111,7 +111,7 @@ theorem fine_without {constants : List Constant} (form : Form) (h : ∀ constant
   case set _ form | give form | get form _ | share _ form => exact fine_without form h
   case count _ a b | loop a b | put a _ b | tried a _ b => exact ⟨fine_without a fun c among => (h c among).1, fine_without b fun c among => (h c among).2⟩
   case choose a b c => exact ⟨fine_without a fun c among => (h c among).1.1, fine_without b fun c among => (h c among).1.2, fine_without c fun c among => (h c among).2⟩
-  case apply form forms | fits form _ forms => exact ⟨fine_without form fun c among => (h c among).1, all_fine_without forms fun c among => (h c among).2⟩
+  case apply form forms | fits form _ forms | sifts form _ forms => exact ⟨fine_without form fun c among => (h c among).1, all_fine_without forms fun c among => (h c among).2⟩
   all_goals trivial
 theorem all_fine_without {constants : List Constant} (forms : List Form) (h : ∀ constant ∈ constants, constant.key ∉ allKeptKeys forms) : Form.AllFine constants forms := by
   cases forms with

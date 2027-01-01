@@ -16,25 +16,25 @@ theorem word_bits {k : Nat} (few : k < 2 ^ 32) : (numval.I32 (UInt32.ofNat k)).t
   simp only [numval.toBits, UInt64.toNat_ofNat', UInt32.toNat_ofNat']; omega
 
 /-- A segment put into a table that has room for just it, from some place on, once the places before have what the segment has. -/
-theorem table_filled {m : moduleinst} {segment : eleminst} (at_table : m.TABLES[x.toNat]? = some a) (at_segment : m.ELEMS[y.toNat]? = some b) (few : segment.REFS.size < 2 ^ 32) :
-    ∀ {left k d : Nat} {s : store} {refs : Array ref_} {stack : List val}, k + left = segment.REFS.size → refs.size = segment.REFS.size → (∀ i < k, refs[i]? = segment.REFS[i]?) →
+theorem table_filled {m : moduleinst} {segment : eleminst} {earlier : Array ref_} (at_table : m.TABLES[x.toNat]? = some a) (at_segment : m.ELEMS[y.toNat]? = some b) (few : earlier.size + segment.REFS.size < 2 ^ 32) :
+    ∀ {left k d : Nat} {s : store} {refs : Array ref_} {stack : List val}, k + left = segment.REFS.size → refs.size = earlier.size + segment.REFS.size → (∀ i < earlier.size + k, refs[i]? = (earlier ++ segment.REFS)[i]?) →
       s.ELEMS[b]? = some segment → s.TABLES[a]? = some ⟨type, refs⟩ →
-      Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (UInt32.ofNat left)) :: number (.I32 (UInt32.ofNat k)) :: number (.I32 (UInt32.ofNat k)) :: stack)) (.TABLE_INIT x y :: rest) after outcome →
-      Within d ({ s with TABLES := s.TABLES.set! a ⟨type, segment.REFS⟩ }, ⟨locals, m⟩) (pushed stack) rest after outcome := by
+      Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (UInt32.ofNat left)) :: number (.I32 (UInt32.ofNat k)) :: number (.I32 (UInt32.ofNat (earlier.size + k))) :: stack)) (.TABLE_INIT x y :: rest) after outcome →
+      Within d ({ s with TABLES := s.TABLES.set! a ⟨type, earlier ++ segment.REFS⟩ }, ⟨locals, m⟩) (pushed stack) rest after outcome := by
   intro left
   induction left with
   | zero =>
     intro k d s refs stack all size same there table h
     obtain ⟨under, held, between, given, shape, ⟨i, j, n, kind, rfl, is_kind, rfl, rule⟩, h⟩ := follows.ends rfl rfl h
-    have shape : pushed stack ++ [instr.CONST (.I32 (UInt32.ofNat k)), .CONST (.I32 (UInt32.ofNat k)), .CONST (.I32 (UInt32.ofNat 0))] = under ++ [.CONST i, .CONST (.I32 j), .CONST (.I32 n)] := by simpa [val_to_instr] using shape
+    have shape : pushed stack ++ [instr.CONST (.I32 (UInt32.ofNat (earlier.size + k))), .CONST (.I32 (UInt32.ofNat k)), .CONST (.I32 (UInt32.ofNat 0))] = under ++ [.CONST i, .CONST (.I32 j), .CONST (.I32 n)] := by simpa [val_to_instr] using shape
     obtain ⟨rfl, same'⟩ := List.append_inj' shape rfl
     simp only [List.cons.injEq, instr.CONST.injEq, numval.I32.injEq, and_true] at same'
     obtain ⟨rfl, rfl, rfl⟩ := same'
-    obtain rfl : refs = segment.REFS := Array.ext_getElem? fun i => by
-      by_cases low : i < k
+    obtain rfl : refs = earlier ++ segment.REFS := Array.ext_getElem? fun i => by
+      by_cases low : i < earlier.size + k
       · exact same i low
-      · rw [Array.getElem?_eq_none (by omega), Array.getElem?_eq_none (by omega)]
-    have unchanged : s.TABLES.set! a ⟨type, segment.REFS⟩ = s.TABLES := by
+      · rw [Array.getElem?_eq_none (by omega), Array.getElem?_eq_none (by rw [Array.size_append]; omega)]
+    have unchanged : s.TABLES.set! a ⟨type, earlier ++ segment.REFS⟩ = s.TABLES := by
       apply Array.ext_getElem?; intro i
       rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds]
       split
@@ -47,14 +47,14 @@ theorem table_filled {m : moduleinst} {segment : eleminst} (at_table : m.TABLES[
       simp only [elem_z, at_segment, Option.bind_eq_bind, Option.bind_some, there, Option.some.injEq] at found'
       subst found found'
       rw [word_bits (by omega)] at wrong
-      simp only [UInt32.toNat_ofNat'] at wrong
+      simp only [UInt32.toNat_ofNat', Array.size_append] at wrong
       omega
     · rw [unchanged]; exact h
     · exact absurd rfl no
   | succ left ih =>
     intro k d s refs stack all size same there table h
     obtain ⟨under, held, between, given, shape, ⟨i, j, n, kind, rfl, is_kind, rfl, rule⟩, h⟩ := follows.ends rfl rfl h
-    have shape : pushed stack ++ [instr.CONST (.I32 (UInt32.ofNat k)), .CONST (.I32 (UInt32.ofNat k)), .CONST (.I32 (UInt32.ofNat (left + 1)))] = under ++ [.CONST i, .CONST (.I32 j), .CONST (.I32 n)] := by simpa [val_to_instr] using shape
+    have shape : pushed stack ++ [instr.CONST (.I32 (UInt32.ofNat (earlier.size + k))), .CONST (.I32 (UInt32.ofNat k)), .CONST (.I32 (UInt32.ofNat (left + 1)))] = under ++ [.CONST i, .CONST (.I32 j), .CONST (.I32 n)] := by simpa [val_to_instr] using shape
     obtain ⟨rfl, same'⟩ := List.append_inj' shape rfl
     simp only [List.cons.injEq, instr.CONST.injEq, numval.I32.injEq, and_true] at same'
     obtain ⟨rfl, rfl, rfl⟩ := same'
@@ -64,7 +64,7 @@ theorem table_filled {m : moduleinst} {segment : eleminst} (at_table : m.TABLES[
       simp only [elem_z, at_segment, Option.bind_eq_bind, Option.bind_some, there, Option.some.injEq] at found'
       subst found found'
       rw [word_bits (by omega)] at wrong
-      simp only [UInt32.toNat_ofNat'] at wrong
+      simp only [UInt32.toNat_ofNat', Array.size_append] at wrong
       omega
     · have := congrArg UInt32.toNat none
       simp only [UInt32.toNat_ofNat', UInt32.toNat_zero] at this
@@ -72,10 +72,10 @@ theorem table_filled {m : moduleinst} {segment : eleminst} (at_table : m.TABLES[
     · simp only [elem_z, at_segment, Option.bind_eq_bind, Option.bind_some, there, Option.some.injEq] at found
       subst found
       rw [is_kind, next_word (by omega)] at h
-      have h := one_more (v := number (.I32 (UInt32.ofNat k))) (stack := stack) h
+      have h := one_more (v := number (.I32 (UInt32.ofNat (earlier.size + k)))) (stack := stack) h
       have h := one_more (v := .ref r) h
       obtain ⟨under, held, between, given, shape, ⟨i, value, r', table', rfl, is_ref, found, rule⟩, h⟩ := follows.ends rfl rfl h
-      have shape : pushed stack ++ [instr.CONST (.I32 (UInt32.ofNat k)), val_to_instr (.ref r)] = under ++ [.CONST i, value] := by simpa [val_to_instr] using shape
+      have shape : pushed stack ++ [instr.CONST (.I32 (UInt32.ofNat (earlier.size + k))), val_to_instr (.ref r)] = under ++ [.CONST i, value] := by simpa [val_to_instr] using shape
       obtain ⟨rfl, same'⟩ := List.append_inj' shape rfl
       simp only [List.cons.injEq, instr.CONST.injEq, and_true] at same'
       obtain ⟨rfl, rfl⟩ := same'
@@ -92,16 +92,16 @@ theorem table_filled {m : moduleinst} {segment : eleminst} (at_table : m.TABLES[
         apply UInt32.toNat_inj.mp; simp only [UInt32.toNat_add, UInt32.toNat_ofNat', UInt32.toNat_one]; omega
       have back : UInt32.ofNat (left + 1) - 1 = UInt32.ofNat left := by rw [← step left (by omega)]; exact UInt32.add_sub_cancel _ _
       rw [step k (by omega), back] at h
-      have h := one_more (v := number (.I32 (UInt32.ofNat (k + 1)))) (stack := stack) h
+      have h := one_more (v := number (.I32 (UInt32.ofNat (earlier.size + k + 1)))) (stack := stack) h
       have h := one_more (v := number (.I32 (UInt32.ofNat (k + 1)))) h
       have h := one_more (v := number (.I32 (UInt32.ofNat left))) h
       have inside : a < s.TABLES.size := (Array.getElem?_eq_some_iff.mp table).1
-      have there' : ({ s with TABLES := s.TABLES.set! a ⟨type, refs.set! k r⟩ } : store).TABLES[a]? = some ⟨type, refs.set! k r⟩ := by
+      have there' : ({ s with TABLES := s.TABLES.set! a ⟨type, refs.set! (earlier.size + k) r⟩ } : store).TABLES[a]? = some ⟨type, refs.set! (earlier.size + k) r⟩ := by
         rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt inside]
-      have h := ih (k := k + 1) (s := { s with TABLES := s.TABLES.set! a ⟨type, refs.set! k r⟩ }) (refs := refs.set! k r) (by omega) (by simpa using size) (fun i less => by
+      have h := ih (k := k + 1) (s := { s with TABLES := s.TABLES.set! a ⟨type, refs.set! (earlier.size + k) r⟩ }) (refs := refs.set! (earlier.size + k) r) (by omega) (by simpa using size) (fun i less => by
         rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds]
         split
-        · next is => subst is; first | exact item.symm | (split; exact item.symm; omega)
+        · next is => subst is; rw [Array.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left]; first | exact item.symm | (split; exact item.symm; omega)
         · exact same i (by omega)) there there' h
       simpa using h
 
@@ -117,17 +117,17 @@ def referred (m : moduleinst) : expr → Option ref_
 
 /-- One instruction that asks the machine for no memory. -/
 def Modest (code : expr) : Prop := ∃ e, code = [e] ∧ (instr_is_val e ≠ none ∨ (∃ type, e = .REF_NULL type) ∨ ∃ x, e = .REF_FUNC x)
-theorem not_refused {start next : config} (refused : Amid Refusal start next) : ¬ Modest start.2 := by
+theorem not_refused {start next : List instr} (refused : Refused start next) : ¬ Modest start := by
   induction refused with
-  | here refused => rintro ⟨e, same, _⟩; cases refused; simp at same
-  | @among _ inner _ _ under rest inside _ ih =>
+  | grow => rintro ⟨e, same, _⟩; simp at same
+  | @among inner _ under _ _ inside _ ih =>
     rintro ⟨e, same, which⟩
     have some_inside : inner ≠ [] := by
       intro none
-      have more : ∀ {start next : config}, Amid Refusal start next → start.2 ≠ [] := by
+      have more : ∀ {start next : List instr}, Refused start next → start ≠ [] := by
         intro _ _ refused
         induction refused with
-        | here refused => cases refused; simp
+        | grow => simp
         | among _ _ ih => simpa using fun _ no => absurd no ih
         | _ => simp
       exact more inside none
@@ -139,7 +139,7 @@ theorem modest_steps {start stop : config} (steps : Steps start stop) : Modest s
   | refl => exact fun _ => ⟨0, .none⟩
   | @trans now next _ step _ ih =>
     intro modest
-    have kept : ¬ Amid Refusal now next := fun refused => not_refused refused modest
+    have kept : ¬ Refused now.2 next.2 := fun refused => not_refused refused modest
     obtain ⟨e, same, which⟩ := modest
     have after : Modest next.2 := by
       rcases which with value | ⟨type, rfl⟩ | ⟨x, rfl⟩
@@ -235,11 +235,11 @@ theorem segments_are {z z' : state} (h : Evalexprss z ess z' rss) : ∀ {known},
 /-- The code a module's start opens its table with: room for its functions, from where on, and the functions put there. -/
 def tabling (kind : heaptype) (n : u32) (x : tableidx) (b : globalidx) (y : elemidx) : List instr :=
   [.REF_NULL kind, .CONST (.I32 n), .TABLE_GROW x, .GLOBAL_SET b, .GLOBAL_GET b, .CONST (.I32 0), .CONST (.I32 n), .TABLE_INIT x y]
-/-- It gives an empty table just its functions, or it traps because the table did not grow. -/
-theorem tabling_ends {s : store} {m : moduleinst} {segment : eleminst} {stack : List val} {type : tabletype} (at_table : m.TABLES[x.toNat]? = some a) (at_segment : m.ELEMS[y.toNat]? = some e) (few : segment.REFS.size < 2 ^ 32)
-    (there : s.ELEMS[e]? = some segment) (table : s.TABLES[a]? = some ⟨type, #[]⟩) (count : n.toNat = segment.REFS.size) (at_global : m.GLOBALS[b.toNat]? = some g) (kept : s.GLOBALS[g]? = some held)
+/-- It puts its functions behind those the table has, and keeps where they begin, or it traps because the table did not grow. -/
+theorem tabling_ends {s : store} {m : moduleinst} {segment : eleminst} {stack : List val} {type : tabletype} {refs : Array ref_} (at_table : m.TABLES[x.toNat]? = some a) (at_segment : m.ELEMS[y.toNat]? = some e) (few : refs.size + segment.REFS.size < 2 ^ 32 - 1)
+    (there : s.ELEMS[e]? = some segment) (table : s.TABLES[a]? = some ⟨type, refs⟩) (count : n.toNat = segment.REFS.size) (at_global : m.GLOBALS[b.toNat]? = some g) (kept : s.GLOBALS[g]? = some held)
     (h : Within d (s, ⟨locals, m⟩) (pushed stack) (tabling kind n x b y ++ rest) after outcome) :
-    outcome = .trap ∨ Within d ({ s with TABLES := s.TABLES.set! a ⟨{ type with lim := { type.lim with min := UInt64.ofNat segment.REFS.size } }, segment.REFS⟩, GLOBALS := s.GLOBALS.set! g { held with VALUE := number (.I32 0) } }, ⟨locals, m⟩) (pushed stack) rest after outcome := by
+    outcome = .trap ∨ Within d ({ s with TABLES := s.TABLES.set! a ⟨{ type with lim := { type.lim with min := UInt64.ofNat (refs.size + segment.REFS.size) } }, refs ++ segment.REFS⟩, GLOBALS := s.GLOBALS.set! g { held with VALUE := number (.I32 (UInt32.ofNat refs.size)) } }, ⟨locals, m⟩) (pushed stack) rest after outcome := by
   obtain rfl : n = UInt32.ofNat segment.REFS.size := by apply UInt32.toNat_inj.mp; rw [count, UInt32.toNat_ofNat']; omega
   simp only [tabling, List.cons_append, List.nil_append] at h
   obtain ⟨under, given, between, taken, shape, ⟨rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
@@ -259,19 +259,20 @@ theorem tabling_ends {s : store} {m : moduleinst} {segment : eleminst} {stack : 
   · right
     simp only [table_z, at_table, Option.bind_eq_bind, Option.bind_some, table, Option.some.injEq] at found
     subst found
-    simp only [growtable, List.size_toArray, List.length_nil, Nat.zero_add, word_bits few] at grows
+    simp only [growtable, word_bits (show segment.REFS.size < 2 ^ 32 by omega)] at grows
     split at grows
     · cases grows
       simp only [with_tableinst, at_table, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq] at put
       subst put
-      have h := one_more (v := number (.I32 0)) (stack := stack) h
+      rw [show numval.ofBits .I32 (UInt64.ofNat refs.size) = .I32 (UInt32.ofNat refs.size) by simp only [numval.ofBits, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (show refs.size < 2 ^ 64 by omega)]] at h
+      have h := one_more (v := number (.I32 (UInt32.ofNat refs.size))) (stack := stack) h
       generalize grew : s.TABLES.set! a _ = tables at h
-      have grown_there : tables[a]? = some ⟨{ type with lim := { type.lim with min := UInt64.ofNat segment.REFS.size } }, #[] ++ Array.replicate segment.REFS.size .REF_NULL_ADDR⟩ := by rw [← grew, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt (Array.getElem?_eq_some_iff.mp table).1]
+      have grown_there : tables[a]? = some ⟨{ type with lim := { type.lim with min := UInt64.ofNat (refs.size + segment.REFS.size) } }, refs ++ Array.replicate segment.REFS.size .REF_NULL_ADDR⟩ := by rw [← grew, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt (Array.getElem?_eq_some_iff.mp table).1]
       have h := global_put (s := { s with TABLES := tables }) at_global kept h
-      have h := global_ends (s := { s with TABLES := tables, GLOBALS := s.GLOBALS.set! g { held with VALUE := number (.I32 0) } }) (kept := { held with VALUE := number (.I32 0) }) at_global (by rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt at_place]) h
+      have h := global_ends (s := { s with TABLES := tables, GLOBALS := s.GLOBALS.set! g { held with VALUE := number (.I32 (UInt32.ofNat refs.size)) } }) (kept := { held with VALUE := number (.I32 (UInt32.ofNat refs.size)) }) at_global (by rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt at_place]) h
       have h := one_more (v := number (.I32 0)) h
       have h := one_more (v := number (.I32 (UInt32.ofNat segment.REFS.size))) h
-      have h := table_filled (s := { s with TABLES := tables, GLOBALS := s.GLOBALS.set! g { held with VALUE := number (.I32 0) } }) (k := 0) (left := segment.REFS.size) (refs := #[] ++ Array.replicate segment.REFS.size .REF_NULL_ADDR) (stack := stack) at_table at_segment few (by omega) (by simp) (by simp) there grown_there h
+      have h := table_filled (s := { s with TABLES := tables, GLOBALS := s.GLOBALS.set! g { held with VALUE := number (.I32 (UInt32.ofNat refs.size)) } }) (k := 0) (earlier := refs) (left := segment.REFS.size) (refs := refs ++ Array.replicate segment.REFS.size .REF_NULL_ADDR) (stack := stack) at_table at_segment (by omega) (by omega) (by simp) (fun i low => by rw [Array.getElem?_append_left (by omega), Array.getElem?_append_left (by omega)]) there grown_there (by rw [Nat.add_zero]; exact h)
       subst grew
       simpa using h
     · cases grows
@@ -288,8 +289,9 @@ theorem tabling_ends {s : store} {m : moduleinst} {segment : eleminst} {stack : 
       obtain ⟨_, same'⟩ := List.append_inj' shape rfl
       simp only [List.cons.injEq, instr.CONST.injEq, numval.I32.injEq, and_true] at same'
       obtain ⟨rfl, rfl, rfl⟩ := same'
-      have := fits ⟨type, #[]⟩ (by simp [table_z, at_table, table]) segment (by simp [elem_z, at_segment, there])
-      simp [numval.toBits] at this
+      have := fits ⟨type, refs⟩ (by simp [table_z, at_table, table]) segment (by simp [elem_z, at_segment, there])
+      have size : (UInt32.ofNat segment.REFS.size).toNat = segment.REFS.size := by rw [UInt32.toNat_ofNat']; omega
+      simp [numval.toBits, size] at this; omega
 
 /-- One instruction of a start's other code: constants, globals, structs and texts' bytes. The types are looked up as the module writes them. -/
 def begun (sources : List subtype) (m : moduleinst) : store × List val → instr → Option (store × List val)
@@ -516,7 +518,7 @@ theorem begun_functions {m : moduleinst} {sources : List subtype} : ∀ {code : 
       split at one <;> cases one
       rfl
     · cases one
-/-- What a start leaves that first fills the module's table, if it does, and then runs through its other code. -/
+/-- What a start leaves that first puts its functions into the table, if it does, and then runs through its other code. -/
 def begin_ (sources : List subtype) (m : moduleinst) (s : store) (body : List instr) : Option (store × List val) :=
   match body with
   | .REF_NULL _ :: .CONST (.I32 n) :: .TABLE_GROW x :: .GLOBAL_SET b :: .GLOBAL_GET b' :: .CONST (.I32 i) :: .CONST (.I32 n') :: .TABLE_INIT x' y :: rest => do
@@ -526,8 +528,8 @@ def begin_ (sources : List subtype) (m : moduleinst) (s : store) (body : List in
     let segment ← s.ELEMS[place]?
     let held ← s.GLOBALS[at_global]?
     let ⟨type, refs⟩ ← s.TABLES[table]?
-    if b = b' ∧ i = 0 ∧ n = n' ∧ x = x' ∧ refs.size = 0 ∧ n.toNat = segment.REFS.size then
-      rest.foldlM (begun sources m) ({ s with TABLES := s.TABLES.set! table ⟨{ type with lim := { type.lim with min := UInt64.ofNat segment.REFS.size } }, segment.REFS⟩, GLOBALS := s.GLOBALS.set! at_global { held with VALUE := number (.I32 0) } }, [])
+    if b = b' ∧ i = 0 ∧ n = n' ∧ x = x' ∧ refs.size + segment.REFS.size < 2 ^ 32 - 1 ∧ n.toNat = segment.REFS.size then
+      rest.foldlM (begun sources m) ({ s with TABLES := s.TABLES.set! table ⟨{ type with lim := { type.lim with min := UInt64.ofNat (refs.size + segment.REFS.size) } }, refs ++ segment.REFS⟩, GLOBALS := s.GLOBALS.set! at_global { held with VALUE := number (.I32 (UInt32.ofNat refs.size)) } }, [])
     else none
   | body => body.foldlM (begun sources m) (s, [])
 theorem begin_ends {m : moduleinst} {sources : List subtype} (typed : Loaded sources m.TYPES.toList) {s s' : store} (is : begin_ sources m s body = some (s', stack))
@@ -538,9 +540,8 @@ theorem begin_ends {m : moduleinst} {sources : List subtype} (typed : Loaded sou
     obtain ⟨table, at_table, place, at_segment, g, at_global, segment, there, held, kept, ⟨type, refs⟩, table_is, is⟩ := is
     split at is
     · next good =>
-      obtain ⟨rfl, rfl, rfl, rfl, none, count⟩ := good
-      obtain rfl : refs = #[] := Array.size_eq_zero_iff.mp none
-      rcases tabling_ends (stack := []) at_table at_segment (by rw [← count]; exact UInt32.toNat_lt _) there table_is count at_global kept (by simpa [tabling] using h) with trap | h
+      obtain ⟨rfl, rfl, rfl, rfl, few, count⟩ := good
+      rcases tabling_ends (stack := []) at_table at_segment few there table_is count at_global kept (by simpa [tabling] using h) with trap | h
       · exact .inl trap
       · exact .inr (all_begun typed is h)
     · cases is

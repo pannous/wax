@@ -157,39 +157,49 @@ theorem Enrolled.numbered {counting : Counting} {objects : List Object} {fields 
     · exact says.strict.imp fun _ is => ⟨other (by decide) is.1, is.2⟩
   | _ => exact still (by nofun)
 rests_on Enrolled.numbered
+/-- One more record put to an environment, in a field that says something of the world: the environment says what it said, and this too. -/
+theorem Enrolled.recording {larger : World} {objects : List Object} {fields : List (String × Value)} (object : Object) (field : String) (among : field ∈ ["literals", "integers"]) (h : Enrolled world r objects) (there : objects[r.record]? = some (.record "Environment" fields)) (shown : object ≠ .hidden)
+    (others : ∀ p, p ≠ .record → ∀ {seen objects : List Object}, Fact world seen objects r p → Fact larger seen objects r p)
+    (speaks : Sees (r.seen objects) (r.seen (objects ++ [object])) → (r.seen (objects ++ [object]))[objects.length]? = some object → Speaks world r.counts (r.seen (objects ++ [object])) fields → Speaks larger r.counts (r.seen (objects ++ [object])) (replaced field (.object objects.length) fields)) :
+    let objects' := (objects ++ [object]).set r.record (.record "Environment" (replaced field (.object objects.length) fields))
+    Sees (r.seen objects) (r.seen objects') ∧ Enrolled larger r objects' := by
+  intro objects'
+  have h' := h.beside [object]
+  have record_low := h.inside .record r.record (by simp [Roll.places])
+  have more : Sees (r.seen objects) (r.seen (objects ++ [object])) := fun there shown => let ⟨open_, there⟩ := hidden_at there shown; shown_at (Sees.more _ there shown) open_
+  have else_ : ∀ address, address ∉ r.places .record → objects'[address]? = (objects ++ [object])[address]? := fun address other => set_apart other
+  have same : r.seen objects' = r.seen (objects ++ [object]) := Roll.seen_same .record (by simp [objects']) else_
+  have own_out : r.own objects.length = false := by
+    cases is : r.own objects.length
+    · rfl
+    · obtain ⟨p, among⟩ := Roll.own_is.mp is; exact absurd (h.inside p _ among) (Nat.lt_irrefl _)
+  refine ⟨same ▸ more, h'.single, fun p address among => by have := h'.inside p address among; simpa [objects'] using this, fun p => ?_⟩
+  rw [same]
+  have still (apart : p ≠ .record) := others p apart ((h'.facts p).still (fun there _ => there) fun address among => else_ address fun mine => apart (h'.single _ _ address among mine))
+  cases p with
+  | record =>
+    obtain ⟨fields', there', says⟩ := h'.facts .record
+    cases (kept _ there).symm.trans there'
+    have other : ∀ {name value}, name ∉ ["literals", "integers"] → fields.lookup name = some value → (replaced field (.object objects.length) fields).lookup name = some value := fun {name _} apart is => by
+      have other : name ≠ field := fun same => apart (same ▸ among)
+      rw [lookup_replaced, ite_eq_right other]; exact is
+    refine ⟨replaced field (.object objects.length) fields, List.getElem?_set_self (by simp; omega), ?_⟩
+    exact ⟨other (by decide) says.log, other (by decide) says.kept, other (by decide) says.courses, other (by decide) says.bridges, other (by decide) says.promised, other (by decide) says.ids, other (by decide) says.outer, other (by decide) says.core, other (by decide) says.axioms, other (by decide) says.taken, other (by decide) says.called, other (by decide) says.heldAs,
+      speaks more (shown_at List.getElem?_concat_length own_out) says.speaks, other (by decide) says.given,
+      says.rolled.imp (fun ⟨is, counts⟩ => ⟨other (by decide) is, counts⟩) fun ⟨address, held, list, items, is, rest⟩ => ⟨address, held, list, items, other (by decide) is, rest⟩, says.strict.imp fun _ is => ⟨other (by decide) is.1, is.2⟩⟩
+  | _ => exact still (by nofun)
 /-- The ints put to an environment: their record is one more object, that says what the world has of them. -/
 theorem Enrolled.signed {natural negative : Term} {objects : List Object} {fields : List (String × Value)} {type first second sum minus above : Value} (h : Enrolled world r objects) (there : objects[r.record]? = some (.record "Environment" fields)) (unsigned : world.signs = none)
     (each : ∀ value ∈ [type, first, second, sum, minus, above], ∃ term, Held (r.seen objects) term value) (one : Held (r.seen objects) natural first) (two : Held (r.seen objects) negative second) :
     let objects' := (objects ++ [Object.record "Integers" [("type", type), ("natural", first), ("negative", second), ("sum", sum), ("minus", minus), ("not_above", above)]]).set r.record (.record "Environment" (replaced "integers" (.object objects.length) fields))
     Sees (r.seen objects) (r.seen objects') ∧ Enrolled (world.signing natural negative) r objects' := by
-  intro objects'
-  have h' := h.beside [Object.record "Integers" [("type", type), ("natural", first), ("negative", second), ("sum", sum), ("minus", minus), ("not_above", above)]]
-  have record_low := h.inside .record r.record (by simp [Roll.places])
-  have more : Sees (r.seen objects) (r.seen (objects ++ [Object.record "Integers" [("type", type), ("natural", first), ("negative", second), ("sum", sum), ("minus", minus), ("not_above", above)]])) := fun there shown => let ⟨open_, there⟩ := hidden_at there shown; shown_at (Sees.more _ there shown) open_
-  have else_ : ∀ address, address ∉ r.places .record → objects'[address]? = (objects ++ [Object.record "Integers" [("type", type), ("natural", first), ("negative", second), ("sum", sum), ("minus", minus), ("not_above", above)]])[address]? := fun address other => set_apart other
-  have same : r.seen objects' = r.seen (objects ++ [Object.record "Integers" [("type", type), ("natural", first), ("negative", second), ("sum", sum), ("minus", minus), ("not_above", above)]]) := Roll.seen_same .record (by simp [objects']) else_
-  have own_out : r.own objects.length = false := by
-    cases is : r.own objects.length
-    · rfl
-    · obtain ⟨p, among⟩ := Roll.own_is.mp is; exact absurd (h.inside p _ among) (Nat.lt_irrefl _)
-  have record_at : (r.seen (objects ++ [Object.record "Integers" [("type", type), ("natural", first), ("negative", second), ("sum", sum), ("minus", minus), ("not_above", above)]]))[objects.length]? = some (Object.record "Integers" [("type", type), ("natural", first), ("negative", second), ("sum", sum), ("minus", minus), ("not_above", above)]) := shown_at List.getElem?_concat_length own_out
-  refine ⟨same ▸ more, h'.single, fun p address among => by have := h'.inside p address among; simpa [objects'] using this, fun p => ?_⟩
-  rw [same]
-  have still (apart : p ≠ .record) := (h'.facts p).still (fun there _ => there) fun address among => else_ address fun mine => apart (h'.single _ _ address among mine)
-  cases p with
-  | record =>
-    obtain ⟨fields', there', says⟩ := h'.facts .record
-    cases (kept _ there).symm.trans there'
-    have other : ∀ {name value}, name ≠ "integers" → fields.lookup name = some value → (replaced "integers" (.object objects.length) fields).lookup name = some value := fun apart is => by rw [lookup_replaced, ite_eq_right apart]; exact is
-    refine ⟨replaced "integers" (.object objects.length) fields, List.getElem?_set_self (by simp; omega), ?_⟩
-    obtain ⟨literals, numbers, quotients, a, b, c, d, e, f, integers, i, j, k, l⟩ := says.speaks
-    refine ⟨other (by decide) says.log, other (by decide) says.kept, other (by decide) says.courses, other (by decide) says.bridges, other (by decide) says.promised, other (by decide) says.ids, other (by decide) says.outer, other (by decide) says.core, other (by decide) says.axioms, other (by decide) says.taken, other (by decide) says.called, other (by decide) says.heldAs, ?_, other (by decide) says.given, ?_, says.strict.imp fun _ is => ⟨other (by decide) is.1, is.2⟩⟩
-    · refine ⟨literals, numbers, quotients, other (by decide) a, other (by decide) b, other (by decide) c, d, e, f, .object objects.length, by rw [lookup_replaced, ite_eq_left rfl], .inr ⟨_, rfl⟩, ?_, l⟩
-      intro address is
-      cases is
-      exact ⟨type, first, second, sum, minus, above, natural, negative, record_at, fun value among => (each value among).imp fun _ held => held.seen more, rfl, one.seen more, two.seen more⟩
-    · exact says.rolled.imp (fun ⟨is, counts⟩ => ⟨other (by decide) is, counts⟩) fun ⟨address, held, list, items, is, rest⟩ => ⟨address, held, list, items, other (by decide) is, rest⟩
-  | _ => exact still (by nofun)
+  refine h.recording _ "integers" (by decide) there (by nofun) (fun p apart {_ _} is => by cases p <;> first | exact is | exact absurd rfl apart) ?_
+  rintro more record_at ⟨literals, numbers, quotients, a, b, c, d, e, f, integers, i, j, k, l⟩
+  have other : ∀ {name value}, name ≠ "integers" → fields.lookup name = some value → (replaced "integers" (.object objects.length) fields).lookup name = some value := fun apart is => by rw [lookup_replaced, ite_eq_right apart]; exact is
+  refine ⟨literals, numbers, quotients, other (by decide) a, other (by decide) b, other (by decide) c, d, e, f, .object objects.length, by rw [lookup_replaced, ite_eq_left rfl], .inr ⟨_, rfl⟩, ?_, l⟩
+  intro address is
+  cases is
+  exact ⟨type, first, second, sum, minus, above, natural, negative, record_at, fun value among => (each value among).imp fun _ held => held.seen more, rfl, one.seen more, two.seen more⟩
 rests_on Enrolled.signed
 
 /-- One more bridge in the environment's list of them. -/

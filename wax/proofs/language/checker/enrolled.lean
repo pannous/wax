@@ -74,8 +74,8 @@ theorem Roll.own_is {r : Roll} {address : Nat} : r.own address = true ↔ ∃ p,
   simp only [Roll.own, List.any_eq_true, List.contains_iff_mem]
   exact ⟨fun ⟨p, _, is⟩ => ⟨p, is⟩, fun ⟨p, is⟩ => ⟨p, p.among, is⟩⟩
 
-/-- An id that waits has no name but those told of. -/
-def Roll.Fits (r : Roll) (name : String) (id : Int) : Prop := r.waits id → r.means name id
+/-- An id that has a name is declared, and the name is one told of; 0 is no id. -/
+def Roll.Fits (r : Roll) (world : World) (name : String) (id : Int) : Prop := id = 0 ∨ world.declared id ≠ none ∧ r.means name id
 /-- A map from names to ids, each of which fits its name. -/
 def Naming.Names (fits : String → Int → Prop) (objects : List Object) (m : MapPlaces) : Prop := ∃ (keys : List String) (values : List Value), MapOf "map<text, int>" objects keys values m.1 m.2 ∧ (∀ value ∈ values, ∃ n : Int, value = .int n) ∧ ∀ name id, Holds keys values name (.int id) → fits name id
 /-- What an environment's fields say. -/
@@ -117,9 +117,9 @@ def Fact (world : World) (seen objects : List Object) (r : Roll) : Part → Prop
   | .courses => ∃ items, objects[r.courses]? = some (.list items)
   | .bridges => ∃ items, objects[r.bridges]? = some (.list items)
   | .promised => ∃ (keys : List Int) (values : List Value), MapOf "map<int, bool>" objects keys values r.promised.1 r.promised.2 ∧ ∀ id ∈ keys, r.Waits world id
-  | .ids => Naming.Names r.Fits objects r.ids
-  | .outer => Naming.Names r.Fits objects r.outer
-  | .core => Naming.Names r.Fits objects r.core
+  | .ids => Naming.Names (r.Fits world) objects r.ids
+  | .outer => Naming.Names (r.Fits world) objects r.outer
+  | .core => Naming.Names (r.Fits world) objects r.core
   | .axioms => ∃ kept, Reading seen objects r.axioms kept ∧ r.keeps kept
   | .taken => ∃ (keys : List Int) (values : List Value), MapOf "map<int, bool>" objects keys values r.taken.1 r.taken.2
   | .called => ∃ (keys : List Int) (values : List Value), MapOf "map<int, bool>" objects keys values r.called.1 r.called.2
@@ -135,8 +135,8 @@ structure Enrolled (world : World) (r : Roll) (objects : List Object) : Prop whe
 variable {world : World} {seen seen' objects objects' : List Object} {r : Roll}
 /-- What another id's declaration has of its block it has in the world with one more. -/
 theorem Founds.apart {id other : Int} {value : Value} {declared : Declared} {block : Option Block} (h : Founds world seen other value) (apart : other ≠ id) : Founds (world.with id declared block) seen other value :=
-  let ⟨address, name, levels, type, kind, is, there, each⟩ := h
-  ⟨address, name, levels, type, kind, is, there, fun facts same => let ⟨block, known, blocks⟩ := each facts same; ⟨block, by rw [World.with_block_apart apart]; exact known, blocks⟩⟩
+  let ⟨address, name, levels, type, kind, is, there, each, bare⟩ := h
+  ⟨address, name, levels, type, kind, is, there, fun facts same => let ⟨block, known, blocks⟩ := each facts same; ⟨block, by rw [World.with_block_apart apart]; exact known, blocks⟩, fun other => by rw [World.with_block_apart apart]; exact bare other⟩
 theorem MapHeld.still {κ : Type} [Keyed κ] {kind : String} {keys : List κ} {values : List Value} {m : MapPlaces} {said : List Value → Prop} (h : MapHeld kind objects keys values m.1 m.2 said) (same : ∀ address ∈ spread m, objects'[address]? = objects[address]?) :
     MapHeld kind objects' keys values m.1 m.2 said := by
   obtain ⟨a, b, c, ⟨slots, all, d⟩, rest⟩ := h
@@ -239,17 +239,16 @@ theorem Fields.kept_again {fields : List (String × Value)} (h : Fields world se
 theorem Fields.log_again {fields : List (String × Value)} (h : Fields world seen r fields) : Fields world seen r (replaced "log" (.object r.log) fields) := by
   constructor <;> first | exact h.speaks.replaced _ _ (by decide) | (simpa [lookup_replaced] using h.strict) | (simpa [lookup_replaced] using h.rolled) | simp [lookup_replaced, h.kept, h.courses, h.bridges, h.promised, h.ids, h.outer, h.core, h.axioms, h.taken, h.called, h.heldAs, h.given]
 /-- The same places, where other ids may wait. -/
-theorem Enrolled.waits {waits : Int → Prop} (h : Enrolled world r objects) (open_ : ∀ id, waits id → r.waits id ∨ ∀ name, r.means name id) (now : Fact world (r.seen objects) objects { r with waits } .promised) : Enrolled world { r with waits } objects := by
+theorem Enrolled.waits {waits : Int → Prop} (h : Enrolled world r objects) (now : Fact world (r.seen objects) objects { r with waits } .promised) : Enrolled world { r with waits } objects := by
   have places (p : Part) : Roll.places { r with waits } p = r.places p := by cases p <;> rfl
   refine ⟨fun p q address => by rw [places, places]; exact h.single p q address, fun p address => by rw [places]; exact h.inside p address, fun p => ?_⟩
   have fact := h.facts p
   cases p with
   | promised => exact now
   | record => obtain ⟨fields, there, is⟩ := fact; exact ⟨fields, there, ⟨is.log, is.kept, is.courses, is.bridges, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.heldAs, is.speaks, is.given, is.rolled, is.strict⟩⟩
-  | ids | outer | core => exact Naming.Names.fit fact fun name id fits waited => (open_ id waited).elim fits (· name)
   | _ => exact fact
-/-- Under other names those that wait may be found, where each map says so. -/
-theorem Enrolled.meaning {means : String → Int → Prop} (h : Enrolled world r objects) (ids : Naming.Names (Roll.Fits { r with means }) objects r.ids) (outer : Naming.Names (Roll.Fits { r with means }) objects r.outer) (core : Naming.Names (Roll.Fits { r with means }) objects r.core) : Enrolled world { r with means } objects := by
+/-- Other things may be told of the names, where each map says so. -/
+theorem Enrolled.meaning {means : String → Int → Prop} (h : Enrolled world r objects) (ids : Naming.Names (Roll.Fits { r with means } world) objects r.ids) (outer : Naming.Names (Roll.Fits { r with means } world) objects r.outer) (core : Naming.Names (Roll.Fits { r with means } world) objects r.core) : Enrolled world { r with means } objects := by
   have places (p : Part) : Roll.places { r with means } p = r.places p := by cases p <;> rfl
   refine ⟨fun p q address => by rw [places, places]; exact h.single p q address, fun p address => by rw [places]; exact h.inside p address, fun p => ?_⟩
   have fact := h.facts p
@@ -260,9 +259,9 @@ theorem Enrolled.meaning {means : String → Int → Prop} (h : Enrolled world r
   | core => exact core
   | _ => exact fact
 /-- More ids may wait. -/
-theorem Enrolled.waiting {waits : Int → Prop} (h : Enrolled world r objects) (more : ∀ id, r.waits id → waits id) (open_ : ∀ id, waits id → r.waits id ∨ ∀ name, r.means name id) : Enrolled world { r with waits } objects :=
+theorem Enrolled.waiting {waits : Int → Prop} (h : Enrolled world r objects) (more : ∀ id, r.waits id → waits id) : Enrolled world { r with waits } objects :=
   let ⟨keys, values, is, all⟩ := h.facts .promised
-  h.waits open_ ⟨keys, values, is, fun id among => ⟨(all id among).1, more _ (all id among).2⟩⟩
+  h.waits ⟨keys, values, is, fun id among => ⟨(all id among).1, more _ (all id among).2⟩⟩
 /-- In the world with this declaration too, whatever part names neither it nor its promise stands. -/
 theorem Fact.with {p : Part} {id : Int} {declared : Declared} {block : Option Block} (h : Fact world seen objects r p) (free : world.Free id declared) (apart : p ≠ .log) (kept : p = .promised → ∃ keys values, MapOf "map<int, bool>" objects keys values r.promised.1 r.promised.2 ∧ id ∉ keys ∧ ∀ other ∈ keys, r.Waits world other) :
     Fact (world.with id declared block) seen objects r p := by
@@ -272,7 +271,11 @@ theorem Fact.with {p : Part} {id : Int} {declared : Declared} {block : Option Bl
   | promised =>
     obtain ⟨keys, values, is, none, all⟩ := kept rfl
     exact ⟨keys, values, is, fun other among => let ⟨⟨before, known, assumed, blockless⟩, waits⟩ := all other among; have apart : other ≠ id := fun same => none (same ▸ among); ⟨⟨before, by rw [World.with_apart apart, known], assumed, by rw [World.with_block_apart apart, blockless.1], blockless.2⟩, waits⟩⟩
-  | kept | courses | bridges | ids | outer | core | axioms | taken | called | heldAs | counts | beside => exact h
+  | ids | outer | core => exact Naming.Names.fit h fun name other is => is.imp_right fun is => ⟨by
+      by_cases same : other = id
+      · rw [same, World.with_here]; nofun
+      · rw [World.with_apart same]; exact is.1, is.2⟩
+  | kept | courses | bridges | axioms | taken | called | heldAs | counts | beside => exact h
 rests_on Enrolled.tells
 rests_on Fact.with
 end Language.Kernel

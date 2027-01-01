@@ -3,7 +3,7 @@ import positive
 import expanding
 import enrolling
 import bounds
-import unmoved
+import beside
 namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
@@ -67,7 +67,7 @@ macro "tail " L:term : tactic => `(tactic| (
       exact ⟨count, by rw [List.getElem?_append_left (by omega)]; exact at_count, header.lies, header.without, header.ends, header.counts⟩
     · obtain rfl : block.types[place] = type := by rw [List.getElem?_eq_getElem few] at is; exact Option.some.inj is
       exact ⟨gone.length, by rw [List.getElem?_append_right (by omega)]; simp [counted], ⟨rank, ranks.later (since3.then (since4.then last)).extends⟩, without no,
-        ⟨after, entered, rest, level_, takes.later last.extends, opens.later (since6.then onto).extends, gone_long.symm, computes.1, same_⟩, gone_long ▸ takes.counts opens none_ fun key _ is => by cases still key is⟩))
+        ⟨after, entered, rest, level_, takes.later last.extends, opens.later (since6.then onto).extends, gone_long.symm, computes.1, same_⟩, gone_long ▸ takes.counts opens none_ fun key _ is => by cases is ▸ computes.stays (is ▸ trivial)⟩))
 macro "heads% " name:str : term => `(variable% $name ∈ "headers_checked (BlockCheck) -> ø")
 /-- What the check of the first headers has written, and what it means. -/
 def Headed (world : World) (s : Site) (b r : Nat) (fields : List (String × Value)) (others : List (Nat × Object)) (keys parameters : List Int) (block : WrittenBlock) (done : Nat) (types : List Term) (objects : List Object) : Prop :=
@@ -129,8 +129,8 @@ theorem headers_checked_goes (depth : Nat) (less : Below world depth) {keys para
     onward Beside.entered (state := State.mk _ _ _ _) (by exact h4) (by exact h_after) (by exact fits4)
     rintro _ _ ⟨types5, objects5, rfl, since5, h5, entered, rest, address', list', y, rfl, there5, hy, fits5, opens, none_, gone, gone_there, gone_long, -⟩
     turning [b_reads, read_made, write_made, parts h5, enters'.checker, part_is (hide_sees there5 (by nofun)), List.lookup]
-    onward Beside.computed_still (state := State.mk _ _ _ _) (by exact h5) (less depth (by omega)) (by exact shares) (by exact hy) (by exact fits5)
-    rintro v _ ⟨types6, objects6, rfl, since6, h6, result, hv, computes, still⟩
+    onward Beside.computed (state := State.mk _ _ _ _) (by exact h5) (less depth (by omega)) (by exact shares) (by exact hy) (by exact fits5)
+    rintro v _ ⟨types6, objects6, rfl, since6, h6, result, hv, computes⟩
     obtain ⟨shape, shaped, reads, -⟩ := held_reads hv
     have reads := fun locals => reads (State.mk locals state.globals objects6 state.world) hide_sees
     cases result with

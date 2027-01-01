@@ -40,6 +40,20 @@ theorem World.Opens.within {added : List (Int × Entry)} (opens : world.Opens ad
       exact (ih (by omega)).then (World.with_within (opens n _ at_).2)
   simpa using each added.length (Nat.le_refl _)
 
+/-- What is supposed under this id is a type without parameters. -/
+def World.Word (world : World) (id : Int) : Prop := ∃ kind, world.declared id = some ⟨[], .sort (.successor .zero), kind⟩
+theorem World.Word.within {larger : World} {id : Int} (h : world.Word id) (within : world.Within larger) : larger.Word id :=
+  let ⟨_, known⟩ := h; let ⟨now, there, _⟩ := within.declared known; ⟨now, there⟩
+/-- What takes the id of such a type is one itself. -/
+theorem World.Opens.word {added : List (Int × Entry)} (opens : world.Opens added) {place : Nat} {one : Int × Entry} (is : added[place]? = some one) (word : world.Word one.1) : one.2.1.type = .sort (.successor .zero) := by
+  have low := (List.getElem?_eq_some_iff.mp is).1
+  have before : world.Opens (added.take place) := fun at_ other is => by
+    have near : at_ < place := by have := (List.getElem?_eq_some_iff.mp is).1; simp at this; omega
+    rw [List.getElem?_take_of_lt near] at is
+    rw [List.take_take, Nat.min_eq_left (Nat.le_of_lt near)]; exact opens at_ other is
+  obtain ⟨_, known⟩ := word.within before.within
+  exact (congrArg Declared.type ((opens place one is).2.1 _ known).1).symm
+
 /-! ### What the larger world has -/
 
 /-- A declaration no promise is: a type with its block, or what computes. -/

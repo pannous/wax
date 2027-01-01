@@ -196,6 +196,7 @@ theorem of_word_itself (name : String) {values : List Value} (all : values.all V
   unfold of_word
   split <;> first
     | exact .value (Like.itself rfl)
+    | exact .stuck _ _
     | exact worded_like _ _
     | (split <;> first | exact .value (Like.itself rfl) | exact .stuck _ _)
 theorem operation_itself (name : String) {values : List Value} (all : values.all Value.plain = true) : EndsLike places (operation name values) (operation name values) := by
@@ -218,7 +219,7 @@ theorem worded_stuck (name : String) {values : List Value} (all : values.all Val
   · exact ⟨_, rfl⟩
 theorem of_word_stuck (name : String) {values : List Value} (all : values.all Value.plain = false) : (∃ why, of_word name values = .stuck why) ∨ name = "same_object" ∧ ∃ a b, values = [.object a, .object b] := by
   unfold of_word
-  split <;> first | exact .inl (worded_stuck _ all) | exact .inr ⟨rfl, _, _, rfl⟩ | simp [Value.plain] at all
+  split <;> first | exact .inl (worded_stuck _ all) | exact .inl ⟨_, rfl⟩ | exact .inr ⟨rfl, _, _, rfl⟩ | simp [Value.plain] at all
 theorem same_object_like (single : places.Nodup) {a b c d : Nat} (one : places[a]? = some c) (other : places[b]? = some d) : (a = b) = (c = d) :=
   propext ⟨fun same => by subst same; exact Option.some.inj (one.symm.trans other),
     fun same => by subst same; exact (List.Nodup.getElem?_inj (List.getElem?_eq_some_iff.mp one).1 single).mp (one.trans other.symm)⟩
@@ -252,6 +253,7 @@ theorem met_like {world : Host.World} {after : Option Host.World} : EndsLike pla
 theorem outside_itself (world : Host.World) (name : String) {values : List Value} (all : values.all Value.plain = true) : EndsLike places (outside world name values).2 (outside world name values).2 := by
   unfold outside
   split
+  · exact low_like fun _ => by split <;> first | exact .value (.int _) | exact .stuck _ _
   · exact low_like fun _ => by split <;> first | exact .value (.int _) | exact .stuck _ _
   · exact low_like fun _ => by split <;> first | exact met_like | exact .stuck _ _
   · exact low_like fun _ => by split <;> first | exact met_like | exact .stuck _ _
@@ -504,7 +506,7 @@ def Form.Fine (constants : List Constant) : Form → Prop
   | .set _ form | .give form | .get form _ | .share _ form => form.Fine constants
   | .count _ a b | .loop a b | .put a _ b | .tried a _ b => a.Fine constants ∧ b.Fine constants
   | .choose a b c => a.Fine constants ∧ b.Fine constants ∧ c.Fine constants
-  | .apply form forms | .fits form _ forms => form.Fine constants ∧ Form.AllFine constants forms
+  | .apply form forms | .fits form _ forms | .sifts form _ forms => form.Fine constants ∧ Form.AllFine constants forms
   | _ => True
 def Form.AllFine (constants : List Constant) : List Form → Prop
   | [] => True
@@ -516,6 +518,129 @@ structure Program.Makes (program : Program) (constants : List Constant) : Prop w
   fine : ∀ key function, program.function key = some function → function.body.Fine constants
   ends : ∀ constant ∈ constants, ∀ state, Ends program state constant.form { state with objects := state.objects ++ constant.objects state.objects.length } (.value (constant.value state.objects.length))
 
+/-- What names of a sieve hold, alike. -/
+inductive TakenLike (places : List Nat) : List (String × Taken) → List (String × Taken) → Prop
+  | nil : TakenLike places [] []
+  | value : Like places one two → TakenLike places taken others → TakenLike places ((key, .value one) :: taken) ((key, .value two) :: others)
+  | rest : AllLike places items items' → TakenLike places taken others → TakenLike places ((key, .rest items) :: taken) ((key, .rest items') :: others)
+theorem TakenLike.append (h : TakenLike places taken others) (g : TakenLike places taken' others') : TakenLike places (taken ++ taken') (others ++ others') := by
+  induction h with
+  | nil => exact g
+  | value one _ ih => exact .value one ih
+  | rest all _ ih => exact .rest all ih
+theorem TakenLike.on (h : TakenLike places taken others) : TakenLike (places ++ more) taken others := by
+  induction h with
+  | nil => exact .nil
+  | value one _ ih => exact .value one.on ih
+  | rest all _ ih => exact .rest all.on ih
+theorem HeldLike.taken {held others : List (String × Value)} (h : HeldLike places held others) : TakenLike places (held.map fun one => (one.1, .value one.2)) (others.map fun one => (one.1, .value one.2)) := by
+  induction held generalizing others with
+  | nil => cases h; exact .nil
+  | cons _ _ ih => cases h with | cons one rest => exact .value one (ih rest)
+/-- Two values that are alike fit a sieve alike, or nothing is said of the first. -/
+inductive FitLike (places : List Nat) : Fitting → Fitting → Prop
+  | unsaid : FitLike places .unsaid two
+  | no : FitLike places .no .no
+  | fits : TakenLike places taken others → FitLike places (.fits taken) (.fits others)
+theorem FitLike.and (h : FitLike places one two) (g : FitLike places one' two') : FitLike places (one.and one') (two.and two') := by
+  cases h with
+  | unsaid => exact .unsaid
+  | no => exact .no
+  | fits taken => cases g with
+    | unsaid => exact .unsaid
+    | no => exact .no
+    | fits more => exact .fits (taken.append more)
+mutual
+theorem Like.unwrapped {word : String} : ∀ {value other : Value}, Like places value other → Like places (value.unwrapped word) (other.unwrapped word)
+  | .case found parts, _, .case _ all => by
+    simp only [Value.unwrapped]; split
+    · exact all.firstUnwrapped
+    · exact .case _ all
+  | .int _, _, h | .bare _, _, h | .truth _, _, h | .text _, _, h | .object _, _, h | .function _ _, _, h | .nothing, _, h => by cases h <;> (simp only [Value.unwrapped]; constructor <;> assumption)
+theorem AllLike.firstUnwrapped {word : String} : ∀ {values others : List Value}, AllLike places values others → Like places (Value.firstUnwrapped word values) (Value.firstUnwrapped word others)
+  | [], _, .nil => by simp only [Value.firstUnwrapped]; exact .nothing
+  | _ :: _, _, .cons one _ => by simp only [Value.firstUnwrapped]; exact one.unwrapped
+end
+theorem Like.within {inside : Option String} {value other : Value} (h : Like places value other) : Like places (value.within inside) (other.within inside) := by
+  cases inside with
+  | none => exact h
+  | some => exact h.unwrapped
+theorem Alike.itemsAt (h : Alike constants theirs places state other) {value kept : Value} (is : Like places value kept) :
+    itemsAt state.objects value = none ∨ ∃ items others, Forms.itemsAt state.objects value = some items ∧ Forms.itemsAt other.objects kept = some others ∧ AllLike places items others := by
+  cases is <;> first | exact .inl rfl | skip
+  next at_ =>
+  obtain ⟨one, two, there, here, like⟩ := h.objects _ _ at_
+  simp only [Forms.itemsAt, there, here]
+  cases like with
+  | list all => exact .inr ⟨_, _, rfl, rfl, all⟩
+  | _ => exact .inl rfl
+theorem rests_like {items others : List Value} (h : AllLike places items others) : ∀ rest : Option Pattern, TakenLike places (Pattern.rests rest items) (Pattern.rests rest others)
+  | none => .nil
+  | some (.name _) => .rest h .nil
+  | some .any | some (.number _) | some (.truth _) | some (.text _) | some (.case _ _) => .nil
+mutual
+theorem Sieve.held_like (h : Alike constants theirs places state other) : ∀ (sieve : Sieve) {value kept : Value}, Like places value kept → FitLike places (sieve.held state.objects value) (sieve.held other.objects kept)
+  | .whole pattern, value, kept, is => by
+    have like := pattern.held_like is
+    simp only [Sieve.held]
+    revert like
+    cases pattern.held value <;> cases pattern.held kept <;> intro like
+    · exact .no
+    · exact like.elim
+    · exact like.elim
+    · exact .fits (HeldLike.taken like)
+  | .case word inside parts, value, kept, is => by
+    have like := is.within (inside := inside)
+    simp only [Sieve.held]
+    generalize value.within inside = seen at like ⊢
+    generalize kept.within inside = seen' at like ⊢
+    cases like <;> first | exact .no | skip
+    next all => dsimp only; split
+                · exact Sieve.allHeld_like h parts all
+                · exact .no
+  | .list before rest after, value, kept, is => by
+    simp only [Sieve.held]
+    obtain unset | ⟨items, others, a, b, all⟩ := h.itemsAt is
+    · rw [unset]; exact .unsaid
+    rw [a, b]; dsimp only; rw [all.length]
+    split
+    · exact (Sieve.allHeld_like h before (all.take _)).and (.and (.fits (rests_like ((all.drop _).take _) rest)) (Sieve.allHeld_like h after (all.drop _)))
+    · exact .no
+theorem Sieve.allHeld_like (h : Alike constants theirs places state other) : ∀ (sieves : List Sieve) {values kept : List Value}, AllLike places values kept → FitLike places (Sieve.allHeld state.objects sieves values) (Sieve.allHeld other.objects sieves kept)
+  | [], _, _, .nil => by simp only [Sieve.allHeld]; exact .fits .nil
+  | [], _, _, .cons _ _ => by simp only [Sieve.allHeld]; exact .no
+  | _ :: _, _, _, .nil => by simp only [Sieve.allHeld]; exact .no
+  | sieve :: sieves, _, _, .cons one rest => by simp only [Sieve.allHeld]; exact (Sieve.held_like h sieve one).and (Sieve.allHeld_like h sieves rest)
+end
+theorem sifted_like (h : Alike constants theirs places state other) {value kept : Value} (is : Like places value kept) : ∀ (sieves : List Sieve) (results : List Form),
+    FitLike places (sifted state.objects sieves results value).1 (sifted other.objects sieves results kept).1 ∧
+      (∀ taken, (sifted state.objects sieves results value).1 = .fits taken → (sifted state.objects sieves results value).2 = (sifted other.objects sieves results kept).2)
+  | [], _ => ⟨.no, nofun⟩
+  | _ :: _, [] => ⟨.no, nofun⟩
+  | sieve :: sieves, result :: results => by
+    have like := Sieve.held_like h sieve is
+    simp only [sifted]
+    revert like
+    generalize sieve.held state.objects value = one
+    generalize sieve.held other.objects kept = two
+    intro like
+    cases like
+    · exact ⟨.unsaid, nofun⟩
+    · exact sifted_like h is sieves results
+    · next all => exact ⟨.fits all, fun _ _ => rfl⟩
+/-- Names that hold alike, a rest at one more place. -/
+theorem Alike.takes (h : Alike constants theirs places state other) {taken others : List (String × Taken)} (is : TakenLike places taken others) :
+    ∃ more, Alike constants theirs (places ++ more) (state.takes taken) (other.takes others) := by
+  induction taken generalizing places state other others with
+  | nil => cases is; exact ⟨[], by rw [List.append_nil]; exact h⟩
+  | cons first taken ih =>
+    cases is with
+    | value one rest => exact ih (h.write _ one) rest
+    | rest all rest =>
+      obtain ⟨made, new⟩ := h.made (.list all)
+      cases new with | value at_ =>
+      obtain ⟨more, alike⟩ := ih (made.write _ at_) rest.on
+      exact ⟨_ :: more, by rw [← List.singleton_append, ← List.append_assoc]; exact alike⟩
 theorem Follows.on {more : List Nat} {one two : State × Outcome} (h : Follows constants theirs (places ++ more) one two) : Follows constants theirs places one two :=
   h.imp id fun h => h.imp id fun ⟨others, a, b⟩ => ⟨more ++ others, by rw [← List.append_assoc]; exact a, by rw [← List.append_assoc]; exact b⟩
 /-- What the forms of a list give in turn. -/
@@ -617,6 +742,15 @@ theorem chosen_among {patterns : List Pattern} {results : List Form} {value : Va
       simp only [chosen] at h; split at h
       · cases h; simp
       · exact List.mem_cons_of_mem _ (ih h)
+theorem sifted_among {objects : List Object} {sieves : List Sieve} {results : List Form} {value : Value} {taken : List (String × Taken)} {result : Form} (h : sifted objects sieves results value = (.fits taken, result)) : result ∈ results := by
+  induction sieves generalizing results with
+  | nil => simp [sifted] at h
+  | cons sieve sieves ih => cases results with
+    | nil => simp [sifted] at h
+    | cons one results =>
+      simp only [sifted] at h; split at h
+      · exact List.mem_cons_of_mem _ (ih h)
+      · cases (Prod.mk.inj h).2; simp
 theorem Form.AllFine.each {forms : List Form} (h : Form.AllFine constants forms) : ∀ form ∈ forms, form.Fine constants := by
   induction forms with
   | nil => simp
@@ -764,6 +898,22 @@ theorem run_like (makes : program.Makes constants) (depth : Nat) : ∀ {places s
         obtain ⟨a, b⟩ | ⟨_, _, _, a, b, held⟩ := chosen_like patterns results like
         · rw [a, b]; exact .here alike (.value .nothing)
         · rw [a, b]; exact ih _ (alike.hold held) (fine.2.each _ (chosen_among a))
+    case sifts subject sieves results =>
+      following (ih subject h fine.1)
+      next like =>
+        dsimp only
+        obtain ⟨fits, same⟩ := sifted_like alike like sieves results
+        generalize one_is : sifted _ sieves results _ = one at fits same ⊢
+        generalize sifted _ sieves results _ = two at fits same ⊢
+        obtain ⟨one, result⟩ := one
+        obtain ⟨two, result'⟩ := two
+        cases fits with
+        | unsaid => exact .inl ⟨_, rfl⟩
+        | no => exact .here alike (.value .nothing)
+        | fits taken =>
+          cases same _ rfl
+          obtain ⟨more, alike⟩ := alike.takes taken
+          exact Follows.on (ih _ alike (fine.2.each _ (sifted_among one_is)))
     case function key captured =>
       obtain a | ⟨_, _, a, b, held⟩ := h.locals.captured captured
       · have a : captured.mapM state.read = none := a

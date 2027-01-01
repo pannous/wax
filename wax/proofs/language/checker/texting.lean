@@ -52,7 +52,7 @@ theorem truth_is (holds : Bool) (state : State) (h : Stands world types s state.
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, literals_is, -, -, speaks, -, -⟩, -⟩ := h.tells
   have part := part_is (environment _ h.shows)
   refine Calls.plainly (function := _) (by known) (by rfl) ?_
-  rcases speaks with rfl | ⟨record, text, truth, _, yes, no, b, y, n, _, rfl, there, -, hy, hn, -, known, -⟩
+  rcases speaks with ⟨rfl, -⟩ | ⟨record, text, truth, _, yes, no, b, y, n, _, rfl, there, -, hy, hn, -, known, -⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓literals_absent.calls]
   have part' := part_is (hide_sees there (by nofun))
   cases holds <;> straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓(literals_there _).calls, part'] <;> first | exact .inr ⟨y, ⟨n, known⟩, hy⟩ | exact .inr ⟨n, ⟨y, known⟩, hn⟩ | (right; simp [known]; exact ⟨y, n, ⟨rfl, rfl⟩, hn⟩)
@@ -200,7 +200,7 @@ theorem row_comes (depth : Nat) (whole : world.Whole) (less : Below world depth)
   refine ⟨types3, _, ⟨shares.symm, rfl⟩, (since1.then since2).then since3, .inr ⟨held.address, _, held, ?_⟩⟩
   have a_is := (a_is.since since2).since since3
   have b_is := b_is.since since3
-  refine ⟨.past (fun _ at_ => by simp [Term.applied, Term.frees] at at_) (.apply (.apply (.here _) a_is.1) b_is.1) (gives _ a b yes no truths), ?_, .bare ?_⟩ <;> unfold folded
+  refine ⟨.past (fun _ at_ => by simp [Term.applied, Term.frees] at at_) (.apply (.apply (.here _) a_is.1) b_is.1) (gives _ a b yes no truths), ?_, .bare ?_, fun idle => (idle : False).elim⟩ <;> unfold folded
   · split
     · trivial
     · have good := whole.truths yes no (truths (is.resolve_right (by assumption)))

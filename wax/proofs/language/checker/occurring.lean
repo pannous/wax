@@ -131,7 +131,7 @@ theorem occurrence_is (depth : Nat) {frame : Frame} {b : Nat} {fields : List (St
     obtain ⟨item', is', held⟩ := each' done _ (List.getElem?_eq_getElem (by rw [← long'']; exact inside))
     cases at_.symm.trans is'
     simp only [List.append_assoc]
-    refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun less' _ => ?_
+    refine Calls.right (function := _) (by known) (by known) (by rfl) fun less' _ => ?_
     straight [parts' (n' ++ more), types_is]
     ending holds_is less' (State.mk _ _ _ _) (by simpa using held.later more) (by exact types_.seen (Sees.more (n' ++ more)))
     rintro _ _ ⟨yes, more', rfl, rfl, without⟩

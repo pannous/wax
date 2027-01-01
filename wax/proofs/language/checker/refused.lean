@@ -48,6 +48,7 @@ theorem outside_plain (world : Host.World) (name : String) (values : List Value)
   have met_plain (after : Option Host.World) : (met world after).2.plain := by cases after <;> trivial
   unfold outside; split
   · exact low_plain fun _ => by split <;> trivial
+  · exact low_plain fun _ => by split <;> trivial
   · exact low_plain fun _ => by split <;> first | trivial | exact met_plain _
   · exact low_plain fun _ => by split <;> first | trivial | exact met_plain _
   · split <;> trivial

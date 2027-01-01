@@ -29,14 +29,6 @@ theorem Fit.bare {world : World} {t : Term} : ∀ {depth : Nat}, Fit world [] de
   | projection _ _ _ ih => intro depth ⟨_, a⟩; exact ih a
   | _ => intros; rfl
 
-theorem Fit.loose {world : World} {types : List Term} {t : Term} : ∀ {depth : Nat}, Fit world types depth t → t.loose ≤ depth := by
-  induction t with
-  | bound index => intro depth is; exact is
-  | lambda _ _ ih jh | pi _ _ ih jh => intro depth ⟨a, b⟩; have := ih a; have := jh b; simp only [Term.loose]; omega
-  | apply _ _ ih jh => intro depth ⟨a, b⟩; have := ih a; have := jh b; simp only [Term.loose]; omega
-  | letIn _ _ _ ih jh kh => intro depth ⟨a, b, c⟩; have := ih a; have := jh b; have := kh c; simp only [Term.loose]; omega
-  | projection _ _ _ ih => intro depth ⟨_, a⟩; exact ih a
-  | _ => intros; simp [Term.loose]
 theorem Fit.shut {world : World} {names : List String} {t : Term} (fit : Fit world [] 0 t) (own : ∀ name ∈ t.parameters, name ∈ names) : t.Shut names := ⟨Nat.le_zero.mp fit.loose, fit.bare, own⟩
 /-- What a world's rules speak of names no level parameter but its own, and the counts and the texts are constants. -/
 structure World.Owned (world : World) : Prop where

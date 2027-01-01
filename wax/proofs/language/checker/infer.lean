@@ -107,7 +107,7 @@ partial def fills : Form → List String
   | .set _ a | .give a | .get a _ | .share _ a | .kept _ a => fills a
   | .choose a b c => fills a ++ fills b ++ fills c
   | .loop a b | .count _ a b | .put a _ b | .tried a _ b => fills a ++ fills b
-  | .fits a _ xs => fills a ++ xs.flatMap fills
+  | .fits a _ xs | .sifts a _ xs => fills a ++ xs.flatMap fills
   | .apply a xs => fills a ++ xs.flatMap fills
   | _ => []
 def hold (key : String) (k : Kind) : M Unit := do
@@ -208,9 +208,10 @@ partial def kind (f : Form) (want : Ty := .any) : M Kind := do match f with
   | .shared k => bad s!"shared {k}"; return .plain .any
   | .share k _ => bad s!"share {k}"; return .plain .any
   | .tried _ _ _ => bad "tried"; return .plain .any
+  | .sifts _ _ _ => bad "sifts"; return .plain .any
   | .other w => bad s!"other {w}"; return .plain .any
 end
-def doors : List String := ["declared (Environment, Declaration, bool)", "inductive_declared (", "quotients_declared (", "refused (", "apply (", "pi (", "lambda (", "let_in (", "projection (", "constant (", "free (", "bound (", "universe (", "checker (", "entered (", "hypothesis (", "arguments (", "bound_from (", "numeral (", "large (", "shortcut_fixed (", "named_id (", "PROP ()", "TYPE_LEVEL ()", "FOR_M ()", "FOR_N ()", "INT_CASES ()", "bound_function (", "Numbers (", "set (int, map<text, int>", "+= (list<Bridge>", "+= (list<BoundFunction>"]
+def doors : List String := ["declared (Environment, Declaration, bool)", "inductive_declared (", "quotients_declared (", "refused (", "apply (", "pi (", "lambda (", "let_in (", "projection (", "constant (", "free (", "bound (", "universe (", "checker (", "entered (", "hypothesis (", "arguments (", "bound_from (", "numeral (", "large (", "shortcut_fixed (", "named_id (", "PROP ()", "TYPE_LEVEL ()", "FOR_M ()", "FOR_N ()", "INT_CASES ()", "bound_function (", "Numbers (", "+= (list<Bridge>", "+= (list<BoundFunction>"]
 def isDoor (k : String) : Bool := doors.any (·.isPrefixOf (titleOf k))
 structure Found where
   key : String
@@ -240,7 +241,7 @@ partial def walk (seen : List Found) : List (String × List (String × Ty)) → 
   | (k, held) :: more => if isDoor k || addsTo k || seen.any (·.key == k) then walk seen more else match study k held with
     | none => walk seen more
     | some (one, made, called) => walk (one :: seen) (made ++ ((called.eraseDups.filter fun c => !(made.any (·.1 == c))).map (·, [])) ++ more)
-def roots : List String := exported.functions.map (·.key) |>.filter fun k => ["λ (fn λ, text, Term) -> bool", "equality_declared (Environment)", "logic_declared (Environment)", "count_declared (Environment)", "int_declared (Environment)", "fixing_proof (Building"].any (·.isPrefixOf (titleOf k))
+def roots : List String := exported.functions.map (·.key) |>.filter fun k => ["λ (fn λ, text, Term) -> bool", "equality_declared (Environment)", "false_elim_declared (Environment)", "no_is_not_yes_declared (Environment)", "bool_cases_declared (Environment)", "negated_declared (Environment)", "count_declared (Environment)", "int_declared (Environment)", "fixing_proof (Building"].any (·.isPrefixOf (titleOf k))
 def found : List Found := walk [] (roots.map (·, []))
 /-- The parts of a function that are typed by the rules, where others of it are not: which of its forms, from one to before another, and what its variables hold where they begin. -/
 structure Stretches where
@@ -250,7 +251,8 @@ structure Stretches where
 def building : Ty := (records.lookup "Building").getD .any
 def stretches : List Stretches := [
   ⟨"count_declared (Environment", [(10, 100)], [("e", .atom "Environment"), ("header", term), ("zero_case", written), ("successor_case", written), ("facts", .any), ("b", building), ("count", term), ("zero", term), ("truths", .atom "Literals")]⟩,
-  ⟨"int_declared (Environment", [(8, 38), (40, 100)], [("e", .atom "Environment"), ("header", term), ("count", term), ("cases", .list written), ("facts", .any), ("b", building), ("int", term), ("truth", term), ("zero", term)]⟩]
+  ⟨"int_declared (Environment", [(8, 38), (40, 100)], [("e", .atom "Environment"), ("header", term), ("count", term), ("cases", .list written), ("facts", .any), ("b", building), ("int", term), ("truth", term), ("zero", term)]⟩,
+  ⟨"logic_declared (Environment", [(0, 7)], [("e", .atom "Environment")]⟩]
 def setIn (forms : List Form) : List String := forms.filterMap fun | .set name _ => some name | _ => none
 /-- The function these are of, their forms, and what is held where they begin, by the variables' whole names. -/
 def Stretches.found (one : Stretches) : Option (Function × List (List Form) × List (String × Ty)) := do

@@ -2,6 +2,7 @@
 import equating
 import texts
 import joining
+import handing
 import spelling_numbers
 import checks
 namespace Language.Wasm
@@ -11,7 +12,7 @@ set_option linter.unusedSectionVars false
 
 /-- Code that makes this text and raises it. -/
 theorem refuses_text {heap : Heap functions} {m : moduleinst} (raises : heap.Raises m place) (shaped : heap.Shaped m places) (finds : heap.Finds m places) (known : heap.spelling = some made)
-    (literal : places.literals.lookup t = some x) (size : n.toNat = t.toUTF8.size) : heap.Refuses m (text_code made x n ++ [.CALL place, .UNREACHABLE]) t := by
+    (literal : (t, x) ∈ places.literals.items) (size : n.toNat = t.toUTF8.size) : heap.Refuses m (text_code made x n ++ [.CALL place, .UNREACHABLE]) t := by
   intro d s locals after outcome ready h
   obtain ⟨items, struct, items_is, struct_is, arrays, structs, _⟩ := shaped.spelled made known
   obtain ⟨segment, at_data, there⟩ := finds.literals t x literal s ready
@@ -57,7 +58,7 @@ theorem nodup_in {f : α → List β} {list : List α} (nodup : (list.flatMap f)
     · exact ih nodup.2.1 member
 
 /-- The globals a half's places name: of each constant and each variable. -/
-def Places.globals (places : Places) : List globalidx := places.kept.flatMap (fun one => [one.held, one.filled]) ++ places.shared.flatMap fun (_, one) => one.held :: one.filled.toList
+def Places.globals (places : Places) : List globalidx := places.kept.flatMap (fun one => [one.held, one.filled]) ++ places.shared.items.flatMap fun (_, one) => one.held :: one.filled.toList
 
 namespace Layout
 /-- The address of a module's global. -/
@@ -87,13 +88,13 @@ def of (m : moduleinst) (places : Places) (base : u32) (start : Array datainst)
 /-- What is a half's own in a module whose globals are apart. -/
 def Side.of (layout : Layout) (m : moduleinst) (half : Places) (known : ∀ place ∈ frozenOf layout.cases layout.closing half.closures layout.boxes, place ∈ layout.frozen)
     (apart : (half.globals.map (address m)).Nodup) : layout.Side :=
-  have apart : ((half.kept.flatMap fun one => [address m one.held, address m one.filled]) ++ half.shared.flatMap fun one => address m one.2.held :: (one.2.filled.map (address m)).toList).Nodup := by
+  have apart : ((half.kept.flatMap fun one => [address m one.held, address m one.filled]) ++ half.shared.items.flatMap fun one => address m one.2.held :: (one.2.filled.map (address m)).toList).Nodup := by
     simpa [Places.globals, List.map_append, List.map_flatMap, Option.toList_map] using apart
   have parts := List.nodup_append.mp apart
   { closures := half.closures
     known := known
     constants := half.kept.map fun one => ⟨address m one.held, address m one.filled, one.value⟩
-    shared := half.shared.map fun entry => (entry.1, shared_at m entry.2)
+    shared := half.shared.items.map fun entry => (entry.1, shared_at m entry.2)
     constant_two := by
       intro c member
       obtain ⟨one, inside, rfl⟩ := List.mem_map.mp member
@@ -136,10 +137,10 @@ theorem named (layout : Layout) {m : moduleinst} {half : Places} {known apart} {
     (layout.heap numbers).Named m half := by
   have at_ {x : globalidx} (member : x ∈ half.globals) : m.GLOBALS[x.toNat]? = some (address m x) := by simp [address, there x member]
   have shared {key sharing} (is : half.shared.lookup key = some sharing) : (Side.of layout m half known apart).shared.lookup key = some (shared_at m sharing) := by
-    show (half.shared.map _).lookup key = _
-    rw [lookup_mapped, is]; rfl
+    show (half.shared.items.map _).lookup key = _
+    rw [lookup_mapped, ← half.shared.lookup_is, is]; rfl
   have inside {key sharing} (is : half.shared.lookup key = some sharing) : ∀ x ∈ sharing.held :: sharing.filled.toList, x ∈ half.globals := fun x here =>
-    List.mem_append_right _ (List.mem_flatMap.mpr ⟨(key, sharing), lookup_mem is, here⟩)
+    List.mem_append_right _ (List.mem_flatMap.mpr ⟨(key, sharing), Table.mem is, here⟩)
   exact {
     kept := fun keep member => ⟨_, List.mem_map.mpr ⟨keep, member, rfl⟩, rfl, at_ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨keep, member, by simp⟩)), at_ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨keep, member, by simp⟩))⟩
     shared := fun key sharing is => ⟨_, shared is, rfl, at_ (inside is _ (by simp)), fun x filled => ⟨address m x, by simp [shared_at, filled], at_ (inside is x (by simp [filled]))⟩⟩
@@ -170,26 +171,29 @@ def Raising (functions : Array funcinst) (m : moduleinst) (first : store) (x : f
 def Catching (m : moduleinst) (places : Places) : Prop := ∀ x place, places.catching = some (x, place) →
   m.TAGS[x.toNat]? = some (first_tag m) ∧ ∃ type a b, m.TYPES[place.toNat]? = some type ∧ expanddt type = some (.FUNC [] [a, b])
 /-- Where a list has not the item asked for, the module makes the text that says so and raises it. -/
-def Refusing (places : Places) : Prop := ∀ t code, places.refusals.lookup t = some code → ∃ made x n place,
-  places.spelling = some made ∧ places.literals.lookup t = some x ∧ n.toNat = t.toUTF8.size ∧ places.raise = some place ∧ code = text_code made x n ++ [.CALL place, .UNREACHABLE]
+def Refusing (places : Places) : Prop := ∀ t code, (t, code) ∈ places.refusals → ∃ made x n place,
+  places.spelling = some made ∧ (t, x) ∈ places.literals.items ∧ n.toNat = t.toUTF8.size ∧ place ∈ places.raise ∧ code = text_code made x n ++ [.CALL place, .UNREACHABLE]
 
 /-- Whether each of its texts is made and raised so. -/
-def refusing (places : Places) : Bool := places.refusals.all fun (t, code) => match places.spelling, places.literals.lookup t, places.raise with
-  | some made, some x, some place => decide (t.toUTF8.size < 2 ^ 32) && (after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code).any (·.isEmpty)
-  | _, _, _ => false
+def refusing (places : Places) : Bool := places.refusals.all fun (t, code) => match places.spelling with
+  | some made => decide (t.toUTF8.size < 2 ^ 32) && (places.literals.under t).any fun x => places.raise.any fun place =>
+      (after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code).any (·.isEmpty)
+  | none => false
 theorem refusing_from (check : refusing places = true) : Refusing places := by
   intro t code known
-  have is := List.all_eq_true.mp check _ (lookup_mem known)
+  have is := List.all_eq_true.mp check _ known
   dsimp only at is
   split at is <;> try cases is
-  next made x place spelled literal raises =>
+  next made spelled =>
   obtain ⟨few, is⟩ := Bool.and_eq_true_iff.mp is
+  obtain ⟨x, literal, is⟩ := List.any_eq_true.mp is
+  obtain ⟨place, raises, is⟩ := List.any_eq_true.mp is
   obtain ⟨rest, is, none_⟩ : ∃ rest, after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code = some rest ∧ rest.isEmpty = true := by
     cases read : after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code with
     | some rest => rw [read] at is; exact ⟨rest, rfl, is⟩
     | none => rw [read] at is; cases is
   cases List.isEmpty_iff.mp none_
-  exact ⟨made, x, UInt32.ofNat t.toUTF8.size, place, spelled, literal, by have := of_decide_eq_true few; rw [UInt32.toNat_ofNat']; omega, raises, by simpa using after_code_is is⟩
+  exact ⟨made, x, UInt32.ofNat t.toUTF8.size, place, spelled, Table.mem_under literal, by have := of_decide_eq_true few; rw [UInt32.toNat_ofNat']; omega, raises, by simpa using after_code_is is⟩
 
 variable {layout : Layout} {mine other : layout.Side} {functions : Array funcinst} {first : Memory} {m : moduleinst} {places : Places}
 theorem Raising.raises (raising : Raising functions m first x) (is_tag : layout.tag = first_tag m) (numbers : layout.Numbers mine other functions first) : (layout.heap numbers).Raises m x := by
@@ -198,8 +202,8 @@ theorem Raising.raises (raising : Raising functions m first x) (is_tag : layout.
   rw [home, ← tagged]
   simp only [tag_z, show (s : store).TAGS = first.TAGS from ready.1.since.tags]
 
-/-- The function that joins texts is written so. -/
-def Joined (functions : Array funcinst) (m : moduleinst) (places : Places) : Prop := ∀ place, places.join = some place → ∃ made, places.spelling = some made ∧ Joining functions m made place
+/-- The function that joins texts is written so, or hands on to one that is. -/
+def Joined (functions : Array funcinst) (m : moduleinst) (places : Places) : Prop := ∀ place ∈ places.join, ∃ made x, places.spelling = some made ∧ Relayed functions m 2 place x ∧ Joining functions m made x
 
 /-- What the module's start leaves for one half, and what its types are. -/
 structure Half (numbers : layout.Numbers mine other functions first) (m : moduleinst) (places : Places) : Prop where
@@ -207,17 +211,17 @@ structure Half (numbers : layout.Numbers mine other functions first) (m : module
   shaped : (layout.heap numbers).Shaped m places
   starts : layout.Starts numbers m places
   tag : layout.tag = first_tag m
-  raising : ∀ place, places.raise = some place → Raising functions m first place
+  raising : ∀ place ∈ places.raise, Raising functions m first place
   catching : Catching m places
   refusing : Refusing places
   joining : Joined functions m places
-  telling : ∀ place, places.tells = some place → Telling functions m places place
-theorem Half.joins {numbers : layout.Numbers mine other functions first} (half : layout.Half numbers m places) (place : funcidx) (is : places.join = some place) : (layout.heap numbers).Joins m place :=
-  let ⟨_, spelled, joining⟩ := half.joining place is; Layout.joins half.shaped (half.named.spelling.symm.trans spelled) joining
+  telling : ∀ place ∈ places.tells, ∃ x, Relayed functions m 1 place x ∧ Telling functions m places x
+theorem Half.joins {numbers : layout.Numbers mine other functions first} (half : layout.Half numbers m places) (place : funcidx) (is : place ∈ places.join) : (layout.heap numbers).Joins m place :=
+  let ⟨_, _, spelled, relayed, joining⟩ := half.joining place is; relayed.joins (Layout.joins half.shaped (half.named.spelling.symm.trans spelled) joining)
 theorem Half.serves {numbers : layout.Numbers mine other functions first} (half : layout.Half numbers m places)
-    (slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → (layout.heap numbers).Slow ints m row (places.slow row))
-    (digits : ∀ place, places.digits = some place → ∃ ints, room = .machine ints ∧ (layout.heap numbers).Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints ∧ Spellable n.natAbs)
-    (equal : ∀ place, places.equal = some place → (layout.heap numbers).Equates m place) : (layout.heap numbers).Serves m places room where
+    (slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → ∀ x ∈ places.slow row, (layout.heap numbers).Slow ints m row x)
+    (digits : ∀ place ∈ places.digits, ∃ ints, room = .machine ints ∧ (layout.heap numbers).Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints ∧ Spellable n.natAbs)
+    (equal : ∀ place ∈ places.equal, (layout.heap numbers).Equates m place) : (layout.heap numbers).Serves m places room where
   toFinds := half.starts.finds
   toNamed := half.named
   toShaped := half.shaped
@@ -227,7 +231,7 @@ theorem Half.serves {numbers : layout.Numbers mine other functions first} (half 
   digits := digits
   equal := equal
   join := half.joins
-  tells place is := (half.telling place is).tells half.named.spelling.symm half.shaped half.starts.finds half.joins
+  tells place is := let ⟨_, relayed, telling⟩ := half.telling place is; relayed.tells (telling.tells half.named.spelling.symm half.shaped half.starts.finds half.joins)
   refuses t code is := by
     obtain ⟨made, x, n, place, spelled, literal, size, raise, rfl⟩ := half.refusing t code is
     exact refuses_text ((half.raising place raise).raises half.tag numbers) half.shaped half.starts.finds (half.named.spelling.symm.trans spelled) literal size
@@ -245,19 +249,19 @@ theorem Half.alike {one two : layout.Numbers mine other functions first} (same :
   joining := half.joining
   telling := half.telling
 
-/-- A slow word of the program is the runtime's function for its row. -/
-def Answered (program runtime : Places) (entries : List Entry) : Prop := ∀ row : Row, row.bitwise = false → ∃ key signature, carried row = some key ∧
-  signature ∈ (moduleOf Language.Forms.exported runtime entries).functions key ∧ signature.place = program.slow row ∧ signature.takes = [.int, .int] ∧ signature.gives = if row.compares then .truth else .int
+/-- The function at this place is the runtime's for a row. -/
+def DoesRow (runtime : Places) (entries : List Entry) (row : Row) (place : funcidx) : Prop := ∃ key signature, carried row = some key ∧
+  signature ∈ (moduleOf Language.Forms.exported runtime entries).functions key ∧ signature.place = place ∧ signature.takes = [.int, .int] ∧ signature.gives = if row.compares then .truth else .int
 /-- The function at this place is the runtime's reading of a number's digits. -/
 def DigitsRead (runtime : Places) (entries : List Entry) (place : funcidx) : Prop := ∃ signature ∈ (moduleOf Language.Forms.exported runtime entries).functions (key% "int_of_digits (text) -> int"),
   signature.place = place ∧ signature.takes = [.text] ∧ signature.gives = .int
 /-- The program's half has all that is asked of a heap: its slow words are the runtime's functions, which do the operations of ints. -/
 theorem program_serves {kept : List Int} {program run : Places} {entries : List Entry} (allowed : Allowed kept) (apart : ∀ address, mine.has address → ¬ other.has address)
-    (check : compiles Language.Forms.exported run entries = true) (installed : Installed functions m entries) (alone : run.equal = none ∧ run.digits = none) (answered : Answered program run entries)
+    (check : compiles Language.Forms.exported run entries = true) (installed : Installed functions m entries) (alone : run.equal = [] ∧ run.digits = []) (answered : ∀ row : Row, row.bitwise = false → ∀ place ∈ program.slow row, ∃ x, Relayed functions m 2 place x ∧ DoesRow run entries row x)
     (half : layout.Half (runtime (mine := mine) (other := other) (functions := functions) (first := first)) m run)
     (own : layout.Half (machine (first := first) (functions := functions) kept apart) m program)
-    (digits : ∀ place, program.digits = some place → DigitsRead run entries place ∧ ∀ n ∈ program.large, n ∈ kept ∧ Spellable n.natAbs)
-    (compares : ∀ place, program.equal = some place → Compares functions m (moduleOf Language.Forms.exported run entries) place) :
+    (digits : ∀ place ∈ program.digits, ∃ x, Relayed functions m 1 place x ∧ DigitsRead run entries x) (large : ∀ n ∈ program.large, n ∈ kept ∧ Spellable n.natAbs)
+    (compares : ∀ place ∈ program.equal, ∃ x, Relayed functions m 2 place x ∧ Compares functions m (moduleOf Language.Forms.exported run entries) x) :
     (layout.heap (machine (first := first) (functions := functions) kept apart)).Serves m program (.machine kept) := by
   have carries := fun start => compiles_carries (room := .words) check installed ((half.alike (one := runtime) (two := runtime_from start) rfl).serves (fun _ is => by cases is) (fun _ is => by rw [alone.2] at is; cases is) fun _ is => by rw [alone.1] at is; cases is)
   have stands : ∀ {key signature}, signature ∈ (moduleOf Language.Forms.exported run entries).functions key → ∃ address, m.FUNCS[signature.place.toNat]? = some address := by
@@ -267,15 +271,16 @@ theorem program_serves {kept : List Int} {program run : Places} {entries : List 
     obtain ⟨⟨_, _, f⟩, member, rfl⟩ := List.mem_map.mp known
     obtain ⟨address, _, _, _, at_address, _⟩ := installed _ _ _ (List.mem_filter.mp member).1
     exact ⟨address, at_address⟩
-  exact own.serves (fun ints is row plain => by
+  exact own.serves (fun ints is row plain x among => by
     cases is
-    obtain ⟨key, signature, is, known, place, takes, gives⟩ := answered row plain
+    obtain ⟨y, relayed, key, signature, is, known, place, takes, gives⟩ := answered row plain x among
+    refine Relayed.computes relayed ?_
     obtain ⟨address, at_address⟩ := stands known
     rw [← place]
     exact slow_is allowed carries is at_address known takes gives) (fun place is => by
-    obtain ⟨⟨signature, known, rfl, takes, gives⟩, all⟩ := digits place is
+    obtain ⟨_, relayed, signature, known, rfl, takes, gives⟩ := digits place is
     obtain ⟨address, at_address⟩ := stands known
-    exact ⟨kept, rfl, digits_are allowed carries at_address known takes gives, all⟩) fun place is => equates carries (compares place is)
+    exact ⟨kept, rfl, relayed.counts (digits_are allowed carries at_address known takes gives), large⟩) fun place is => let ⟨_, relayed, compare⟩ := compares place is; relayed.equates (equates carries compare)
 rests_on program_serves
 end Layout
 end Language.Wasm

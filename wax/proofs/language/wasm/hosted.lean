@@ -30,9 +30,13 @@ inductive HostCall : config → config → Prop where
   | exit : HostAt z address "proc_exit" →
       HostCall (z, [.CONST (.I32 status), .REF_FUNC_ADDR address, .CALL_REF type]) (({ z.1 with DATAS := z.1.DATAS ++ #[noted (.ended status)] }, z.2), [.TRAP])
 
-/-- The machine refuses the memory a program asks for. -/
-inductive Refusal : config → config → Prop where
-  | grow : Refusal (z, [.CONST n, .MEMORY_GROW x]) (z, [.CONST (numval.ofBits n.ntype (UInt64.ofNat (inv_signed_ (size_ n.ntype) (-1))))])
+/-- The machine refuses the memory a program asks for: the program is at that instruction, and minus one comes in its place. What stands around it a step leaves as it is. -/
+inductive Refused : List instr → List instr → Prop where
+  | grow : Refused [.CONST n, .MEMORY_GROW x] [.CONST (numval.ofBits n.ntype (UInt64.ofNat (inv_signed_ (size_ n.ntype) (-1))))]
+  | among : Refused inner inner' → (∀ value ∈ under, instr_is_val value ≠ none) → Refused (under ++ inner ++ rest) (under ++ inner' ++ rest')
+  | label : Refused inner inner' → Refused [.LABEL_ n again inner] [.LABEL_ n again' inner']
+  | handler : Refused inner inner' → Refused [.HANDLER_ n catches inner] [.HANDLER_ n catches' inner']
+  | frame : Refused inner inner' → Refused [.FRAME_ n own inner] [.FRAME_ n own' inner']
 
 /-- Such a step anywhere the specification lets one be taken: among values and further instructions, in a block, a handler or a call. -/
 inductive Amid (root : config → config → Prop) : config → config → Prop where
@@ -44,6 +48,6 @@ inductive Amid (root : config → config → Prop) : config → config → Prop 
 
 /-- A step of a program with its host: the specification's own, or a call of the host. Nothing is said of a run in which memory is refused. -/
 inductive Moves : config → config → Prop where
-  | own : Step start next → ¬ Amid Refusal start next → Moves start next
+  | own : Step start next → ¬ Refused start.2 next.2 → Moves start next
   | host : Amid HostCall start next → Moves start next
 end Language.Wasm

@@ -11,6 +11,19 @@ abbrev widen : instr := .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U)
 theorem widens (c : u32) : cvtop_dispatch (.inn .I32) (.inn .I64) (.EXTEND .U) (numval.I32 c).toBits = [c.toUInt64] := by
   simp only [cvtop_dispatch, extend__, iextend_, numval.toBits, to_i32, List.cons.injEq, and_true]
   rw [← UInt64.toNat_inj]; simp [size_]
+abbrev widen_signed : instr := .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .S)
+/-- A word's lower 32 bits, read with their sign. -/
+def signed_wide (c : u32) : u64 := UInt64.ofBitVec (BitVec.ofInt 64 c.toBitVec.toInt)
+theorem widens_signed (c : u32) : cvtop_dispatch (.inn .I32) (.inn .I64) (.EXTEND .S) (numval.I32 c).toBits = [signed_wide c] := by
+  have few := c.toNat_lt
+  have same : c.toBitVec.toNat = c.toNat := rfl
+  simp only [cvtop_dispatch, extend__, iextend_, numval.toBits, to_i32, List.cons.injEq, and_true]
+  have right : (signed_wide c).toNat = ((if 2 * c.toNat < 2 ^ 32 then (c.toNat : Int) else c.toNat - 2 ^ 32) % 2 ^ 64).toNat := by
+    show (BitVec.ofInt 64 _).toNat = _
+    rw [BitVec.toNat_ofInt, BitVec.toInt_eq_toNat_cond, same]; norm_cast
+  rw [← UInt64.toNat_inj, right]
+  simp only [size_, inv_signed_, signed_, UInt64.toNat_ofNat', UInt32.toNat_ofNat']
+  split <;> split <;> split <;> omega
 abbrev narrow : instr := .CVTOP (.inn .I32) (.inn .I64) .WRAP
 theorem narrows (w : u64) : cvtop_dispatch (.inn .I64) (.inn .I32) .WRAP (numval.I64 w).toBits = [w.toUInt32.toUInt64] := by
   simp only [cvtop_dispatch, wrap__, numval.toBits, List.cons.injEq, and_true]

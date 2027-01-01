@@ -55,6 +55,8 @@ inductive Stands (heap : Heap functions) (s : Memory) : Ty → Value → List va
   /-- An object is held by its place, the same place among the objects of the store and of the forms. -/
   | record : s.placed[place]? = some (address, .record word) → Stands heap s (.record word) (.object place) [.ref (.REF_STRUCT_ADDR address)]
   | list : s.placed[place]? = some (address, .list item) → Stands heap s (.list item) (.object place) [.ref (.REF_STRUCT_ADDR address)]
+  /-- a list that is only read: its items may be missing for all its reader knows -/
+  | seen : s.placed[place]? = some (address, .list inner) → inner.seen_as item → Stands heap s (.seen item) (.object place) [.ref (.REF_STRUCT_ADDR address)]
   /-- a function without its place in the table: one that keeps nothing is nothing, so nobody reads what stands there; another is the struct of the
       variables it keeps -/
   | free {made : Closure} : heap.closures.lookup key = some made → made.kept = none → Stands heap s (.inner key) (.function key []) [v]
@@ -63,14 +65,18 @@ inductive Stands (heap : Heap functions) (s : Memory) : Ty → Value → List va
       (∀ (i : Nat) name type entry v, made.captured[i]? = some (name, type) → held[i]? = some entry → vs[i]? = some v → Stands heap s type entry.2 [v]) →
       Stands heap s (.inner key) (.function key held) [.ref (.REF_STRUCT_ADDR address)]
   /-- a function as any of its kind: a struct of its place in the table and of itself without it -/
-  | closure {made : Closure} : heap.closures.lookup key = some made → made.slot = some slot → heap.closing = some place → heap.types place = some type →
+  | closure {made : Closure} : heap.closures.lookup key = some made → (slot, kind) ∈ made.slots → heap.closing = some place → heap.types place = some type →
       s.STRUCTS[address]? = some ⟨type, #[.val (number (.I32 (heap.base + UInt32.ofNat slot))), .val beside]⟩ → Stands heap s (.inner key) (.function key held) [beside] →
-      Stands heap s (.function made.kind) (.function key held) [.ref (.REF_STRUCT_ADDR address)]
+      Stands heap s (.function kind) (.function key held) [.ref (.REF_STRUCT_ADDR address)]
   /-- a value that may be missing: no reference, or a box with it -/
   | absent : Stands heap s (.optional item) .nothing [.ref .REF_NULL_ADDR]
   | boxed : heap.boxes.lookup item = some place → heap.types place = some type → s.STRUCTS[address]? = some ⟨type, #[.val v]⟩ → item = .int ∨ item = .truth → Stands heap s item value [v] →
       Stands heap s (.optional item) value [.ref (.REF_STRUCT_ADDR address)]
   | present : item.refers = true → Stands heap s item value [v] → Stands heap s (.optional item) value [v]
+  /-- a value of any type: nothing, an int in its box, or another as the reference it is -/
+  | any_none : Stands heap s .any .nothing [.ref .REF_NULL_ADDR]
+  | any_int : Stands heap s (.optional .int) (.int n) [v] → Stands heap s .any (.int n) [v]
+  | any_there : (∀ n, value ≠ .int n) → value ≠ .nothing → Stands heap s .any value [.ref (.REF_STRUCT_ADDR address)]
 
 /-- Several values, the last on top. -/
 inductive StandAll (heap : Heap functions) (s : Memory) : List Ty → List Value → List val → Prop where
@@ -86,9 +92,13 @@ theorem Stands.later (h : Stands heap s type value vs) (later : heap.Later s s')
   | small holds few => exact .small (later.2.1 _ _ holds) few
   | narrow is => exact .narrow (is.later later.2.1)
   | text is => exact .text (later.2.2.1 _ _ is)
+  | any_none => exact .any_none
+  | any_int _ ih => exact .any_int ih
+  | any_there other there => exact .any_there other there
   | case known typed there parts size _ ih => exact .case known typed (later.2.2.2.1 _ _ there ⟨_, Heap.case_frozen known, typed⟩) parts size ih
   | record there => exact .record (later.2.2.2.2 _ _ there)
   | list there => exact .list (later.2.2.2.2 _ _ there)
+  | seen there as_ => exact .seen (later.2.2.2.2 _ _ there) as_
   | truth => exact .truth
   | nothing => exact .nothing
   | free known none => exact .free known none
@@ -105,23 +115,48 @@ theorem Stands.all (h : Stands heap s type value vs) : StandAll heap s [type] [v
 theorem Stands.reference (h : Stands heap s type value vs) (refers : type.refers = true) : ∃ address, vs = [.ref (.REF_STRUCT_ADDR address)] := by
   cases h with
   | text is => obtain ⟨address, rfl⟩ := heap.text_held is; exact ⟨address, rfl⟩
-  | case | record | list | closure => exact ⟨_, rfl⟩
+  | case | record | list | seen | closure => exact ⟨_, rfl⟩
   | _ => simp [Ty.refers] at refers
-theorem Ty.fits_cases {type wider : Ty} (fits : type.fits wider) : type = wider ∨ (∃ bits, type = .small bits ∧ (wider = .int ∨ ∃ more, wider = .small more ∧ bits ≤ more)) ∨ (type.refers = true ∧ wider = .optional type) := by
+theorem Ty.fits_cases {type wider : Ty} (fits : type.fits wider) : type = wider ∨ (∃ bits, type = .small bits ∧ (wider = .int ∨ ∃ more, wider = .small more ∧ bits ≤ more)) ∨ (type.refers = true ∧ wider = .optional type) ∨
+    (wider = .any ∧ (type.refers = true ∨ ∃ item, type = .optional item ∧ (item = .int ∨ item = .truth ∨ item.refers = true))) ∨
+    (∃ inner item, inner.seen_as item ∧ (type = .list inner ∧ (wider = .seen item ∨ wider = .optional (.seen item)) ∨ type = .optional (.list inner) ∧ wider = .optional (.seen item))) := by
   unfold Ty.fits at fits
   split at fits
   · exact .inr (.inl ⟨_, rfl, .inr ⟨_, rfl, fits⟩⟩)
   · exact .inr (.inl ⟨_, rfl, .inl rfl⟩)
+  · exact .inr (.inr (.inr (.inr ⟨_, _, fits, .inl ⟨rfl, .inl rfl⟩⟩)))
+  · exact .inr (.inr (.inr (.inr ⟨_, _, fits, .inl ⟨rfl, .inr rfl⟩⟩)))
+  · exact .inr (.inr (.inr (.inr ⟨_, _, fits, .inr ⟨rfl, rfl⟩⟩)))
   · rcases fits with rfl | ⟨refers, rfl⟩
     · exact .inl rfl
-    · exact .inr (.inr ⟨refers, rfl⟩)
+    · exact .inr (.inr (.inl ⟨refers, rfl⟩))
+  · exact .inr (.inr (.inr (.inl ⟨rfl, .inr ⟨_, rfl, fits⟩⟩)))
+  · rcases fits with rfl | refers
+    · exact .inl rfl
+    · exact .inr (.inr (.inr (.inl ⟨rfl, .inl refers⟩)))
   · exact .inl fits
+/-- A reference to a value of a known type is one to a value of any. -/
+theorem Stands.any_of (h : Stands heap s type value vs) (refers : type.refers = true) : Stands heap s .any value vs := by
+  obtain ⟨_, rfl⟩ := h.reference refers
+  cases h <;> first | cases refers; done | exact .any_there (fun _ is => by cases is) (fun is => by cases is)
 theorem Stands.fitted {type wider : Ty} (h : Stands heap s type value vs) (fits : type.fits wider) : Stands heap s wider value vs := by
-  rcases Ty.fits_cases fits with rfl | ⟨bits, rfl, rfl | ⟨more, rfl, less⟩⟩ | ⟨refers, rfl⟩
+  rcases Ty.fits_cases fits with rfl | ⟨bits, rfl, rfl | ⟨more, rfl, less⟩⟩ | ⟨refers, rfl⟩ | ⟨rfl, refers | ⟨_, rfl, held⟩⟩ | ⟨inner, item, as_, ⟨rfl, rfl | rfl⟩ | ⟨rfl, rfl⟩⟩
   · exact h
   · cases h with | small holds few => exact .int holds
   · cases h with | small holds few => exact .small holds (Nat.lt_of_lt_of_le few (Nat.pow_le_pow_right (by decide) less))
   · obtain ⟨_, rfl⟩ := h.reference refers; exact .present refers h
+  · exact h.any_of refers
+  · cases h with
+    | absent => exact .any_none
+    | present refers inner => exact inner.any_of refers
+    | boxed known typed there plain inner =>
+      cases inner <;> first | exact .any_int (.boxed known typed there plain (.int ‹_›)) | (rcases plain with h | h <;> cases h; done) | exact .any_there (fun _ is => by cases is) (fun is => by cases is)
+  · cases h with | list there => exact .seen there as_
+  · cases h with | list there => exact .present rfl (.seen there as_)
+  · cases h with
+    | absent => exact .absent
+    | boxed _ _ _ plain => rcases plain with h | h <;> cases h
+    | present _ inner => cases inner with | list there => exact .present rfl (.seen there as_)
 theorem StandAll.fitted (h : StandAll heap s types values vs) : ∀ {more}, Ty.all_fit types more → StandAll heap s more values vs := by
   induction h with
   | nil => intro more fits; cases more with | nil => exact .nil | cons => cases fits
@@ -366,11 +401,19 @@ theorem Stands.single (h : Stands heap s type value vs) (some_value : type ≠ .
   | nothing => exact absurd rfl some_value
   | _ => exact ⟨_, rfl⟩
 
+/-- What stands as any value is an int in its box or no int. -/
+theorem Stands.maybe_int (h : Stands heap s type value vs) (held : type = .optional .int ∨ type = .any) : Stands heap s (.optional .int) value vs ∨ ∀ n, value ≠ .int n := by
+  rcases held with rfl | rfl
+  · exact .inl h
+  · cases h with
+    | any_none => exact .inl .absent
+    | any_int is => exact .inl is
+    | any_there other => exact .inr other
 /-- A value of a type that asks for one is not missing. -/
-theorem Stands.there (h : Stands heap s type value [v]) (always : ∀ item, type ≠ .optional item) : value ≠ .nothing := by
+theorem Stands.there (h : Stands heap s type value [v]) (sure : type.sure = true) : value ≠ .nothing := by
   rintro rfl
   cases h with
-  | absent | boxed | present => exact always _ rfl
+  | absent | boxed | present | any_none | any_there => cases sure
   | narrow is => exact is
 
 theorem Slots.inside.grows {known slots : Slots} (h : known.inside slots) : ∀ {key entry}, known.lookup key = some entry → slots.lookup key = some entry :=
@@ -386,6 +429,22 @@ def Heap.Operates (heap : Heap functions) (m : moduleinst) (x : funcidx) (operat
       state.outgrown operation values = true ∨ ∃ s' : Memory, heap.Later s s' ∧ Held heap (state.operate operation values).1.objects (state.operate operation values).1.globals (state.operate operation values).1.world s' ∧
         ((∃ value vs', (state.operate operation values).2 = .value value ∧ Stands heap s' gives value vs' ∧ Within d (s', own) (under ++ pushed vs') rest after outcome) ∨
           (after = ((s' : store), own) ∧ ∃ t exception, (state.operate operation values).2 = .raised (.text t) ∧ heap.raised s' exception t ∧ outcome = .thrown exception))
+
+/-- What does an operation on a list whose items may be missing, and the same on one whose items are all there, does it on one that is only read. -/
+theorem Heap.Operates.seen {heap : Heap functions} (one : heap.Operates m x operation (.list (.optional item) :: more) gives) (one_fits : gives.fits wider)
+    (two : heap.Operates m x operation (.list item :: more) gives') (two_fits : gives'.fits wider) : heap.Operates m x operation (.seen item :: more) wider := by
+  have wide {type : Ty} {takes : List Ty} (operates : heap.Operates m x operation takes type) (fits : type.fits wider) : heap.Operates m x operation takes wider := by
+    obtain ⟨address, there, does⟩ := operates
+    refine ⟨address, there, fun ready held stands ends => (does ready held stands ends).imp id fun ⟨s', later, held', h⟩ => ⟨s', later, held', h.imp (fun ⟨value, vs, is, stands, h⟩ => ⟨value, vs, is, stands.fitted fits, h⟩) id⟩⟩
+  obtain ⟨address, there, one⟩ := wide one one_fits
+  obtain ⟨_, there', two⟩ := wide two two_fits
+  cases there.symm.trans there'
+  refine ⟨address, there, fun ready held stands ends => ?_⟩
+  cases stands with | cons first others =>
+  cases first with | seen at_ as_ =>
+  rcases as_ with rfl | ⟨_, rfl⟩
+  · exact one ready held (.cons (.list at_) others) ends
+  · exact two ready held (.cons (.list at_) others) ends
 
 /-- This code raises the text. -/
 def Heap.Refuses (heap : Heap functions) (m : moduleinst) (code : List instr) (t : String) : Prop :=

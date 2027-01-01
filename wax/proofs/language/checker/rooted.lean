@@ -2,6 +2,7 @@
 import licensing
 import together
 import dependence_notes
+import found_names
 namespace Language.Kernel
 open Language.Forms
 variable {world : World} {r : Roll}
@@ -97,12 +98,6 @@ theorem Rooted.promised {waits : Int → Prop} {kept : Rests} {all : Dependences
 /-- Declarations have joined the dependences: what is none of them depends on what it did, and each of them on what is told of it, of which it names all that was declared before. -/
 def Dependences.Joined (all : Dependences) (world : World) (on : Entry → Dependence → Prop) (added : List (Int × Entry)) (larger : Dependences) : Prop :=
   (∀ id, (∀ one ∈ added, one.1 ≠ id) → larger id = all id) ∧ ∀ one ∈ added, ∃ told now, on one.2 told ∧ larger one.1 = some now ∧ now.own = told.own ∧ (∀ used, now.names used → told.names used) ∧ ∀ used, told.names used → world.declared used ≠ none → now.names used
-theorem World.grown_declared {id : Int} : ∀ {added : List (Int × Entry)} {world : World}, world.declared id ≠ none → (world.grown added).declared id ≠ none
-  | [], _, is => is
-  | one :: added, world, is => World.grown_declared (added := added) (world := world.with one.1 one.2.1 one.2.2) (by
-    by_cases same : id = one.1
-    · rw [same, World.with_here]; nofun
-    · rwa [World.with_apart same])
 /-- These declarations may be noted together: nothing they name comes back to one that was declared before, which is a promise now kept, and what keeps a promise names all that its type uses. -/
 def Dependences.Apart (all : Dependences) (world : World) (on : Entry → Dependence → Prop) (added : List (Int × Entry)) : Prop :=
   ∀ one ∈ added, ∀ told, on one.2 told → (∀ used, told.names used → ∀ other ∈ added, world.declared other.1 ≠ none → ¬ all.Reaches used other.1) ∧ (world.declared one.1 ≠ none → ∀ used, one.2.1.type.uses used → told.names used)
@@ -175,14 +170,28 @@ theorem Rooted.notes_fresh {waits : Int → Prop} {kept now : Rests} {all : Depe
   rwa [Unkept.fresh none_] at this
 rests_on Rooted.notes_fresh
 
-/-- The same places, where the lists are exact of what this world's declarations depend on. Whatever name a promise is found under. -/
-abbrev Roll.rooted (r : Roll) (world : World) (waits : Int → Prop) (all : Dependences) : Roll := { r with waits, means := fun _ _ => True, keeps := fun kept => Rooted world waits kept all }
+def Quotients.names : List String := ["quotient", "quotient.of", "quotient.lift", "quotient.induct"]
+/-- A name that may be promised: no recursor has it, and none of the quotients. -/
+def Promisable (name : String) : Prop := (∀ type, name ≠ type ++ ".recursor") ∧ name ∉ Quotients.names
+/-- The same places, where the lists are exact of what this world's declarations depend on. What waits is found under names that may be promised. -/
+abbrev Roll.rooted (r : Roll) (world : World) (waits : Int → Prop) (all : Dependences) : Roll := { r with waits, means := fun name id => waits id → Promisable name, keeps := fun kept => Rooted world waits kept all }
+/-- The same, where what is not declared is found under such names too: a promise is about to be made. -/
+abbrev Roll.promising (r : Roll) (world : World) (waits : Int → Prop) (all : Dependences) : Roll := { r.rooted world waits all with means := fun name id => waits id ∨ world.declared id = none → Promisable name }
+/-- Nothing waits that is not declared. -/
+theorem Rooted.awaited {waits : Int → Prop} {kept : Rests} {all : Dependences} {id : Int} (h : Rooted world waits kept all) (is : waits id) : world.declared id ≠ none := fun none => by
+  obtain ⟨⟨_, own, _⟩, _⟩ := h.waits _ is
+  rw [(h.told _).mpr none] at own; cases own
+theorem Enrolled.unmet {waits : Int → Prop} {all : Dependences} {objects : List Object} (h : Enrolled world (r.rooted world waits all) objects) (name : String) (id : Int) (none : world.declared id = .none) : (r.rooted world waits all).means name id := fun is =>
+  let ⟨_, rooted, _⟩ := h.exactly; absurd none (rooted.awaited is)
+/-- Before a promise nothing has a name that is not declared. -/
+theorem Enrolled.promising {waits : Int → Prop} {all : Dependences} {objects : List Object} (h : Enrolled world (r.rooted world waits all) objects) : Enrolled world (r.promising world waits all) objects :=
+  Enrolled.fits (r := r.promising world waits all) (means := fun name id => waits id → Promisable name) h fun _ _ known means is => means (is.resolve_right known)
 variable {id : Int} {d : Value} {declared : Declared} {law : Bool} {offered : Option Term} {waits : Int → Prop} {all : Dependences} {state after : State}
 /-- What is let in depends on what its type and its value use, and on itself where it is written as an axiom or named Fail. -/
 theorem LetIn.rooted (h : LetIn world (r.rooted world waits all) id d declared law offered state after) :
     Goes (world.with id declared) (r.rooted (world.with id declared) (fun other => waits other ∧ other ≠ id) (all.with id ⟨Uses (declared.type :: offered.toList), Axiomatic (r.seen state.objects) d ∨ r.Fails after.objects id⟩)) state after := by
   obtain ⟨free, licensed, -, goes⟩ := h
-  refine goes.known fun now ⟨kept, wide, rooted, own, room, noted⟩ => ?_
+  refine (goes.meaning (means := fun name other => waits other ∧ other ≠ id → Promisable name) fun _ _ _ means is => means is.1).known fun now ⟨kept, wide, rooted, own, room, noted⟩ => ?_
   have := rooted.noted (declared := declared) (block := none) (fun used => licensed.uses) noted fun known => ⟨(room known).1, (room known).2, fun used is => ?_⟩
   · rwa [show (wide = true) = _ from propext own] at this
   · obtain ⟨before, known_⟩ := Option.ne_none_iff_exists'.mp known
@@ -191,11 +200,13 @@ theorem LetIn.rooted (h : LetIn world (r.rooted world waits all) id d declared l
     exact ⟨_, List.mem_cons_self, names⟩
 rests_on LetIn.rooted
 /-- A promise depends on what its type uses and on itself, until its declaration comes. -/
-theorem PromisedIn.rooted (axiomatic : Axiomatic (r.seen state.objects) d) (bare : offered = none) (h : PromisedIn world (r.rooted world waits all) id d declared law offered state after) :
+theorem PromisedIn.rooted (axiomatic : Axiomatic (r.seen state.objects) d) (bare : offered = none) (h : PromisedIn world (r.promising world waits all) id d declared law offered state after) :
     Goes (world.with id declared) (r.rooted (world.with id declared) (fun other => waits other ∨ other = id) (all.with id ⟨Uses [declared.type], True⟩)) state after := by
   obtain ⟨free, licensed, -, goes⟩ := h
   subst bare
-  refine goes.known fun now ⟨kept, wide, rooted, own, room, noted⟩ => ?_
+  obtain ⟨_, ⟨_, _, _, _, waited, _⟩, _⟩ := goes.enrolled.exactly
+  refine (goes.meaning (means := fun name other => waits other ∨ other = id → Promisable name) fun _ other _ means is => means (is.elim .inl fun same => ?_)).known fun now ⟨kept, wide, rooted, own, room, noted⟩ => ?_
+  · exact (Classical.em (world.declared id = none)).elim (fun none => .inr (same ▸ none)) fun known => .inl (same ▸ (waited known).1)
   have own : wide = true := own.mpr (.inl axiomatic)
   subst own
   have := rooted.noted (declared := declared) (block := none) (fun used => licensed.uses) noted fun known => ⟨(room known).1, (room known).2, fun used is => ?_⟩
@@ -219,7 +230,7 @@ rests_on Goes.rooted
 theorem Goes.rooted_twice {on on' : Entry → Dependence → Prop} {added others : List (Int × Entry)} (opens : world.Opens added) (vacant : world.Vacant waits added) (apart : all.Apart world on added) (opens' : (world.grown added).Opens others) (fresh : (world.grown added).Fresh others)
     (h : Goes ((world.grown added).grown others) ((((((r.rooted world waits all).noting on added).having added).noting on' others)).having others) state after) :
     ∃ between larger, all.Joined world on added between ∧ between.Joined (world.grown added) on' others larger ∧ Goes ((world.grown added).grown others) (r.rooted ((world.grown added).grown others) (Unkept waits added) larger) state after := by
-  obtain ⟨now, ⟨middle, ⟨kept, rooted, notes⟩, notes'⟩, enrolled⟩ := h.enrolled.exactly
+  obtain ⟨now, ⟨middle, ⟨kept, rooted, notes⟩, notes'⟩, enrolled⟩ := (h.meaning (means := fun name id => Unkept waits added id → Promisable name) fun _ _ _ means is => means is.1).enrolled.exactly
   obtain ⟨between, rooted1, joined, -⟩ := rooted.notes notes opens vacant apart
   obtain ⟨larger, rooted2, joined', -⟩ := rooted1.notes_fresh notes' opens' fresh
   exact ⟨between, larger, joined, joined', h.globals, h.output, h.sees, Enrolled.same_waits (r := r.rooted ((world.grown added).grown others) (Unkept waits added) larger) (Unkept.fresh (rooted1.unkept fresh)) (enrolled.known fun _ is => is ▸ rooted2)⟩

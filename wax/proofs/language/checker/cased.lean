@@ -177,8 +177,8 @@ theorem case_checked_goes (depth : Nat) (less : Below world depth) {frame : Fram
     have r_reads : ∀ objects, (State.mk locals state.globals objects state.world).read (cased% "recursive") = some (.object r) := fun _ => recursive_is
     have a_reads : ∀ objects, (State.mk locals state.globals objects state.world).read (cased% "fields") = some (.object a) := fun _ => fields_is
     turning [b_reads, a_reads, parts' (more := [_, _]) h5, checks.checker, part_is (hide_sees (sees5 there3 (by nofun)) (by nofun)), List.lookup]
-    onward Beside.computed_still (state := State.mk _ _ _ _) (by exact h5) (less depth (by omega)) (by exact shares) (by exact hy.seen sees5) (by exact since5.fits fits3)
-    rintro v _ ⟨types6, objects6, rfl, since6, h6, result, hv, computes, still⟩
+    onward Beside.computed (state := State.mk _ _ _ _) (by exact h5) (less depth (by omega)) (by exact shares) (by exact hy.seen sees5) (by exact since5.fits fits3)
+    rintro v _ ⟨types6, objects6, rfl, since6, h6, result, hv, computes⟩
     have sees6 : Sees _ objects6 := Sees.then (Sees.then sees5 (Since.sees since6)) hide_sees
     have sees0 : Sees ((s.by held).seen state.objects) objects6 := Sees.then (Since.sees since) sees6
     have hv := hv.seen hide_sees
@@ -299,7 +299,7 @@ theorem case_checked_goes (depth : Nat) (less : Below world depth) {frame : Fram
     rw [whole_]
     have dropped7 : Beside world types6 s held (objects6 ++ k) := Beside.drops (news := [_, _]) h7
     refine ⟨types6, beyond (since5.then (since6.then since7)), dropped7, ⟨entered.length, places, yes⟩, ⟨(objects6 ++ n' ++ m12).length, r, by simp [Nat.add_assoc], ?_, ?_⟩,
-      ⟨rank, ranks.later (since2.then since3).extends |>.later more3⟩, ⟨after, entered, rest, result, own, takes.later more2 |>.later more3, opens.later more3, ?_, rfl, (computes.1 : Becomes _ _ _ _), names_, fun place key field is => ?_⟩, takes.counts opens none_ fun key among is => ?_⟩
+      ⟨rank, ranks.later (since2.then since3).extends |>.later more3⟩, ⟨after, entered, rest, result, own, takes.later more2 |>.later more3, opens.later more3, ?_, rfl, (computes.1 : Becomes _ _ _ _), names_, fun place key field is => ?_⟩, takes.counts opens none_ fun key among is => ?_, fun level is => ?_⟩
     · have drop6 : Beside world types6 s held objects6 := Beside.drops (news := [_, _]) h6
       simp only [Site.seen, hide, List.getElem?_mapIdx, there_, Option.map_some, Option.some.injEq]
       exact ite_eq_right fun own_ => by have := drop6.stands.checking.inside _ (Site.own_is.mp own_); simp at this; omega
@@ -320,9 +320,13 @@ theorem case_checked_goes (depth : Nat) (less : Below world depth) {frame : Fram
       · rw [at_proof] at proof'; cases proof'; exact .inl ((Level.zero_is _).mp proof_is.symm)
       · exact .inr among
     · obtain ⟨own_, -, made⟩ := names_.is
-      have := congrArg Term.arguments (made.symm.trans (still key is))
+      have := congrArg Term.arguments (made.symm.trans ((computes.stays (is ▸ trivial)).trans is))
       rw [Term.arguments_applied] at this
       simp [Term.arguments] at this
       rw [this.1] at among; cases among
+    · obtain rfl := opens.of_sort (takes.of_sort is)
+      obtain ⟨key, -, made⟩ := names_.is
+      have := congrArg Term.head (made.symm.trans (computes.stays trivial))
+      rw [Term.head_applied] at this; cases this
 rests_on case_checked_goes
 end Language.Kernel

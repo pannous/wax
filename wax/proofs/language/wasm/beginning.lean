@@ -33,7 +33,7 @@ theorem variables_number : Kernel.Runtime.Numbering (variables world) [] :=
 theorem beginning_is : emitted.whole.funcs[statementsPlace - 2]? = some ⟨beginning.typeidx_, beginning.locals, beginning.body⟩ := by computed
 
 /-- The other statements, and the reading of their code. -/
-abbrev others : Form := .block (exported.statements.drop 2)
+abbrev others : Form := exported.past 2
 noncomputable def closing : Option Read := reads (moduleOf exported module.program.places module.program.entries) [] beginning.locals.length .nothing 1000 true [] [] [others] further
 omit [Hosted] in theorem closing_there : closing.isSome = true := by decide +kernel
 noncomputable def otherRead : Read := closing.get closing_there
@@ -44,7 +44,7 @@ theorem closing_fits : Ty.nothing.or_never (otherRead.1.headD .nothing) := by de
 theorem statements_run (served : Served one other) {kept : List Int} (allowed : Layout.Allowed kept) (large : ∀ n ∈ module.program.places.large, n ∈ kept) {d : Nat} {address : funcaddr} {own : frame} {under rest : List instr} {type : typeuse} {final : _root_.Wasm.state} {outcome : Outcome} (short : d ≤ 2 ^ 62)
     (at_address : (left one other).2.FUNCS[statementsPlace]? = some address) (h : Within d ((left one other).1, own) (under ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome) :
     ∃ s : Memory, Returned (exported.within (.machine kept)) (programHeap one other kept) .nothing { world := first_world (left one other).1 (left one other).2 } others s own under rest d final outcome :=
-  (begins one other).ran (left_is one other) types_written runtime_compiles (runtime_installed one other) ⟨rfl, rfl⟩ (runtime_half one other served) (x := statementsPlace) (of_decide_eq_true (by computed)) beginning_is (by computed) opening_is firsts_give variables_number
+  (begins one other).ran (installs one other) runtime_compiles (runtime_installed one other) ⟨rfl, rfl⟩ (fun numbers => (serving one other served).other_half numbers) (x := statementsPlace) (of_decide_eq_true (by computed)) beginning_is (by computed) opening_is firsts_give variables_number
     (compiles_carries program_compiles (program_installed one other) (loaded_serves one other served allowed large)) closing_is closing_fits short at_address h
 rests_on statements_run
 end Language.Wasm

@@ -244,8 +244,15 @@ theorem under_like {e : Value} {name : String} {id : Int} (h : Forms.Alike check
   cases c.symm.trans value; cases same
   exact ⟨field, one_, _, _, _, _, _, _, _, _, place, rfl, a, map_is, a', k, v, key', value'⟩
 rests_on under_like
-theorem unawaited_like {waits : Int → Prop} {e : Value} {name : String} (h : Forms.Alike checker_constants theirs places state other) (env : Like places e (.object r.record)) (is : Unawaited waits state.objects e name) : Unawaited waits other.objects (.object r.record) name :=
-  fun id waited under => is id waited (under_like h env under)
+/-- The name the declaration stands under in the program's own store is the one it has where the environment stands. -/
+theorem Bears.unlike {objects others : List Object} {declared : Declared} {law : Bool} {offered : Option Term} {d d' : Value} {name : String} (is : Bears others d' name) (offers : Offers objects declared law offered d) (h : Mirrors places objects others) (like : Like places d d') : Bears objects d name := by
+  obtain ⟨address, _, _, _, _, rfl, there, -⟩ := offers
+  obtain ⟨place, kept, rfl, here, fields⟩ := h.record there like
+  obtain ⟨_, _, ⟨⟩, at_, is⟩ := is
+  cases here.symm.trans at_
+  rcases fields.lookup "name" with ⟨-, none_⟩ | ⟨_, _, a, b, same⟩
+  · rw [none_] at is; cases is
+  · cases b.symm.trans is; cases same; exact ⟨_, _, rfl, there, a⟩
 
 variable {names : List String} {written : WrittenBlock} {equality : Int} {declared : Declared} {law : Bool} {offered : Option Term} {d e value : Value}
 /-- The declaration `d` stands under its id in the environment `e`, licensed by the rules, and the next statement may start. -/
@@ -267,40 +274,40 @@ rests_on declared_started
 def PromiseStarts (world : World) (r : Roll) (waits : Int → Prop) (all : Dependences) (places : List Nat) (declared : Declared) (law : Bool) (offered : Option Term) (after : State) : Prop :=
   ∃ (id : Int) (more : List Nat), world.Free id declared ∧ Licensed world .none declared law offered ∧ world.Within (world.with id declared) ∧ world.Became all waits (world.with id declared) (all.with id ⟨Uses [declared.type], True⟩) (fun other => waits other ∨ other = id) ∧ Started (world.with id declared) r (fun other => waits other ∨ other = id) (all.with id ⟨Uses [declared.type], True⟩) (places ++ more) after
 /-- So is what is promised. -/
-theorem promise_started (core named : Bool) (axiomatic : Axiomatic (r.across places state.objects) d) (bare : offered = none) (h : Started world r waits all places state) (env : Like places e (.object r.record)) (offers : Offers (r.across places state.objects) declared law offered d)
+theorem promise_started (core named : Bool) (axiomatic : Axiomatic (r.across places state.objects) d) (bare : offered = none) (h : Started world r waits all places state) (env : Like places e (.object r.record)) (offers : Offers (r.across places state.objects) declared law offered d) (promisable : ∀ name, Bears (r.across places state.objects) d name → Promisable name)
     (runs : Runs exported state (key% "promise (Environment, Declaration, bool, bool) -> ø") [e, d, .truth core, .truth named] after (.value value)) : PromiseStarts world r waits all places declared law offered after := by
   obtain ⟨theirs, warm, alike, upright⟩ := h
   obtain ⟨d', like⟩ := offers.stands alike
   obtain ⟨more, after', outcome', runs', alike', ends⟩ := runs_like alike (.cons env (.cons like (.cons (.truth core) (.cons (.truth named) .nil)))) runs (by nofun)
   cases ends with | value same =>
-    obtain ⟨id, ⟨free, licensed, -⟩, within, became, goes⟩ := promise_onward core named ((axiomatic_like alike.mirrors offers like).mp axiomatic) bare upright (offers.like alike.mirrors like) runs'
+    obtain ⟨id, ⟨free, licensed, -⟩, within, became, goes⟩ := promise_onward core named ((axiomatic_like alike.mirrors offers like).mp axiomatic) bare upright (offers.like alike.mirrors like) (fun name is => promisable name (is.unlike offers alike.mirrors like)) runs'
     exact ⟨id, more, free, licensed, within, became, theirs, _, alike', goes⟩
 rests_on promise_started
 /-- The block's types, cases and recursors stand in the environment as the rules make them, and the next statement may start. -/
 def InductiveStarts (world : World) (r : Roll) (waits : Int → Prop) (all : Dependences) (places : List Nat) (names : List String) (written : WrittenBlock) (after : State) : Prop :=
   ∃ (added : List (Int × Entry)) (larger : World) (larger_all : Dependences) (more : List Nat) (value' : Value) (warm warm' : State), BlockLetIn world (r.rooted world waits all) names written value' warm warm' ∧ world.Within larger ∧ all.Blocked world names written added larger larger_all ∧ world.Became all waits larger larger_all (Unkept waits added) ∧ Started larger r (Unkept waits added) larger_all (places ++ more) after
-/-- A block of types is let in with all its cases and recursors, as the rules make them, where no promise waits under the name of a case or of a recursor: a type may keep one. -/
-theorem inductive_started {w levels : Value} (core : Bool) (h : Started world r waits all places state) (env : Like places e (.object r.record)) (writes : Writes (r.across places state.objects) written w) (called_ : BlockCalled (Unawaited waits state.objects e) (r.across places state.objects) w) (apart_ : ∀ type, Unawaited waits state.objects e (type ++ ".recursor")) (levelled : Levelled (r.across places state.objects) levels w)
+/-- A block of types is let in with all its cases and recursors, as the rules make them, where only words for types wait under the name of a case: a type may keep a promise. -/
+theorem inductive_started {called : String → Prop} {w levels : Value} (core : Bool) (h : Started world r waits all places state) (env : Like places e (.object r.record)) (writes : Writes (r.across places state.objects) written w) (called_ : BlockCalled called (r.across places state.objects) w) (clear_ : ∀ name id, called name → waits id → Under state.objects e name id → world.Word id) (levelled : Levelled (r.across places state.objects) levels w)
     (named : Items (r.across places state.objects) (names.map .text) levels) (runs : Runs exported state (key% "inductive_declared (Environment, InductiveBlock, bool) -> InductiveFacts") [e, w, .truth core] after (.value value)) : InductiveStarts world r waits all places names written after := by
   obtain ⟨theirs, warm, alike, upright⟩ := h
   obtain ⟨w', like⟩ := writes.stands alike
   obtain ⟨more, after', outcome', runs', alike', ends⟩ := runs_like alike (.cons env (.cons like (.cons (.truth core) .nil))) runs (by nofun)
   cases ends with | value same =>
     obtain ⟨levels', levelled', like'⟩ := levelled.like alike.mirrors like
-    obtain ⟨let_in, added, larger, between, within, blocked, became, goes⟩ := inductive_onward core upright (writes.like alike.mirrors like) ((called_.like alike.mirrors like).fits fun _ => unawaited_like alike env) (fun type => unawaited_like alike env (apart_ type)) levelled' (alike.mirrors.plain (by simp [Value.plain]) named like') runs'
+    obtain ⟨let_in, added, larger, between, within, blocked, became, goes⟩ := inductive_onward core upright (writes.like alike.mirrors like) (called_.like alike.mirrors like) (fun name id is waited under => clear_ name id is waited (under_like alike env under)) levelled' (alike.mirrors.plain (by simp [Value.plain]) named like') runs'
     exact ⟨added, larger, between, more, _, _, _, let_in, within, blocked, became, theirs, _, alike', goes⟩
 rests_on inductive_started
 /-- The quotients stand in the environment, and the next statement may start. -/
 def QuotientsStart (world : World) (r : Roll) (waits : Int → Prop) (all : Dependences) (places : List Nat) (equality : Int) (after : State) : Prop :=
   ∃ (larger : World) (larger_all : Dependences) (more : List Nat) (warm warm' : State), QuotientsLetIn world (r.rooted world waits all) equality warm warm' ∧ world.Within larger ∧ (∃ added, all.Joined world Entry.Rests added larger_all) ∧ world.Became all waits larger larger_all waits ∧ Started larger r waits larger_all (places ++ more) after
-/-- And so are the quotients, where no promise waits under a name of theirs. -/
-theorem quotients_started {others : List Level} {x : Value} (h : Started world r waits all places state) (env : Like places e (.object r.record)) (clear_ : ∀ name ∈ Quotients.names, Unawaited waits state.objects e name) (hx : Held (r.across places state.objects) (.constant equality others) x)
+/-- And so are the quotients. -/
+theorem quotients_started {others : List Level} {x : Value} (h : Started world r waits all places state) (env : Like places e (.object r.record)) (hx : Held (r.across places state.objects) (.constant equality others) x)
     (runs : Runs exported state (key% "quotients_declared (Environment, Term) -> ø") [e, x] after (.value value)) : QuotientsStart world r waits all places equality after := by
   obtain ⟨theirs, warm, alike, upright⟩ := h
   obtain ⟨x', like⟩ := hx.stands alike
   obtain ⟨more, after', outcome', runs', alike', ends⟩ := runs_like alike (.cons env (.cons like .nil)) runs (by nofun)
   cases ends with | value same =>
-    obtain ⟨let_in, larger, between, within, joined, became, goes⟩ := quotients_onward upright (fun name is => unawaited_like alike env (clear_ name is)) (hx.like alike.mirrors like) runs'
+    obtain ⟨let_in, larger, between, within, joined, became, goes⟩ := quotients_onward upright (hx.like alike.mirrors like) runs'
     exact ⟨larger, between, more, _, _, let_in, within, joined, became, theirs, _, alike', goes⟩
 rests_on quotients_started
 end Language.Kernel

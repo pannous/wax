@@ -14,25 +14,24 @@ variable {s two : Setting} {beside beside' : List (Nat × Object)} {globals : Li
 
 /-- The environment with all that is beside it. -/
 abbrev Setting.whole (s : Setting) (beside : List (Nat × Object)) : Roll := s.r.with (beside ++ s.r.beside)
-/-- The same, where the lists are exact of what its declarations depend on, and no promise waits. -/
-abbrev Setting.tells (s : Setting) (beside : List (Nat × Object)) : Roll := (s.whole beside).rooted s.world (fun _ => False) s.all
+/-- The same, where the lists are exact of what its declarations depend on. -/
+abbrev Setting.tells (s : Setting) (beside : List (Nat × Object)) : Roll := (s.whole beside).rooted s.world s.waits s.all
 /-- An environment that went on in a larger world is good there. -/
-theorem onward_good {larger : World} {waits : Int → Prop} {all : Dependences} {state after : State} (fine : Fine G s beside state.globals state.objects) (became : s.world.Became s.all (fun _ => False) larger all waits) (signs : larger.signs = s.world.signs) (upright : Upright larger (s.whole beside) waits all after)
-    (goes : Goes larger ((s.whole beside).rooted larger waits all) state after) (calm : ∀ id, ¬ waits id := by simp [Unkept]) : s.Grows (s.on larger all) ∧ Sees ((G).shown s beside state.objects) ((G).shown (s.on larger all) beside after.objects) ∧ Fine G (s.on larger all) beside after.globals after.objects := by
-  obtain rfl : waits = fun _ => False := funext fun id => eq_false (calm id)
-  have grows : s.Grows (s.on larger all) := ⟨⟨⟨_, _, rfl⟩, fun _ items is => ⟨items, is⟩, fun is => ⟨_, _, is⟩⟩, became, signs⟩
-  have sees : Sees ((G).shown s beside state.objects) ((G).shown (s.on larger all) beside after.objects) := by
+theorem onward_good {larger : World} {waits : Int → Prop} {all : Dependences} {state after : State} (fine : Fine G s beside state.globals state.objects) (became : s.world.Became s.all s.waits larger all waits) (signs : larger.signs = s.world.signs) (upright : Upright larger (s.whole beside) waits all after)
+    (goes : Goes larger ((s.whole beside).rooted larger waits all) state after) (fewer : ∀ id, waits id → s.waits id := by first | exact fun _ is => is | exact fun _ is => is.1) : s.Grows (s.on larger all waits) ∧ Sees ((G).shown s beside state.objects) ((G).shown (s.on larger all waits) beside after.objects) ∧ Fine G (s.on larger all waits) beside after.globals after.objects := by
+  have grows : s.Grows (s.on larger all waits) := ⟨⟨⟨_, _, rfl⟩, fun _ items is => ⟨items, is⟩, fun is => ⟨_, _, is⟩, fewer⟩, became, signs⟩
+  have sees : Sees ((G).shown s beside state.objects) ((G).shown (s.on larger all waits) beside after.objects) := by
     have this : Sees ((s.r.with (beside ++ s.r.beside)).seen state.objects) ((s.r.with (beside ++ s.r.beside)).seen after.objects) := goes.sees
     rw [← Setting.seen_is, ← Setting.seen_is] at this
     exact @this
   refine ⟨grows, sees, ?_⟩
   rw [goes.globals]
-  exact fine.later (world' := (s.on larger all)) (goes.globals ▸ ⟨upright.settled, upright.counted, upright.enrolled, upright.equipped, upright.kept⟩) grows sees
+  exact fine.later (world' := (s.on larger all waits)) (goes.globals ▸ ⟨⟨upright.settled, upright.counted, upright.enrolled, upright.equipped, upright.kept⟩, fun id is => (Setting.Good.words fine.good id (fewer id is)).within became.within⟩) grows sees
 /-- And leaves what its function gives. -/
-theorem onward_left {larger : World} {waits : Int → Prop} {all : Dependences} {state after : State} {of : Ty} {value : Value} (fine : Fine G s beside state.globals state.objects) (became : s.world.Became s.all (fun _ => False) larger all waits) (signs : larger.signs = s.world.signs) (upright : Upright larger (s.whole beside) waits all after)
-    (goes : Goes larger ((s.whole beside).rooted larger waits all) state after) (is : (G).is (s.on larger all) ((G).shown (s.on larger all) beside after.objects) of value) (calm : ∀ id, ¬ waits id := by simp [Unkept]) : Left G s beside state.objects after (.plain of) value :=
-  let ⟨grows, sees, fine⟩ := onward_good fine became signs upright goes calm; ⟨s.on larger all, grows, sees, fine, is⟩
-theorem good_upright {world : Host.World} (good : s.Good beside globals objects) : Upright s.world (s.whole beside) (fun _ => False) s.all ⟨[], globals, objects, world⟩ := ⟨good.settled, good.counted, good.enrolled, good.equipped, good.kept⟩
+theorem onward_left {larger : World} {waits : Int → Prop} {all : Dependences} {state after : State} {of : Ty} {value : Value} (fine : Fine G s beside state.globals state.objects) (became : s.world.Became s.all s.waits larger all waits) (signs : larger.signs = s.world.signs) (upright : Upright larger (s.whole beside) waits all after)
+    (goes : Goes larger ((s.whole beside).rooted larger waits all) state after) (is : (G).is (s.on larger all waits) ((G).shown (s.on larger all waits) beside after.objects) of value) (fewer : ∀ id, waits id → s.waits id := by first | exact fun _ is => is | exact fun _ is => is.1) : Left G s beside state.objects after (.plain of) value :=
+  let ⟨grows, sees, fine⟩ := onward_good fine became signs upright goes fewer; ⟨s.on larger all waits, grows, sees, fine, is⟩
+theorem good_upright {world : Host.World} (good : s.Good beside globals objects) : Upright s.world (s.whole beside) s.waits s.all ⟨[], globals, objects, world⟩ := ⟨good.settled, good.counted, good.enrolled, good.equipped, good.kept⟩
 
 theorem environment_of {value : Value} (is : (G).is s objects (.atom "Environment") value) : value = .object s.r.record := by cases is with | atom is => exact is.environment_is
 theorem named_id_door : Door G (key% "named_id (Environment, text) -> int?") [.atom "Environment", .text] (.plain (.optional .int)) := by
@@ -45,16 +44,6 @@ theorem named_id_door : Door G (key% "named_id (Environment, text) -> int?") [.a
   rcases is with rfl | ⟨n, rfl⟩
   · exact .missing
   · exact .present (.int n)
-theorem named_door : Door G (key% "set (int, map<text, int>, text) -> ø") [.int, .atom "map", .text] (.plain .any) := by
-  door_of
-  rintro s beside globals objects world _ after value fine (_ | ⟨n, _ | ⟨a, _ | ⟨b, _ | _⟩⟩⟩) runs
-  cases n with | int id =>
-  cases a with | atom a =>
-  obtain rfl := a.core_is
-  obtain ⟨name, rfl⟩ := text_of b
-  have good := good_upright (world := world) fine.good
-  have goes := Calls.finished (fun depth => name_put (r := s.tells beside) depth (m := s.r.core) .core (.inr ⟨rfl, rfl⟩) id name _ (fun _ => trivial) good.enrolled) runs
-  exact onward_left (state := ⟨[], globals, objects, world⟩) fine .same rfl (good.after good.settled good.counted goes) goes (.any _)
 
 /-! ### Declarations -/
 
@@ -156,7 +145,7 @@ theorem inductive_door : Door G (key% "inductive_declared (Environment, Inductiv
   have shown_is : (G).shown s beside objects = (s.whole beside).seen objects := Setting.seen_is
   rw [shown_is] at there named each
   have good := good_upright (world := world) fine.good
-  obtain ⟨-, let_in⟩ := Calls.finished (fun depth => inductive_unawaited (r := s.tells beside) good.settled good.counted (fun _ => id) depth core good.enrolled ⟨good.equipped.rows, good.equipped.constants⟩ (written := ⟨parameters, types⟩) ⟨address, _, _, rfl, there, each⟩ ⟨address, _, rfl, there, rfl⟩ named) runs
+  obtain ⟨-, let_in⟩ := Calls.finished (fun depth => inductive_worded good (Setting.Good.words fine.good) depth core (written := ⟨parameters, types⟩) ⟨address, _, _, rfl, there, each⟩ ⟨address, _, rfl, there, rfl⟩ named) runs
   obtain ⟨added, larger, more, within, settled, counted, -, ⟨-, signs⟩, vacant, blocked, goes⟩ := let_in.settled good.settled good.counted
   exact onward_left (state := ⟨[], globals, objects, world⟩) fine (.block .same vacant blocked settled) signs (good.after settled counted goes) goes (.any _)
 end
