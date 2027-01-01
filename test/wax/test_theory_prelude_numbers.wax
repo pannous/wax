@@ -13,7 +13,7 @@ check("a law may have the name of a word of the language", verified("named_list"
 check("an integer sum crosses zero", verified("across", "law across: -3 + 5 == 2"), "across: Proved")
 check("an integer below zero is the negative number before minus it", verified("below", "law below: 2 - 5 == -3"), "below: Proved")
 check("a sum just below 2^63 computes at once", verified("largest", "law largest: 9223372036854775806 + 1 == 9223372036854775807"), "largest: Proved")
-check("a wrong sum is reported FAILED", verified("five", "law five: 2 + 2 == 5"), "five: FAILED")
+check("a wrong sum is reported FAILED", verified("five", "law five: 2 + 2 == 5"), "five: FAILED, 2 + 2 is 4, not 5")
 # a count past 2^63 is a literal of its own, computed exactly through magnitude's arithmetic
 check("a product past 2^63 computes exactly", verified("exact_product", "law exact_product: 4294967296 * 4294967296 - 4294967296 * 4294967295 == 4294967296"), "exact_product: Proved")
 check("two counts past 2^63 computed alike are equal", verified("exact_equal", "law exact_equal: 4294967296 * 4294967296 == 65536 * (65536 * 4294967296)"), "exact_equal: Proved")
