@@ -405,9 +405,10 @@ may_take(wanted: Term?, given: Term?, argument: Node, s: TypingState) as bool :=
 /* whether a place takes a value as it is held, has no type written, binds its letters to it, or is a function type taking a function value:
    `recursor(base: T, step: (nat, T) -> T, …)` takes 0 and a function literal, `pumped(done: () -> bool, …)` a named function */
 takes_held(given: Term?, wanted: Term?, s: TypingState) as bool := wanted == ø or has_letters(wanted) or function_parts(wanted) != ø or converts_freely(given, wanted, s)
-/* a part of a union, or the type a shape among its parts narrows, `Node` of an `int or Error`, is tested for; a value
+/* a part of a union, the type a shape among its parts narrows, `Node` of an `int or Error`, or one a part is read as, a
+   float of an `int or text`, is tested for; a value
    read into what a narrowing narrows is not, as a test reads it as it is held: a codepoint is no char's test */
-tested_fit(wanted: Term, given: Term, s: TypingState) as bool := wanted != given and (tested_when_run(wanted, given, s.records) or is_union(given) and union_parts(given).any(part => narrowed_type(part) == wanted)) or conversion(given, wanted, s) == Narrowed and conversion(given, narrowed_type(wanted) ?? wanted, s) != Conversion.Read
+tested_fit(wanted: Term, given: Term, s: TypingState) as bool := wanted != given and (tested_when_run(wanted, given, s.records) or is_union(given) and union_parts(given).any(part => narrowed_type(part) == wanted or conversion(part, wanted, s) == Conversion.Read)) or conversion(given, wanted, s) == Narrowed and conversion(given, narrowed_type(wanted) ?? wanted, s) != Conversion.Read
 # the type a value is tested for where one is wanted: a plain value is not missing, so of `nat?` it is tested for nat
 tested_type(given: Term?, wanted: Term) as Term := if is_plain(given) then base_of_optional(wanted) ?? wanted else wanted
 # A definition's call reads each tested argument as the type it is tested for once the tests pass.
