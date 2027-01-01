@@ -243,7 +243,7 @@ static int threads_most_for(const job* job) {
 static void thread_added(void) {
 	pthread_attr_t attributes;
 	pthread_t thread;
-	program_wasi = running_wasi;
+	if (!program_wasi) program_wasi = running_wasi; // the threads before this one read it
 	pthread_attr_init(&attributes);
 	pthread_attr_setstacksize(&attributes, PROGRAM_STACK_BYTES);
 	pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
