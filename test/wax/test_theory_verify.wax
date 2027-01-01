@@ -434,6 +434,19 @@ check("a function nothing calls is checked where a parameter is a proof of one b
 SAME := "same(a: int, b: int, p: a == b): int := a\n"
 check("a function the kernel refuses is said where nothing calls it", lines_with(verified("uncalled_refused", SAME + "f(): int := same(1, 2, refl)"), "1 == 2 is wanted"), 1)
 check("a function the kernel refuses is said beside a law that is Proved", lines_with(verified("refused_beside", SAME + "f(): int := same(1, 2, refl)\nlaw four(): 2 + 2 == 4"), "1 == 2 is wanted"), 1)
+# a proof knows what a local's name stands for, as the value it holds where the proof is asked
+check("a proof knows a local's value", lines_with(verified("local_value", SAME + "f(x: int): int := { k = x + 1; m = k + 1; same(m, x + 2, by arithmetic) }"), "refused"), 0)
+check("refl is taken for a local and its value", lines_with(verified("local_refl", SAME + "f(x: int): int := { k = 1; same(k, 1, refl) }"), "refused"), 0)
+check("a proof knows a list a local holds", lines_with(verified("local_list", "one(xs: list<int>, p: #xs == 1): int := 7\nf(x: int): int := { xs = [x]; one(xs, by auto) }"), "refused"), 0)
+check("a proof of a value a local held before is refused", lines_with(verified("local_changed", SAME + "f(x: int): int := { k = 1; if x > 0 { k = 2 }; same(k, 1, by auto) }"), "k == 1 is left to prove"), 1)
+check("a proof of what a list was before it grew is refused", lines_with(verified("local_grown", "one(xs: list<int>, p: #xs == 1): int := 7\nf(x: int): int := { xs = [x]; ys = xs; ys.add(2); one(xs, by auto) }"), "is left to prove"), 1)
+check("a list's size read before it grew is not its size after", lines_with(verified("local_stale", SAME + "f(x: int): int := { xs = [x]; n = #xs; xs.add(x); same(n, #xs, refl) }"), "nothing proves"), 1)
+GIVEN_RUN := SAME + "g(f: () -> int, xs: list<int>): int := { n = #xs; f(); same(n, #xs, "
+check("a list's size read before a function given ran is not its size after", lines_with(verified("local_given", GIVEN_RUN + "refl) }"), "nothing proves"), 1)
+check("nor is it proved so", lines_with(verified("local_given_auto", GIVEN_RUN + "by auto) }"), "is left to prove"), 1)
+BEFORE := "before(n: nat, m: nat, p: n == m + 1): int := m\nf(k: nat): int := match k { zero => 0; successor(m) => before(k, m, by arithmetic) }"
+check("a proof in the arm of successor(m) knows the number is m + 1", lines_with(verified("arm_successor", BEFORE), "refused"), 0)
+check("a false proof in the arm of successor(m) is refused", lines_with(verified("arm_successor_false", BEFORE.replace("m + 1", "m + 2")), "is left to prove"), 1)
 ORDERINGS := "orderings(xs: list<int>): list<list<int>> := if #xs <= 1 then [xs] else xs.flat_map(x => orderings(xs.filter(y => y != x)).map(rest => [x] + rest))\n"
 check("a function calling itself on a list from inside a function value is not refused", lines_with(verified("inner_list", ORDERINGS + "print #orderings([1, 2, 3])"), "refused"), 0)
 # `refl` proves a == a alone, and says so wherever it stands
