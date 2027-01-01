@@ -33,7 +33,7 @@ wax_store_found() {
 	mkdir -p "$WAX_STORE" && (cd -P "$WAX_STORE" && pwd -P)
 }
 # the compilers the store keeps: the newest WAX_STORE_KEPT_COUNT, and every one younger than WAX_STORE_KEPT_HOURS
-WAX_STORE_KEPT_COUNT=100
+WAX_STORE_KEPT_COUNT=40
 WAX_STORE_KEPT_HOURS=4
 # wax_store_pruned [--dry-run] [<store>]: the store's compiler folders (wax1-*) beyond the kept ones removed, each one
 # printed; a folder a process has open (its files, its working folder), or the installed wax or its seed lives in, stays.
