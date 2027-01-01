@@ -12,7 +12,7 @@ Measure before building, on made-up programs, built natively:
 For each: the share of its cycles spent making objects, collecting them, and following pointers. The upper bound comes without any compiler work: the same program written by hand with plain numbers and one list per field. A step whose bound is under 10 % on `shapes` and `json` is not built.  
   
 ## Step 1: objects that never leave their function  
-Binaryen's `heap2local` pass turns such an object into local variables. Its `-O2` runs for `wax build --wasm` (linking.wax `TRIMMED`) and Binaryen ships with a release. First question: does the native build get it, and what does it win when wasm-opt runs before wasm2c? Cost in core: none.  
+Binaryen's `heap2local` pass turns such an object into local variables. `wasm-opt -O2` runs in both builds, `wax build` and `wax build --wasm` (linking.wax `TRIMMED`), yet a loop over `Point(x, y)` keeps every object: the pass sees only objects made in the function itself, not behind a call. So the constructor has to be written out in place first. Cost in core: none.  
 To settle:  
 - which objects stay, and why: a call that is not written out in place, a list's own record, a boxed number, a captured value  
 - a program does the same and fails the same: bounds, division, overflow, `cast` errors keep their text and place  
