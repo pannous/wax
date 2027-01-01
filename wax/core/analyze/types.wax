@@ -173,6 +173,10 @@ class TypingState {
 	/* the list and map types values were boxed into an any as, and the dispatches that choose among generic definitions
 	   by them (core/analyze/dispatch.wax) */
 	boxed: list<Term> = []
+	# the library's statements that run where the program reaches a function asking for them, by key; the keys asked for; those typed
+	starts: map<text, Node> = {}
+	starts_due: list<text> = []
+	started: list<Node> = []
 	dispatches: list<Dispatch> = []
 	/* the own types of the function values that meet where one type holds them, by the unknown holding them until a
 	   call or a written type settles it to a signature (core/analyze/function_values.wax functions_joined) */
@@ -359,6 +363,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	givers_held(library + statements_in(program), s)
 	s.reads_proofs = TERMS.defines != ø or nodes_in(program).any(n => question_word(n, AXIOMS_OF_WORD))
 	s.changed_globals = (statements_in(program).flat_map(statement => global_changes(statement, no).map(change => change.key)) + (library + statements_in(program)).flat_map(statement => fact_items(statement, SETS).map(text))).unique
+	for statement in library.filter(asked_start) { s.starts[text_of(fact_of(statement, STARTS))!] = statement }
 	runtime_typed(defines, s, TEXT_WORDS)
 	# the declared subtypes' conditions enter before the code, so a function entered while typing reads them (terms.wax obligation_statement);
 	# they may call the program's own records and definitions, held first
@@ -366,7 +371,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	records_added(statements_in(program), s)
 	overloads_checked(if runs then defined else [], declared, words, s)
 	conditions_entered(conditions_typed(s), instances_keyed(s.functions), s)
-	library_typed = library_values(library).map(value => typed_form(value, s, top_frame(s)))
+	library_typed = library_values(library).filter(value => not asked_start(value)).map(value => typed_form(value, s, top_frame(s)))
 	noted = #widened
 	typed = try typed_form(program, s, top_frame(s)) catch (e: text) { refused_all(s, [e.message]) }
 	typed_alone(defines.filter(define => annotation(define, Exported) != ø), s)
@@ -385,9 +390,11 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	if s.refusals { refusals_kept(s) }
 	for retyping in s.retypings { hint(retyping) }
 	if memory_of(s) == ø { exported_dispatchers(kept, s) }
+	starts_typed(s)
 	try dispatches_completed(s) catch (e: text) { refused_all(s, [e.message]) }
+	while starts_typed(s) { try dispatches_completed(s) catch (e: text) { refused_all(s, [e.message]) } }
 	slow_words_typed(defines, typed_code(typed, s), s)
-	statements = values_read(library_typed, typed_code(typed, s)) + statements_in(typed)
+	statements = values_read(library_typed, typed_code(typed, s) + s.started) + s.started + statements_in(typed)
 	s.typed_all = yes
 	distinct_instances(s)
 	# the instances kept distinct are joined anew
@@ -434,6 +441,23 @@ slow_words_typed(library: list, code: list<Node>, s: TypingState) := {
 	known = #s.functions
 	runtime_typed(library, s, code.flat_map(runtime_words_held).unique.filter(word => not fast_of(s) or INT_ROWS.values().any(row => row.slow == word and Guard.Count in row.guards)))
 	if #s.functions > known { slow_words_typed(library, s.functions.drop(known).map(function => function.define), s) }
+}
+# a statement of the library that runs only where a function the program reaches asks for it
+asked_start(statement: Node) as bool := fact_of(statement, STARTS) is Text
+# the statements asked for and not typed yet, typed; whether there were any
+starts_typed(s: TypingState) as bool := {
+	before = #s.started
+	at = 1
+	while at <= #s.starts_due {
+		start = s.starts.get(s.starts_due#at)
+		if start != ø {
+			s.starts.remove(s.starts_due#at)
+			s.started.add(typed_form(start!, s, top_frame(s)))
+		}
+		at++
+	}
+	s.starts_due = []
+	#s.started > before
 }
 # the typed program and every function typed for it
 typed_code(program: Node, s: TypingState) as list<Node> := [program] + s.functions.map(function => function.define)

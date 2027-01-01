@@ -22,6 +22,7 @@ use kernel.opcodes
 use core.emit.wasm
 use extensions.wasm.sections
 use extensions.term_bytes
+use extensions.wasm.answers
 use core.stage
 use core.paths
 use core.errors
@@ -291,10 +292,12 @@ defined_by(statement: Node, ids: list<text>) as bool := declaration_of(statement
    header line, so the statements keep their order and their ids; then each file it carries, and the kernel's
    declarations of the functions compiled once. Each path in them, a place's or a use's, and each id is written
    inside the module, so a use reads no file beside it and keys each definition as the module did */
-module_section(language: Language, file: text, module: Module, exports: list<ModuleExport>, carried: list<text>, typed: list, callers: map<text, list<text>>, open: map<text, bool>, types: Module, ready: bool) as text := {
+module_section(language: Language, file: text, module: Module, exports: list<ModuleExport>, carried: list<text>, typed: list, callers: map<text, list<text>>, open: map<text, bool>, types: Module, ready: bool, answers: list<Answer>) as text := {
 	claims = claims_by_header(typed)
 	placed = (statement: Node) => place_of_code(statement_place(statement))
-	values = exports.filter(item => item.kind == GLOBAL_KIND)
+	answering = answers.map(answer => value_header(answer.variable))
+	values = exports.filter(item => item.kind == GLOBAL_KIND and not item.header in answering)
+	answered = calling(callers, answers.map(answer => place_key(answer.dispatcher)))
 	defined = by_header(typed, statement => statement)
 	defined_as = (item: ModuleExport) => defined.get(item.header) ?? raise "${item.header}: a module exports no typed function of this header"
 	items = exports.filter(item => item.kind != GLOBAL_KIND and not open.has(definition_key(defined_name(defined_as(item)))))
@@ -303,7 +306,15 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	boxing: map<text, map<text, bool>> = if carried is not empty then {} else boxed_by(typed, callers, written_files(file) + module.uses, types)
 	boxed_in = (key: text) => boxing.keys.filter(type => boxing[type].has(key))
 	boxes_said = (types: list<text>) => if types is empty then "" else "@${Annotation.Boxes}(${types.join(", ")}) "
-	function_lines = (1 to #items).map(at => { item = items#at; (annotated.get(item.header) ?? "") + boxes_said(boxed_in(statement_key(compiled#at))) + foreign_definition(LINKED_MARK, item.header, claims.get(item.header) ?? raise "an export's effects are not found: ${item.header}") })
+	# the variables each function asks a program to set, itself, by what it calls or as the modules it uses say
+	asking: map<text, list<text>> = {}
+	for answer in answers { asking[text(answer.variable)] = [place_key(answer.dispatcher)] }
+	for statement in typed { for key in annotated_all(statement, Annotation.Starts) { asking[text(key)] = (asking.get(text(key)) ?? []) + [statement_key(statement)] } }
+	asked: map<text, map<text, bool>> = {}
+	for key in asking.keys { asked[key] = calling(callers, asking[key]) }
+	starts_in = (key: text) => asked.keys.filter(start => asked[start].has(key))
+	starts_said = (starts: list<text>) => if starts is empty then "" else "@${Annotation.Starts}(${starts.map(start => "\"${start}\"").join(", ")}) "
+	function_lines = (1 to #items).map(at => { item = items#at; (annotated.get(item.header) ?? "") + boxes_said(boxed_in(statement_key(compiled#at))) + starts_said(starts_in(statement_key(compiled#at))) + foreign_definition(LINKED_MARK, item.header, claims.get(item.header) ?? raise "an export's effects are not found: ${item.header}") })
 	# the statements the module runs itself when it starts: the first is its link, the others go; one whose value the module shows runs too
 	code = top_level_statements(module.code)
 	last_shown = if typed.last is Prim and not runs_at_start(typed.last) then [placed(code.filter(statement => not is_use(statement)).last)] else []
@@ -325,7 +336,8 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	value_names = values.map(item => value_name(item.header))
 	stub_at = (statement: Node) => stub_places.get(placed(statement))
 	# those the module says itself, each by a line that never runs
-	boxes = lines_read(boxed_in("").map(type => "if no { ([] as ${LIST_TYPE}<${type}>) as ${LIST_TYPE}<${ANY_TYPE}> }"))
+	settings = lines_read(answers.map(answer_set))
+	boxes = lines_read(boxed_in("").map(type => "if no { ([] as ${LIST_TYPE}<${type}>) as ${LIST_TYPE}<${ANY_TYPE}> }")) + lines_read(answers.map(answer_global)) + (1 to #answers).map(at => with_fact(settings#at, STARTS, Text(text(answers#at.variable))))
 	stubbed_code = (code: Node, ending: list) => with_facts_of(List(code_statements(code).filter(statement => stub_at(statement) != ø or not (assigns(statement, value_names) or ran.contains(placed(statement)))).map(statement => {
 		at = stub_at(statement)
 		if at != ø then standing_at(stubs#(at!), statement_place(statement)) else carried_used(language, file, statement, carried)
@@ -334,7 +346,7 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	entry = if ready then ready_entry(language, file, module, stubbed(file), code => stubbed_code(code, boxes), types) else file_entry(file, stubbed(file))
 	files = written_files(file) + carried
 	declaring = typed.filter(statement => statement is Record).map(record_file)
-	pack(data_list([entry] + carried.map(path => file_entry(path, stubbed(path))) + [kernel_entry(compiled, files), homes_entry(files.filter(each => each in declaring))]), written => marked(language.build.folder, module_written(written, files)))
+	pack(data_list([entry] + carried.map(path => file_entry(path, stubbed(path))) + [kernel_entry(compiled.filter(define => not answered.has(function_key(define))), files), homes_entry(files.filter(each => each in declaring))]), written => marked(language.build.folder, module_written(written, files)))
 }
 # a file's statements, a rule that writes several whole, `rule a => b; c`
 code_statements(code: Node) as list<Node> := (match code { List(items, Bracket.None, Newline) => items; _ => [code] }).flat_map(item => top_level_statements(with_facts_of(sequence_rule(item), item)))

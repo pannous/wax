@@ -1,0 +1,71 @@
+/* A ready module's dispatchers, each answering through a variable: `text(any)` in a module knows the types the module
+   boxes and no other, so the module calls the function its variable holds, its own until a program that uses the module
+   puts in the one that knows the program's types too. */
+use extensions.wasm.modules
+use core.stage
+use core.analyze.types
+use core.bindings
+use core.type_notation
+use core.emit.functions
+use core.analyze.dispatch
+use kernel.forms
+use kernel.terms
+use core.parse.atoms
+
+ANSWERS := "answers_"
+# a dispatcher with a variable: its name, the variable, the variable's type and the code that calls the word
+class Answer { dispatcher: Node; variable: Node; type: Term; call: text; parameters: list<text> }
+class Answering { code: Block; answers: list<Answer> }
+
+answering_by_variables(typed: Block, file: text) as Answering := {
+	answers: list<Answer> = []
+	prefix = "${ANSWERS}${sha256(file)[0..<12]}_"
+	starts: list<Node> = []
+	code = statements_in(typed).map(statement => {
+		answer = if statement is Define then answer_of(statement, "${prefix}${#answers + 1}") else ø
+		if answer == ø then [statement] else {
+			answers.add(answer!)
+			own = own_answer(statement, answer!)
+			starts.add(own#2)
+			[own#1, own#3]
+		}
+	}).flat_map(parts => parts)
+	Answering(refitted(Block(starts + code), typed), answers)
+}
+answer_of(define: Define, variable_name: text) as Answer? := {
+	name = defined_name(define)
+	if not has_fact(name, OPEN_CHOICES) { return ø }
+	parts = signed_parts(name)
+	types = parts.parameters.map(type => type_text(type))
+	word = text(name).split("(${types.join(", ")})")#1
+	call = word_called(word, #types) ?? return ø
+	if text(name) != "${word}(${types.join(", ")})" { return ø }
+	type = function_type_of(parts.parameters, parts.result)
+	variable = with_type_of(with_definer(name_for(variable_name, name), DefinitionKind.Global, name_for(variable_name, name)), type)
+	Answer(name, variable, type, call, types)
+}
+# the code calling a word on x1, x2 …; ø for one written no such way
+word_called(word: text, count: int) as text? := {
+	if word.starts_with(FIELD_MARK) and count == 1 { return "x1${word}" }
+	if word is not empty and is_name_char(word#1) { return "${word}(${(1 to count).map(at => "x${at}").join(", ")})" }
+	if count == 2 and word == "#" { return "x1#x2" }  # spaced, # begins a comment
+	if count == 2 and word is not empty and not word.contains("[") then "x1 ${word} x2" else ø
+}
+# the dispatcher's own body as a function of its own, that function put into the variable, and the dispatcher calling the variable
+own_answer(statement: Node, answer: Answer) as list<Node> := match statement {
+	Define(name, parameters, body) => {
+		own = with_facts_of(placed_like(symbol("own ${answer.dispatcher}"), answer.dispatcher), answer.dispatcher)
+		value = with_fact(with_fact(with_type_of(with_definer(own, DefinitionKind.Function, own), answer.type), FUNCTION_VALUE, type_fact(function_value_type(place_key(own), []))), ADAPTED, own)
+		reads = items_of(parameters).map(declared_name)
+		called = with_type_of(refitted(Call(answer.variable, reads), statement), signed_parts(answer.dispatcher).result)
+		closed = [SIGNATURE, EXPORTED_AS].filter(fact => has_fact(answer.dispatcher, fact)).fold(name_for(text(answer.dispatcher), answer.dispatcher), (kept, fact) => with_fact(kept, fact, fact_of(answer.dispatcher, fact)!))
+		[refitted(Define(own, parameters, body), statement), with_type_of(placed_like(Set(answer.variable, value), answer.dispatcher), answer.type), refitted(Define(closed, parameters, called), statement)]
+	}
+	_ => [statement]
+}
+# what a program using the module reads: each variable, and the statement that puts in the word as the program knows it
+answer_global(answer: Answer) as text := "global ${foreign_value(LINKED_MARK, value_header(answer.variable))}"
+answer_set(answer: Answer) as text := {
+	given = (1 to #answer.parameters).map(at => "x${at}: ${answer.parameters#at}").join(", ")
+	"if yes { ${answer.variable} = (${given}) => ${answer.call} }"
+}

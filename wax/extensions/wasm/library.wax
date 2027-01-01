@@ -4,6 +4,7 @@
    it can drift from it, and writes it once beside itself, named by its hash, where a module compiled against it links it
    by that path, so another compiler's library is never linked in its place. */
 use extensions.wasm.modules
+use extensions.wasm.answers
 use core.pipeline
 use core.emit.wasm
 use core.paths
@@ -89,13 +90,15 @@ library_linked(typed: Block, types: Module, folder: text) as Block := {
 }
 /* Write a typed program as a module's bytes. Compile and export each function once, and put the rest of its code,
    as read, in its wax section. */
-module_written(language: Language, folder: text, warm: Warmed, modules: list<Module>, typed: Block, file: text, ready: bool = no) as list<int> := {
+module_written(language: Language, folder: text, warm: Warmed, modules: list<Module>, read: Block, file: text, ready: bool = no) as list<int> := {
 	own = modules.last
+	answering = if ready then answering_by_variables(read, file) else Answering(read, [])
+	typed = answering.code
 	callers = callers_of(statements_in(typed))
 	open = open_functions(statements_in(typed), callers)
 	exported = compiled_once(own, statements_in(typed), if ready then open else {})
 	erased = erased_program(typed)
-	m = emitted(erased, file, (exported + library_exports(language.modules.values.filter(module => module.file != file) + [modules.last])).map(signature => export_key(signature.definer)), language.build.memory, raise_module(folder, warm.library, typed), is_library(folder, file), language.build.debug, language.build.fast)
-	m.header = module_section(language, file, own, module_exports(m), library_carried(folder, file), statements_in(erased), callers, open, warm.types, ready)
+	m = emitted(erased, file, (exported + library_exports(language.modules.values.filter(module => module.file != file) + [modules.last])).map(signature => export_key(signature.definer)) + answering.answers.map(answer => export_key(answer.variable)), language.build.memory, raise_module(folder, warm.library, typed), is_library(folder, file), language.build.debug, language.build.fast)
+	m.header = module_section(language, file, own, module_exports(m), library_carried(folder, file), statements_in(erased), callers, open, warm.types, ready, answering.answers)
 	costed(Stage.Encode, () => c_described(m, module_bytes(m)) + (if ready then sources_section(language, file) else []) + (if shares_library(m) then library_section(folder, file, ready) + declared_section(own) else []) + debug_sections(m, file))
 }

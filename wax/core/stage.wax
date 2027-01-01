@@ -185,6 +185,8 @@ enum Annotation {
 	Parameters = "parameters",
 	# the annotation of a compiled module's function: the container types it puts into an any, itself or through calls, `@boxes(list<int>)`
 	Boxes = "boxes",
+	# the annotation of a compiled module's function: the statements that run before a program reaching it, by their STARTS, `@starts("key")`
+	Starts = "starts",
 	# This annotation marks a law's or a theorem's proof (sugar/laws.wax).
 	Proof = "proof",
 	# the annotation of a library word that is a kernel constant, its calls that constant, `@kernel(quotient.of)`

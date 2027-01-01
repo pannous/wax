@@ -1442,6 +1442,7 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	typed.late = frame.late
 	typed.sets = frame.sets.filter(key => not key in typed.sets) + fact_items(typed.define, SETS).map(text)
 	for type in annotated_all(typed.define, Annotation.Boxes) { s.boxed.add(type_term(type)) }
+	s.starts_due += annotated_all(typed.define, Annotation.Starts).map(text)
 	s.within = enclosing
 	reads_entered(reading, s)
 }
