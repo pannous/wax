@@ -1,0 +1,219 @@
+/* `use cargo strsim` (wiki/cargo.md): a crate of crates.io built once per machine, as a plain WebAssembly module, and the
+   words it offers written as a wax file beside it. cargo builds a small crate around it that exports each public function
+   taking and giving numbers, bools and texts, as rustdoc describes them; a text crosses by its bytes through the module's
+   own memory. The program keeps a copy in packages/cargo/, its exact versions with their checksums in <crate>.lock, so a later use takes
+   no other. Run by the native wax before a compile (fetch.wax), never under --sandbox. */
+use core.paths
+use extensions.language_modules
+use process
+use text
+use file
+use json
+use time
+use os
+use semver
+
+CRATES_CACHE := ".cache/wax/crates"
+CRATE_TARGET := "wasm32-unknown-unknown"
+# what is kept of a crate: its module, its words and the versions it was built of
+CRATE_ENDINGS := [".wasm", ".wax", ".lock"]
+BUILDING_FOLDER := ".building-XXXXXX"
+CRATE_NAME := "^[a-z][a-z0-9_]*$"
+# cargo takes no crate, of those a crate needs either, that was published later than this many days ago
+CRATE_DAYS := 7
+MS_PER_DAY := 86400000
+CARGO_SECONDS := 900
+# what cargo calls the parts of a crate that run while it is built
+RUNNING_KINDS := ["custom-build", "proc-macro"]
+# rustdoc's JSON and a bound on publish times are told by a released cargo only where this is set; the crate itself is built without it
+UNSTABLE_TOLD := ["RUSTC_BOOTSTRAP=1"]
+# the status `env` ends with where there is no program of the name
+NO_PROGRAM := 127
+NEEDS_CARGO := "needs cargo, which https://rustup.rs installs"
+NEEDS_TARGET := "rustup target add ${CRATE_TARGET}"
+# a function's Rust types and the bounds of those that hold whole numbers
+WHOLE_LOWEST := {i8: -128, i16: -32768, i32: -2147483648, i64: -9223372036854775808, isize: -2147483648, u8: 0, u16: 0, u32: 0, u64: 0, usize: 0}
+WHOLE_HIGHEST := {i8: 127, i16: 32767, i32: 2147483647, i64: 9223372036854775807, isize: 2147483647, u8: 255, u16: 65535, u32: 4294967295, u64: 18446744073709551615, usize: 4294967295}
+FLOATS := ["f32", "f64"]
+TEXTS := ["str", "String"]
+# names wax reads as words of its own, which a parameter does not take
+WAX_WORDS := ["match", "if", "then", "else", "while", "for", "in", "is", "as", "not", "and", "or", "use", "import", "return", "it", "to", "of", "text", "int", "float", "bool", "list", "map", "data", "rule", "law", "class"]
+
+# a crate's function as both sides write it: its name, its parameters' names and Rust types, its result's, "" for none
+class CrateFunction { name: text, parameters: list<text>, types: list<text>, result: text }
+
+# the crate's Rust side: what crosses memory, then an export for each function
+RUST_HEAD := embedded("crate.rs.template")
+# and its wax side: how a text and a whole number cross
+WAX_HEAD := embedded("crate.wax.template")
+CRATE_MARK := "CRATE"
+
+/* a crate's words for the program of a project, its path: as its packages/cargo holds them, else built and copied there */
+crate_fetched(name: text, project: text, pinned: text) as text := {
+	if not name matches CRATE_NAME { raise "${name} is no crate's name as wax writes it: small letters, digits and _" }
+	kept = "${project}/${CRATE_WORDS}/${name}"
+	if exists(kept + ".wasm") and exists(kept + ".wax") { return kept + ".wax" }
+	if sandboxed() { raise "the crate ${name} is not built here, and wax --sandbox builds none: wax without it does, once" }
+	built = crate_built(name, pinned, if exists(kept + ".lock") then read(kept + ".lock") else "")
+	run(["mkdir", "-p", "${project}/${CRATE_WORDS}"])
+	for ending in CRATE_ENDINGS { printed(run(["cp", built + ending, kept + ending]), "cp") }
+	kept + ".wax"
+}
+/* a crate's files in the machine's cache, without their ending: those already built, of the versions the lock names or
+   else the highest there, else built now */
+crate_built(name: text, pinned: text, locked: text) as text := {
+	cache = "${env("HOME") ?? raise "use cargo keeps crates in ~/${CRATES_CACHE}, and there is no HOME"}/${CRATES_CACHE}"
+	run(["mkdir", "-p", cache])
+	versions = list_files(cache).filter(file => file.starts_with(name + "@") and file.ends_with(".wax")).map(file => file[#name + 1 ..].replace(".wax", "")).filter(version => pinned == "" or version == pinned)
+	fitting = versions.filter(version => locked == "" or read("${cache}/${name}@${version}.lock") == locked)
+	if fitting is not empty { return "${cache}/${name}@${semver_sort(fitting).last}" }
+	folder = printed(run(["mktemp", "-d", "${cache}/${BUILDING_FOLDER}"]), "mktemp")
+	try {
+		version = crate_made(name, pinned, locked, folder)
+		for ending in CRATE_ENDINGS { printed(run(["mv", "${folder}/${name}${ending}", "${cache}/${name}@${version}${ending}"]), "mv") }
+		run(["rm", "-rf", folder])
+		"${cache}/${name}@${version}"
+	} catch (e: text) {
+		run(["rm", "-rf", folder])
+		raise e.message
+	}
+}
+# the crate locked, described, wrapped and built in the folder, its three files there; its version
+crate_made(name: text, pinned: text, locked: text, folder: text) as text := {
+	run(["mkdir", "-p", folder + "/src"])
+	write(folder + "/src/lib.rs", "")
+	known_as = crate_locked(name, pinned, locked, folder)
+	lock = read(folder + "/Cargo.lock")
+	version = lock.split("name = \"${known_as}\"\nversion = \"")#2.split("\"")#1
+	running = code_running(folder)
+	eprint("wax: building the crate ${known_as} ${version} with cargo, once on this machine" + (if running is empty then "" else "; code of ${running.join(", ")} runs while it is built"))
+	cargo(UNSTABLE_TOLD, folder, ["rustdoc", "-p", known_as, "--lib", "--target", CRATE_TARGET, "--", "-Z", "unstable-options", "--output-format", "json", "--cap-lints", "allow"])
+	functions = crate_functions(read("${folder}/target/${CRATE_TARGET}/doc/${name}.json"))
+	if functions is empty { raise "the crate ${known_as} ${version} offers no function of numbers and texts alone, which is what wax takes of a crate yet" }
+	write(folder + "/src/lib.rs", RUST_HEAD.replace(CRATE_MARK, name) + functions.map(f => rust_export(name, f)).join(""))
+	cargo([], folder, ["build", "--release", "--locked", "--target", CRATE_TARGET])
+	printed(run(["cp", "${folder}/target/${CRATE_TARGET}/release/wax_crate.wasm", "${folder}/${name}.wasm"]), "cp")
+	write("${folder}/${name}.lock", lock)
+	write("${folder}/${name}.wax", "# The crate ${known_as} ${version}, built by `use cargo ${name}` (wiki/cargo.md)\n" + WAX_HEAD.replace(CRATE_MARK, name) + functions.map(f => wax_word(name, f)).join(""))
+	version
+}
+# the crate's name at crates.io, unicode-width for unicode_width, once cargo wrote down the versions of it and all it needs
+crate_locked(name: text, pinned: text, locked: text, folder: text) as text := {
+	dashed = name.replace("_", "-")
+	manifest = (known_as: text) => write(folder + "/Cargo.toml", "[package]\nname = \"wax_crate\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[lib]\ncrate-type = [\"cdylib\"]\n[dependencies]\n\"${known_as}\" = \"${if pinned == "" then "*" else "=" + pinned}\"\n[workspace]\n")
+	if locked != "" {
+		write(folder + "/Cargo.lock", locked)
+		known_as = if locked.contains("name = \"${name}\"") then name else dashed
+		manifest(known_as)
+		return known_as
+	}
+	latest = "${date(Instant(wall_clock_ms() - CRATE_DAYS * MS_PER_DAY))}T00:00:00Z"
+	locking = ["generate-lockfile", "-Z", "unstable-options", "--publish-time", latest]
+	manifest(name)
+	if name == dashed or cargo_ran(UNSTABLE_TOLD, folder, locking).status == 0 {
+		if name == dashed { cargo(UNSTABLE_TOLD, folder, locking) }
+		return name
+	}
+	manifest(dashed)
+	cargo(UNSTABLE_TOLD, folder, locking)
+	dashed
+}
+# cargo run on the crate in the folder, its output there whatever folder the user's own settings name
+cargo_ran(before: list<text>, folder: text, words: list<text>) as Ran := {
+	ran = run(["env", "CARGO_TARGET_DIR=${folder}/target"] + before + ["cargo"] + words.take(1) + ["--quiet", "--manifest-path", folder + "/Cargo.toml"] + words.drop(1), folder: folder, seconds: CARGO_SECONDS)
+	if ran.status == NO_PROGRAM { raise "use cargo ${NEEDS_CARGO}" }
+	ran
+}
+cargo(before: list<text>, folder: text, words: list<text>) as text := {
+	ran = cargo_ran(before, folder, words)
+	if ran.err.contains("target may not be installed") { raise "use cargo needs Rust's WebAssembly target: ${NEEDS_TARGET}" }
+	printed(ran, "cargo " + words#1)
+}
+# the crates whose build scripts or procedural macros run while the folder's crate is built
+code_running(folder: text) as list<text> := {
+	told = parse_json(cargo([], folder, ["metadata", "--format-version", "1", "--locked", "--filter-platform", CRATE_TARGET]))
+	runs = (package: any) => listed_within(package, ["targets"]).flat_map(target => listed_within(target, ["kind"])).any(kind => RUNNING_KINDS.contains("${kind}"))
+	listed_within(told, ["packages"]).filter(runs).map(package => "${within(package, ["name"])}")
+}
+
+/* the functions of numbers, bools and texts at a crate's root, those it passes on from its modules with `pub use` too,
+   read off rustdoc's JSON; a generic, unsafe or async one, or one of any other type, is none */
+crate_functions(source: text) as list<CrateFunction> := {
+	described = parse_json(source)
+	index = within(described, ["index"]) as map<text, any>
+	public_functions(index, "${within(described, ["root"])}", []).flat_map(item => function_read(index, item))
+}
+# what a JSON value holds under these keys, one inside the other, ø where one is missing
+within(value: any, keys: list<text>) as any := {
+	held = value
+	for key in keys { held = if held is map then (held as map<text, any>).get(key) else ø }
+	held
+}
+listed_within(value: any, keys: list<text>) as list<any> := (within(value, keys) ?? []) as list<any>
+# an item of a crate by the name the crate offers it under
+class CrateItem { name: text, item: any }
+public_functions(index: map<text, any>, module: text, seen: list<text>) as list<CrateItem> := {
+	if seen.contains(module) { return [] }
+	seen.add(module)
+	listed_within(index.get(module), ["inner", "module", "items"]).map(id => index.get("${id}")).filter(item => within(item, ["visibility"]) == "public").flat_map(item => functions_offered(index, item, seen))
+}
+# the function an item is or passes on, `pub use helpers::join`, or those of a whole module, `pub use helpers::*`
+functions_offered(index: map<text, any>, item: any, seen: list<text>) as list<CrateItem> := {
+	if within(item, ["inner", "function"]) != ø { return [CrateItem("${within(item, ["name"])}", item)] }
+	used = within(item, ["inner", "use", "id"])
+	if used == ø { return [] }
+	if within(item, ["inner", "use", "is_glob"]) == yes { return public_functions(index, "${used}", seen) }
+	target = index.get("${used}")
+	if within(target, ["inner", "function"]) == ø then [] else [CrateItem("${within(item, ["inner", "use", "name"])}", target)]
+}
+function_read(index: map<text, any>, offered: CrateItem) as list<CrateFunction> := {
+	told = within(offered.item, ["inner", "function"])
+	if listed_within(told, ["generics", "params"]) is not empty or ["is_unsafe", "is_async"].any(mark => within(told, ["header", mark]) == yes) { return [] }
+	names: list<text> = []
+	types: list<text> = []
+	for input in listed_within(told, ["sig", "inputs"]) {
+		pair = input as list<any>
+		names.add(parameter_name("${pair#1}", #names + 1))
+		types.add(crossing(index, pair#2) ?? return [])
+	}
+	output = within(told, ["sig", "output"])
+	result = if output == ø then "" else crossing(index, output) ?? return []
+	[CrateFunction(offered.name, names, types, result)]
+}
+# a pattern in place of a name, `(a, b): …`, gives none
+parameter_name(name: text, at: int) as text := if not name matches CRATE_NAME then "a${at}" else if WAX_WORDS.contains(name) then name + "_" else name
+# the Rust type of a value that crosses, `str` for a borrowed one, ø for one that does not
+crossing(index: map<text, any>, type: any) as text? := {
+	plain = "${within(type, ["primitive"]) ?? ""}"
+	if WHOLE_LOWEST.has(plain) or FLOATS.contains(plain) or plain == "bool" { return plain }
+	if within(type, ["borrowed_ref", "type", "primitive"]) == "str" and within(type, ["borrowed_ref", "is_mutable"]) != yes { return "str" }
+	path = within(type, ["resolved_path"])
+	if within(path, ["path"]) == "String" { return "String" }
+	alias = within(index.get("${within(path, ["id"])}"), ["inner", "type_alias", "type"])
+	if alias == ø then ø else crossing(index, alias)
+}
+
+# a function's export: `#[export_name = "strsim_levenshtein"]`, its whole numbers wide, a text as its place and size
+rust_export(crate: text, f: CrateFunction) as text := {
+	places = 1 to #f.types
+	given = places.map(at => if TEXTS.contains(f.types#at) then "a${at}: i32, s${at}: i32" else "a${at}: ${crossed_as(f.types#at)}").join(", ")
+	passed = places.map(at => if f.types#at == "str" then "&taken(a${at}, s${at})" else if f.types#at == "String" then "taken(a${at}, s${at})" else if f.types#at == "bool" then "a${at} != 0" else "a${at} as ${f.types#at}").join(", ")
+	called = "${crate}::${f.name}(${passed})"
+	body = if f.result == "" then called else if f.result == "str" then "told(${called})" else if f.result == "String" then "told(&${called})" else "${called} as ${crossed_as(f.result)}"
+	"#[export_name = \"${crate}_${f.name}\"] pub extern \"C\" fn export_${f.name}(${given})${if f.result == "" then "" else " -> " + crossed_as(f.result)} { ${body} }\n"
+}
+crossed_as(type: text) as text := if FLOATS.contains(type) then type else if WHOLE_LOWEST.has(type) then "i64" else "i32"
+# the same function as wax calls it: `levenshtein(a: text, b: text) as int := …`
+wax_word(crate: text, f: CrateFunction) as text := {
+	places = 1 to #f.types
+	given = places.map(at => "${f.parameters#at}: ${wax_type(f.types#at)}").join(", ")
+	passed = places.map(at => {
+		name = f.parameters#at
+		type = f.types#at
+		if TEXTS.contains(type) then "${crate}_given(${name}), byte_count(${name})" else if type == "bool" then "if ${name} then 1 else 0" else if FLOATS.contains(type) then name else "${crate}_whole(${name}, ${WHOLE_LOWEST[type]}, ${WHOLE_HIGHEST[type]}, \"${type}\")"
+	}).join(", ")
+	called = "${crate}_${f.name}(${passed})"
+	body = if f.result == "" then called else if TEXTS.contains(f.result) then "${crate}_told(${called} as int)" else if f.result == "bool" then called + " != 0" else if FLOATS.contains(f.result) then called + " as float" else if f.result == "u64" then "${crate}_unsigned(${called} as int)" else called + " as int"
+	"${f.name}(${given})${if f.result == "" then "" else " as " + wax_type(f.result)} := ${body}\n"
+}
+wax_type(type: text) as text := if TEXTS.contains(type) then "text" else if type == "bool" then "bool" else if FLOATS.contains(type) then "float" else "int"

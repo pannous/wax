@@ -1,7 +1,8 @@
 /* `use python math` uses the module python, then says `python math`, which that module's own rule reads (wiki/use.md):
    any module whose rule takes a name after its own word brings in another language's modules so.
    `use colors version 1.2.0` uses the package colors: its version is chosen where packages are fetched
-   (extensions/packages/fetch.wax), and only a package has versions to choose. */
+   (extensions/packages/fetch.wax), and only a package has versions to choose.
+   `use cargo strsim` uses the words of the crate strsim, kept beside the program (extensions/packages/crates.wax). */
 use kernel.forms
 use core.errors
 use core.paths
@@ -12,8 +13,11 @@ use core.parse.operators
 use core.analyze.declarations
 use core.rules.patterns
 
+CARGO_WORD := "cargo"
+CRATE_WORDS := "packages/cargo"
+
 language_modules_shaped(language: Language) := {
-	language.build.readers.add(program => if top_level_statements(program).any(is_versioned) then refitted(List(top_level_statements(program).map(version_dropped), Bracket.None, Newline), program) else program)
+	language.build.readers.add(program => if top_level_statements(program).any(statement => is_versioned(statement) or is_crate(statement)) then refitted(List(top_level_statements(program).map(statement => crate_placed(version_dropped(statement))), Bracket.None, Newline), program) else program)
 	language.build.shapers.add(program => rebuilt_statements(program, top_level_statements(program).flat_map(use_split)))
 }
 use_split(statement: Node) as list<Node> := {
@@ -33,4 +37,15 @@ version_dropped(statement: Node) as Node := {
 		refused(statement, "only a package has versions to choose, and ${text(phrase_items(statement)#2)} is none")
 	}
 	used
+}
+is_crate(statement: Node) as bool := {
+	words = phrase_items(statement)
+	#words == 3 and text(words#1) == ModuleWord.Use and text(words#2) == CARGO_WORD and is_name(words#3)
+}
+# `use cargo strsim` as the file of the crate's words, in the nearest folder keeping them; one kept nowhere stays as written, which lib/native/cargo.wax refuses
+crate_placed(statement: Node) as Node := {
+	if not is_crate(statement) { return statement }
+	words = "${CRATE_WORDS}/${text(phrase_items(statement)#3)}.wax"
+	home = holding_above(file_of(statement) ?? ".", folder => exists("${folder}/${words}")) ?? return statement
+	placed_like(phrase_list([phrase_items(statement)#1, placed_like(Text(normalized_path(absolute_path("${home}/${words}"))), statement)]), statement)
 }

@@ -1,0 +1,5 @@
+# Rust crates from crates.io (wiki/cargo.md): `use cargo strsim` brings the crate's functions of numbers and texts, called
+# by its name, strsim.levenshtein("kitten", "sitting") is 3. The first run builds the crate with cargo and keeps it in
+# packages/cargo/ beside the program, where every compile reads it (wax/extensions/language_modules.wax). What only
+# compiles, wax verify, wax proof and the playground, builds no crate, nor does wax --sandbox.
+rule cargo $name => refuse "the crate $name is not built here: running the program with wax builds it, once"
