@@ -8,8 +8,6 @@ use types.host
 # a text's byte count, a byte (from 0)
 byte_count(t: text) as int := prim array.len(t)
 byte_at(t: text, at: int) as int := prim array.get_u(t, at)
-# whether two texts are the one array: then equal without reading a byte
-one_text(a: text, b: text) as bool := prim ref.eq(a, b)
 # a text of `count` zero bytes, which the types module fills before it gives it (text_writes.wax)
 text_made(count: int) as text := prim array.new_default(count)
 # the text of the bytes from `start` up to `stop`: a view sharing them, never a copy

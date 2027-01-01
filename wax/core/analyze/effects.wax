@@ -38,6 +38,8 @@ operation_effects() as map<text, Effect> := {
 	effects: map<text, Effect> = {}
 	for operation in IO_OPERATIONS { effects[operation] = Effect.IO }
 	for operation in FAILING_OPERATIONS { effects[operation] = Effect.Fail }
+	# equal values may be two objects, so whether two are one is no function of the values, and no statement asks it
+	effects[SameObject] = Effect.State
 	effects
 }
 # A callee records a typed function and whether its Fail is caught by a `try` or a nonzero divisor.
