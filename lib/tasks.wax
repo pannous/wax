@@ -49,11 +49,11 @@ export task_answered(job: Job, value: any) := {
 AT_ONCE := ["Pure", "Allocation", "Fail", "Div"]
 at_once(effects: text) as bool := effects.replace("(", "").replace(")", "").split(" ").all(effect => effect in AT_ONCE)
 # `go f(x)`: x is found now, f(x) runs at once where its effects let it
-rule go ($f($a)) => { given = $a; begun(() => $f(given), "${effects of $f}", $f.reads) }
-begun(body: () -> any, effects: text, reads: map<text, any>): Task := {
+rule go ($f($a)) => { given = $a; begun(() => $f(given), "${effects of $f}", $f.globals) }
+begun(body: () -> any, effects: text, globals: list<text>): Task := {
 	job = go(body)
 	if at_once(effects) {
-		job.beside = Job(body, reads.keys.join("\n"))
+		job.beside = Job(body, globals.join("\n"))
 		ask(job.beside!)
 	}
 	job

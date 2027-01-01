@@ -26,6 +26,8 @@ use core.emit.wasm
 KERNEL_WORD := "kernel"
 # `f.reads`: the program's values and the constants that code names, each as it is when asked, `{tilt: tilt}`
 READS_WORD := "reads"
+# `f.globals`: the names of the program's variables and constants a call of f can reach, none of them asked for its value
+GLOBALS_WORD := "globals"
 # the one word an instance answers as its class does, `help(p)`
 INSTANCE_WORD := "help"
 # `f.effects`: what a call of f does besides computing, the answer of `effects of f`
@@ -41,6 +43,7 @@ functions_reflected(language: Language) := { REFLECTION.first = [PRINT_WORD]; RE
 answer(language: Language, definition: Signature, word: text, s: TypingState) as Node? := {
 	if word == KERNEL_WORD { return Text(lines_of(functions_reached(definition, s).map(reached => code(names_quoted(define_of(reached, s)))))) }
 	if word == READS_WORD { return List(values_read(functions_reached(definition, s), s).map(name => Key(symbol(text(name)), Colon, name)), Curly, Comma) }
+	if word == GLOBALS_WORD { return text_list(globals_reached(definition, s)) }
 	if word == EFFECTS_WORD {
 		return Call(symbol(EFFECTS_OF_WORD), [with_definer(symbol(definition.name), DefinitionKind.Function, definition.definer)])
 	}
@@ -87,13 +90,14 @@ names_quoted(n: Node) as Node := match n {
 	Set(Key(name, Colon, type), value) => refitted(Set(names_quoted(name), names_quoted(value)), n)
 	_ => rebuilt(n, names_quoted)
 }
-# a function and the program's functions its code names, directly or through one another, each once
-functions_reached(first: Signature, s: TypingState) as list<Signature> := {
+/* a function and the program's functions its code names, directly or through one another, each once; those without
+   parameters, whose names are values, where asked */
+functions_reached(first: Signature, s: TypingState, with_values: bool = no) as list<Signature> := {
 	found = [first]
 	at = 1
 	while at <= #found {
 		called = names_in(found#at, s).filter(name => not holds_value(name)).flat_map(name => scoped_definitions(name, s)#1)
-		for each in called { if #each.parameters > 0 and (file_of(each.definer) == file_of(first.definer) or not of_library(each)) and not found.any(known => known.key == each.key) { found += [each] } }
+		for each in called { if (with_values or #each.parameters > 0) and (file_of(each.definer) == file_of(first.definer) or not of_library(each)) and not found.any(known => known.key == each.key) { found += [each] } }
 		at += 1
 	}
 	found
@@ -174,6 +178,12 @@ values_read(functions: list<Signature>, s: TypingState) as list<Node> := {
 		if is_value_read(name, s) and not found.any(known => text(known) == text(name)) { found += [name] }
 	}
 	found
+}
+globals_reached(function: Signature, s: TypingState) as list<text> := {
+	functions = functions_reached(function, s, yes)
+	constants = functions.filter(each => is_value_defined(define_of(each, s))).map(each => each.name)
+	variables = functions.flat_map(each => names_in(each, s)).filter(name => is_bound(name, Global)).map(name => text(name))
+	(constants + variables).unique()
 }
 # whether a name is a variable of the program or a constant, never a parameter or a variable of the function's own
 is_value_read(name: Node, s: TypingState) as bool := is_bound(name, Global) or not holds_value(name) and names_constant(name, ø, s)
