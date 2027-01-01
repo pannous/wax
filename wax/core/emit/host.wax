@@ -47,13 +47,10 @@ RAISING_CALLS := ["fd_write", "proc_exit"]
    Prim(foreign, [module, name, arguments…]). The emitter reads its module and name as texts, never code; its types are
    those of its arguments and value (core/stage.wax Primitive.Foreign). Imports precede the module's own functions, as
    host functions do. */
-foreign_calls(n: Node) as list<Node> := if is_foreign_value(n) then [] else match n {
-	Prim(operation, arguments) => {
-		own = if Primitive.Foreign == text(operation) then [n] else []
-		own + arguments.flat_map(foreign_calls)
-	}
-	_ => direct_parts(n).flat_map(foreign_calls)
-}
+foreign_calls(n: Node) as list<Node> := statements_in(n).filter(statement => not is_foreign_value(statement)).flat_map(nodes_in).filter(part => match part {
+	Prim(operation, arguments) => Primitive.Foreign == text(operation)
+	_ => no
+})
 written_text(call: Node, at: int) as text := match foreign_parts(call)#at {
 	Text(value) => value
 	_ => refused(call, "this primitive takes its texts written in place")
