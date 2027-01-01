@@ -429,10 +429,10 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 		}
 		if refusal != "" { raise refusal }
 	}
-	# a proof no reading took, in code that acts or that the kernel has no term of, was judged by nobody
+	# a proof no reading took is judged with its function's term where the kernel has one; in code that acts nobody judged it
 	for typed in s.functions.filter(typed => typed.define is Define and annotation(typed.define, Proof) == ø) {
 		unjudged = nodes_in(body_of(typed)).find(n => is_judged(n) and term_written(n) == ø)
-		if unjudged != ø { rule_refused(unjudged!, UNPROVED_CONDITION_RULE, "nothing judges this proof: the kernel reads no term of the code around it") }
+		if unjudged != ø and not is_defined(typed, by_key, s) { rule_refused(unjudged!, UNPROVED_CONDITION_RULE, "nothing judges this proof: the kernel reads no term of the code around it") }
 	}
 	if TYPES.judged_all { for function in by_key.values() { instance_entered(function, by_key, s) } }
 	for typed in own.filter(typed => TYPES.proving or annotation(typed.define, Proof) == ø) { instance_entered(typed, by_key, s) }
@@ -442,6 +442,11 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 judged_read(n: Node, x: Entering, s: TypingState) as Term? := {
 	proof = answered_read(n, x, s) ?? return ø
 	proof_fitted(proof, kernel_value(n, x) ?? return proof, x)
+}
+# whether the kernel took the function's closed term, and with it every proof in it
+is_defined(typed: TypedFunction, by_key: map<text, TypedFunction>, s: TypingState) as bool := {
+	instance_entered(typed, by_key, s)
+	(declaration(TYPES.environment, instance_key(typed)) ?? return no).kind is Defined
 }
 /* ø for a proof read where it stands in a function whose closed term the kernel took, else the function's refusal, ""
    for a function that is only assumed or refused later: such a proof is judged alone, which says its line */
