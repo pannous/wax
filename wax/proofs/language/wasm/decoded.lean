@@ -944,7 +944,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let shared (key : String) : Option (String × Sharing) := match exported.lookup (withoutPlaces key) with
     | some (held, type) => (named type).map fun type => (key, ⟨held, none, type⟩)
     | none => ((readShare program.functions codes otherwise.contains key).bind fun held => (globalHolds m struct_of held).map fun type => (key, ⟨held, none, given.getD key type⟩)) <|> (hidden.lookup key).map (fun (held, type) => (key, ⟨held, none, given.getD key type⟩)) <|> do
-      let place ← (named_so (inForms key)).head?
+      let place ← (all_of (inForms key)).head?.map (·.toNat)
       let (_, _, gives) ← headed key
       match (← funcs[place - taken]?).body with
       | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] _] => return (key, ⟨held, some filled, ← named gives⟩)
