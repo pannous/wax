@@ -109,6 +109,9 @@ print length')" "599998"
 check "wax build says that a program's laws are unchecked, and checks none" "$(built_ran unproved 'twice(n: int) as int := n * 3
 law even: twice(2) == 4
 print twice(21)') $(sed "s,$stage/built here/,,g" "$stage/unproved.log")" "63 unproved.wax is not certified: wax verify unproved.wax"
+# lib/regex.wax, which fields_of brings, has a class Program as the types module has: the build links the latter's program
+check "a built program reads its value's fields" "$(built_ran fields 'class Box { name: text, size: int }
+print("${fields_of(Box("x", 3))} ${program.folder != ""}")')" '{name: "x", size: 3} yes'
 check "a built program leaves no build folder" "$(ls "$stage/built here" | grep -c build)" "0"
 # its wasm2c (wax/extensions/native/wabt.sh): beside the native wax where a release of wax carries it, else downloaded once
 # into the user's cache folder; one whose checksum is not wax's is refused, and nothing of it stays
