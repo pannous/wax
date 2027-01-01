@@ -1,8 +1,7 @@
 #!/usr/bin/env wax
 # Gaussian splatting (Kerbl et al. 2023, "3D Gaussian Splatting for Real-Time Radiance Field Rendering"): a scene made
 # of fuzzy 3D ellipsoids, each a position, a scale and a rotation (its covariance), a color and an opacity: here a
-# capture, a .splat file (lib/splats.warp): the one given, --full for the whole bee (bee.splat.md, scripts/bee-full.sh),
-# or the 24000-splat bee beside this program.
+# capture, a .splat file (lib/splats.wax): the one given, or the bee beside this program (bee.splat.md).
 # Every frame warp sorts them by their depth before the camera, and the GPU draws each as a quad around its ellipse on
 # the screen (its covariance through the camera's Jacobian), the farthest first, each blended over the ones behind it
 # (a shader with its own vertex stage: one quad an instance; the scene a storage array each of its parts).
@@ -22,7 +21,6 @@ capture = program.folder + "/bee.splat"
 timing = no
 for arg in args {
 	if arg == "--times" { timing = yes }
-	else if arg == "--full" { capture = program.folder + "/../../data/splat-speed/bee-full.splat" }
 	else if arg == "--no-window" or arg == "--mute" { }
 	else if text(arg).starts_with("--") { raise "gaussian_splats: unknown option " + text(arg) }
 	else { capture = arg }

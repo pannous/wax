@@ -31,7 +31,6 @@ splats with opacity below 0.05 were dropped.
 
 ## Full model  
 
-The published scene is all 978285 splats. `scripts/bee-full.sh` downloads that SOG (the file the scene player  
-loads, `https://d28zzqy0iyovbz.cloudfront.net/ae58ed2c/v1/meta.json`) and writes `data/splat-speed/bee-full.splat`,  
-every Gaussian, in the SOG's order, no opacity cut and no binning. The file is gitignored (31305120 bytes).  
-`gaussian_splats.wax --full` reads it, or pass the path. Same licence and attribution as above.  
+The published scene is all 978285 splats, as SOG (the file the scene player loads,  
+`https://d28zzqy0iyovbz.cloudfront.net/ae58ed2c/v1/meta.json`). `gaussian_splats.wax` shows another capture when  
+given the path of its .splat file. Same licence and attribution as above.  
