@@ -122,6 +122,8 @@ wax_library_folder_set(folder: text): ø from "c"
 # Set the run options reported to programs, one `name=value` line each (main.c, lib/os.wax run_option).
 wax_run_options_set(options: text): ø from "c"
 wax_run_options(): text from "c"
+# The call in progress of a program's ends its run with a trap saying why.
+wax_call_refused(why: text): ø from "c"
 wasmtime_context_set_epoch_deadline(context: i64, ticks: i64): ø from "c"
 wasmtime_store_context(store: i64): i64 from "c"
 wasmtime_store_delete(store: i64): ø from "c"

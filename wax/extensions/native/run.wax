@@ -7,6 +7,7 @@ use extensions.native.host_words
 use extensions.native.linking
 use extensions.native.compiler
 use extensions.wasm.sections
+use extensions.options
 use core.paths
 use prove.verdicts
 
@@ -92,6 +93,11 @@ windowless: bool = no
    sees no environment, calls only the C functions granted it
    (host_words.wax GRANTED) and runs no machine code kept beside a module, where it could have put its own. */
 sandboxed: bool = no
+/* the program whose laws are tried, "" where none are (laws_ran): what a trial lacks under --sandbox ends that trial alone, never
+   the check, and a module beside the program is read */
+tried_program: text = ""
+# what the trial in progress lacked of the machine, "" where nothing
+capability_lacked: text = ""
 /* the folders a run under --sandbox reads besides the current one, by the name each has there: those of wax's own compile of the
    program (programs.wax), none while the program runs */
 class Mounted { folder: text; named: text }
@@ -437,7 +443,8 @@ instance_words(linker: int, context: int, name: text, importer: text, main: bool
    as the program reads no other; a name of any other file, one with a zero byte that cuts its path too, stops the run */
 sandboxed_path(name: text, importer: text) as text := {
 	path = realpath(module_path(name, importer), 0)
-	if path.ends_with(MODULE_SUFFIX) and [".", seed_part("")].any(folder => lies_in(path, folder)) { return path }
+	global tried_program
+	if path.ends_with(MODULE_SUFFIX) and ([".", seed_part("")] + (if tried_program == "" then [] else [folder_of(tried_program)])).any(folder => lies_in(path, folder)) { return path }
 	eprint("wax: capability denied: the module ${name}, which is not in the current folder: wax --sandbox reads no other")
 	exit(FAILED_STATUS)
 	""
@@ -543,6 +550,8 @@ TRAP_STACK_OVERFLOW := 0
 TRAP_INTERRUPT := 10
 TRAP_WITHOUT_CODE := 255
 trap_verdict(trap: int) as text := {
+	global capability_lacked
+	if capability_lacked != "" { return UNTESTED + ", its trial needs ${capability_lacked}, which wax verify ${CommandOption.Unsandboxed} grants" }
 	code_at = host_block(8)
 	set_long_at(code_at, TRAP_WITHOUT_CODE)
 	if trap != 0 { wasmtime_trap_code(trap, code_at) }
@@ -561,6 +570,7 @@ time_cap_ticks() as int := time_cap_seconds + 1
    the trap place as it was, so it is cleared of the last law's trap first */
 law_trapped(context: int, item: int, trap_at: int) as bool := {
 	time_cap_begun(context)
+	global capability_lacked = ""
 	set_long_at(trap_at, 0)
 	# the law's verdict says it, trap_verdict
 	failed(called(context, item, trap_at), trap_at, quiet: yes)
