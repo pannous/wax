@@ -65,7 +65,7 @@ check("a decimal field is the decimal the JSON writes", [text(tea), text(tea.pri
 check("a decimal field takes a whole number, a text of one and a small one", [parse("{\"name\": \"a\", \"price\": 3}"), parse("{\"name\": \"b\", \"price\": \"2.5\"}"), parse("{\"name\": \"c\", \"price\": -2.5e-7}")].map(ware => Ware(ware).price * 2), [6, 5, -0.0000005])
 check("a decimal field given a word says which field", try text(Ware(parse("{\"name\": \"a\", \"price\": \"x\"}"))) catch (e: text) { e.message }, "price must be exact, received text \"x\"")
 
-# a map's values are each made into the type
+# a map's values are each made into the type, in a class's field and cast by itself
 class Shop { prices: map<text, float>; stock: map<text, int>?; tags: map<text, list<text>> = {} }
 shop := Shop(parse("{\"prices\": {\"tea\": 2, \"milk\": 1.5}, \"stock\": {\"tea\": \"3\"}, \"tags\": {\"tea\": [\"hot\", \"green\"]}}"))
 shop_read(json: text) := try "${Shop(parse(json)).prices}" catch (e: text) { e.message }
@@ -74,3 +74,14 @@ check("an optional map and a map of lists in a class", "${(shop.stock!)["tea"] +
 check("a map left out of a class is missing or its default", Shop(parse("{\"prices\": {}}")).tags.keys, [])
 check("a map's value of another type is named by its key", shop_read("{\"prices\": {\"tea\": \"dear\"}}"), "prices.tea must be float, received text \"dear\"")
 check("a value that is no map is named where a map is wanted", shop_read("{\"prices\": 5}"), "prices must be a map, received number 5")
+halves := parse("{\"tea\": 2, \"milk\": 1.5}") cast map<text, float>
+check("a map is cast to a map of numbers", halves["tea"] / 4 + halves["milk"], 2.0)
+spots := parse("{\"home\": {\"city\": \"Rome\", \"land\": \"IT\"}}") cast map<text, Spot>
+check("a map is cast to a map of a class, unknown fields dropped", spots["home"].city, "Rome")
+cast_read(json: text) := try "${parse(json) cast map<text, float>}" catch (e: text) { e.message }
+check("a map's value that cannot be cast is named by its key", cast_read("{\"tea\": 2, \"milk\": \"dear\"}"), "milk must be float, received text \"dear\"")
+check("a value that is no map is refused by a cast to one", cast_read("5"), "must be a map, received number 5")
+check("a list is cast to a list of ints, of floats and of texts", "${(parse("[2, 3]") cast list<int>).sum} ${(parse("[2, 2.5]") cast list<float>)#1 / 4} ${(parse("[\"a\", \"b\"]") cast list<text>).join("+")}", "5 0.5 a+b")
+items_cast(json: text) := try "${parse(json) cast list<int>}" catch (e: text) { e.message }
+check("a list's item that cannot be cast is named by its place", items_cast("[1, \"x\"]"), "[1] must be int, received text \"x\"")
+check("a cast to exact values holds the decimals the JSON writes", ["${(parse("[0.1, 2]") cast list<exact>).sum * 3}", "${(parse("{\"tea\": 0.1}") cast map<text, exact>)["tea"] * 3}"], ["6.3", "0.3"])
