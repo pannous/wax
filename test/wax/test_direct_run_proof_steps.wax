@@ -79,3 +79,10 @@ EXISTS_ENUM := "enum Exists(T: Type, q: (T) -> Prop): Prop { witness(x: T, h: q(
 check("an enum's parameter p is its own, not the p of a library", ran("own_parameter", EXISTS_ENUM + "enum Decided(p: Prop): Type { is_true(h: p); is_false(h: p -> False) }\nprint 1"), "1")
 check("a proposition with a witness stands beside a page's markup", ran("logic_and_markup", "use logic\nuse markup\nprint 1"), "1")
 check("a program that uses logic shows a list and an instance holding any value", ran("logic_and_any", "use logic\nclass Item { value: any }\nmixed: list<any> = [1, \"a\"]\nprint mixed\nfor item in [Item(1), Item(\"b\")] { print \"v \${item.value}\" }"), "[1, \"a\"]\nv 1\nv b")
+
+# a theorem must be proved (wiki/proof.md): one written without its proof is refused, saying so, named or not, with binders or =
+NEEDS_PROOF := "a theorem needs its proof after :="
+for unproved in ["theorem two: 1 + 1 == 2", "theorem 1 + 1 == 2", "theorem same(n: int): n == n", "lemma two: 1 + 1 = 2"] {
+	check("${unproved}, without its proof, is refused for that", lines_with(ran("unproved", unproved), NEEDS_PROOF), 1)
+}
+check("a theorem without a name runs as one with a name does", ran("unnamed_theorem", "theorem 1 + 1 == 2 := refl\nprint 5"), "5")

@@ -3,3 +3,5 @@
 # which sugar/definitions.wax reads as `law(positive: ((x: int) -> x > 0))`
 rule law $statement... => ()
 rule law($statement) => ()
+# a theorem without a name had its proof, which no build reads (proof_steps.wax statement_desugared)
+rule theorem $statement => ()

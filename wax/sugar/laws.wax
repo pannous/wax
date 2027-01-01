@@ -26,3 +26,6 @@ rule (theorem $head := $proof) => law($head := $proof)
 rule (law $head := $proof) => law_proof $proof ($head)
 rule law_proof $proof ($name($parameters...): $statement) => (@proof $name($parameters...): $statement := $proof ! Pure)
 rule law_proof $proof ($name: $statement) => (@proof $name(): $statement := $proof ! Pure)
+# a theorem still a theorem here has no proof (wiki/proof.md)
+rule theorem ($name: $statement) => theorem($name: $statement)
+rule theorem($name: $statement) => refuse "a theorem needs its proof after :=, as in `theorem four: 2 + 2 == 4 := refl`; a statement to be tested is a law"
