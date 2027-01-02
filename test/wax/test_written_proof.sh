@@ -20,7 +20,12 @@ E
 honest=$(said fees.laws.wax)
 check "a missing proof is found, written and checked" "$(grep -c ': Proved$' <<<"$honest") $(tail -1 <<<"$honest")" "2 exit 0"
 check "the written proof is there" "$(test -s fees.proof && echo yes)" "yes"
-check "the proof there is checked" "$(said fees.laws.wax | tr '\n' ' ')" "doubled: Proved ordered: Proved exit 0 "
+check "the proof there is checked" "$(said fees.laws.wax | tr '\n' ' ')" "doubled: Proved ordered: Proved second kernel: proven: doubled, ordered, resting on []; 40 constants are as they were stated exit 0 "
+# without the second kernel, or with another program in its place, nothing is taken for proven
+cp -Rc "$(dirname "$wax")" alone 2>/dev/null || cp -R "$(dirname "$wax")" alone
+for host in alone/wax-seed/second/host-*; do printf '#!/bin/sh\necho "proven: doubled"\n' >"$host"; done
+check "another program in the second kernel's place is not asked" "$(alone/wax proof fees.laws.wax 2>&1 | grep -c "the second kernel does not take the laws for proven: .* not the file wax names"; alone/wax proof fees.laws.wax >/dev/null 2>&1; echo "exit $?")" "1
+exit 1"
 check "no line of the program runs" "$(test -e ran.txt && echo ran || echo no)" "no"
 
 # the proofs of two laws changed for each other, and a theorem given as an axiom
@@ -78,6 +83,7 @@ printf '%s\n' 'use trusted' 'law never(n: int): n * n != 15241578750190521 by fi
 check "a law on the sender's axiom is refused, naming it" "$(said never.laws.wax | grep -c 'never: refused: it rests on rare')" "1"
 check "it is never first said to be proved" "$(said never.laws.wax | grep -c 'never: Proved')" "0"
 check "the reader may accept an axiom by name" "$(ended --accept rare never.laws.wax)" "exit 0"
+check "the second kernel says what a law assumes" "$(said --accept rare never.laws.wax | grep -c "^second kernel: proven: never assuming rare")" "1"
 "$wax" build --wasm trusted.wax >/dev/null 2>&1
 printf '%s\n' 'use "trusted.wasm"' 'law never(n: int): n * n != 15241578750190521 by fine' >built.laws.wax
 check "a compiled module is refused" "$(said built.laws.wax | grep -c 'is a compiled module')" "1"
@@ -132,7 +138,7 @@ check "other files in the folder take no steps" "$(checked_in crowded $high) $(c
 printf '%s\n' 'class Rule { name: text; fee: (int) -> int }' 'law one(f: (int) -> int, n: int): f(n) == f(n)' \
 	'law two(f: (int) -> int, g: (int) -> int, n: int): f(n) + g(n) == g(n) + f(n)' 'law held(r: Rule, n: int): r.fee(n) + 0 == r.fee(n)' \
 	'law plain(xs: list<int>): #xs == #xs' >functions.laws.wax
-check "a law over functions is said of those that only compute" "$(said functions.laws.wax | tail -5)" "one: Proved, for every f that only computes
+check "a law over functions is said of those that only compute" "$(said functions.laws.wax | grep -v "^second kernel: proven" | tail -5)" "one: Proved, for every f that only computes
 two: Proved, for every f and g that only compute
 held: Proved, for every r that only computes
 plain: Proved
