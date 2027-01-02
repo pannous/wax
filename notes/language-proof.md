@@ -196,6 +196,15 @@ lemma of its own on top of the reused rules.
    (`decoded.lean`) and checked at each use, so a wrong guess refuses a function and never lets one in.  
    A function whose code only calls another copy of itself is what that copy is. A constant's function may return early,  
    and a small constant stands in the code as what it computes to.  
+   Of the tool's 15214 functions 12924 are read right. The other 2290 are of three kinds. 996 have no code of their own: most are  
+   words of one line that the compiler writes out at each call, `#xs`, `xs.add(item)`, `x is missing`, the keys and the values of  
+   a map. 13 have code that the reader refuses: `SMALL_FLOAT`, `root_asked`, four of `text(Node)`, four of `show(Node)`,  
+   `hypotheses_split`, `program_module` and the lambda that shows a proved law. The remaining 1281 have code that fits and call,  
+   by themselves or through others, one of those 13. The checker's eight entrances are read right, so all that they call is too  
+   (`shipped_doors`).  
+   Why the 13 are refused is open. `SMALL_FLOAT` keeps its value in two variables as every constant does, and is a float. The reader  
+   that traces a refusal (each form beside the code it met) takes more than 30 minutes of processor time on the whole tool, so it  
+   has to be given less: one function with what it calls.  
    Lean's kernel reads the tool in 384 parts of about ten seconds and 3.3 GB each (`tool_read.lean`). What keeps it so:  
    - it computes directly only a closed `X =?= true` with `X` on the left, so a proof is `Eq.refl X` with its wanted  
      type given as a hint (`computed.lean`);  
