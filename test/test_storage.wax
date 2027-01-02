@@ -28,6 +28,11 @@ stored people: [Person]
 before = count(people)
 people.add(Person("Ann", 7))
 people.add(Person("Bo", 30))
+# an item added to a list in a map is added to that list
+class Shelf { books: map<text, list<int>> }
+shelf = Shelf({a: []})
+shelf.books["a"].add(5)
+check("a list in a map of a field takes an item beside stored tables", shelf.books["a"], [5])
 check("a stored table keeps each instance added", count(people), before + 2)
 check("a stored table reads as the list of its rows", (people where it.age > 18).all(p => p.name == "Bo"), yes)
 # a stored variable shows as its value, and the storage as the values it keeps
