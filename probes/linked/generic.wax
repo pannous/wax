@@ -1,0 +1,73 @@
+# a generic loop over boxed values against the copy typed for its type: map, filter and sort of ints and floats with a
+# lambda, a list<int> made into the list<any> a boxed body takes, and back; each timed by its name given
+mapped_boxed(xs: list<any>, f: (any) -> any) as list<any> := {
+	out: list<any> = []
+	for x in xs { out.add(f(x)) }
+	out
+}
+filtered_boxed(xs: list<any>, fits: (any) -> bool) as list<any> := {
+	out: list<any> = []
+	for x in xs { if fits(x) { out.add(x) } }
+	out
+}
+# at T = any the boxed body, at T = int the typed copy
+sorted_by(xs: list<T>, before: (T, T) -> bool) as list<T> := {
+	if #xs < 2 { return xs }
+	half = #xs ÷ 2
+	merged_by(sorted_by(xs.take(half), before), sorted_by(xs.drop(half), before), before)
+}
+merged_by(a: list<T>, b: list<T>, before: (T, T) -> bool) as list<T> := {
+	out: list<T> = []
+	i = 1
+	j = 1
+	while i <= #a and j <= #b { if before(b#j, a#i) { out.add(b#j); j += 1 } else { out.add(a#i); i += 1 } }
+	while i <= #a { out.add(a#i); i += 1 }
+	while j <= #b { out.add(b#j); j += 1 }
+	out
+}
+boxes(xs: list<T>) as list<any> := {
+	out: list<any> = []
+	for x in xs { out.add(x) }
+	out
+}
+ints_of(xs: list<any>) as list<int> := {
+	out: list<int> = []
+	for x in xs { out.add(x as int) }
+	out
+}
+N := 100000
+ROUNDS := 20
+ints = (1 to N).map(i => (i * 7919) mod 1000003)
+floats: list<float> = ints.map(i => float(i))
+any_ints = boxes(ints)
+any_floats = boxes(floats)
+global made = 0
+export map_int_typed() := { global made; for r in 1 to ROUNDS { made += #(ints.map(x => x * 2 + 1)) } }
+export map_int_boxed() := { global made; for r in 1 to ROUNDS { made += #mapped_boxed(any_ints, (x: any) => (x as int) * 2 + 1) } }
+export map_float_typed() := { global made; for r in 1 to ROUNDS { made += #(floats.map(x => x * 2.0 + 1.0)) } }
+export map_float_boxed() := { global made; for r in 1 to ROUNDS { made += #mapped_boxed(any_floats, (x: any) => (x as float) * 2.0 + 1.0) } }
+export filter_int_typed() := { global made; for r in 1 to ROUNDS { made += #(ints.filter(x => x mod 3 == 0)) } }
+export filter_int_boxed() := { global made; for r in 1 to ROUNDS { made += #filtered_boxed(any_ints, (x: any) => (x as int) mod 3 == 0) } }
+export sort_int_typed() := { global made; for r in 1 to 2 { made += #sorted_by(ints, (a, b) => a < b) } }
+export sort_int_boxed() := { global made; for r in 1 to 2 { made += #sorted_by(any_ints, (a: any, b: any) => (a as int) < (b as int)) } }
+export into_boxed() := { global made; for r in 1 to ROUNDS { made += #boxes(ints) } }
+export out_of_boxed() := { global made; for r in 1 to ROUNDS { made += #ints_of(any_ints) } }
+
+timed(name: text, work: () -> ø) := {
+	work()
+	begun = now()
+	for r in 1 to 5 { work() }
+	print "${name} ${now() - begun} for five"
+}
+if #args > 0 {
+	timed("map_int_typed", () => map_int_typed())
+	timed("map_int_boxed", () => map_int_boxed())
+	timed("map_float_typed", () => map_float_typed())
+	timed("map_float_boxed", () => map_float_boxed())
+	timed("filter_int_typed", () => filter_int_typed())
+	timed("filter_int_boxed", () => filter_int_boxed())
+	timed("sort_int_typed", () => sort_int_typed())
+	timed("sort_int_boxed", () => sort_int_boxed())
+	timed("into_boxed", () => into_boxed())
+	timed("out_of_boxed", () => out_of_boxed())
+}

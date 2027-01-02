@@ -1,0 +1,40 @@
+;; A compiled library: the plain word `size` of any value, whose head a module loaded later replaces by its own choices.
+(module
+  (rec (type $Text (struct (field i64))) (type $Item (array (mut anyref))) (type $List (struct (field (ref $Item)))))
+  (rec (type $A (struct (field i64) (field i32))) (type $B (struct (field i64) (field f32))) (type $C (struct (field i64) (field f64)))
+       (type $D (struct (field i64) (field i64))) (type $E (struct (field i64) (field i32 i32))) (type $F (struct (field i64) (field i32 i64))))
+  (type $size (func (param anyref) (result i64)))
+  (elem declare func $own)
+  (table $shared (export "warp/functions") 1 funcref)
+  (elem (table $shared) (i32.const 0) func $own)
+  (global $head (export "size(any)") (mut (ref $size)) (ref.func $own))
+  ;; the library's own choices, last in the chain
+  (func $own (export "size(value: any) → int") (type $size)
+    (if (ref.test (ref $Text) (local.get 0)) (then (return (struct.get $Text 0 (ref.cast (ref $Text) (local.get 0))))))
+    (if (ref.test (ref $A) (local.get 0)) (then (return (struct.get $A 0 (ref.cast (ref $A) (local.get 0))))))
+    (if (ref.test (ref $B) (local.get 0)) (then (return (struct.get $B 0 (ref.cast (ref $B) (local.get 0))))))
+    (if (ref.test (ref $C) (local.get 0)) (then (return (struct.get $C 0 (ref.cast (ref $C) (local.get 0))))))
+    (if (ref.test (ref $D) (local.get 0)) (then (return (struct.get $D 0 (ref.cast (ref $D) (local.get 0))))))
+    (if (ref.test (ref $E) (local.get 0)) (then (return (struct.get $E 0 (ref.cast (ref $E) (local.get 0))))))
+    (if (ref.test (ref $F) (local.get 0)) (then (return (struct.get $F 0 (ref.cast (ref $F) (local.get 0))))))
+    (if (ref.test (ref $List) (local.get 0)) (then (return (call $of_list (ref.cast (ref $List) (local.get 0))))))
+    (unreachable))
+  ;; compiled callers that know nothing of the program: by the head, by the table's slot, and by the own choices alone
+  (func $of_list (export "size(list<any>) → int") (param $list (ref $List)) (result i64) (local $at i32) (local $sum i64) (local $items (ref $Item))
+    (local.set $items (struct.get $List 0 (local.get $list)))
+    (loop $next (if (i32.lt_u (local.get $at) (array.len (local.get $items))) (then
+      (local.set $sum (i64.add (local.get $sum) (call_ref $size (array.get $Item (local.get $items) (local.get $at)) (global.get $head))))
+      (local.set $at (i32.add (local.get $at) (i32.const 1))) (br $next))))
+    (local.get $sum))
+  (func (export "by slot") (param $list (ref $List)) (result i64) (local $at i32) (local $sum i64) (local $items (ref $Item))
+    (local.set $items (struct.get $List 0 (local.get $list)))
+    (loop $next (if (i32.lt_u (local.get $at) (array.len (local.get $items))) (then
+      (local.set $sum (i64.add (local.get $sum) (call_indirect $shared (type $size) (array.get $Item (local.get $items) (local.get $at)) (i32.const 0))))
+      (local.set $at (i32.add (local.get $at) (i32.const 1))) (br $next))))
+    (local.get $sum))
+  (func (export "direct") (param $list (ref $List)) (result i64) (local $at i32) (local $sum i64) (local $items (ref $Item))
+    (local.set $items (struct.get $List 0 (local.get $list)))
+    (loop $next (if (i32.lt_u (local.get $at) (array.len (local.get $items))) (then
+      (local.set $sum (i64.add (local.get $sum) (call $own (array.get $Item (local.get $items) (local.get $at)))))
+      (local.set $at (i32.add (local.get $at) (i32.const 1))) (br $next))))
+    (local.get $sum)))
