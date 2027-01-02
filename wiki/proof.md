@@ -148,6 +148,10 @@ This trust is intentional. Checking a new proof and accepting a trusted attestat
 Neither changes what a theorem rests on: assumptions remain explicit in `axioms of` and proof reports. A `Proved`  
 verdict may therefore reuse trusted evidence rather than construct or check the proof afresh.  
 
+When the sender may lie, `wax proof fees.laws.wax` believes nothing they say. You write the laws in `fees.laws.wax`;  
+they send their source and the proof, `fees.proof`. Two independent checkers must agree. If the source changes  
+afterwards, check it again.  
+
 `axioms of` lists every axiom a law or a function rests on:  
 
 ```wax
