@@ -1,0 +1,17 @@
+# The laws of the graphs module (graphs.wax), read by `wax verify`.
+use graphs
+
+# a graph with an edge from each of the numbers to the next one
+steps(xs: list<int>, directed: bool): Graph := graph_of(xs.map(x => [x, x + 1]), directed)
+
+# breadth first and depth first reach the same nodes
+law walks_agree(xs: list<int>, x: int): bfs(steps(xs + [x], yes), x).all(node => has_path(steps(xs + [x], yes), x, node)) and #bfs(steps(xs + [x], yes), x) == #dfs(steps(xs + [x], yes), x)
+# an undirected path leads back
+law path_back(xs: list<int>, x: int, y: int): has_path(steps(xs + [x, y], no), x, y) == has_path(steps(xs + [x, y], no), y, x)
+# of a direct edge and a way around, the cheaper one is taken
+law cheaper_way(a: nat, b: nat, direct: nat): path_cost(graph_of([[1, 2, a], [2, 3, b], [1, 3, direct]], yes), dijkstra_path(graph_of([[1, 2, a], [2, 3, b], [1, 3, direct]], yes), 1, 3)!) == min(a + b, direct)
+# a node comes after those with an edge to it
+law sorted_order(xs: list<int>): xs.all(x => topological_sort(steps(xs, yes)).index_of(x) < topological_sort(steps(xs, yes)).index_of(x + 1))
+# each node is in one component, whose spanning tree has one edge fewer than nodes
+law components_cover(xs: list<int>): connected_components(steps(xs, no)).map(part => #part).sum == #steps(xs, no).nodes
+law spanning_size(xs: list<int>): #minimum_spanning_tree(steps(xs, no)) + #connected_components(steps(xs, no)) == #steps(xs, no).nodes

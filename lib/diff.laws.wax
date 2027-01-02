@@ -1,0 +1,16 @@
+# The laws of the diff module (diff.wax), read by `wax verify`.
+use diff
+
+item_of(edit: Edit): any := match edit { Keep(item) => item; Delete(item) => item; Insert(item) => item }
+
+# a diff holds both lists: what it keeps and deletes is the first, what it keeps and inserts the second
+law old_side(a: list<int>, b: list<int>): diff(a, b).filter(in_old).map(item_of) == a
+law new_side(a: list<int>, b: list<int>): diff(a, b).filter(in_new).map(item_of) == b
+law unchanged(a: list<int>): diff(a, a).all(edit => mark(edit) == " ")
+
+# a text with its unified diff applied is the other text
+law patch_read(old: text, new: text): patched(old, unified_diff(old, new)) == new
+law patch_lines(a: text, b: text, c: text): patched(a + "\n" + b, unified_diff(a + "\n" + b, c + "\n" + b)) == c + "\n" + b
+
+law alike_itself(t: text): similarity(t, t) == 1.0
+law alike_both_ways(a: text, b: text): similarity(a, b) == similarity(b, a)

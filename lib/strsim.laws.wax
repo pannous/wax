@@ -1,0 +1,13 @@
+# The laws of the strsim module (strsim.wax), read by `wax verify`.
+use strsim
+
+# the edits between texts are a distance
+law no_edit(t: text): levenshtein(t, t) == 0
+law edits_both_ways(a: text, b: text): levenshtein(a, b) == levenshtein(b, a)
+law edits_by_a_third(a: text, b: text, c: text): levenshtein(a, c) <= levenshtein(a, b) + levenshtein(b, c)
+law most_edits(a: text, b: text): levenshtein(a, b) <= max(#a.codepoints, #b.codepoints)
+law swap_spares(a: text, b: text): levenshtein(a, b, swaps: yes) <= levenshtein(a, b)
+
+law alike_itself(t: text): jaro_winkler(t, t) == 1.0
+law alike_both_ways(a: text, b: text): jaro(a, b) == jaro(b, a)
+law beginning_counts(a: text, b: text): jaro_winkler(a, b) >= jaro(a, b)

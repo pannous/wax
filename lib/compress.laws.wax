@@ -1,0 +1,11 @@
+# The laws of the compress module (compress.wax), read by `wax verify`.
+use compress
+
+# what is packed is unpacked again, in each of the three forms
+law deflate_read(t: text): inflate(deflate(t)) == t.bytes
+law zlib_read(t: text): decompress(compress(t)) == t.bytes
+law gzip_read(t: text): gunzip(gzip(t)) == t.bytes
+law repeats_read(t: text): inflate(deflate(t.repeat(50))) == t.repeat(50).bytes
+
+# packing never adds more than five bytes to each 65535
+law deflate_size(t: text): #deflate(t) <= #t.bytes + 5 * (1 + #t.bytes ÷ 65535)

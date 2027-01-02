@@ -1,0 +1,13 @@
+# The laws of the slugs module (slugs.wax), read by `wax verify`.
+use slugs
+
+# a text already written so stays as it is
+law fold_again(t: text): ascii_fold(ascii_fold(t)) == ascii_fold(t)
+law slug_again(t: text): slug(slug(t)) == slug(t)
+law snake_again(t: text): snake_case(snake_case(t)) == snake_case(t)
+
+# the cases lead to each other
+law kebab_to_snake(t: text): snake_case(kebab_case(t)) == snake_case(t)
+law constant_to_snake(t: text): snake_case(constant_case(t)) == snake_case(t)
+
+law words_left(t: text, n: nat): #words(truncate_words(t, n + 1)) <= n + 1

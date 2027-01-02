@@ -1,0 +1,6 @@
+# The laws of the idna module (idna.wax), read by `wax verify`.
+use idna
+
+# Punycode is ASCII, and is read back
+law punycode_read(t: text): punycode_decode(punycode_encode(t)) == t
+law punycode_ascii(t: text): codepoint_numbers(punycode_encode(t)).all(c => c < 128)
