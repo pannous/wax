@@ -39,6 +39,7 @@ check("instances in a list and a map are written by their fields", [[Pet("Rex")]
 # numbers in data are added and multiplied as they are, whole and not
 bill = parse("{\"items\": [{\"price\": 2.5, \"n\": 2}, {\"price\": 1, \"n\": 3}]}")
 check("numbers from data are summed and multiplied", "${bill.items.map(item => item.price * item.n).sum} ${bill.items.map(item => item.price).product}", "8 2.5")
+check("a number of 16 digits is read as the float it writes", to_json(parse("[0.9270509831248427, 0.9270509831248428, 6e25]")), "[0.9270509831248427,0.9270509831248428,6e25]")
 # a word after the dot of data: a map gives its entry, any other value what the word says of it (wiki/map.md)
 library = parse("{\"count\": 9, \"tags\": [\"a\", \"b\"], \"prices\": [3, 1, 2.5], \"title\": \"wax\"}")
 check("a list in data answers its words", "${library.tags.count} ${library.tags.last} ${library.prices.max} ${library.prices.min}", "2 b 3 1")
