@@ -23,6 +23,8 @@ use core.paths
 use core.type_notation
 use kernel.terms
 use kernel.environment
+use kernel.typing
+use kernel.compute
 use core.stage
 use core.analyze.declarations
 use core.analyze.modules
@@ -71,8 +73,47 @@ axiom_named(key: text, names: map<text, text>) as text := names.get(key) ?? key_
 proved_said(law: TypedLaw, unproven: list<text>, names: map<text, text>) as text := {
 	if law.unproved != ø { return refusal_text(UNPROVED_LAW, "it uses ${key_word(law.unproved!)}, which has no proof") }
 	resting = resting_named(kernel_name(law), names)
-	if resting_on(kernel_name(law)).any(axiom => unproven.contains(axiom)) then UNPROVEN else if resting is empty then PROVED else PROVED + RESTS_ON + resting.join(", ")
+	if resting_on(kernel_name(law)).any(axiom => unproven.contains(axiom)) { return UNPROVEN }
+	PROVED + computing_said(functions_given(kernel_name(law))) + (if resting is empty then "" else RESTS_ON + resting.join(", "))
 }
+/* A law over functions holds of those that only compute: what else one does when it is called, such as raising or writing, no
+   kernel term says. So the verdict names the law's values that are functions or hold one. */
+computing_said(functions: list<text>) as text := match #functions {
+	0 => ""
+	1 => ", for every ${functions#1} that only computes"
+	_ => ", for every ${before_last(functions).join(", ")} and ${functions.last} that only compute"
+}
+functions_given(law: text) as list<text> := {
+	stated = declaration(TYPES.environment, law) ?? return []
+	c = Checker(TYPES.environment, stated.levels)
+	domains_of(c, returns_dropped(stated.type)).filter(given => holds_function(c, given.type)).map(given => given.binder)
+}
+# what a function type takes, each under the ones before it as free variables
+domains_of(c: Checker, type: Term) as list<Hypothesis> := match computed(c, type).shape {
+	Pi(binder, domain, body) => [Hypothesis(binder, domain)] + domains_of(c, instantiated(body, hypothesis(c, binder, domain)))
+	_ => []
+}
+# whether a value of the type is a function, or data that may hold one; a proof holds none, nor does a predicate, whose values are statements
+holds_function(c: Checker, type: Term, met: list<int> = []) as bool := {
+	if is_proposition(c, type) { return no }
+	read = computed(c, type)
+	taken = domains_of(c, read)
+	if taken is not empty { return not is_universe(c, result_of(c, read)) }
+	data = head(read)
+	if arguments(read).any(part => is_universe(c, type_of(c, part)) and holds_function(c, part, met)) { return yes }
+	facts = inductive_facts(c.environment, data) ?? return no
+	if met.contains(constant_id(data)) { return no }
+	given = arguments(read).take(facts.block.parameters)
+	(1 to #facts.block.types#type_place(facts, data).cases).any(place => {
+		domains_of(c, type_of(c, apply_all(block_case(facts, data, place), given))).any(field => holds_function(c, field.type, met + [constant_id(data)]))
+	})
+}
+# what a function type gives in the end
+result_of(c: Checker, type: Term) as Term := match computed(c, type).shape {
+	Pi(binder, domain, body) => result_of(c, instantiated(body, hypothesis(c, binder, domain)))
+	_ => type
+}
+is_universe(c: Checker, type: Term) as bool := computed(c, type).shape is Sort
 
 /* A law under `wax proof`: it holds only Proved, and only on the axioms its reader accepts by name, an assumed function among
    them (notes/design/hardened-certificates.md). */

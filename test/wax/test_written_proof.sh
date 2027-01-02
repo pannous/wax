@@ -103,6 +103,16 @@ check "a program nested too deep to follow is refused in a line" "$(said reads.l
 exit 1"
 cd ..
 
+# a law over functions says which it holds of
+printf '%s\n' 'class Rule { name: text; fee: (int) -> int }' 'law one(f: (int) -> int, n: int): f(n) == f(n)' \
+	'law two(f: (int) -> int, g: (int) -> int, n: int): f(n) + g(n) == g(n) + f(n)' 'law held(r: Rule, n: int): r.fee(n) + 0 == r.fee(n)' \
+	'law plain(xs: list<int>): #xs == #xs' >functions.laws.wax
+check "a law over functions is said of those that only compute" "$(said functions.laws.wax | tail -5)" "one: Proved, for every f that only computes
+two: Proved, for every f and g that only compute
+held: Proved, for every r that only computes
+plain: Proved
+exit 0"
+
 check "no file is said" "$(ended) $("$wax" proof 2>&1 | grep -c 'wax proof')" "exit 2 1"
 check "a missing file is said" "$(said gone.laws.wax | head -1)" "wax proof: gone.laws.wax is missing"
 exit $((failures > 0))
