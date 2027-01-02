@@ -70,6 +70,10 @@ status 1"
 check "a run of tests that all exist is green" "$(asked_for present)" "wax tests: 1 ✓, 0 ✗, 0 ⊘ skipped in 1 tests
 status 0"
 check "a run asked only for tests that do not exist runs none" "$(asked_for absent)" "status 2"
+# and a repository of its own, unchanged since its origin/main: whether native is needed is read there, never in the one around it
 touch "$stand_in/test/wax/test_native.sh"
+git -C "$stand_in" init -q && git -C "$stand_in" add test
+standing=$(git -C "$stand_in" -c user.name=stand-in -c user.email= commit-tree -m "the stand-in" "$(git -C "$stand_in" write-tree)")
+for ref in HEAD refs/remotes/origin/main; do git -C "$stand_in" update-ref "$ref" "$standing"; done
 check "a run whose only test that exists is not needed is red for the missing one" "$(asked_for absent native)" "status 1"
 exit $((failures > 0))
