@@ -154,6 +154,10 @@ jobs = (1 to 4).map(n => go { counts#1 += n; spin(300000000 + n) * 0 + counts#1 
 counts#1 = 100
 print await_all(jobs)
 print counts' && overlapping "$stage/built here/tasks_apart")" $'[1, 2, 3, 4]\n[100, 0]\nyes'
+check "a built program's tasks have a variable made inside an if as it is at each go" "$(built_ran tasks_within 'use tasks
+right = 0
+if right == 0 { x = 0; row = [0]; '"$(for n in $(seq 1 30); do echo -n "x = $n; row = [$n, $n]; job$n = go { x += 1; row.add(x); x * 100 + #row * 10 }; if await(job$n) as int == $n * 100 + 130 and x == $n and #row == 2 { right += 1 }; "; done)"' }
+print right')" 30
 check "a built program's task keeps its error, whatever the program changed since" "$(built_ran task_failing 'use tasks
 rows = [1, 2]
 failing = go { rows.add(3); rows#9 }

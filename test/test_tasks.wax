@@ -113,3 +113,6 @@ task_answer(n: int) as text := "mine"
 own_words = [1]
 answering = go { own_words.add(1); #own_words }
 check("a program's own names do not reach into a task", "${await answering} ${#own_words} ${accept} ${Kept("k").name} ${apart(own_words)} ${task_answer(1)}", "2 1 accept k [9] mine")
+within_if: list<int> = []
+if #own_words == 1 { inner = 1; one_more = go { inner + 1 }; within_if.add(await one_more); inner = 5; five_more = go { inner += 5; inner }; within_if.add(await five_more); within_if.add(inner) }
+check("a variable made inside an if is copied as it is at each go", within_if, [2, 10, 5])
