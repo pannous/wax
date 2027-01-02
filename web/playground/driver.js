@@ -355,12 +355,17 @@ function toolSaying(started, entries) {
 // one compiler that read its own library and the modules the code uses ahead and waits for the file's next compile
 // (wax/compiler.wax given_compiled): used once, for that file only
 let waitingCompiler;
+// a page that goes on to another aborts its worker's requests: only a worker still there then says why none waits
+const UNREADY_SAID_MS = 1000;
 function compilerPrepared(code, file) {
 	if (waitingCompiler?.file === file) return;
 	waitingCompiler = undefined; // (never two at once)
 	const compiler = toolStarted(compilerTool(), ["--waiting", file, COMPILED_PATH], () => {});
+	const readEmpty = fileLost;
+	fileLost = (url, why) => { throw new Error(`${url} did not arrive: ${why}`); }; // a module read as empty would stay in it
 	const { status, said } = withSource(code, file, () => toolSaying(compiler, compiler.exports));
-	if (status !== 0) return console.warn(`no compiler waits for ${file}: ${said}`);
+	fileLost = readEmpty;
+	if (status !== 0) return void setTimeout(() => console.warn(`no compiler waits for ${file}: ${said}`), UNREADY_SAID_MS);
 	waitingCompiler = Object.assign(compiler, { file });
 }
 const waitingCompilerDropped = () => waitingCompiler = undefined;

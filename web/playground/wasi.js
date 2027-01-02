@@ -120,14 +120,24 @@ const libraryRead = folder => new Map([...servedFiles].filter(([path, file]) => 
 	.map(([path, { bytes }]) => [path, { bytes, size: bytes.length }]));
 
 // what becomes of a file the server lists and does not send: a check says so instead (law-worker.js)
-let fileLost = (url, why) => console.error(`${url} did not arrive and is read as empty: ${why}`);
+// each is said once, however often it is asked for again
+const filesLost = new Set();
+let fileLost = (url, why) => {
+	if (!filesLost.has(url)) console.error(`${url} did not arrive and is read as empty: ${why}`);
+	filesLost.add(url);
+};
 
 // a served file, read only when its bytes are wanted: a directory walk stats every file of the repository
 function lazyFile(url) {
 	let bytes;
 	return {
 		get isRead() { return bytes !== undefined; },
-		get bytes() { return bytes ??= bytesOf(requestSync("GET", url, why => fileLost(url, why)) ?? { responseText: "" }); },
+		// a lost file is asked for again the next time
+		get bytes() {
+			if (bytes) return bytes;
+			const request = requestSync("GET", url, why => fileLost(url, why));
+			return request ? bytes = bytesOf(request) : new Uint8Array();
+		},
 		get size() { return bytes?.length ?? Number(requestSync("HEAD", url)?.getResponseHeader("Content-Length") ?? 0); },
 	};
 }
