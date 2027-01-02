@@ -295,7 +295,11 @@ function startWorker(restarts = 0) {
 // of starting a worker then, whose compiler loads and warms up first (0.5–1 s, seconds on a slow machine: card
 // playground-progressive-slowdown, Hello after a shader)
 let standby;
-const prepareStandby = () => standby ??= newWorker();
+function prepareStandby(file) {
+	if (standby) return;
+	standby = newWorker();
+	standby.postMessage({ nextFile: file }); // worker.js prepareCompiler
+}
 
 // the compiler and its library as the first worker loaded them, handed to each later one: a stopped run ends its worker,
 // and the next must not download the compiler again (card compiler-loading)
@@ -320,6 +324,7 @@ function newWorker(restarts = 0) {
 	starting.postMessage({ loaded: loadedCompiler });
 	if (LOOPS_OUTLIVE_THEIR_WORKER && crossOriginIsolated) starting.postMessage({ stop: starting.stopMemory = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true }) });
 	keptInDatabase().then(kept => starting.postMessage({ kept })); // kept-database.js
+	if (document.hidden) starting.postMessage({ hidden: true });
 	starting.memory = new Map(); // what its Workers hold for the run, by Worker (host-memory.js), and what the browser measured
 	starting.liveLoops = new Map(); // its run's live loops: name → {start, period} of their last cycle (liveCycled)
 	starting.ready = new Promise((resolve, reject) => {
@@ -487,6 +492,7 @@ function tellSystemValues() {
 }
 darkMode.addEventListener("change", tellSystemValues);
 document.addEventListener("visibilitychange", () => worker && tellSystemValues());
+document.addEventListener("visibilitychange", () => [worker, standby].forEach(one => one?.postMessage({ hidden: document.hidden }))); // worker.js pageHidden
 ["pointerdown", "keydown"].forEach(type => addEventListener(type, () => { if (!worker) return; tellSystemValues(); tellEnvironment(); }, { once: true, capture: true }));
 new ResizeObserver(() => worker && tellSystemValues()).observe($("output"));
 document.addEventListener("fullscreenchange", () => worker && tellSystemValues());
@@ -524,7 +530,7 @@ function startsFrame(run, output) {
 	run.framesShown[output] = run.frame;
 	if (starts) {
 		animates(run);
-		prepareStandby();
+		prepareStandby(run.program.file);
 	}
 	return starts;
 }
