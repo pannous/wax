@@ -14,6 +14,17 @@ __attribute__((constructor)) static void run_options_read(void) {
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include "wasm-rt-gc.h"
+
+// The program's heap: the most MB it may take, where build.sh was given them, and lib/collector.wax's words about it,
+// each for the heap of the thread that calls (main.c's are those of a module run through wasmtime).
+#ifdef HEAP_LIMIT_MB
+__attribute__((constructor)) static void heap_limited(void) { wasm_rt_gc_set_heap_limit((size_t)HEAP_LIMIT_MB << 20); }
+#endif
+#ifndef PROGRAM_HOST_WORD
+void wax_collect(void) { if (wasm_rt_gc_thread_heap()) wasm_rt_gc_collect(wasm_rt_gc_thread_heap()); }
+void wax_collecting(int64_t collecting) { if (wasm_rt_gc_thread_heap()) wasm_rt_gc_set_collecting(wasm_rt_gc_thread_heap(), collecting); }
+#endif
 
 typedef struct w2c_wasi__snapshot__preview1 wasi_t;
 #define WASI(name) w2c_wasi__snapshot__preview1_##name

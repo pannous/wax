@@ -1046,4 +1046,14 @@ a = go bump(3)
 b = go { 1 + 1 }
 print await_all([a, b])') $(sed "s,$stage/built here/,,g" "$stage/tasks_in_turn.log")" "[3, 2] hint: tasks_in_turn.wax line 4:5: this task runs when it is awaited, not at once with the rest: it may change what the program reads: a = go bump(3)"
 check "a run of it says nothing of that" "$("$native_wax" --no-window "$stage/built here/tasks_in_turn.wax" 2>&1)" "[3, 2]"
+# a built program's heap is collected, paused and limited as its interpreted run's: the programs and words of heap_heard
+built_heard() {
+	(cd "$stage" && "$native_wax" --heap-mb 64 build "$1.wax" >"$1.log" 2>&1) || { tail -3 "$stage/$1.log"; return; }
+	"$stage/$1" 2>&1 | grep -m1 -o 'done\|GC heap out of memory\|GC paused and heap full\|no C function.*'
+}
+check "wax --heap-mb build gives the built program its heap: live data past it stops the run" "$(built_heard holding)" "GC heap out of memory"
+check "a built program makes many times its heap of garbage, collected" "$(built_heard churning)" "done"
+check "a built program that paused collecting stops when its heap is full" "$(built_heard paused)" "GC paused and heap full"
+check "a built program that resumed collecting runs on" "$(built_heard resumed)" "done"
+check "a built program collecting itself while paused runs on" "$(built_heard collected)" "done"
 exit $((failures > 0))

@@ -47,7 +47,10 @@ export_names_of(module: int) as list<text> := module_items(module, wasmtime_modu
    whose live data outgrows 2 GB of the 4, the most a 32-bit heap holds, traps with GC heap out of memory.
    `--heap-mb <n>` before the program sizes the heap, `--no-gc` runs it without a collector, so it stops once it has
    allocated the whole heap (driver.wax) */
-heap_mb: int = 4096
+HEAP_MB := 4096
+heap_mb: int = HEAP_MB
+# whether the command line names the heap (driver.wax options_taken)
+heap_given: bool = no
 MB := 1048576
 HEAP_GROWTH_BYTES := 0
 /* the guard after each memory: the whole 32-bit index space beyond wasmtime's own 32 MB guard, so that a reservation

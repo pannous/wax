@@ -7,10 +7,10 @@
 # stderr. Maps and catches of a text are in its memory too; `any`, `number` and the enum cases holding them stay GC
 # values it cannot use.
 #   wax/extensions/native/build.sh [--standalone] [--fast] [--wax <executable>] <compiler.wasm> <program.wax> <executable> [<C compiler arguments>…]
-#   wax/extensions/native/build.sh --module <module.wasm> <executable> [<C compiler arguments>…]
+#   wax/extensions/native/build.sh [--heap-mb <n>] --module <module.wasm> <executable> [<C compiler arguments>…]
 # --module: a program compiled already, with its values garbage collected, by `wax build` (driver.wax built): any program,
 # where the form above takes one of no GC value. Its wasm2c is wax's own wabt with garbage collection (wabt.sh),
-# its entry program.c
+# its entry program.c; --heap-mb: the most its heap may take
 # --standalone: the parts of the compiler's seed folder (scripts/lib/wax-beside.sh WAX_PARTS) built into the executable,
 # which the native wax unpacks once into its cache folder (main.c wax_seed, linking.wax seed_folder_found) in place of
 # a wax-seed/ folder beside it; and each library -l<name> whose static library lib<name>.a is in a -L folder linked
@@ -51,18 +51,21 @@ MAIN_STACK_BYTES=0x10000000
 WAX_OPTION=--wax
 # spelled the same in driver.wax MODULE_OPTION, which passes it
 MODULE_OPTION=--module
-standalone="" wax_executable="" fast=() module=""
+# spelled the same in extensions/options.wax CommandOption.HeapMb, which driver.wax passes
+HEAP_OPTION=--heap-mb
+standalone="" wax_executable="" fast=() module="" heap_limit=""
 while true; do
 	case ${1-} in
 		"$STANDALONE_OPTION") standalone=1; shift ;;
 		"$FAST_OPTION") fast=("$FAST_OPTION"); shift ;;
 		"$WAX_OPTION") wax_executable=${2-}; shift $(($# > 1 ? 2 : 1)) ;;
+		"$HEAP_OPTION") heap_limit=-DHEAP_LIMIT_MB=${2-}; shift $(($# > 1 ? 2 : 1)) ;;
 		"$MODULE_OPTION") module=${2-}; shift $(($# > 1 ? 2 : 1)) ;;
 		*) break ;;
 	esac
 done
 [ -z "$module" ] || set -- "" "" "$@"
-[ $# -ge 3 ] || { echo "usage: $0 [$STANDALONE_OPTION] [$FAST_OPTION] [$WAX_OPTION <executable>] <compiler.wasm> <program.wax> <executable> [<C compiler arguments>…], or $0 $MODULE_OPTION <module.wasm> <executable> [<C compiler arguments>…]" >&2; exit 2; }
+[ $# -ge 3 ] || { echo "usage: $0 [$STANDALONE_OPTION] [$FAST_OPTION] [$WAX_OPTION <executable>] <compiler.wasm> <program.wax> <executable> [<C compiler arguments>…], or $0 [$HEAP_OPTION <n>] $MODULE_OPTION <module.wasm> <executable> [<C compiler arguments>…]" >&2; exit 2; }
 compiler=$1 program=$2 executable=$3
 shift 3
 # whole_archive <static library>: the linker's arguments that link all of it
@@ -150,7 +153,7 @@ if [ -n "$module" ]; then
 	awk -f "$here/glue.awk" "$building/$MODULE_NAME.h" >"$building/glue.c"
 	runtime=$(runtime_compiled)
 	compiled "$building/$MODULE_NAME.c" "$building/$MODULE_NAME.o" $HIDDEN $(written_in_place)
-	compiled "$here/program.c" "$building/entry.o"
+	compiled "$here/program.c" "$building/entry.o" $heap_limit
 	"$C_COMPILER" $C_FLAGS $(system_linked) $(unused_dropped) -o "$executable" "$building/$MODULE_NAME.o" "$building/entry.o" "$runtime"/*.o -lm "$@"
 	rm -rf "$building"
 	exit

@@ -691,6 +691,8 @@ hunk_line(hunk: list<int>, at: int) as int := max(hunk#1 + max(min(at, hunk#2 - 
 BUILD_OPTIONS := [Wasm, Debug, Certificates, WholeLibrary]
 # the program built by the compiler this wax runs
 built(words: list<text>) := {
+	global heap_mb
+	global heap_given
 	given = words.drop(1)
 	options = given.filter(word => word.starts_with(OPTION_START))
 	program = given.find(word => not word.starts_with(OPTION_START)) ?? ""
@@ -709,11 +711,14 @@ built(words: list<text>) := {
 		if options.contains(Certificates) { laws_checked(program, certificates: certified) }
 		script_ran(quoted([seed_part(BUILD_PART), Wax, executable_path, compiler_path, program, base]))
 	}
+	# the heap asked for is the built program's, never its compile's
+	limit = if heap_given then [HeapMb, "${heap_mb}"] else []
+	heap_mb = HEAP_MB
 	building = base + BUILDING_ENDING
 	system("mkdir -p ${quoted(building)}")
 	linked = "${building}/${PROGRAM_NAME}"
 	wasm_built(program, linked, trim_passes(options, EXECUTABLE_TRIMMED), [], certified, certified != "", no)
-	script_ran(quoted([seed_part(BUILD_PART), MODULE_OPTION, linked + MODULE_SUFFIX, base]))
+	script_ran(quoted([seed_part(BUILD_PART)] + limit + [MODULE_OPTION, linked + MODULE_SUFFIX, base]))
 }
 /* the program compiled into app.mod.wasm (with the compiler options given, `-g`), by the check of its laws or, without
    it, as a run compiles it; linked with the modules it uses into app.full.wasm, trimmed into app.wasm */
@@ -789,6 +794,7 @@ options_taken(given: list<text>) as list<text> := {
 	global windowless
 	global sandbox_given
 	global heap_mb
+	global heap_given
 	global collector
 	global interruption
 	global portable
@@ -804,7 +810,10 @@ options_taken(given: list<text>) as list<text> := {
 			trial_cap_seconds = time_cap_seconds
 			told = "${told}${option_name(option)}=${time_cap_seconds}\n"
 		}
-		else if HeapMb == option { heap_mb = cap_given(words) }
+		else if HeapMb == option {
+			heap_mb = cap_given(words)
+			heap_given = yes
+		}
 		else if is_compile_option(option) { compile_options = compile_options + [option] }
 		else {
 			told = "${told}${option_name(option)}=yes\n"
