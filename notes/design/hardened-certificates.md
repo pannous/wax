@@ -198,26 +198,15 @@ whole, so that it needs nothing but the system's own libraries.
 | the kernel, WebAssembly | 2.7 MB | 1.2 MB |  
 | the host for a Mac with an Apple chip | 13 MB | 4.5 MB |  
 
-A release for one system holds the kernel and that system's host. The kernel's machine code, 4.2 MB, is made on the reader's machine.  
+They lie in the release `second-kernel-<commit of wean>`. `.github/workflows/second-kernel.yml` builds the hosts, for Linux in an  
+image whose C library is 2.28, the oldest they then run on. `scripts/second-kernel.sh` puts the kernel, the system's host and their  
+licences beside every build of wax, so a release for one system holds that system's host. Each file is taken only by its hash.  
 
-The kernel, in a tree of wean at the commit named beside the pins: `scripts/wasm.sh build`, then `scripts/wasm.sh kernel --counted`.  
+The kernel itself is made in a tree of wean at that commit: `scripts/wasm.sh build`, then `scripts/wasm.sh kernel --counted`.  
 
-The host for Linux, in the same tree on a machine of that processor, in the image whose C library is 2.28, the oldest it then runs on:  
+The kernel's machine code, 4.2 MB, is made at the first `wax proof` and kept in the user's cache folder.  
 
-```bash
-# x86_64:  LIBRARY=x86_64-linux  HASH=f3ba9833ebf8de262d21e1fa0c3ad584911d4525719d17c4ad912edf3efdfd72
-#          IMAGE=quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e
-# aarch64: LIBRARY=aarch64-linux HASH=8862c10642ebab729ee64531c776f2002839d8851e6ff7079654ec4396562028
-#          IMAGE=quay.io/pypa/manylinux_2_28_aarch64@sha256:daedec8eee37001857cff8e048a301ccb6b70ac8e3c7200b6c431a8748028e96
-curl -fsSL https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.2/wasmtime-v51.0.2-$LIBRARY-c-api.tar.xz -o wasmtime.tar.xz
-echo "$HASH  wasmtime.tar.xz" | sha256sum -c
-mkdir -p wasmtime && tar -xJf wasmtime.tar.xz -C wasmtime --strip-components=1
-docker run --rm -v "$PWD:/wean" -w /wean $IMAGE cc -O2 -std=gnu2x -w -Iwasmtime/include host/host.c wasmtime/lib/libwasmtime.a \
-  -lm -lpthread -ldl -static-libgcc -Wl,--gc-sections -s -o host
-```
-
-Its hash goes into `SECOND_HOST_HASHES` under the name `wax_system_target()` gives that system. These commands are written from the  
-Mac's build and wean's own packaging and have not been run.  
+There is no host for Windows: wean's needs POSIX threads and `poll`. There `wax proof` takes no law for proven, and says so.  
 
 ## The order of the work  
 

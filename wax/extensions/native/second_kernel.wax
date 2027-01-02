@@ -5,14 +5,17 @@ use extensions.native.run
 
 /* Two files in wax's folder, its host and the kernel, each taken only if its SHA-256 is the one named here. Of the sources at
    github.com/pannous/wean, commit b6b1f25c8, `scripts/wasm.sh build` and then `scripts/wasm.sh kernel --counted` make the kernel,
-   data/lean/programs/kernel-counted.wasm. The host is its host/host.c with L=data/host/wasmtime, compiled for each system, on a Mac by
-   MACOSX_DEPLOYMENT_TARGET=13.0 cc -O2 -std=gnu23 -w -I$L/include host/host.c $L/lib/libwasmtime.a -lm -lpthread -ldl
-   -framework Security -framework CoreFoundation -Wl,-dead_strip -o host
+   data/lean/programs/kernel-counted.wasm. .github/workflows/second-kernel.yml makes the host for each system of its host/host.c.
    Another compiler may write other bytes: what counts is that the file here is the one that was checked */
 SECOND_FOLDER := "second/"
 SECOND_KERNEL := "kernel.wasm"
 SECOND_KERNEL_HASH := "5ef65d921fd6557f7c7a0f7c0c0b562331133aefceb500384dc82cf9b392fc80"
-SECOND_HOST_HASHES := {"aarch64-apple-darwin": "bfb3c16f47ddbc380bcb0eb37e05f11a5d238f850cfd8cf649f13366884f2f15"}
+SECOND_HOST_HASHES := {
+	"aarch64-apple-darwin": "478f0e1c0cb35aad8ff759c0407e5d8493bd08950dcfe501f107220327b0d812"
+	"x86_64-apple-darwin": "f451e19211c83f6e78caed2fbef09e8a676fa62dde9106c12bfefc1137a72712"
+	"aarch64-unknown-linux-gnu": "6c9bdb65cff01dcaa0c8fc6601b8c432da4452ff650d2629cd4097194cebc44f"
+	"x86_64-unknown-linux-gnu": "3141cc30776bc5d4da28d1f1cb4e148db77a7dbe8ee926e7ff69f7748eaf3282"
+}
 # a check may take so many steps, and its memory so many pages of 64 KiB
 SECOND_STEPS := 1000000000000
 SECOND_PAGES := 65536
