@@ -1,0 +1,62 @@
+/* a web server of wax (lib/web.wax, wiki/html.md "Routes") asked over real connections by visitors of every kind: silent,
+   slow, leaving, many at once, and ones that send too much */
+use file
+use process
+use test.check
+use test.wax.scripted
+
+WAIT_STEPS := 240
+STEP_MS := 250
+
+SERVER := "use router\nuse web\nget \"/\" { \"hi\" }\nget \"/big\" { \"x\" * 3000000 }\npost \"/size\" { byte_count(request.body) }\nserve(0)"
+
+# the port of the program once it serves
+served(started: Child) as text := {
+	step = 0
+	while step < WAIT_STEPS and not read(started.out).contains("http://") {
+		sleep_ms(STEP_MS)
+		step += 1
+	}
+	first_match(read(started.out), "127.0.0.1:[0-9]+") ?? raise "no server: ${read(started.out)}"
+}
+server_compiled = compiled("server", SERVER)
+if server_compiled.status != 0 { raise server_compiled.out }
+server = start([script.wax, module_of("server"), "--address", "127.0.0.1"], merged: yes)
+address = served(server)
+
+# what a visitor written in Python finds: `connect()` opens a connection, `whole(c)` reads it to its end
+VISITOR := «import socket, time
+def connect():
+	return socket.create_connection(('127.0.0.1', PORT), timeout=40)
+def whole(c):
+	parts = []
+	while part := c.recv(65536): parts.append(part)
+	return b''.join(parts).decode()
+def status(c): return whole(c).split('\r\n')[0]
+ASK = b'GET / HTTP/1.1\r\nHost: a\r\n\r\n'
+»
+visited(code: text) as text := without_line_ends(python_printed(VISITOR.replace("PORT", address.split(":").last) + code))
+
+check("a silent visitor holds up nobody", visited("silent = connect()\nbegan = time.time()\nc = connect(); c.sendall(ASK)\nprint(whole(c).endswith('hi'), time.time() - began < 3)"), "True True")
+check("a request sent byte by byte is answered, another beside it at once", visited("slow = connect()\nfor at in range(len(ASK)):\n\tslow.sendall(ASK[at:at + 1]); time.sleep(0.01)\n\tif at == 9:\n\t\tc = connect(); c.sendall(ASK); print(status(c))\nprint(status(slow))"), "HTTP/1.1 200 OK\nHTTP/1.1 200 OK")
+check("visitors who leave in the middle of asking or of the answer harm nobody", visited(«import struct
+for asked in [b'GET / HT', b'GET /big HTTP/1.1\r\n\r\n'] * 5:
+	c = connect(); c.sendall(asked); time.sleep(0.05)
+	c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0)); c.close()
+c = connect(); c.sendall(ASK); print(status(c))»), "HTTP/1.1 200 OK")
+check("fifty at once are all answered", visited("all = [connect() for _ in range(50)]\nfor c in all: c.sendall(ASK[:20])\nfor c in all: c.sendall(ASK[20:])\nprint(sum(whole(c).endswith('hi') for c in all))"), "50")
+check("a long answer arrives whole at a slow reader", visited(«c = connect(); c.sendall(b'GET /big HTTP/1.1\r\n\r\n'); time.sleep(0.5)
+print(whole(c).split('\r\n')[-1].count('x'))»), "3000000")
+check("a body's bytes are all counted, zeros and no text among them", visited(«body = bytes(range(256)) * 1000
+c = connect(); c.sendall(b'POST /size HTTP/1.1\r\nContent-Length: %d\r\n\r\n' % len(body) + body)
+print(whole(c).split('\r\n')[-1])»), "256000")
+check("a HEAD is answered as its GET, without the body", visited(«c = connect(); c.sendall(b'HEAD / HTTP/1.1\r\n\r\n')
+print(whole(c).split('\r\n')[0::2])»), "['HTTP/1.1 200 OK', 'Content-Length: 2', '']")
+check("bytes that are no text in a header or an address harm nobody", visited("for asked in [b'GET / HTTP/1.1\\r\\n\\xff\\xe2(: \\xe2(\\r\\n\\r\\n', b'GET /%ff%zz?%ff=%z&\\xe2 HTTP/1.1\\r\\n\\r\\n']:
+	c = connect(); c.sendall(asked); print(status(c))"), "HTTP/1.1 200 OK\nHTTP/1.1 404 Not Found")
+check("what is no HTTP or too large is refused", visited(«for asked in [b'\xff\x00\xfe\r\n\r\n', b'POST / HTTP/1.1\r\nContent-Length: -5\r\n\r\n', b'GET / HTTP/1.1\r\nA: ' + b'a' * 90000, b'POST /size HTTP/1.1\r\nContent-Length: 99999999999999999999\r\n\r\n' + b'a' * 300000, b'POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n']:
+	c = connect(); c.sendall(asked); print(status(c))»), "HTTP/1.1 400 Bad Request\nHTTP/1.1 400 Bad Request\nHTTP/1.1 431 Request Header Fields Too Large\nHTTP/1.1 413 Content Too Large\nHTTP/1.1 411 Length Required")
+check("a visitor silent too long is let go, one with half a request told so", visited("silent = connect(); half = connect(); half.sendall(b'GET / HT')\nprint([status(half), whole(silent)])"), "['HTTP/1.1 408 Request Timeout', '']")
+check("the server serves on after all of them", visited("c = connect(); c.sendall(ASK); print(status(c))"), "HTTP/1.1 200 OK")
+stop(server)
+waited(server)

@@ -92,8 +92,10 @@ answer_of(asked: Request): Answer := {
 	answer_content_type = ""
 	answer_header_lines = []
 	asked_now = asked
-	taking = routes.filter(route => route.method == asked.method and route.pattern == asked.path)
-	matching = if taking is empty then routes.filter(route => route.method == asked.method and route_matches(route.pattern, asked.path)) else taking
+	# a HEAD asks what a GET would answer, without its body, which the server leaves out
+	method = if asked.method == "HEAD" then "GET" else asked.method
+	taking = routes.filter(route => route.method == method and route.pattern == asked.path)
+	matching = if taking is empty then routes.filter(route => route.method == method and route_matches(route.pattern, asked.path)) else taking
 	if matching is empty { return failed(NOT_FOUND, NO_ROUTE + asked.method + " " + asked.path) }
 	answering = matching[0]
 	try answered(answering.answer()) catch e { failed(FAILED, e.message) }

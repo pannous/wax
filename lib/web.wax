@@ -1,14 +1,20 @@
-# The standard module web (wiki/html.md "Routes"): a program's routes (lib/router) served over HTTP/1.1 through C's
-# sockets. serve() serves them on the port a built server is started with, `--port <n>`, else 8080; serve(0) on one the
-# system chooses, printed as it serves; on every address of the machine, or the one given, `--address 127.0.0.1`. One request at a time, each connection closed after its answer; a route answers
-# as router says, a text as text, anything else as JSON, with the status and headers it set; after a form's POST the
-# browser is sent back to the form's page.
+/* The standard module web (wiki/html.md "Routes"): a program's routes (lib/router) served over HTTP/1.1 through C's
+   sockets. serve() serves them on the port a built server is started with, `--port <n>`, else 8080; serve(0) on one the
+   system chooses, printed as it serves; on every address of the machine, or the one given, `--address 127.0.0.1`. One
+   loop watches every open connection (C's poll), each within its limits of time and size, so none waits for a silent
+   one; the routes run one after the other, each connection closed after its answer. A route answers as router says, a
+   text as text, anything else as JSON, with the status and headers it set; after a form's POST the browser is sent back
+   to the form's page. */
 use foreign
+use types.host
 use router
 use url
 use c
 use os
 use lib.host.native.page
+
+# common words of this module's own, which never bring it into a program
+USED_ONLY := ["Connection", "Stage", "ended", "happened", "late", "moment", "poll", "recv", "refused", "send", "shutdown", "watched"]
 
 DEFAULT_PORT := 8080
 PORT_OPTION := "--port"
@@ -21,9 +27,26 @@ OWN_ADDRESS := "127.0.0.1"
 global unnamed_address = EVERY_ADDRESS
 served_alone() := { global unnamed_address = OWN_ADDRESS }
 BACKLOG := 64
-READ_BYTES := 65536
+# the most connections open at once, under the 256 files macOS lets a program open; more wait in the backlog
+MOST_CONNECTIONS := 200
+# how much of a connection is read or sent before the next one's turn
+TURN_BYTES := 65536
+# the most bytes of a request's head and of its body
+MOST_HEAD_BYTES := 32768
+MOST_BODY_BYTES := 8388608
+/* how long a request's head and then its body may take to arrive, how long a client may take none of its answer, and how
+   long what a refused client still sends is read away, so that it reads why before the connection closes */
+HEAD_MS := 10000
+BODY_MS := 60000
+STALLED_MS := 30000
+LEAVING_MS := 2000
 HEAD_END := CRLF + CRLF
 SEE_OTHER := 303
+BAD_REQUEST := 400
+TOO_SLOW := 408
+NO_LENGTH := 411
+BODY_TOO_LARGE := 413
+HEAD_TOO_LARGE := 431
 # AF_INET, SOCK_STREAM; SOL_SOCKET and SO_REUSEADDR, of Linux and of the BSDs (macOS)
 INTERNET := 2
 STREAM := 1
@@ -33,63 +56,72 @@ BSD_SOCKET_LEVEL := 65535
 LINUX_REUSE_ADDRESS := 2
 BSD_REUSE_ADDRESS := 4
 YES_OPTION := [1, 0, 0, 0]
-# struct utsname whole, its first field the system's name: uname writes all of it, 5 fields of 256 bytes on macOS
-# (6 of 65 on Linux)
+# struct pollfd: the socket, the events it is watched for, then those that happened; a socket of -1 is passed over
+WATCH_BYTES := 8
+WATCHED_AT := 4
+HAPPENED_AT := 6
+CAN_READ := 1
+CAN_WRITE := 4
+CLOSED := -1
+FOREVER := -1
+# MSG_DONTWAIT and MSG_NOSIGNAL: no call waits, and a client that left is an error to the program, never its end
+LINUX_AT_ONCE := 0x40
+BSD_AT_ONCE := 0x80
+LINUX_NO_SIGNAL := 0x4000
+BSD_NO_SIGNAL := 0x80000
+# SHUT_WR: the client is told that nothing more comes
+SENDING := 1
+/* struct utsname whole, its first field the system's name: uname writes all of it, 5 fields of 256 bytes on macOS
+   (6 of 65 on Linux) */
 UTSNAME_BYTES := 1280
 SYSTEM_NAME_BYTES := 256
-# struct sockaddr_in: its bytes 2 and 3 the port, the high byte first; the BSDs start it with its length, Linux with a
-# 16-bit family; the IPv4 address after the port, then zeros
+/* struct sockaddr_in: its bytes 2 and 3 the port, the high byte first; the BSDs start it with its length, Linux with a
+   16-bit family; the IPv4 address after the port, then zeros */
 SOCKET_ADDRESS_BYTES := 16
 PORT_BYTE := 256
 ADDRESS_PADDING := [0, 0, 0, 0, 0, 0, 0, 0]
 
-socket(domain: i32, kind: i32, protocol: i32): i32 from 'c'
-setsockopt(fd: i32, level: i32, name: i32, value: bytes, size: length): i32 from 'c'
-bind(fd: i32, address: bytes, size: length): i32 from 'c'
-listen(fd: i32, backlog: i32): i32 from 'c'
-accept(fd: i32, address: handle, size: handle): i32 from 'c'
-recv(fd: i32, buffer: handle, size: i64, flags: i32): i64 from 'c'
-send(fd: i32, data: bytes, size: length, flags: i32): i64 from 'c'
-uname(name: handle): i32 from 'c'
-getsockname(fd: i32, address: handle, size: bytes): i32 from 'c'
-fmemopen(buffer: handle, size: i64, mode: text): handle from 'c'
-fgetc(file: handle): i32 from 'c'
+socket(domain: i32, kind: i32, protocol: i32): i32 from "c"
+setsockopt(fd: i32, level: i32, name: i32, value: bytes, size: length): i32 from "c"
+bind(fd: i32, address: bytes, size: length): i32 from "c"
+listen(fd: i32, backlog: i32): i32 from "c"
+accept(fd: i32, address: handle, size: handle): i32 from "c"
+recv(fd: i32, buffer: handle, size: i64, flags: i32): i64 from "c"
+send(fd: i32, data: text, size: i64, flags: i32): i64 from "c"
+shutdown(fd: i32, direction: i32): i32 from "c"
+poll(watches: handle, count: i64, wait_ms: i32): i32 from "c"
+uname(name: handle): i32 from "c"
+getsockname(fd: i32, address: handle, size: bytes): i32 from "c"
+fmemopen(buffer: handle, size: i64, mode: text): handle from "c"
+fgetc(file: handle): i32 from "c"
 
 # an HTTP status's reason phrase
 class Reason { code: int, phrase: text }
-REASONS := [Reason(200, "OK"), Reason(201, "Created"), Reason(204, "No Content"), Reason(301, "Moved Permanently"),
-	Reason(302, "Found"), Reason(303, "See Other"), Reason(400, "Bad Request"), Reason(404, "Not Found"),
-	Reason(418, "I'm a teapot"), Reason(500, "Internal Server Error")]
-phrase(status: int): text := {
+REASONS := [Reason(200, "OK"), Reason(201, "Created"), Reason(204, "No Content"), Reason(301, "Moved Permanently"), Reason(302, "Found"), Reason(303, "See Other"), Reason(400, "Bad Request"), Reason(404, "Not Found"), Reason(408, "Request Timeout"), Reason(411, "Length Required"), Reason(413, "Content Too Large"), Reason(418, "I'm a teapot"), Reason(431, "Request Header Fields Too Large"), Reason(500, "Internal Server Error")]
+phrase(status: int) as text := {
 	for reason in REASONS { if reason.code == status { return reason.phrase } }
 	""
 }
 
-# the program's routes served at the port and address until the process is stopped; a browser page asks its program's
-# routes itself
+/* the program's routes served at the port and address until the process is stopped; a browser page asks its program's
+   routes itself */
 serve(port: int = port_given(), address: text = address_given()) := {
 	if in_browser_page() { return }
 	listener = listening(port, address)
 	host = if address == EVERY_ADDRESS then "localhost" else address
 	print "serving http://${host}:${bound_port(listener)}"
-	while yes {
-		client = accept(listener, 0, 0)
-		if client >= 0 {
-			send(client, http_served(received(client)).bytes, 0)
-			close(client)
-		}
-	}
+	served_at(listener, routes_answer)
 }
 # the word a built server is started with after the option, `./app --port 9000`, else the default
-option_given(option: text, default: text): text := {
+option_given(option: text, default: text) as text := {
 	at = args.index_of(option)
-	if at == 0 or at == #args then default else args[at + 1]
+	if at == 0 or at == #args then default else args#(at + 1)
 }
-port_given(): int := int(option_given(PORT_OPTION, "${DEFAULT_PORT}"))
-address_given(): text := option_given(ADDRESS_OPTION, unnamed_address)
+port_given() as int := int(option_given(PORT_OPTION, "${DEFAULT_PORT}"))
+address_given() as text := option_given(ADDRESS_OPTION, unnamed_address)
 
 # the system's name, Darwin or Linux
-system_name(): text := {
+system_name() as text := {
 	buffer = calloc(1, UTSNAME_BYTES)
 	uname(buffer)
 	name = strndup(buffer, SYSTEM_NAME_BYTES)
@@ -97,27 +129,29 @@ system_name(): text := {
 	name
 }
 # a struct sockaddr_in of the IPv4 address at the port
-internet_address(system: text, port: int, address: text): list<int> := {
+internet_address(system: text, port: int, address: text) as list<int> := {
 	start = if system == LINUX then [INTERNET, 0] else [SOCKET_ADDRESS_BYTES, INTERNET]
 	if not is_ipv4(address) { raise "web: ${address} is no IPv4 address to listen on" }
 	start + [port ÷ PORT_BYTE, port % PORT_BYTE] + ip_bytes(address) + ADDRESS_PADDING
 }
-socket_level(system: text): int := if system == LINUX then LINUX_SOCKET_LEVEL else BSD_SOCKET_LEVEL
-reuse_address(system: text): int := if system == LINUX then LINUX_REUSE_ADDRESS else BSD_REUSE_ADDRESS
+socket_level(system: text) as int := if system == LINUX then LINUX_SOCKET_LEVEL else BSD_SOCKET_LEVEL
+reuse_address(system: text) as int := if system == LINUX then LINUX_REUSE_ADDRESS else BSD_REUSE_ADDRESS
 # a listening socket at the port and address, every address unless one is given, else an error naming them
-listening(port: int, address: text = EVERY_ADDRESS): int := {
+listening(port: int, address: text = EVERY_ADDRESS) as int := {
 	system = system_name()
 	fd = socket(INTERNET, STREAM, 0)
 	if fd < 0 { raise "web: no socket" }
 	setsockopt(fd, socket_level(system), reuse_address(system), YES_OPTION)
-	if bind(fd, internet_address(system, port, address)) != 0 { raise "web: port ${port} of ${address} is taken or not allowed" }
+	if bind(fd, internet_address(system, port, address)) != 0 {
+		raise "web: port ${port} of ${address} is taken or not allowed"
+	}
 	if listen(fd, BACKLOG) != 0 { raise "web: cannot listen on port ${port}" }
 	waits_for_people()
 	fd
 }
-# the port a socket is bound to (one the system chose for port 0), read back from its address: a C stream over the
-# bytes reads them NULs and all
-bound_port(fd: int): int := {
+/* the port a socket is bound to (one the system chose for port 0), read back from its address: a C stream over the
+   bytes reads them NULs and all */
+bound_port(fd: int) as int := {
 	address = calloc(1, SOCKET_ADDRESS_BYTES)
 	getsockname(fd, address, [SOCKET_ADDRESS_BYTES, 0, 0, 0])
 	bytes = fmemopen(address, SOCKET_ADDRESS_BYTES, "r")
@@ -129,26 +163,148 @@ bound_port(fd: int): int := {
 	port
 }
 
-# what the client sent, its body read to the length its Content-Length says
-received(client: int): text := {
-	buffer = calloc(1, READ_BYTES + 1)
-	raw = ""
-	while not request_complete(raw) {
-		got = recv(client, buffer, READ_BYTES, 0)
-		if got <= 0 { break }
-		raw += strndup(buffer, got)
-	}
-	free(buffer)
-	raw
+# what a connection is doing: its request arriving, its answer going out, or, refused, the rest it sends read away
+enum Stage { asking, answering, leaving }
+/* an open connection: its socket, when its stage has to be over, its request's head once whole and the parts of its body,
+   and its answer with how much of it is sent */
+class Connection {
+	socket: int
+	deadline: int
+	stage: Stage = Stage.asking
+	arrived: text = ""
+	head: text = ""
+	body: list<text>
+	missing: int = 0
+	answer: text = ""
+	sent: int = 0
 }
-request_complete(raw: text): bool := raw.contains(HEAD_END) and byte_count(body_of(raw)) >= content_length(head_of(raw))
+
+/* every connection of the listening socket served by one loop, its requests answered one after the other, each by the
+   whole HTTP answer given for it */
+served_at(listener: int, answer: (Request) -> text) := {
+	open: list<Connection> = []
+	watches = calloc(MOST_CONNECTIONS + 1, WATCH_BYTES)
+	buffer = calloc(1, TURN_BYTES)
+	linux = system_name() == LINUX
+	at_once = if linux then LINUX_AT_ONCE else BSD_AT_ONCE
+	no_signal = if linux then LINUX_NO_SIGNAL else BSD_NO_SIGNAL
+	while yes {
+		watched(watches, 0, if #open < MOST_CONNECTIONS then listener else CLOSED, CAN_READ)
+		for i in 0 .. #open {
+			watched(watches, i + 1, open[i].socket, if open[i].stage == Stage.answering then CAN_WRITE else CAN_READ)
+		}
+		poll(watches, #open + 1, soonest(open))
+		for i in 0 .. #open {
+			connection = open[i]
+			if happened(watches, i + 1) {
+				if connection.stage == Stage.answering { sent_on(connection, at_once + no_signal) }
+				else { read_on(connection, recv(connection.socket, buffer, TURN_BYTES, at_once), buffer, answer) }
+			}
+			if connection.socket != CLOSED and moment() >= connection.deadline { late(connection) }
+		}
+		open = open.filter(connection => connection.socket != CLOSED)
+		if happened(watches, 0) {
+			client = accept(listener, 0, 0)
+			if client >= 0 { open.add(Connection(client, moment() + HEAD_MS, body: [])) }
+		}
+	}
+}
+# a socket's place among the watches, and whether what it is watched for, its end or an error came
+watched(watches: int, place: int, socket: int, event: int) := {
+	set_field_i32(watches, place * WATCH_BYTES, socket)
+	set_field_i32(watches, place * WATCH_BYTES + WATCHED_AT, event)
+}
+happened(watches: int, place: int) as bool := field_i16(watches, place * WATCH_BYTES + HAPPENED_AT) != 0
+# milliseconds of a clock nobody sets
+moment() as int := clock_nanos(MONOTONIC_CLOCK, NANOS_PER_MILLI) ÷ NANOS_PER_MILLI
+# the milliseconds to the first deadline
+soonest(open: list<Connection>) as int := if open is empty then FOREVER else max(open.map(connection => connection.deadline).min - moment(), 0)
+
+# the bytes that came of a connection, or its end
+read_on(connection: Connection, got: int, buffer: int, answer: (Request) -> text) := {
+	if got <= 0 { ended(connection); return }
+	if connection.stage == Stage.leaving { return }
+	came = field_bytes(buffer, 0, got)
+	if connection.head == "" {
+		connection.arrived += came
+		head = head_of(connection.arrived)
+		if byte_count(head) > MOST_HEAD_BYTES { refused(connection, HEAD_TOO_LARGE, "the head of the request is too large"); return }
+		if not connection.arrived.contains(HEAD_END) { return }
+		connection.head = head
+		came = body_of(connection.arrived)
+		if not body_expected(connection) { return }
+		connection.deadline = moment() + BODY_MS
+	}
+	connection.body.add(came)
+	connection.missing -= byte_count(came)
+	if connection.missing <= 0 { answering(connection, answered_whole(connection, answer)) }
+}
+# how long the body of a request is by its head, yes when it may come; a head that says it wrongly is refused
+body_expected(connection: Connection) as bool := {
+	fields = header_fields(connection.head)
+	length = fields.get("content-length") ?? "0"
+	if #connection.head.split(CRLF)[0].split(" ") != 3 or not is_digits(length) {
+		refused(connection, BAD_REQUEST, "this is no HTTP request")
+		return no
+	}
+	if fields.has("transfer-encoding") {
+		refused(connection, NO_LENGTH, "a body comes with its Content-Length")
+		return no
+	}
+	connection.missing = int(length)
+	if connection.missing > MOST_BODY_BYTES {
+		refused(connection, BODY_TOO_LARGE, "the body of the request is over ${MOST_BODY_BYTES} bytes")
+		return no
+	}
+	yes
+}
+# the answer to a whole request; to a HEAD its head alone
+answered_whole(connection: Connection, answer: (Request) -> text) as text := {
+	whole = try answer(request_of(connection.head, connection.body.join(""))) catch e { http_text(failed(FAILED, e.message)) }
+	if connection.head.starts_with("HEAD ") then head_of(whole) + HEAD_END else whole
+}
+answering(connection: Connection, answer: text) := {
+	connection.answer = answer
+	connection.stage = Stage.answering
+	connection.deadline = moment() + STALLED_MS
+}
+# a request refused before it is whole: told why, and what it still sends read away
+refused(connection: Connection, status: int, why: text) := {
+	answering(connection, http_text(failed(status, why)))
+	connection.missing = 1
+}
+# the next part of the answer sent; after all of it the connection ends, a refused one once its client is done
+sent_on(connection: Connection, flags: int) := {
+	part = bytes_between(connection.answer, connection.sent, min(connection.sent + TURN_BYTES, byte_count(connection.answer)))
+	went = send(connection.socket, part, byte_count(part), flags)
+	if went <= 0 { ended(connection); return }
+	connection.sent += went
+	connection.deadline = moment() + STALLED_MS
+	if connection.sent == byte_count(connection.answer) {
+		if connection.missing <= 0 { ended(connection); return }
+		shutdown(connection.socket, SENDING)
+		connection.stage = Stage.leaving
+		connection.deadline = moment() + LEAVING_MS
+	}
+}
+# a connection past its deadline: a client still asking is told so, one that said nothing or takes no answer is let go
+late(connection: Connection) := {
+	if connection.stage == Stage.asking and connection.arrived != "" {
+		refused(connection, TOO_SLOW, "the request took too long")
+	} else {
+		ended(connection)
+	}
+}
+ended(connection: Connection) := {
+	close(connection.socket)
+	connection.socket = CLOSED
+}
+
 # a request's head (its request line and header lines) and its body, apart at the first blank line
-head_of(raw: text): text := raw.split(HEAD_END)[0]
-body_of(raw: text): text := raw.split(HEAD_END).drop(1).join(HEAD_END)
-# the Content-Length of the head's header lines, 0 without one
-content_length(head: text): int := int(header_fields(head).get("content-length") ?? "0")
+head_of(raw: text) as text := raw.split(HEAD_END)[0]
+body_of(raw: text) as text := raw.split(HEAD_END).drop(1).join(HEAD_END)
 # the header lines of a request's head by their lower-case names, `{"content-type": "text/plain"}`
-header_fields(head: text): map<text, text> := {
+header_fields(head: text) as map<text, text> := {
 	fields: map<text, text> = {}
 	for line in head.split(CRLF).drop(1) {
 		colon = find(line, ":")
@@ -157,21 +313,19 @@ header_fields(head: text): map<text, text> := {
 	fields
 }
 # the request as the routes read it, a form's fields as `request.form`
-request_of(raw: text): Request := {
-	words = head_of(raw).split(CRLF)[0].split(" ")
+request_of(head: text, body: text) as Request := {
+	words = head.split(CRLF)[0].split(" ")
 	target = if #words > 1 then words[1] else "/"
 	path = target.split("?")[0]
 	query = target.split("?").drop(1).join("?")
-	headers = header_fields(head_of(raw))
-	body = body_of(raw)
-	request_made(words[0], path, query, headers, body)
+	request_made(words[0], path, query, header_fields(head), body)
 }
 
-# the HTTP answer of the program's routes to a request as the client sent it; after a form's POST whose route set no
-# status of its own, the browser's post/redirect/get: 303 See Other, back to the page the form was on (its Referer,
-# else "/")
-http_served(raw: text): text := {
-	asked = request_of(raw)
+/* the HTTP answer of the program's routes to a request as the client sent it; after a form's POST whose route set no
+   status of its own, the browser's post/redirect/get: 303 See Other, back to the page the form was on (its Referer,
+   else "/") */
+http_served(raw: text) as text := routes_answer(request_of(head_of(raw), body_of(raw)))
+routes_answer(asked: Request) as text := {
 	answer = answer_of(asked)
 	if asked.method == "POST" and is_form(asked.headers) and answer.status == OK {
 		back = asked.headers.get("referer") ?? "/"
@@ -179,7 +333,7 @@ http_served(raw: text): text := {
 	}
 	http_text(answer)
 }
-http_text(answer: Answer): text := {
+http_text(answer: Answer) as text := {
 	status_line = "HTTP/1.1 ${answer.status} ${phrase(answer.status)}"
 	sized = ["Content-Length: ${byte_count(answer.body)}", "Connection: close"]
 	([status_line, "Content-Type: ${answer.content_type}"] + answer.header_lines + sized).join(CRLF) + HEAD_END + answer.body
