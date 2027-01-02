@@ -352,14 +352,14 @@ function toolSaying(started, entries) {
 	});
 }
 
-// one compiler that read its own library ahead and waits for the file's next compile (wax/compiler.wax given_compiled):
-// used once, for that file only
+// one compiler that read its own library and the modules the code uses ahead and waits for the file's next compile
+// (wax/compiler.wax given_compiled): used once, for that file only
 let waitingCompiler;
-function compilerPrepared(file) {
+function compilerPrepared(code, file) {
 	if (waitingCompiler?.file === file) return;
 	waitingCompiler = undefined; // (never two at once)
 	const compiler = toolStarted(compilerTool(), ["--waiting", file, COMPILED_PATH], () => {});
-	const { status, said } = toolSaying(compiler, compiler.exports);
+	const { status, said } = withSource(code, file, () => toolSaying(compiler, compiler.exports));
 	if (status !== 0) return console.warn(`no compiler waits for ${file}: ${said}`);
 	waitingCompiler = Object.assign(compiler, { file });
 }

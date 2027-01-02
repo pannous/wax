@@ -147,9 +147,9 @@ async function compileFirstProgram() {
 const warmedUp = () => compilerWarm || live || compileAhead(WARM_UP_PROGRAM);
 let pageHidden = false; // a page nobody sees holds no waiting compiler
 // the next edit of the file finds a compiler that waits for it (driver.js), none beside a run that goes on
-const prepareCompiler = (file = TYPED_FILE) => compilerLoading.then(() => inTurn(() => {
+const prepareCompiler = ({ code, file }) => compilerLoading.then(() => inTurn(() => {
 	warmedUp();
-	if (!live && !pageHidden) compilerPrepared(file);
+	if (!live && !pageHidden) compilerPrepared(code, file || TYPED_FILE);
 }), () => {});
 
 function compileAhead({ code, file }) {
@@ -291,7 +291,7 @@ self.onmessage = async ({ data }) => {
 	if (data.firstProgram) return named(firstProgram = data.firstProgram);
 	if (data.pageCompiled) return pageCompiled(data.pageCompiled);
 	if ("hidden" in data) return (pageHidden = data.hidden) && waitingCompilerDropped();
-	if ("nextFile" in data) return ready.then(() => prepareCompiler(data.nextFile));
+	if (data.nextProgram) return ready.then(() => prepareCompiler(data.nextProgram));
 	await waitedFor("waiting for the compiler", ready);
 	return inTurn(() => handleMessage(data));
 };
@@ -336,5 +336,5 @@ async function handleMessage(data) {
 	const report = await evaluate(data.code, data.acknowledged ?? {});
 	if (!live) giveBackRun();
 	post({ type: "report", id: data.id, report, milliseconds: performance.now() - started });
-	prepareCompiler(data.file);
+	prepareCompiler(data);
 }

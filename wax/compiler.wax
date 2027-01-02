@@ -109,16 +109,24 @@ source_file(named: text) as text := {
 	if file.starts_with("/") { RULE_WORDS.source = folder_of(file) + "/" }
 	file
 }
-# A waiting compiler binds the library before it waits; the types module compiled as the program has none.
-library_waiting: Library? = if Waiting in sourced and not is_library(program.folder, given#1) then library_code_of(language, types, used_modules(language, types.code)) else ø
 # a program's file and the modules it uses, the library's taken ready-made where they are
-declared_ready(file: text) as list<Module> := {
-	if warm.library == LIBRARY_MODULE {
-		library_files_placed(language, program.folder, types)
-		if not WholeLibrary in sourced { sources_ready(language, file) }
-	}
-	declared_modules(language, file)
+declared_ready(file: text) as list<Module> := { library_ready(file); declared_modules(language, file) }
+library_ready(file: text) := if warm.library == LIBRARY_MODULE {
+	library_files_placed(language, program.folder, types)
+	if not WholeLibrary in sourced { sources_ready(language, file) }
 }
+/* A waiting compiler takes in the library modules the program uses as it stands, and binds the library, before it
+   waits; the types module compiled as the program has none. The program's own modules may change meanwhile. */
+library_waited(file: text) as Library := {
+	library_ready(file)
+	notation = if exists(file) then read_notation(language, file) else Empty
+	uses = top_level_statements(notation).filter(statement => is_use(statement) and used_files(statement).all(used => in_library(used)))
+	taken = used_modules(language, refitted(List(uses, Bracket.None, Newline), notation))
+	held = used_modules(language, types.code)
+	for module in taken.filter(module => language.lowered.has(module_key(module.file))) { module_bound(language, module, taken + held, types) }
+	library_code_of(language, types, held)
+}
+library_waiting: Library? = if Waiting in sourced and not is_library(program.folder, given#1) then library_waited(source_file(given#1)) else ø
 written_module(file: text) as list := {
 	modules = declared_ready(file)
 	if ready_made { ready_parts(language, file) }

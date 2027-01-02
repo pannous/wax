@@ -186,7 +186,7 @@ declared_modules(language: Language, file: text) as list<Module> := {
 	used_modules(language, code) + [module_declared(declared_file(language, file))]
 }
 # the modules operated code uses, theirs first, each declared; the library's before the program's own, which may reach its values through any function
-used_modules(language: Language, code: Node) as list<Module> := modules_used(code, file => (language.modules.get(module_key(file)) ?? return operated_file(language, file)).code).sorted(before: (a, b) => in_library(a) and not in_library(b)).map(module => used_module(language, module))
+used_modules(language: Language, code: Node) as list<Module> := modules_used(code, file => (language.modules.get(module_key(file)) ?? return operated_file(language, file)).code).sorted(before: (a, b) => in_library(file_of(a) ?? "") and not in_library(file_of(b) ?? "")).map(module => used_module(language, module))
 # a used module declared, or the one this compile declared already from its file; code of no file is declared anew
 used_module(language: Language, code: Node) as Module := {
 	file = file_of(code) ?? return declared_module(language, code)
@@ -200,8 +200,8 @@ used_module(language: Language, code: Node) as Module := {
 	language.modules[key] = module
 	module
 }
-# whether code is a file of the standard library
-in_library(code: Node) as bool := module_key(file_of(code) ?? "").starts_with(library_of(program.folder) + "/")
+# whether a file is one of the standard library
+in_library(file: text) as bool := module_key(file).starts_with(library_of(program.folder) + "/")
 # the key a module's file is cached under, one spelling of its path
 module_key(file: text) as text := normalized_path(file)
 declared_module(language: Language, code: Node) as Module := module_declared(declared_operated(language, code))
@@ -268,11 +268,13 @@ called_only(module: Module, statements: list, program: text) as list := {
    typing reaches them (core/analyze/library.wax library_bound); so are those of the program's modules that come lowered, whose words the program sees by its uses, each bound into the library (library_extended) */
 library_code_of(language: Language, types: Module, uses: list<Module>) as Library := library_extended(Library(Block([]), {}, (uses + [types]).flat_map(module => module.signatures)), language, uses + [types], uses, types)
 library_extended(library: Library, language: Language, held: list<Module>, modules: list<Module>, types: Module) as Library := {
-	bound = [library] + held.map(module => library_bound(lowered_module(language, module, modules, types), modules_of_uses(language, module, modules), library_around(module, types)))
+	bound = [library] + held.map(module => module_bound(language, module, modules, types))
 	scopes: map<text, Scope> = {}
 	for each in bound { scopes.update(each.scopes) }
 	Library(Block(bound.flat_map(each => statements_in(each.code))), scopes, library.signatures)
 }
+# a module's code bound as the library is, once a compile
+module_bound(language: Language, module: Module, modules: list<Module>, types: Module) as Library := language.bound.get(module.file) ?? language.bound.setdefault(module.file, library_bound(lowered_module(language, module, modules, types), modules_of_uses(language, module, modules), library_around(module, types)))
 /* the program with the modules it uses, theirs first: a module's statements run before the code that uses it, its
    functions are there for any caller; typed, then rewritten by the typed rules. The types module compiled as the program
    is its own library, with none around it. A module the types module uses is the library's, declared once per compile

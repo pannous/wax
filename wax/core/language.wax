@@ -10,6 +10,7 @@ use core.errors
 use core.emit.memory
 use core.emit.wasm
 use core.analyze.declarations
+use core.analyze.library
 
 /* The words of rules' phrases: those they start with, `return` of `rule return $value... => …`, each with whether one of
    its rules takes a block, and those inside, `then`, `else`. The rule stage tells them as it loads rules, the operator
@@ -102,6 +103,7 @@ class Language {
 	modules: map<text, Module> = {}
 	operated: map<text, Operated> = {}
 	lowered: map<text, Block> = {}
+	bound: map<text, Library> = {}
 	unparsed: map<text, map<text, text>> = {}
 	missed: map<text, Node> = {}
 }
@@ -113,6 +115,7 @@ class Operated { code: Node, words: list<text>, rest: Node? = ø, declared: Node
 # reads it again but a refusal (pipeline.wax typed_modules), from its file, so one carried inside a module, `m.wasm/host.wax`, stays
 modules_let_go(language: Language, program: text) := {
 	language.lowered = {}
+	language.bound = {}
 	let_go = (file: text) => file != program and not file.contains(MODULE_ENDING + "/")
 	for file in language.operated.keys.filter(let_go) { language.operated.remove(file) }
 	for module in language.modules.values.filter(module => let_go(module.file)) { module.code = with_facts_of(data_list([]), module.code) }

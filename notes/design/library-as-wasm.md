@@ -8,9 +8,11 @@ A program's compile types and writes only what depends on the program's own type
 - **What keeps it from being compiled once is the dispatcher.** `show(any)`, `==(any, any)`, `text(any)` and their like hold one choice for each class and boxed type of the program, so they, and every function that reaches one, are compiled again in each program.  
 - **Recommended: the dispatcher is compiled once, and a program adds its choices when it starts**, as wiki/wasm-representation.md says. Generic functions keep their typed copies, each compiled once by the first module that names all its types.  
 - **Boxed bodies for all generic functions are not recommended.** They would save at most about 7 % more of todo_app's edit, and a loop over floats would take two to three times as long.  
-- **julia gains almost nothing from this.** Its library functions already come compiled: typing and writing the rest is about 0.1 G of its 2.8 G. Its cost is taking the modules in, which is the other note's step 2 (library-kept-between-edits.md).  
+- **julia gains almost nothing from this.** Its library functions already come compiled: typing and writing the rest is about 0.1 G of its 2.8 G. Its cost is taking the modules in, which the waiting compiler does before the edit (below).  
 
 ## What an edit costs  
+
+Counted with a compiler that waits with the basic library alone:  
 
 | M operators | julia | todo_app |  
 |---|---|---|  
@@ -35,6 +37,19 @@ The library's part of the typing, by what an instance depends on:
 | names the program's class | 0 | 324 (39) | no |  
 
 todo_app: 9.8 G of 18.9 G, 52 % of the edit, is typing that goes away. With the library's part of writing it is about 57 %.  
+
+## Modules taken in before the edit  
+
+A waiting compiler is used for one compile, so nothing has to be carried from one compile to the next. It reads the program as it stands, takes in the library modules its `use` lines name and binds them, then waits. An edit that changes the `use` lines takes in what is missing. The program's own modules are not taken in, as they may change meanwhile.  
+
+| | julia | todo_app | a program without modules |  
+|---|---|---|---|  
+| an edit before, M operators | 2762 | 18927 | |  
+| an edit now, M operators | 1251 | 18045 | |  
+| the wait, M operators (before: 664) | 2178 | 1549 | |  
+| memory kept while waiting, MB in V8 | 64 | 51 | 24 |  
+
+The result is the same: 18 programs, each compiled by a compiler that waited for it and by one that waited for another program, gave the bytes of a fresh compile (probes/linked/same.mjs).  
 
 ## The dispatcher  
 
@@ -107,12 +122,12 @@ The compiler shrinks slightly as a whole; the core grows slightly. Keeping typed
 
 | | julia, G | todo_app, G | todo_app in V8 | in the page |  
 |---|---|---|---|---|  
-| today | 2.8 | 18.9 | 2.0 s | 3.6 s |  
-| 1. heads | 2.8 | about 12.9 | 1.4 s | 2.5 s |  
-| 2. instances by header | 2.7 | 5.5 to 8.5 | 0.6 to 0.9 s | 1.0 to 1.6 s |  
-| 3. modules stay taken in (the other note's step 2) | about 1.7 | 4.3 to 7.3 | 0.5 to 0.8 s | 0.8 to 1.4 s |  
+| the basic library alone taken in | 2.8 | 18.9 | 2.0 s | 3.6 s |  
+| 1. modules taken in before the edit (counted) | 1.25 | 18.0 | 1.9 s | 3.4 s |  
+| 2. heads | 1.25 | about 12.0 | 1.3 s | 2.3 s |  
+| 3. instances by header | 1.2 | 4.6 to 7.6 | 0.5 to 0.8 s | 0.9 to 1.4 s |  
 
-These are differences of counted parts. The range in step 2 is the work over the whole program: nobody knows yet how much of it follows the number of functions. An imported function still costs about 0.8 M to read, which is in the numbers.  
+Steps 2 and 3 are differences of counted parts. The range in step 3 is the work over the whole program: nobody knows yet how much of it follows the number of functions. An imported function still costs about 0.8 M to read, which is in the numbers.  
 
 ## Risks  
 
@@ -124,17 +139,15 @@ These are differences of counted parts. The range in step 2 is the work over the
 - **Speed.** About 1 to 2 ns for each call on an any.  
 - **Module size.** Ready modules grow by the instances they export. Not counted.  
 
-## First step  
+## First step of the dispatcher  
 
 Heads for the words with an any parameter, one mechanism, no list of names. It alone takes about 6 G, a third, from todo_app's edit, and the compiled modules then hold all 578 functions that are not generic. Before the compiler changes, its test: a module's compiled function shows, compares and reads a field of a class of the program, in a list too, in the page, in `wax app.wax` and in `wax build`.  
 
-For julia the first step that helps is step 3.  
-
 ## The wiki  
 
-The specification already has the dispatcher: "It knows the module's own overloads, and the overloads of modules loaded later join it through a shared dispatch table at instantiation." Step 1 builds this sentence.  
+The specification already has the dispatcher: "It knows the module's own overloads, and the overloads of modules loaded later join it through a shared dispatch table at instantiation." Step 2 builds this sentence.  
 
-Step 2 adds to "A function over any list can’t be precompiled for every element type, so its body goes along and the importer compiles a copy for its own types." Proposed after it: "A copy the module itself uses is exported under its own header, `sort(xs: list<text>) → list<text>`, and the importer calls that one."  
+Step 3 adds to "A function over any list can’t be precompiled for every element type, so its body goes along and the importer compiles a copy for its own types." Proposed after it: "A copy the module itself uses is exported under its own header, `sort(xs: list<text>) → list<text>`, and the importer calls that one."  
 
 ## Count it again  
 

@@ -44,7 +44,7 @@ The copy leaves one danger: compiles share the kept functions themselves, and ty
 |---|---|---|---|  
 | the waiting compiler and the cheaper dispatchers (both built, counted) | +2 | 4.83 | 19.1 |  
 | 1. library functions stay typed | 50 to 70 | about 2.4 | about 9.5 to 10.5 |  
-| 2. modules and their bindings stay taken in | 20 to 30 | about 1.4 | about 8.3 to 9.3 |  
+| 2. modules and their bindings are taken in before the edit, by the compiler that waits (built, counted alone: library-as-wasm.md) | 5, and 8 in compiler.wax | 1.25 | 18.0 |  
 | 3. emitted code stays, its references by key | 40 to 60 | about 1.0 | about 6.8 to 7.8 |  
 | 4. the program's unchanged functions stay too, by the same rule | 20 to 40 | about 0.9 | about 4 to 5 |  
 | 5. the editor's pause of 300 ms follows the last compile's time | 0, page only | | |  

@@ -295,10 +295,10 @@ function startWorker(restarts = 0) {
 // of starting a worker then, whose compiler loads and warms up first (0.5–1 s, seconds on a slow machine: card
 // playground-progressive-slowdown, Hello after a shader)
 let standby;
-function prepareStandby(file) {
+function prepareStandby({ code, file }) {
 	if (standby) return;
 	standby = newWorker();
-	standby.postMessage({ nextFile: file }); // worker.js prepareCompiler
+	standby.postMessage({ nextProgram: { code, file } }); // worker.js prepareCompiler
 }
 
 // the compiler and its library as the first worker loaded them, handed to each later one: a stopped run ends its worker,
@@ -530,7 +530,7 @@ function startsFrame(run, output) {
 	run.framesShown[output] = run.frame;
 	if (starts) {
 		animates(run);
-		prepareStandby(run.program.file);
+		prepareStandby(run.program);
 	}
 	return starts;
 }
