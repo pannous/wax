@@ -269,7 +269,7 @@ ENDLESS_LAWS = "law 1 + 1 == 2\nn = 0\nwhile yes { n += 1 }"
 ENDLESS_LAWS_SAID = ["warning the laws were not checked: stopped"]
 LAWS_TOOL = "/wax-lib/verify.wasm"
 # the page keeps the verifier once it checked a sample's laws: without it the next check asks the server again
-FORGET_LAWS_TOOL = f"for (const file of [...loadedCompiler.files.keys()]) if (file.endsWith({json.dumps(LAWS_TOOL)})) loadedCompiler.files.delete(file); 1"
+FORGET_LAWS_TOOL = f"for (const kept of [loadedCompiler.files, loadedCompiler.libraries]) for (const file of [...kept.keys()]) if (file.includes({json.dumps(LAWS_TOOL)})) kept.delete(file); 1"
 LAWS_TOOL_GONE_SAID = ["warning the laws were not checked: HTTP status 404"]
 CHECKING_LAWS = "note checking the laws…"
 LAWS_WAIT_SECONDS = 150  # past laws.js LAW_CHECK_LIMIT_MS
