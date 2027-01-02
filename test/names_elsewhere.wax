@@ -1,0 +1,4 @@
+# a file test_use_page.wax uses before the library os, reading the text of a value of any kind as it starts
+named: map<text, int> = {}
+for name in [1, "b"] { named[name as text] = 1 }
+names_counted := #named
