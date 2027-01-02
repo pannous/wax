@@ -44,7 +44,7 @@ check "a proof of another law proves nothing" "$(ended fees.laws.wax)" "exit 1"
 cp axiom.proof fees.proof
 check "an axiom in the proof file is refused" "$(ended fees.laws.wax)" "exit 1"
 cp older.proof fees.proof
-check "a proof of another release is refused, naming both" "$(said fees.laws.wax | grep -cE 'fees.proof says it was written by Wax 0\.0\.9, wax\.wasm of 0123456789, and this is Wax [0-9.]+, wax\.wasm ') $(ended fees.laws.wax)" "1 exit 1"
+check "a proof of another release is refused, naming both" "$(said fees.laws.wax | grep -cE 'fees.proof says it was written by "Wax 0\.0\.9, wax\.wasm of 0123456789", and this is Wax [0-9.]+, wax\.wasm ') $(ended fees.laws.wax)" "1 exit 1"
 echo "no proof" >fees.proof
 check "a file that is no proof is refused" "$(ended fees.laws.wax)" "exit 1"
 check "a wrong proof is never searched for again" "$(cat fees.proof)" "no proof"

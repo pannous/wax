@@ -3,7 +3,6 @@
    answers the program's questions by it alone and searches for nothing; what it reads is believed in nothing: each
    theorem goes through the kernel's `declared` under a name no program can write, and a question is answered only
    where the kernel finds the theorem's type to be the question's statement. */
-use types.text_steps
 use kernel.terms
 use kernel.environment
 use kernel.typing
@@ -71,9 +70,9 @@ proof_file_written() := write(WRITTEN_PROOF.file, pack(data_list([Text(WRITTEN_P
 proof_file_read() := {
 	held = try items_of(unpack(read(WRITTEN_PROOF.file))) catch (unread: text) { raise "${WRITTEN_PROOF.file} is no proof wax wrote: ${unread.message}" }
 	if #held != 2 { raise "${WRITTEN_PROOF.file} is no proof wax wrote: it names no release" }
-	release = invisibles_escaped(text(held#1))
+	release = text(held#1)
 	if release != WRITTEN_PROOF.release {
-		raise "${WRITTEN_PROOF.file} says it was written by ${release}, and this is ${WRITTEN_PROOF.release}: a proof is checked by the release that wrote it, or written again with ${CommandOption.Again}"
+		raise "${WRITTEN_PROOF.file} says it was written by ${show(release)}, and this is ${WRITTEN_PROOF.release}: a proof is checked by the release that wrote it, or written again with ${CommandOption.Again}"
 	}
 	entries = try items_of(held#2).map(entry_of) catch (unread: text) { raise "${WRITTEN_PROOF.file} is no proof wax wrote: ${unread.message}" }
 	for entry in entries {
