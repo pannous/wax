@@ -71,7 +71,7 @@ rule go ($f($a)) => { a = $a; go { $f(a) } }
 rule go ($f($a, $b)) => { a = $a; b = $b; go { $f(a, b) } }
 rule go ($f($a, $b, $c)) => { a = $a; b = $b; c = $c; go { $f(a, b, c) } }
 # the block or the call runs at once with the others where its effects let it
-rule go $run: (() -> any) => begun($run, call_effects($run), call_globals($run), call_copies($run))
+rule go $run: (() -> any) => begun($run, call_effects($run), call_globals($run), call_copies($run), call_given($run))
 # what wax says of the function written there (wax/extensions/reflection.wax), and of one not known: it may do anything
 call_effects(run: () -> any) as text := "IO"
 call_globals(run: () -> any) as list<text> := []
@@ -85,6 +85,8 @@ task_exchanged(place: TaskPlace<T>, now: T) as T := {
 	before
 }
 call_copies(run: () -> any): () -> TaskCopies := () => TaskCopies(run, () => ø)
+# the block as a thread runs it, which has the program's values but for those of variables made inside a statement, a loop or an `if`
+call_given(run: () -> any): () -> any := run
 run_on_copies(copies: TaskCopies): any := {
 	(copies.exchange)()
 	given = try (copies.body)() catch e { (copies.exchange)(); raise e }
@@ -138,10 +140,10 @@ task_copy(m: map<K, V>) as map<K, V> := {
 	for key in keys(m) { out[key] = task_copy(m[key]) }
 	out
 }
-begun(body: () -> any, effects: text, globals: list<text>, copies_made: () -> TaskCopies): Task := {
+begun(body: () -> any, effects: text, globals: list<text>, copies_made: () -> TaskCopies, beside: () -> any): Task := {
 	job = task_of(() => run_on_copies(task_copies_now(copies_made)))
 	if at_once(effects) {
-		job.beside = Job(body, globals.join("\n"), effects.contains(CHANGES))
+		job.beside = Job(beside, globals.join("\n"), effects.contains(CHANGES))
 		ask(job.beside!)
 		if (job.beside!).number != 0 { return job }
 		job.beside = ø

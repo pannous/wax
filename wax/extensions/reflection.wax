@@ -31,9 +31,11 @@ READS_WORD := "reads"
 GLOBALS_WORD := "globals"
 # `call_effects(run)`, `call_globals(run)`: the effects and the globals of the function a value holds (lib/tasks.wax)
 VALUE_WORDS := {"call_effects": EFFECTS_WORD, "call_globals": GLOBALS_WORD}
-/* `call_copies(run)`, `task_copy_made(x)` (lib/tasks.wax): what a task needs to run on values of its own, a run of the block
-   on copies of what it captures with what puts copies of the program's variables in their place, and a copy of a record */
+/* `call_copies(run)`, `call_given(run)`, `task_copy_made(x)` (lib/tasks.wax): what a task needs to run on values of its own, a run of the block
+   on copies of what it captures with what puts copies of the program's variables in their place, one that puts only the
+   values of variables made inside a statement in their place, and a copy of a record */
 COPIES_WORD := "call_copies"
+PROGRAM_VALUES_WORD := "call_given"
 RECORD_COPY_WORD := "task_copy_made"
 # lib/tasks.wax's words for them: a value's copy, a variable's place, what it held once given another, and the two functions together
 APART_WORD := "task_copy"
@@ -57,7 +59,7 @@ CLASS_LISTS := ["fields", "methods"]
 PRINT_WORD := "print"
 # `dir(xs)`: the words a value's type has (wiki/reflection.md)
 DIR_WORD := "dir"
-functions_reflected(language: Language) := { REFLECTION.first = [PRINT_WORD]; REFLECTION.of_type[DIR_WORD] = (of, s) => words_taking(value_type(of), s); for word in VALUE_WORDS.keys { REFLECTION.of_type[word] = (of, s) => value_told(language, VALUE_WORDS[word], of, s) }; REFLECTION.of_type[COPIES_WORD] = copies_told; REFLECTION.of_type[RECORD_COPY_WORD] = record_copied; REFLECTION.of_type[SHARED_WORD] = (of, s) => { if of is symbol and is_bound(of, Global) { SHARED_NAMES[variable_key(of)] = yes }; ø }; REFLECTION.answer = (definition: Signature, word: text, instance: bool, s: TypingState) => if instance and word != INSTANCE_WORD then ø else answer(language, definition, word, s) }
+functions_reflected(language: Language) := { REFLECTION.first = [PRINT_WORD]; REFLECTION.of_type[DIR_WORD] = (of, s) => words_taking(value_type(of), s); for word in VALUE_WORDS.keys { REFLECTION.of_type[word] = (of, s) => value_told(language, VALUE_WORDS[word], of, s) }; REFLECTION.of_type[COPIES_WORD] = (of, s) => copies_told(language, of, s); REFLECTION.of_type[PROGRAM_VALUES_WORD] = (of, s) => given_told(language, of, s); REFLECTION.of_type[RECORD_COPY_WORD] = record_copied; REFLECTION.of_type[SHARED_WORD] = (of, s) => { if of is symbol and is_bound(of, Global) { SHARED_NAMES[variable_key(of)] = yes }; ø }; REFLECTION.answer = (definition: Signature, word: text, instance: bool, s: TypingState) => if instance and word != INSTANCE_WORD then ø else answer(language, definition, word, s) }
 
 answer(language: Language, definition: Signature, word: text, s: TypingState) as Node? := {
 	if word == KERNEL_WORD { return Text(lines_of(functions_reached(definition, s).map(reached => code(names_quoted(define_of(reached, s)))))) }
@@ -90,20 +92,40 @@ value_told(language: Language, word: text, of: Node, s: TypingState) as Node? :=
 value_function(of: Node, s: TypingState) as Signature? := definition_keyed(function_value_key(value_type(of)) ?? only(lambda_keys(of, s)) ?? return ø, s)
 /* a function that makes the copies: it gives the block again, reading a copy of each value it captures, and a function
    exchanging each variable of the program it reaches with its copy, called before the block and after it */
-copies_told(of: Node, s: TypingState) as Node? := {
+copies_told(language: Language, of: Node, s: TypingState) as Node? := {
 	function = value_function(of, s) ?? return ø
 	TASKS_STARTED.add(Started(of, function, s))
 	captured = captures_of(of)
 	copies = captured.map(definer => name_once("copy of ${definer}", of, s))
-	variables = variables_reached(function, s).map(definer => with_definer(name_once("${definer}", of, s), Global, definer))
+	reached = variables_reached(function, s)
+	variables = reached.map(definer => with_definer(name_once("${definer}", of, s), Global, definer))
+	values = reached.map(definer => name_once("value of ${definer}", of, s))
+	nameless = (1 to #reached).filter(at => not is_listed(language, reached#at))
+	value_at = (at: int) => if nameless.contains(at) then captured_as(values#at) else variables#at
 	places = variables.map(name => name_once("place of ${name}", of, s))
 	kept = (1 to #captured).map(at => given(copies#at, word_made(APART_WORD, [with_definer(captured#at, DefinitionKind.Capture, captured#at)], of, s)))
-	put = (1 to #variables).map(at => given(places#at, word_made(PLACE_WORD, [word_made(APART_WORD, [variables#at], of, s)], of, s)))
+	put = (1 to #variables).map(at => given(places#at, word_made(PLACE_WORD, [word_made(APART_WORD, [value_at(at)], of, s)], of, s)))
 	exchanged = (1 to #variables).map(at => Set(variables#at, word_made(EXCHANGED_WORD, [with_definer(places#at, DefinitionKind.Capture, places#at), variables#at], of, s)))
 	exchange = function_written(Block(exchanged + [Empty]), places, of, s)
 	made = Block(kept + put + [word_made(COPIES_MADE, [reading_copies(of, captured, copies, s), exchange], of, s)])
-	function_written(made, captured, of, s)
+	values_taken(nameless, values, variables, function_written(made, captured + nameless.map(at => values#at), of, s), of)
 }
+/* the block where it reaches variables made inside a statement, a loop or an `if`: a built program's threads know those
+   by no name, so it puts the values they have at the `go` in their place */
+given_told(language: Language, of: Node, s: TypingState) as Node? := {
+	variables = variables_reached(value_function(of, s) ?? return ø, s).filter(definer => not is_listed(language, definer)).map(definer => with_definer(name_once("${definer}", of, s), Global, definer))
+	if variables is empty { return ø }
+	values = variables.map(name => name_once("value of ${name}", of, s))
+	all = (1 to #variables).list()
+	run = name_once("run", of, s)
+	body = Block(all.map(at => Set(variables#at, captured_as(values#at)) as Node) + [Call(captured_as(run), [])])
+	placed_like(Block([given(run, of), values_taken(all, values, variables, function_written(body, values + [run], of, s), of)]), of)
+}
+captured_as(name: Node) as Node := with_definer(name, DefinitionKind.Capture, name)
+# the function made once these variables' values are taken
+values_taken(places: list<int>, values: list<Node>, variables: list<Node>, function: Node, at: Node) as Node := if places is empty then function else placed_like(Block(places.map(place => given(values#place, variables#place)) + [function]), at)
+# whether a variable is a value its module declares, and so exports under its name
+is_listed(language: Language, definer: Node) as bool := language.modules.values.any(module => module.signatures.any(signature => signature.key == place_key(definer)))
 # a function of no parameters reading these names of the code around it
 function_written(body: Node, captured: list<Node>, at: Node, s: TypingState) as Node := identified(with_fact(placed_like(Fn(List([], Round, Comma), body), at), CAPTURES, data_list(captured)), s.ids)
 given(name: Node, value: Node) as Node := Set(with_definer(name, DefinitionKind.Local, name), value)
