@@ -7,12 +7,12 @@
 WABT_REPOSITORY=https://github.com/pannous/wabt
 # the release, built by its repository's workflow wasm2c-release.yml from this commit; a folder holding it has its name
 WABT_RELEASE=wasm2c-gc-8
-WABT_COMMIT=6be4a477e2ea078d490b123f8f21bc5cc28a8018
+WABT_COMMIT=abe39f210c264ad8b3a388317a4fd9bc0da3d157
 # each system's package and its SHA-256
 WABT_PACKAGES="
-macos-universal 67d4a6296af5879a53ce2c6ca022b82d4eedf357b4f2fb74b56ad6f044097faa
-linux-x86_64 6b93f044577ad448d48fe7bb4f5acd8eb57b9e54bc1e2e6ddcd2450f889647eb
-linux-aarch64 8e43f951b6f3a47b1db7ee0eaed9dc33912c93919b536c046c7daeed9de72691
+macos-universal b315c45a1bb213691f02842e1521399f7d3c9ef912aa0c84a77bbba0f6ee01d0
+linux-x86_64 37a2db1f83f5a6bbe6958c77397b2e05ed6ca296348f76a8864c31ca483286b8
+linux-aarch64 7895afb14cb0f1bb33d169b609d32781f311c0c8582845f7fdec5d8ed8f9b78b
 "
 # Binaryen's release a release of wax carries: other versions know other options (linking.wax BINARYEN_FEATURES)
 BINARYEN_REPOSITORY=WebAssembly/binaryen
