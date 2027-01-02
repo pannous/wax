@@ -19,7 +19,7 @@ env:
   # warp, the commit of its source whose wasmtime library the native wax links, and the wasmtime command, pinned so an
   # archive is the one tested
   WARP: v1.16.0
-  WARP_LIBRARY: aed59074b00337754e408b1e66eeccbe76107023
+  WARP_LIBRARY: 3e0e58425938aa9decb667997c16abd5abf3b8f0
   WASMTIME: v51.0.1
   # llvm-dwarfdump, from LLVM's own release: one older than 19 reads no module with wasm GC types, and a box's apt gives 18
   LLVM: 20.1.8

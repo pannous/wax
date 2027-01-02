@@ -11,7 +11,7 @@ set -euo pipefail
 REPOSITORY=pannous/wax
 # the archive this script installs, by its version: the workflow builds the one named here when the release lacks it and
 # never replaces one, so a pin changed there takes the next version here
-ARCHIVE=wax-cloud-toolchain-5-linux-x86_64.tar.gz
+ARCHIVE=wax-cloud-toolchain-6-linux-x86_64.tar.gz
 ARCHIVE_URL=https://github.com/$REPOSITORY/releases/download/cloud-toolchain/$ARCHIVE
 ROOT=/opt/wax-toolchain
 PROFILE=/etc/profile.d/wax-toolchain.sh

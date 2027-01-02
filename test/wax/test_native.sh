@@ -823,6 +823,15 @@ check "a run without a collector stops once it has allocated its heap" "$(heap_h
 check "a program that paused collecting stops when its heap is full" "$(heap_heard --heap-mb 64 paused.wax)" "GC paused and heap full"
 check "a program that resumed collecting runs on" "$(heap_heard --heap-mb 64 resumed.wax)" "done"
 check "a program collecting itself while paused runs on" "$(heap_heard --heap-mb 64 collected.wax)" "done"
+# the heap follows what a run keeps: one that fills its 4 GB with garbage and keeps little takes far less
+MOST_OF_GARBAGE_MB=1500
+printf '%s\n' 'for round in 1 upto 400 { xs = (1 upto 500000).map(i => i) }' 'print "done"' >"$stage/littering.wax"
+peak_heard() { (cd "$stage" && python3 -c 'import resource, subprocess, sys
+done = subprocess.run(sys.argv[2:], capture_output=True, text=True).stdout.strip()
+unit = 1 << 20 if sys.platform == "darwin" else 1 << 10
+peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // unit
+print(done, "within" if peak < int(sys.argv[1]) else f"{peak} MB")' "$MOST_OF_GARBAGE_MB" "$native_wax" "$@" 2>&1); }
+check "a run that keeps little takes little memory, however much garbage it makes" "$(peak_heard littering.wax)" "done within"
 # wax format keeps a postfix operator's operand unbracketed before a dot, `#ys!.last` counts ys!.last, and the formatted program runs
 printf '%s\n' 'ys: list<text>? = ["ab", "cde"]' 'print(#ys!.last)' >"$stage/postfix_dot.wax"
 check "wax format keeps #ys!.last as it reads" "$(format_read postfix_dot.wax postfix_dot_formatted.wax | tail -1; cd "$stage" && "$native_wax" postfix_dot_formatted.wax 2>&1)" "print(#ys!.last)

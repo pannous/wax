@@ -38,14 +38,12 @@ module_items(module: int, filled_by: (int, int) -> ø) as list<int> := {
 }
 # the names a module exports
 export_names_of(module: int) as list<text> := module_items(module, wasmtime_module_exports).map(item => vector_text(wasm_exporttype_name(item)))
-/* wasmtime's limits for a run: its GC heap and its wasm stack (core/native/driver.warp's). The heap is one size that
-   never grows: it starts whole in a reservation of that size it may not leave, which wasmtime gives a GC heap from the
-   memory settings when no GC heap setting is made, so a linear memory has the same bound. The copying collector uses
-   half the heap at a time, so a run whose live data outgrows 1 GB traps with GC heap out of memory, after collecting
-   more and more often near it. A compile of wax holds at most 0.63 GB live and touches the whole heap: against 3 GB it
-   retires 25% more instructions in 1.5 GB, 9% more in 2 GB and 5% fewer in 4 GB, the most a 32-bit heap holds, which
-   the heap is; a compile of the theory's verify.wax needs about 2 GB, so a smaller heap leaves typing's growth no
-   room; a small program touches no more of the heap than it uses (a compile of hello: under 32 MB live).
+/* wasmtime's limits for a run: its GC heap and its wasm stack (core/native/driver.warp's). The heap starts
+   whole in a reservation of its size it may not leave, which wasmtime gives a GC heap from the memory settings when no
+   GC heap setting is made, so a linear memory has the same bound. The memory it takes of that follows what the program
+   keeps: the collector (warp's crates/wasmtime-capi) collects once the objects made since the last time take 1.5
+   times what that left, at least 1 GB, and gives emptied pages back. It copies from one half to the other, so a run whose live data outgrows
+   2 GB of the 4, the most a 32-bit heap holds, traps with GC heap out of memory.
    `--heap-mb <n>` before the program sizes the heap, `--no-gc` runs it without a collector, so it stops once it has
    allocated the whole heap (driver.wax) */
 heap_mb: int = 4096
@@ -53,7 +51,7 @@ MB := 1048576
 HEAP_GROWTH_BYTES := 0
 /* the guard after each memory: the whole 32-bit index space beyond wasmtime's own 32 MB guard, so that a reservation
    under 4 GB still leaves loads and stores unchecked (wasmtime checks each access whose index can pass reservation and
-   guard); it is address space only, and the heap stays its one size */
+   guard); it is address space only */
 MEMORY_GUARD_BYTES := 4096 * MB + 32 * MB
 HEAP_MAY_MOVE := 0
 # the collector, as warp_config_collector_set numbers them: wasmtime's own choice (copying, as warp builds it), or none
