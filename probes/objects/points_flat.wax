@@ -1,0 +1,28 @@
+# samples/geometry/points.wax by hand with plain numbers
+use fast
+STEPS := 5_000_000
+STEP := 0.001
+SIZE := 10.0
+travel() := {
+	x = 1.0
+	y = 2.0
+	speed_x = 3.0
+	speed_y = 1.0
+	nearest = SIZE * SIZE
+	for step in 1 to STEPS {
+		away_x = x - SIZE / 2.0
+		away_y = y - SIZE / 2.0
+		speed_x = speed_x + (-away_y * 0.1 - away_x * 0.2) * STEP
+		speed_y = speed_y + (away_x * 0.1 - away_y * 0.2) * STEP
+		x = x + speed_x * STEP
+		y = y + speed_y * STEP
+		if x < 0.0 { x = -x; speed_x = -speed_x } else if x > SIZE { x = 2.0 * SIZE - x; speed_x = -speed_x }
+		if y < 0.0 { y = -y; speed_y = -speed_y } else if y > SIZE { y = 2.0 * SIZE - y; speed_y = -speed_y }
+		away_x = x - SIZE / 2.0
+		away_y = y - SIZE / 2.0
+		nearest = min(nearest, away_x * away_x + away_y * away_y)
+	}
+	print "the ball is at ${round(x, 3)}, ${round(y, 3)}"
+	print "nearest to the center: ${round(sqrt(nearest), 3)}"
+}
+travel()
