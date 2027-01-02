@@ -56,7 +56,14 @@ assert(holds: bool): holds := assert(holds, "assertion failed")
    (types/big.wax), and the result is small again wherever it fits */
 carried_sum(a: int, b: int) as int := int_of(added(big(a), big(b)))
 carried_difference(a: int, b: int) as int := int_of(added(big(a), negated(big(b))))
-carried_product(a: int, b: int) as int := int_of(multiplied(big(a), big(b)))
+# a factor no larger than the last small int divided by the other makes a small product, which the machine computes itself
+carried_product(a: int, b: int) as int := {
+	if small(a) and small(b) and b != 0 {
+		most = abs(truncated_quotient(LAST_INT, b))
+		if -most <= a and a <= most { return word_product(a, b) }
+	}
+	int_of(multiplied(big(a), big(b)))
+}
 carried_quotient(a: int, b: int) as int := int_of(truncated(big(a), big(b))#1)
 carried_remainder(a: int, b: int) as int := int_of(truncated(big(a), big(b))#2)
 carried_below(a: int, b: int) as bool := order(big(a), big(b)) < 0
