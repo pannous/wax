@@ -255,7 +255,7 @@ deletions, nothing rewritten; the handoff names what was trimmed.
 | lead: the queue, the contracts, the self-build | wax-supervisor | test/wax/test_self.sh, test/wax/ratchet_census.sh, scripts/wax-census.wax, compiler.wax, core/pipeline.wax, core/stage.wax, core/bindings.wax, core/type_notation.wax, core/errors.wax, kernel/, extensions/theory/, prove/, laws/, proofs/; the test/wax/ scripts no other row names |  
 | front: read, operators, rules, lowering | wax-reader | core/parse/, core/rules/, core/format.wax, core/language.wax, types/, sugar/, nodes.wax, extensions/packed.wax, extensions/warm.wax, extensions/rule_words.wax |  
 | types: declare, bind, type | wax-binding | core/analyze/, core/paths.wax |  
-| back: emitter, runtime, native | wax-emitter | core/emit/, extensions/wasm/, extensions/c/, extensions/native/; test/wax/test_native.sh, test/wax/test_guardrails.wax, test/wax/guardrail_shapes.awk, test/wax/guardrails_allowed.txt |  
+| back: emitter, runtime, native | wax-emitter | core/emit/, extensions/wasm/, extensions/c/, extensions/native/, extensions/packages/; test/wax/test_native.sh, test/wax/test_guardrails.wax, test/wax/guardrail_shapes.awk, test/wax/guardrails_allowed.txt |  
 | simplification: wax smaller by its Node count (Meta excluded) | wax-simplifier | any file, by review of its stage owner |  
 
 Questions for the user go to wax-interviewer, never to the user.  
