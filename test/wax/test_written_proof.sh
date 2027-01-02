@@ -65,6 +65,12 @@ printf '%s\n' 'law wrong(n: int): n + n == 2 * n' >true.laws.wax
 cp true.laws.certs false.laws.certs 2>/dev/null
 check "a certificate beside the laws is not read" "$(ended false.laws.wax)" "exit 1"
 check "no proof is written of a false law" "$(test -e false.proof && echo yes || echo no)" "no"
+# wax's own certificates only help to find a proof: without them the same laws are proved
+cp -Rc "$(dirname "$wax")" bare_wax 2>/dev/null || cp -R "$(dirname "$wax")" bare_wax
+mkdir gone
+find bare_wax/ -name '*.certs*' -exec mv -f {} gone/ ';'
+uncertified() { bare_wax/wax proof --again "$1" 2>&1 | grep -oE '^[a-z]+: [A-Za-z]+' | tr '\n' ' '; }
+check "without wax's own certificates a true law is proved and a false one is not" "$(uncertified true.laws.wax)$(uncertified false.laws.wax)" "wrong: Proved wrong: refused "
 
 # the sender's own axiom, and a module built by the sender
 printf '%s\n' 'axiom rare(n: int): n * n != 15241578750190521' 'theorem fine(n: int): n * n != 15241578750190521 by rare' >trusted.wax

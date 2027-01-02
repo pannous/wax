@@ -378,10 +378,12 @@ declaration_certificate(e: Environment, d: Declaration) as Certificate? := {
 	certificate_of_check(c, asked, resting(e, id).filter(axiom => axiom != id))
 }
 
+# the file a run keeps its certificates in, none where a written proof is asked for: that keeps what was found itself
+own_certificates() as text := if WRITTEN_PROOF.use == Unused then CERTIFICATES.file else ""
 /* Write the run's certificates to its file: the ones the file held, and the ones the run wrote in place of any of the
    same question; never another file's, so a library's file holds only the questions it asks itself; never one in the
    wax folder, whose certificates come signed (scripts/certify.sh). */
-certificates_written() := if CERTIFICATES.file != "" and WRITTEN_PROOF.use == Unused and not in_wax(CERTIFICATES.file, LASTING.folder) {
+certificates_written() := if own_certificates() != "" and not in_wax(CERTIFICATES.file, LASTING.folder) {
 	declarations_certified(TYPES.environment)
 	pulled_from(CERTIFICATES.file)
 	kept: map<int, Certificate> = CERTIFICATES.own.copy()
@@ -399,7 +401,7 @@ certificates_taken(folder: text, program: text, written: text, signed: list<text
 	CERTIFICATES.file = if written != "" then written else certificates_file(program)
 	CERTIFICATES.signed = signed
 	CERTIFICATES.again = again
-	if not again { kept_declarations_taken(signed, CERTIFICATES.file) }
+	if not again { kept_declarations_taken(signed, own_certificates()) }
 	vouching_ready(TYPES.environment)
 }
 # The modules of the constants a question names have their certificates read, each module's once.
