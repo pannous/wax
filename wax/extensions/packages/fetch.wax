@@ -239,9 +239,9 @@ program_fetched(file: text) := {
 		waiting = own
 	}
 }
-# the packages a file names that are not here, each said
+# the packages a file names that are not here, each said; of a crate the compile says it, at its line (lib/native/cargo.wax)
 missing_told(file: text) := {
-	for name in packages_used(file, []).map(asked => asked.name).unique {
+	for name in packages_used(file, []).map(asked => asked.name).filter(name => not name.starts_with(CARGO_WORD + " ")).unique {
 		if holding_above("${project_of(file)}/${PINS_FILE}", folder => exists("${folder}/${PACKAGES_FOLDER}/${name}")) == ø {
 			eprint("wax: no module ${name} is here; if it is a package, wax fetch ${name} fetches it")
 		}

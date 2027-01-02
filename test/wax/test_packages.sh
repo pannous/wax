@@ -175,4 +175,7 @@ fresh
 check "a package that cannot be fetched ends the build" "$(echo 'colors: 7.0.0' >packages.wax; wax build --wasm program.wax >/dev/null 2>&1; echo $?; ls)" "1
 packages.wax
 program.wax"
+fresh
+printf 'use cargo strsim\nlaw two: 1 + 1 == 2\n' >crate.wax
+check "of a crate that is not built only the compile speaks, not as of a package" "$(wax verify crate.wax 2>&1 | grep -oE 'no module [a-z ]+|this crate is not built here' | sort -u)" "this crate is not built here"
 exit $((failures > 0))
