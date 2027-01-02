@@ -95,6 +95,8 @@ class Joining {
 	# This count records how many functions were typed whole when the effects were joined.
 	typed: int = 0
 	own: map<text, Own> = {}
+	# the functions that hold every write their callees pass on, so no walk visits them again
+	passed: map<text, bool> = {}
 	found: map<text, list<Effect>> = {}
 	# the functions of a round the kernel held no definition of when asked, one still entering it among them
 	opaque: list<text> = []
@@ -143,7 +145,7 @@ unjoined(s: TypingState) as Joining := {
 	Joining(by_key, s, s.finished)
 }
 # the functions these call, and they themselves, in groups that call each other round, each after those it calls
-called_groups(keys: list<text>, x: Joining) as list<list<text>> := groups_of(keys, key => own_of(key, x).calls.map(call => call.key))
+called_groups(keys: list<text>, x: Joining) as list<list<text>> := groups_of(keys, key => own_of(key, x).calls.map(call => call.key).filter(key => not x.passed.has(key)))
 # whether a joining holds every function typed whole by now
 holds_all(x: Joining?, s: TypingState) as bool := x != ø and (x!).typed == s.finished
 # a function typed to its end: one whose body is still being typed holds a definition its body's types are not in yet
@@ -429,6 +431,7 @@ writes_passed(group: list<text>, x: Joining) := {
 			if round and #own.written + #own.resized + #own.captured != before { changed = yes }
 		}
 	}
+	for member in group { x.passed[member] = yes }
 }
 # each argument given to a callee that writes into it, written into
 arguments_written(own: Own, x: Joining) := for pass in own.passes {

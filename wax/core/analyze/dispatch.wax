@@ -195,7 +195,7 @@ dispatch_body(dispatch: Dispatch, s: TypingState) as Node := {
 	chained(tried + dispatch.order.flat_map(definition => generic_choices(definition, dispatch, s)) + widened + members + errors, last, dispatch.name)
 }
 # the classes that answer for names and are called with as many values: an object of one gives its member where no definition takes it (wiki/aspect.md)
-answering(dispatch: Dispatch, s: TypingState) as list<Node> := if dispatch.types#1 != ANY_TERM then [] else s.records.items.filter(record => text_keyed(record, s) and methods_named(CALL_WORD, record, s).any(method => #method.parameters == #dispatch.types) and not taking_of(dispatch, s).any(definition => tested_places(definition, dispatch.types, s) == []))
+answering(dispatch: Dispatch, s: TypingState) as list<Node> := if dispatch.types#1 != ANY_TERM then [] else s.records.items.filter(record => methods_named(CALL_WORD, record, s).any(method => #method.parameters == #dispatch.types) and text_keyed(record, s) and not taking_of(dispatch, s).any(definition => tested_places(definition, dispatch.types, s) == []))
 # a definition called with these values once each fits the type it wants there
 choice_of(definition: Signature, reads: list<Node>, dispatch: Dispatch, s: TypingState) as Choice := {
 	given = (1 to #reads).map(at => if reads#at is If then checked_cast(reads#at, definition.parameters#at!) else reads#at)

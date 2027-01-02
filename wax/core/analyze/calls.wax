@@ -1143,8 +1143,8 @@ types_at(definition: Signature, types: list, s: TypingState) as bool := tried(s,
 /* what a trial adds to the typing state, taken back where it fails: the conformances answered, the instances typed,
    half typed ones among them, so no later call finds one, the refusals, so the definition's other instances type, the
    retyping hints and the places function values captured, each list counted, as they are added in place (`+=`) */
-class Trial { conforming: list<text>; functions: int; refusals: int; retypings: int; captured: int; widened: int }
-trial_taken(s: TypingState) as Trial := Trial(s.conforming.keys, #s.functions, #s.refusals, #s.retypings, #s.captured, #s.widened)
+class Trial { conforming: int; functions: int; refusals: int; retypings: int; captured: int; widened: int }
+trial_taken(s: TypingState) as Trial := Trial(#s.conforming, #s.functions, #s.refusals, #s.retypings, #s.captured, #s.widened)
 # a test run as a trial that fails where it widens a name too, as what it typed may never run
 tried(s: TypingState, test: () -> bool) as bool := {
 	before = #s.widened
@@ -1161,15 +1161,14 @@ trial_undone(trial: Trial, s: TypingState) := {
 	for typed in s.functions.drop(trial.functions) {
 		s.instances[typed.function.key] = instances_of(typed.function.key, s).filter(each => not same_object(each, typed))
 	}
-	for key in s.conforming.keys.filter(key => not trial.conforming.contains(key)) { s.conforming.remove(key) }
+	for key in s.conforming.keys.drop(trial.conforming) { s.conforming.remove(key) }
+	if #s.functions > trial.functions { s.joined = ø; s.asked = ø }
 	s.functions = s.functions.take(trial.functions)
 	s.tried += s.refusals.drop(trial.refusals).filter(each => s.around_of.has(each.key) and not each.types.any(type => has_unknowns(type, s.el)))
 	s.refusals = s.refusals.take(trial.refusals)
 	s.retypings = s.retypings.take(trial.retypings)
 	s.captured = s.captured.take(trial.captured)
 	while #s.widened > trial.widened { s.widened.pop() }
-	s.joined = ø
-	s.asked = ø
 }
 /* The parameter types a function nothing calls is typed at, its untyped parameters found as a protocol's are (wiki/
    function.md "Untyped and `any` parameters"): each untyped parameter is bound by the words its body passes it to, and
