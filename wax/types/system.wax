@@ -164,15 +164,12 @@ refused_path() as text := {
 # the bytes of the file at a path, NULs and all, as write_bytes writes them
 read_bytes(path: text) as list<int> := read(path).bytes
 /* the file at a path moved to another in one step, replacing the file there: a file written whole under a passing
-   name and then renamed is never read half-written */
+   name and then renamed is never read half-written. A folder that links out of the one the host opened is found by its
+   real path, as `write` finds it */
 rename(from: text, to: text) := {
-	old = in_root(from) ?? raise "rename: cannot find ${from}"
-	new = in_root(to) ?? raise "rename: cannot find the folder of ${to}"
-	old_size = byte_count(old.inside)
-	at = scratch(old_size + byte_count(new.inside))
-	memory_placed(at, old.inside)
-	memory_placed(at + old_size, new.inside)
-	if path_rename(old.folder, at, old_size, new.folder, at + old_size, byte_count(new.inside)) != 0 { raise "rename: cannot move ${from} to ${to}" }
+	old = home_expanded(from)
+	new = home_expanded(to)
+	if not (file_moved(old, new) or file_moved(in_real_folder(old), in_real_folder(new))) { raise "rename: cannot move ${from} to ${to}" }
 	# TODO (card void-function-result) the return goes once a function without a written result type gives nothing
 	return
 }

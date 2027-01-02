@@ -220,6 +220,18 @@ real_path(path: text) as text? := {
 	}
 	"/" + real.join("/")
 }
+# Move the file at a path to another, both read as they are written; return whether the host did it.
+file_moved(from: text, to: text) as bool := {
+	old = in_root(from) ?? return no
+	new = in_root(to) ?? return no
+	old_size = byte_count(old.inside)
+	at = scratch(old_size + byte_count(new.inside))
+	memory_placed(at, old.inside)
+	memory_placed(at + old_size, new.inside)
+	path_rename(old.folder, at, old_size, new.folder, at + old_size, byte_count(new.inside)) == 0
+}
+# Follow the links of a path's folder and keep its own name: a link moved is the link, not the file it names.
+in_real_folder(path: text) as text := (real_path(folder_of(path) + "/") ?? return path) + "/" + path.split("/").last
 # Find the target of the link at an absolute path; return ø when it is no link.
 link_target(path: text) as text? := {
 	root = root_of(path) ?? return ø

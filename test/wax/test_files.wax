@@ -34,6 +34,9 @@ said(["ln", "-sfn", staged("listed"), staged("linked")])
 check("a file read through a link to an absolute path", ran("read_linked", "print read(\"${staged("linked/one.txt")}\")"), "a")
 compiled("read_up", "print read(\"../listed/one.txt\")")
 check("a file read through .. out of the current folder", said([script.wax, module_of("read_up")], folder: staged("linked")), "a")
+# a file written and renamed in a folder that is a link to an absolute path, as one written there
+ran("rename_linked", "write(\"${staged("linked/passing.txt")}\", \"whole\")\nrename(\"${staged("linked/passing.txt")}\", \"${staged("linked/kept.txt")}\")")
+check("a file renamed through a link to an absolute path", read(staged("listed/kept.txt")) + " " + text(exists(staged("listed/passing.txt"))), "whole no")
 # a WASI readlink call at places outside the program's memory, of a folder the host never opened, or of a too long
 # path is refused with WASI's error, the host unharmed
 check("readlink refuses places outside the memory, an unknown folder and a too long path", ran("readlink_refused", "readlink(folder: int, path_at: int, length: int, target_at: int, room: int): int := {\n\tanswer: int32 = prim foreign(\"wasi_snapshot_preview1\", \"path_readlink\", int32(folder), int32(path_at), int32(length), int32(target_at), int32(room), int32(0))\n\tint(answer)\n}\nprint text([readlink(4, 4000000000, 8, 0, 8), readlink(4, 0, 8, 0, 4000000000), readlink(9, 0, 8, 0, 8), readlink(4, 0, 5000, 0, 8)])"), "[21, 21, 8, 37]")
