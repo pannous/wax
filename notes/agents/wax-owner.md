@@ -194,6 +194,9 @@ wax/
       memory.wax              values in the memory, as wasm2c takes no GC type: layouts, literal words, the raise
       programs.wax            a program's machine code kept beside wax.wasm, program-<hash>.cwasm by its sources
       run.wax                 modules run by wasmtime's C API, their .wasm imports linked; the program's memory
+    packages/                 packages fetched, and crates of crates.io built, for a program's `use`  
+      crates.wax              `use cargo strsim`: a crate built once per machine as a wasm module, its words written as a wax file  
+      fetch.wax               `wax fetch` and the fetching of a program's packages before its compile  
     packed.wax                a Node as compact bytes and back, pack and unpack: each text and repeated subtree once
     warm.wax                  the compiler's warm state: the files it reads before a program, operated, packed
     rule_words.wax            the modules a file's rule words, operators and units bring in without a `use`
