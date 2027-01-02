@@ -6,7 +6,7 @@
 # puts both there for that system (WABT_PACKAGES); packaging/release.sh calls it so for the system it packs.
 WABT_REPOSITORY=https://github.com/pannous/wabt
 # the release, built by its repository's workflow wasm2c-release.yml from this commit; a folder holding it has its name
-WABT_RELEASE=wasm2c-gc-7
+WABT_RELEASE=wasm2c-gc-8
 WABT_COMMIT=6be4a477e2ea078d490b123f8f21bc5cc28a8018
 # each system's package and its SHA-256
 WABT_PACKAGES="
