@@ -108,7 +108,7 @@ check "a built program collects its garbage" "$(built_ran garbage 'length = 0
 for i in 1 .. 300000 { length = length + #("item ${i}".split(" ")) }
 print length')" "599998"
 # a built program's tasks run at once (wax/extensions/native/tasks.c), with the results of a plain run
-built_as_run() { [ "$(built_ran "$1" "$2")" = "$("$native_wax" --no-window "$stage/built here/$1.wax" 2>&1)" ] && "$stage/built here/$1"; }
+built_as_run() { [ "$(built_ran "$1" "$2")" = "$("$native_wax" --no-window "$stage/built here/$1.wax" 2>/dev/null)" ] && "$stage/built here/$1"; }
 check "a built program's tasks give what a run's give: calls, blocks, a value captured, one given" "$(built_as_run tasks_given 'use tasks
 table = [1.5, 2.5, 3.5]
 slow(n: int) as int := { t = 0; for i in 1 to n { t += i % 3 }; t }
@@ -1039,13 +1039,14 @@ check "two programs adding 1000 lines each to one file at once leave 2000" "$(cd
 printf '%s\n' 'use file' 'append_file("fresh.txt", "one\n")' 'append_file("fresh.txt", "two\n")' 'print file_lines("fresh.txt")' >"$words/adding_twice.wax"
 check "append_file makes a missing file and adds to it, under --sandbox too" "$(cd "$words" && "$native_wax" --sandbox adding_twice.wax 2>&1)" '["one", "two"]'
 # a built program's task that waits for its turn is named where it is written, with the reason; one that overlaps is not
-check "wax build says which task runs only when awaited, and why" "$(built_ran tasks_in_turn 'use tasks
+check "wax build says which change a task loses" "$(built_ran tasks_in_turn 'use tasks
 count = 0
 bump(n: int) as int := { global count = count + n; count }
 a = go bump(3)
 b = go { 1 + 1 }
-print await_all([a, b])') $(sed "s,$stage/built here/,,g" "$stage/tasks_in_turn.log")" "[3, 2] hint: tasks_in_turn.wax line 4:5: this task runs when it is awaited, not at once with the rest: it may change what the program reads: a = go bump(3)"
-check "a run of it says nothing of that" "$("$native_wax" --no-window "$stage/built here/tasks_in_turn.wax" 2>&1)" "[3, 2]"
+print await_all([a, b])') $(sed "s,$stage/built here/,,g" "$stage/tasks_in_turn.log")" "[3, 2] warning: tasks_in_turn.wax line 3:26: the task changes its own copy of count, and the program's count stays as it is. To have the change, give the value back and add it up after await, which runs at once with the rest, or write \`shared count = …\`, whose tasks run one after the other: bump(n: int) as int := { global count = count + n; count }"
+check "a run of it says so too" "$("$native_wax" --no-window "$stage/built here/tasks_in_turn.wax" 2>&1 | sed "s,$stage/built here/,,g")" "warning: tasks_in_turn.wax line 3:26: the task changes its own copy of count, and the program's count stays as it is. To have the change, give the value back and add it up after await, which runs at once with the rest, or write \`shared count = …\`, whose tasks run one after the other: bump(n: int) as int := { global count = count + n; count }
+[3, 2]"
 # a built program's heap is collected, paused and limited as its interpreted run's: the programs and words of heap_heard
 built_heard() {
 	(cd "$stage" && "$native_wax" --heap-mb 64 build "$1.wax" >"$1.log" 2>&1) || { tail -3 "$stage/$1.log"; return; }

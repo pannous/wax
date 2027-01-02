@@ -4,7 +4,7 @@ use test.check
 use test.wax.scripted
 
 check("go of a call is a task of it", ran("go_call", "use tasks\nf(ms: int): int := ms * 2\na = go f(200)\nprint(await a)"), "400")
-check("a task runs while the program goes on, finishing before it ends", ran("go_block", "use tasks\nuse units\nhi() := { sleep(1000ms); print(\"hi\") }\ngo {\n  hi()\n}\nprint(\"faster\")"), "faster\nhi")
+check("a task runs while the program goes on, finishing before it ends", task_said("go_block", "use units\nhi() := { sleep(1000ms); print(\"hi\") }\ngo {\n  hi()\n}\nprint(\"faster\")"), "warning: go_block line 3:11: this task runs when it is awaited, not at once with the rest: sleep may read or write outside the task: to run it at once, only compute in it, give the value back and do the rest after await: hi() := { sleep(1000ms); print(\"hi\") }\nfaster\nhi")
 # what a run says of a task: a change it loses, and why it runs in its turn, each with what to write instead
 task_said(name: text, program: text): text := ran(name, "use tasks\n" + program).replace(staged(name) + ".wax", name)
 check("a change a task loses is said, with both ways to keep it", task_said("task_lost", "count = 0\nadding = go { count += 1; count }\nprint await(adding)\nprint count"), "warning: task_lost line 3:21: the task changes its own copy of count, and the program's count stays as it is. To have the change, give the value back and add it up after await, which runs at once with the rest, or write `shared count = …`, whose tasks run one after the other: adding = go { count += 1; count }\n1\n0")
