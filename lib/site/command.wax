@@ -6,7 +6,6 @@ use file
 use path
 use process
 use json
-use content_types
 use lib.host.native.platform
 
 SITE_FILE := "site/command.wax"

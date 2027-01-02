@@ -43,6 +43,7 @@ print(again.split(b'\r\n')[0].decode(), again.endswith(b'\r\n\r\n'), status('/pi
 check("a HEAD of a file", visited(server, «c = connect(); c.sendall(b'HEAD /picture.png HTTP/1.1\r\n\r\n')
 answer = whole(c); print('Content-Length: 300000' in answer, answer.endswith('\r\n\r\n'))»), "True True")
 check("no way out of the folder", statuses(["/../outside.txt", "/%2e%2e/outside.txt", "/..%2foutside.txt", "/sub/%2e%2e/%2e%2e/outside.txt", "/link.txt", "${staged("outside.txt")}", "/index.html%00.png", "/.git/key", "/nothing"]).split("\n").unique, ["404 Not Found"])
+check("files and routes one after the other over one connection", visited(server, "import http.client\nc = http.client.HTTPConnection('127.0.0.1', PORT, timeout=40)\nfor path in ['/picture.png', '/api/4', '/sub/', '/picture.png']:\n\tc.request('GET', path, headers={'Connection': 'keep-alive'}); print(len(c.getresponse().read()), end=' ')"), "300000 1 3 300000 ")
 check("many take files at once", visited(server, «all = [connect() for _ in range(50)]
 for c in all: c.sendall(b'GET /picture.png HTTP/1.1\r\n\r\n')
 print(sum(len(read_whole(c)) > 300000 for c in all))»), "50")

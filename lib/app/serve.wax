@@ -5,31 +5,20 @@ use web
 use router
 use markup
 use os
-use path
 use lib.site.command
 
 # said as this module is used, before the program runs
 served_alone()
 SITE_ROOT := "/"
-SITE_INDEX := "index.html"
 answers_root() as bool := routes.any(route => route.method == "GET" and route_matches(route.pattern, SITE_ROOT))
 app_served() := {
 	program = run_option("program") ?? ""
-	if drawn_last != ø and not answers_root() { site_routes(program) }
-	if routes is empty { raise "${program} has neither a page nor a route to serve" }
-	serve()
-}
-site_routes(program: text) := {
-	folder = temp_dir()
-	site_built(program, folder)
-	files = site_files(folder)
-	get(ANY_PATH, () => {
-		asked = request().path
-		file = if asked == SITE_ROOT then SITE_INDEX else asked[1 ..]
-		# the site's own files alone, so no address reaches another file of the machine
-		if not files.contains(file) { status(NOT_FOUND); return "${NO_ROUTE}GET ${asked}" }
-		for name in keys(SITE_HEADERS) { header(name, SITE_HEADERS[name]) }
-		header("Content-Type", content_type(file))
-		read(path_join(folder, file))
-	})
+	if drawn_last == ø or answers_root() {
+		if routes is empty { raise "${program} has neither a page nor a route to serve" }
+		serve()
+	} else {
+		site = temp_dir()
+		site_built(program, site)
+		serve(folder(site), headers: keys(SITE_HEADERS).map(name => "${name}: ${SITE_HEADERS[name]}"))
+	}
 }

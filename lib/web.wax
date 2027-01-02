@@ -2,9 +2,9 @@
    sockets. serve() serves them on the port a built server is started with, `--port <n>`, else 8080; serve(0) on one the
    system chooses, printed as it serves; on every address of the machine, or the one given, `--address 127.0.0.1`. One
    loop watches every open connection (C's poll), each within its limits of time and size, so none waits for a silent
-   one; the routes run one after the other, each connection closed after its answer. A route answers as router says, a
-   text as text, anything else as JSON, with the status and headers it set; after a form's POST the browser is sent back
-   to the form's page. `serve folder("map")`, `serve ./map` too, serves the files of a folder beside the routes. */
+   one; the routes run one after the other, a connection kept for more where its client asks for that. A
+   route answers as router says, a text as text, anything else as JSON, with the status and headers it set; after a
+   form's POST the browser is sent back to the form's page. `serve folder("map")`, `serve ./map` too, serves the files of a folder beside the routes. */
 use foreign
 use types.host
 use router
@@ -16,7 +16,7 @@ use os
 use lib.host.native.page
 
 # common words of this module's own, which never bring it into a program
-USED_ONLY := ["Connection", "Stage", "ended", "happened", "late", "moment", "poll", "recv", "refused", "send", "shutdown", "watched"]
+USED_ONLY := ["Connection", "Stage", "ended", "happened", "late", "moment", "poll", "recv", "refused", "send", "Serving", "shutdown", "taken", "watched"]
 
 DEFAULT_PORT := 8080
 PORT_OPTION := "--port"
@@ -44,6 +44,7 @@ BODY_MS := 60000
 STALLED_MS := 30000
 LEAVING_MS := 2000
 HEAD_END := CRLF + CRLF
+KEEP_ALIVE := "keep-alive"
 SEE_OTHER := 303
 MOVED := 301
 NOT_MODIFIED := 304
@@ -148,8 +149,9 @@ serve(port: int = port_given(), address: text = address_given()) := {
 }
 /* `serve folder("map")`, `serve ./map`: the files of the folder served beside the program's routes: a route of the
    program first, then a file, then its `get "*"`, else 404 */
-serve(files: path, port: int = port_given(), address: text = address_given()) := {
+serve(files: path, port: int = port_given(), address: text = address_given(), headers: list<text> = []) := {
 	if in_browser_page() { return }
+	global served_headers = headers
 	global served_folder = realpath(home_expanded(files), 0)
 	if not facts_of(served_folder).is_folder { raise "web: ${files} is no folder to serve" }
 	serve(port, address)
@@ -157,6 +159,8 @@ serve(files: path, port: int = port_given(), address: text = address_given()) :=
 folder(name: text) as path := name as path
 # the folder whose files are served, "" for none
 global served_folder = ""
+# the header lines its files are sent with besides their own
+global served_headers: list<text> = []
 # the word a built server is started with after the option, `./app --port 9000`, else the default
 option_given(option: text, default: text) as text := {
 	at = args.index_of(option)
@@ -224,21 +228,26 @@ class Connection {
 	sent: int = 0
 	file: int = 0
 	left: int = 0
+	kept: bool = no
 }
 /* what a request is answered with: the HTTP answer whole, or its head and the open file whose bytes, so many, are its
    body, sent as they are read, so a large one is never held */
 class Reply { answer: text, file: int = 0, size: int = 0 }
 
+/* a running server: its open connections, what answers a request, C's buffer for a turn's bytes, and how recv and send
+   are called */
+class Serving { open: list<Connection>, answer: (Request) -> Reply, buffer: int, reading: int, sending: int }
+
 /* every connection of the listening socket served by one loop, its requests answered one after the other, each by the
-   whole HTTP answer given for it */
+   reply given for it */
 served_at(listener: int, answer: (Request) -> Reply) := {
-	open: list<Connection> = []
-	watches = calloc(MOST_CONNECTIONS + 1, WATCH_BYTES)
-	buffer = calloc(1, TURN_BYTES)
 	linux = system_name() == LINUX
 	at_once = if linux then LINUX_AT_ONCE else BSD_AT_ONCE
 	no_signal = if linux then LINUX_NO_SIGNAL else BSD_NO_SIGNAL
+	server = Serving([], answer, calloc(1, TURN_BYTES), at_once, at_once + no_signal)
+	watches = calloc(MOST_CONNECTIONS + 1, WATCH_BYTES)
 	while yes {
+		open = server.open
 		watched(watches, 0, if #open < MOST_CONNECTIONS then listener else CLOSED, CAN_READ)
 		for i in 0 .. #open {
 			watched(watches, i + 1, open[i].socket, if open[i].stage == Stage.answering then CAN_WRITE else CAN_READ)
@@ -247,15 +256,14 @@ served_at(listener: int, answer: (Request) -> Reply) := {
 		for i in 0 .. #open {
 			connection = open[i]
 			if happened(watches, i + 1) {
-				if connection.stage == Stage.answering { sent_on(connection, buffer, at_once + no_signal) }
-				else { read_on(connection, recv(connection.socket, buffer, TURN_BYTES, at_once), buffer, answer) }
+				if connection.stage == Stage.answering { send_on(connection, server) } else { read_on(connection, server) }
 			}
 			if connection.socket != CLOSED and moment() >= connection.deadline { late(connection) }
 		}
-		open = open.filter(connection => connection.socket != CLOSED)
+		server.open = open.filter(connection => connection.socket != CLOSED)
 		if happened(watches, 0) {
 			client = accept(listener, 0, 0)
-			if client >= 0 { open.add(Connection(client, moment() + HEAD_MS, body: [])) }
+			if client >= 0 { server.open.add(Connection(client, moment() + HEAD_MS, body: [])) }
 		}
 	}
 }
@@ -271,10 +279,14 @@ moment() as int := clock_nanos(MONOTONIC_CLOCK, NANOS_PER_MILLI) ÷ NANOS_PER_MI
 soonest(open: list<Connection>) as int := if open is empty then FOREVER else max(open.map(connection => connection.deadline).min - moment(), 0)
 
 # the bytes that came of a connection, or its end
-read_on(connection: Connection, got: int, buffer: int, answer: (Request) -> Reply) := {
+read_on(connection: Connection, server: Serving) := {
+	got = recv(connection.socket, server.buffer, TURN_BYTES, server.reading)
 	if got <= 0 { ended(connection); return }
-	if connection.stage == Stage.leaving { return }
-	came = field_bytes(buffer, 0, got)
+	if connection.stage == Stage.asking { taken(connection, field_bytes(server.buffer, 0, got), server) }
+}
+# more of a request, which is answered once it is whole; what follows it is the start of the next one
+taken(connection: Connection, more: text, server: Serving) := {
+	came = more
 	if connection.head == "" {
 		connection.arrived += came
 		head = head_of(connection.arrived)
@@ -284,13 +296,15 @@ read_on(connection: Connection, got: int, buffer: int, answer: (Request) -> Repl
 		}
 		if not connection.arrived.contains(HEAD_END) { return }
 		connection.head = head
-		came = body_of(connection.arrived)
+		came = bytes_between(connection.arrived, byte_count(head + HEAD_END), byte_count(connection.arrived))
 		if not body_expected(connection) { return }
 		connection.deadline = moment() + BODY_MS
 	}
-	connection.body.add(came)
-	connection.missing -= byte_count(came)
-	if connection.missing <= 0 { answering(connection, answered_whole(connection, answer)) }
+	own = min(connection.missing, byte_count(came))
+	connection.body.add(bytes_between(came, 0, own))
+	connection.missing -= own
+	connection.arrived = bytes_between(came, own, byte_count(came))
+	if connection.missing == 0 { answered_whole(connection, server) }
 }
 # how long the body of a request is by its head, yes when it may come; a head that says it wrongly is refused
 body_expected(connection: Connection) as bool := {
@@ -311,39 +325,63 @@ body_expected(connection: Connection) as bool := {
 	}
 	yes
 }
-# the answer to a whole request; to a HEAD its head alone
-answered_whole(connection: Connection, answer: (Request) -> Reply) as text := {
-	reply = try answer(request_of(connection.head, connection.body.join(""))) catch e {
+/* a whole request answered, a HEAD by the head of its answer alone; the connection is kept for the next one where its
+   client asks for that, as browsers do, and there is room for others */
+answered_whole(connection: Connection, server: Serving) := {
+	asked = connection.head
+	reply = try server.answer(request_of(asked, connection.body.join(""))) catch e {
 		Reply(http_text(failed(FAILED, e.message)))
 	}
 	connection.file = reply.file
 	connection.left = reply.size
-	if connection.head.starts_with("HEAD ") then head_of(reply.answer) + HEAD_END else reply.answer
+	wants_more = lower(header_fields(asked).get("connection") ?? "").contains(KEEP_ALIVE)
+	connection.kept = wants_more and #server.open <= MOST_CONNECTIONS ÷ 2
+	head = head_of(reply.answer)
+	body = if asked.starts_with("HEAD ") then "" else bytes_between(reply.answer, byte_count(head + HEAD_END), byte_count(reply.answer))
+	answering(connection, head, body)
 }
-answering(connection: Connection, answer: text) := {
-	connection.answer = answer
+answering(connection: Connection, head: text, body: text) := {
+	connection.answer = head + CRLF + "Connection: ${if connection.kept then KEEP_ALIVE else "close"}" + HEAD_END + body
+	connection.sent = 0
 	connection.stage = Stage.answering
 	connection.deadline = moment() + STALLED_MS
 }
 # a request refused before it is whole: told why, and what it still sends read away
 refused(connection: Connection, status: int, why: text) := {
-	answering(connection, http_text(failed(status, why)))
+	connection.kept = no
 	connection.missing = 1
+	answer = failed(status, why)
+	answering(connection, head_of(http_text(answer)), answer.body)
 }
-# the next part of the answer sent; after all of it the connection ends, a refused one once its client is done
-sent_on(connection: Connection, buffer: int, flags: int) := {
+/* the next part of the answer sent; after all of it a kept connection is asked for more, a refused one waited for till
+   its client is done, any other ends */
+send_on(connection: Connection, server: Serving) := {
 	part = bytes_between(connection.answer, connection.sent, min(connection.sent + TURN_BYTES, byte_count(connection.answer)))
-	went = send(connection.socket, part, byte_count(part), flags)
+	went = send(connection.socket, part, byte_count(part), server.sending)
 	if went <= 0 { ended(connection); return }
 	connection.sent += went
 	connection.deadline = moment() + STALLED_MS
-	if connection.sent == byte_count(connection.answer) {
-		if connection.left > 0 { file_read_on(connection, buffer); return }
-		if connection.missing <= 0 { ended(connection); return }
+	if connection.sent < byte_count(connection.answer) { return }
+	if connection.left > 0 { file_read_on(connection, server.buffer) }
+	else if connection.kept { asked_again(connection, server) }
+	else if connection.missing == 0 { ended(connection) }
+	else {
 		shutdown(connection.socket, SENDING)
 		connection.stage = Stage.leaving
 		connection.deadline = moment() + LEAVING_MS
 	}
+}
+# a kept connection ready for its next request, whose start may have come with the last one
+asked_again(connection: Connection, server: Serving) := {
+	file_closed(connection)
+	more = connection.arrived
+	connection.arrived = ""
+	connection.head = ""
+	connection.body = []
+	connection.answer = ""
+	connection.stage = Stage.asking
+	connection.deadline = moment() + HEAD_MS
+	if more != "" { taken(connection, more, server) }
 }
 # the next part of the file that is the answer's body; one cut short since ends the connection, which tells the client
 file_read_on(connection: Connection, buffer: int) := {
@@ -362,9 +400,13 @@ late(connection: Connection) := {
 	}
 }
 ended(connection: Connection) := {
-	if connection.file != 0 { fclose(connection.file) }
+	file_closed(connection)
 	close(connection.socket)
 	connection.socket = CLOSED
+}
+file_closed(connection: Connection) := {
+	if connection.file != 0 { fclose(connection.file) }
+	connection.file = 0
 }
 
 /* the file of the served folder a request asks for, ø where a route of the program answers it or there is none: its
@@ -385,7 +427,7 @@ file_reply(asked: Request) as Reply? := {
 	}
 	if not facts.is_file { return ø }
 	mark = "\"${digits(facts.changed, HEX)}-${digits(facts.size, HEX)}\""
-	headers = ["ETag: ${mark}", "X-Content-Type-Options: nosniff"]
+	headers = ["ETag: ${mark}", "X-Content-Type-Options: nosniff"] + served_headers
 	said(status: int) := http_head(Answer(status, content_type(asked_parts.last), headers, ""), facts.size)
 	if (asked.headers.get("if-none-match") ?? "").contains(mark) { return Reply(said(NOT_MODIFIED)) }
 	if asked.method == "HEAD" { return Reply(said(OK)) }
@@ -454,6 +496,6 @@ http_text(answer: Answer) as text := http_head(answer, byte_count(answer.body)) 
 # an answer's status and header lines, its body of that many bytes to follow
 http_head(answer: Answer, size: int) as text := {
 	status_line = "HTTP/1.1 ${answer.status} ${phrase(answer.status)}"
-	sized = ["Content-Length: ${size}", "Connection: close"]
+	sized = ["Content-Length: ${size}"]
 	([status_line, "Content-Type: ${answer.content_type}"] + answer.header_lines + sized).join(CRLF) + HEAD_END
 }

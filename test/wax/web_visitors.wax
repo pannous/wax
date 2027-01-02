@@ -39,4 +39,4 @@ def asked(path, more=''):
 	c = connect(); c.sendall(('GET %s HTTP/1.1\r\n%s\r\n' % (path, more)).encode())
 	return read_whole(c)
 »
-visited(server: Served, code: text) as text := without_line_ends(python_printed(VISITOR.replace("PORT", server.port) + code))
+visited(server: Served, code: text) as text := without_line_ends(python_printed("PORT = ${server.port}\n" + VISITOR + code))
