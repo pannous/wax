@@ -1,8 +1,7 @@
 # The collector  
 
-A program run by the native wax keeps its values in one heap of a fixed size, 4 GB unless `--heap-mb <n>` says  
-otherwise ([[cli]]). The collector frees what the program no longer reaches whenever the heap is full; a program whose  
-live values outgrow half the heap stops, saying so.  
+The collector frees the values a program no longer reaches. `--heap-mb <n>` says how many MB they may take ([[cli]]); a  
+program whose values no longer fit stops and says so.  
 
 ```wax
 use collector

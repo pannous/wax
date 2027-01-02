@@ -1075,6 +1075,11 @@ check "a built program makes many times its heap of garbage, collected" "$(built
 check "a built program that paused collecting stops when its heap is full" "$(built_heard paused)" "GC paused and heap full"
 check "a built program that resumed collecting runs on" "$(built_heard resumed)" "done"
 check "a built program collecting itself while paused runs on" "$(built_heard collected)" "done"
+# small values that stay among many that go leave room in pieces, which a full heap puts together for a large list
+printf '%s\n' 'class Found { name: text; at: float }' 'kept: list<Found> = []' 'rows: list<list<float>> = []' 'for round in 1 to 20 {' \
+	'	passing: list<Found> = []' '	for i in 1 to 200000 { found = Found("found ${i}", float(i)); passing.add(found); if i % 40 == 0 { kept.add(found) } }' \
+	'	if round % 2 == 0 { rows.add((1 to 200000).map(i => float(i))) }' '}' 'print "done"' >"$stage/scattered.wax"
+check "a built program whose free heap is in pieces runs on" "$(built_heard scattered)" "done"
 # the heap is the whole program's, all its tasks' threads together: what fits it without threads fits it with them
 printf '%s\n' 'use tasks' 'held(n: int) as int := { xs = (1 upto 2000000).map(i => i + n); #xs }' \
 	'print await_all((1 to 8).map(n => go held(n)))' 'print "done"' >"$stage/held_by_tasks.wax"

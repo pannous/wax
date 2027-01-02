@@ -74,8 +74,8 @@ wax rename area size                   # in every .wax file below the current fo
 ## Options  
 
 `wax help options` lists them, each before the command or file: `--no-window` (no window: a painting is written as a  
-PNG), `--mute` (no sound), `--heap-mb <n>` (the heap in MB, one size that never grows, 4096 by default; a program  
-collects from its own code: [[library-collector]]), `--no-gc` (no collector: a run stops once it has allocated the heap), `--backtrace` (what was running when the time  
+PNG), `--mute` (no sound), `--heap-mb <n>` (the most MB a program's values may take; a program can also  
+collect from its own code: [[library-collector]]), `--no-gc` (no collector: a run stops once it has allocated the heap), `--backtrace` (what was running when the time  
 was up). A CI machine runs with `--no-window --mute`. Everything else a program chooses is written in the program, never in an environment variable.  
 
 ## Build modes  
