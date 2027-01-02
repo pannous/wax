@@ -11,6 +11,7 @@ use prove.goals
 use prove.options
 use prove.verdicts
 use prove.lean
+use prove.lean_terms
 use prove.certificates
 use prove.bodies
 use prove.answers
@@ -211,7 +212,9 @@ try {
 		eprint "the laws did not run: ${unran}"
 	}
 	proved = (1 to #laws).filter(at => verdicts#at.said.starts_with("${laws#at.name}: ${PROVED}")).map(at => laws#at)
-	if arguments.lean != "" {
+	if arguments.lean.ends_with(TERMS_ENDING) {
+		write(arguments.lean, lean_terms(TYPES.environment, laws.filter(law => law.unproved == ø).map(law => kernel_name(law))).lines.join("\n") + "\n")
+	} else if arguments.lean != "" {
 		exported = lean_exported(TYPES.environment, QUESTIONS.open)
 		write(arguments.lean, lean_file(exported))
 		if arguments.questions {
