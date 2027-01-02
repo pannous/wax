@@ -61,6 +61,8 @@ class Own {
 	written: list<int> = []
 	# the parameters among them whose items it adds or takes off, not only sets
 	resized: list<int> = []
+	# how deep below a parameter it writes, by the parameter's place: 1 an item or field of it, 2 any part farther in
+	deepest: map<int, int> = {}
 	made: list<text> = []
 	given: list<text> = []
 	captured: list<text> = []
@@ -424,13 +426,13 @@ writes_passed(group: list<text>, x: Joining) := {
 		changed = no
 		for member in group {
 			own = own_of(member, x)
-			before = #own.written + #own.resized + #own.captured
+			before = #own.written + #own.resized + #own.captured + own.deepest.values.sum
 			arguments_written(own, x)
 			for value in own.values {
 				if own_of(value.key, x).written is not empty { effect_added(Effect.State, value.caught, own) }
 			}
 			for call in own.calls { captures_given(own_of(call.key, x), own) }
-			if round and #own.written + #own.resized + #own.captured != before { changed = yes }
+			if round and #own.written + #own.resized + #own.captured + own.deepest.values.sum != before { changed = yes }
 		}
 	}
 	for member in group { x.passed[member] = yes }
@@ -439,7 +441,7 @@ writes_passed(group: list<text>, x: Joining) := {
 arguments_written(own: Own, x: Joining) := for pass in own.passes {
 	own.copied = pass.copied
 	callee = own_of(pass.key, x)
-	for at in callee.written.filter(at => at <= #pass.arguments) { written_into(pass.arguments#at, pass.caught, own, x, callee.resized.contains(at)) }
+	for at in callee.written.filter(at => at <= #pass.arguments) { written_into(pass.arguments#at, pass.caught, own, x, callee.resized.contains(at), callee.deepest.get(at) ?? 0) }
 }
 /* a function given as a value, named or written in place: it may be given anything, so it may fail by any divisor,
    and what it writes into is State (writes_passed) */
@@ -474,18 +476,20 @@ divisor_met(divisor: Node, caught: bool, own: Own) as bool := {
    into that value itself, never one into a value it holds (`ys = [p]; ys#1.n = 1` writes into p), but one into a part
    it made whole with it (`r = Runs([], []); r.starts.add(1)`) until a write into the local itself may give it another;
    one into a table the library keeps, the big ints' in types/big.wax, is its memo (is_memo); any other is State */
-written_into(target: Node, caught: bool, own: Own, x: Joining, resizes: bool) := {
+written_into(target: Node, caught: bool, own: Own, x: Joining, resizes: bool, inside: int = 0) := {
 	own.writes = yes
 	if breaks_sharing(target, resizes, own, x) { added_once(own.shared, target) }
 	# a list written into after it was copied under a wider name, which would miss the write
 	for copy in own.copied { if path_key(target) != ø and path_key(copied_from(copy)) == path_key(target) { added_once(own.shared, copy) } }
 	root = written_root(target, 0, own, x, yes) ?? return effect_added(Effect.State, caught, own)
+	root.steps += inside
 	if root.shared != ø and breaks_sharing(root.shared!, resizes, own, x) { added_once(own.shared, root.shared!) }
 	if root.fresh { return if root.steps > 0 { effect_added(Effect.State, caught, own) } }
 	if own.library and is_bound(root.name, Global) { return }
 	at = parameter_at(root.name, own)
 	if at > 0 {
 		if resizes and root.steps == 0 { added_once(own.resized, at) }
+		own.deepest[at] = max(own.deepest.get(at) ?? 0, min(root.steps, 2))
 		return added_once(own.written, at)
 	}
 	key = local_key(root.name)
@@ -532,7 +536,7 @@ local_set(place: Node, value: Node, own: Own, x: Joining) := {
 	key = local_key(declared_name(place))
 	if is_made(unwrapped(value), x) {
 		added_once(own.made, key)
-		if is_whole(unwrapped(value), x) { added_once(own.whole, key) } else { whole_lost(key, own) }
+		if is_whole(value, x) { added_once(own.whole, key) } else { whole_lost(key, own) }
 	} else {
 		added_once(own.given, key)
 		# a rule's own name, as of `xs as list<any>`, is no other name of the list; a new list, so a call already read keeps those copied before it
@@ -566,13 +570,11 @@ callee_of(called: Node, x: Joining) as Own? := {
 }
 # A local may have a part that holds a value it did not make.
 whole_lost(key: text, own: Own) := { own.whole = own.whole.filter(held => held != key) }
-# a value made with each of its parts made too, `Runs([], [])`, a number or a text as the plainest
-is_whole(value: Node, x: Joining) as bool := match value {
+# a value made with each of its parts made too, `Runs([], [n])`, or one without parts to write into, a number or a text
+is_whole(value: Node, x: Joining) as bool := not is_object(value_type(value), x.s) or match unwrapped(value) {
 	Prim(operation, arguments) => no
-	Call(called, arguments) => is_made(value, x) and arguments.all(argument => is_whole(unwrapped(argument), x))
-	Number(n) => yes
-	Text(t) => yes
-	List(items, bracket, separator) => items.all(item => is_whole(unwrapped(item), x))
+	Call(called, arguments) => is_made(unwrapped(value), x) and arguments.all(argument => is_whole(argument, x))
+	List(items, bracket, separator) => items.all(item => is_whole(item, x))
 	_ => no
 }
 # a call of a record's maker, `Pair2([], [])`, its name defined where the record is declared
