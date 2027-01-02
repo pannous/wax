@@ -102,6 +102,20 @@ echo "fee(n: int) as int := $deep" >inside.wax
 check "a program nested too deep to follow is refused in a line" "$(said reads.laws.wax)" "wax: reads.laws.wax is not checked: it takes calls nested deeper than any machine is asked to follow
 exit 1"
 cd ..
+# the steps of a check are those of its laws, the sources they use and the proof, whatever else lies in the folder
+mkdir -p bare/rules crowded/rules
+printf '%s\n' 'fee(n: int) as int := n + n' | tee bare/rules/fees.wax >crowded/rules/fees.wax
+printf '%s\n' 'use rules.fees' 'law doubled(n: int): fee(n) == 2 * n' | tee bare/fees.laws.wax >crowded/fees.laws.wax
+for other in $(seq 200); do mkdir "crowded/folder$other"; echo "other$other := $other" | tee "crowded/other$other.wax" >"crowded/rules/other$other.wax"; done
+checked_in() { (cd "$1" && ended --steps "$2" fees.laws.wax); }
+checked_in bare 64000000000 >/dev/null
+cp bare/fees.proof crowded/
+low=0 high=64000000000
+while [ $((high - low)) -gt 1000 ]; do
+	middle=$(((low + high) / 2))
+	if [ "$(checked_in bare $middle)" == "exit 0" ]; then high=$middle; else low=$middle; fi
+done
+check "other files in the folder take no steps" "$(checked_in crowded $high) $(checked_in crowded $low)" "exit 0 exit 1"
 
 # a law over functions says which it holds of
 printf '%s\n' 'class Rule { name: text; fee: (int) -> int }' 'law one(f: (int) -> int, n: int): f(n) == f(n)' \

@@ -154,6 +154,7 @@ try {
 	arguments = door_arguments(args)
 	if arguments.costs { stage_costs.on = yes; cost_charged(Stage.Compile) }
 	if arguments.proof != "" { WRITTEN_PROOF.use = if arguments.again then Writing else Checking }
+	if arguments.listed != "" { listing_taken(arguments.listed) }
 	# a written proof of no program: the library is kept for the checks after
 	if arguments.proof != "" and arguments.programs is empty {
 		library_kept(arguments.wax_folder)

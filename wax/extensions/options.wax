@@ -32,6 +32,8 @@ enum CommandOption {
 	/* `--proof <file>`: the verify tool answers every question by this written proof alone, with `--again` by what it finds and
 	   writes there (extensions/written_proof.wax), without a program keeps the library for such runs; `wax proof --accept <axiom>`: what a law may rest on without proof */
 	Proof = "--proof", Accept = "--accept",
+	# `--listed <file>`: the verify tool takes what its folders hold from this file, or writes it and stops where there is none (prove/laws.wax)
+	Listed = "--listed",
 	# `wax proof --steps <n>`: the wasm instructions a check may take, the same count on every machine
 	Steps = "--steps",
 	# `--strict` (wax verify) refuses an obligation left to the run (wiki/strict.md).

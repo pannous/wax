@@ -36,6 +36,7 @@ use kernel.forms
 use prove.prove
 use prove.verdicts
 use extensions.written_proof
+use extensions.packed
 use prove.goals
 use prove.steps
 use extensions.extended
@@ -128,6 +129,31 @@ library_kept(wax_folder: text) := {
 	front = language_started()
 	verify_warm_kept(front, wax_folder, library_read(front, wax_folder).types)
 }
+/* What the folders a check looks in hold (`--listed <file>`), so that its steps depend on the files it uses, not on what else
+   lies beside them nor on the order the machine lists them in. A first run reads the program, writes the names of the
+   files it used for each folder it listed, and the files of its modules, and stops; the run that counts lists no folder and is
+   refused where its modules are not those. */
+class Listing { file: text = ""; modules: list<text>? = ø }
+LISTING: Listing = Listing()
+listing_taken(file: text) := {
+	LISTING.file = file
+	if exists(file) {
+		parts = items_of(unpack(read(file))).map(items_of)
+		LISTING.modules = parts#1.map(text)
+		for folder in parts#2 { listings[text(items_of(folder)#1)] = items_of(folder).drop(1).map(text) }
+	}
+}
+listing_held(modules: list<text>) := if LISTING.file != "" {
+	if LISTING.modules != ø {
+		if modules != LISTING.modules! { raise "the laws read ${modules.join(", ")}, where ${LISTING.modules!.join(", ")} were listed" }
+		return
+	}
+	used: map<text, bool> = {}
+	for file in sources_read.keys { for path in prefixes_joined(absolute_path(file).split("/")) { used[path] = yes } }
+	folders = listings.keys.map(folder => text_list([folder] + listings[folder].filter(name => used.has(normalized_path(absolute_path(in_folder(folder, name)))))))
+	write(LISTING.file, pack(data_list([text_list(modules), data_list(folders)])))
+	exit(0)
+}
 program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "", hosted: bool = yes) as ProgramTyped := {
 	front = language_started()
 	own_grammar(front, program, wax_folder)
@@ -155,6 +181,7 @@ program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "
 	vouching_ready(TYPES.environment)
 	TYPES.proving = yes
 	modules = used_modules(front, split.code).map(module => if hosted then module else unexported_module(module)) + [module_declared(declared_program(split.code))]
+	listing_held(modules.map(module => module.file))
 	typed = typed_modules(front, modules, warm.types, program)
 	verify_warm_kept(front, wax_folder, warm.types)
 	refusals = TYPES.refused!

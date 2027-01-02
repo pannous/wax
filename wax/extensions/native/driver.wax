@@ -260,40 +260,52 @@ proof_ran(words: list<text>) := {
 	if not lies_in(laws, ".") { proof_refused("${laws} is not in the current folder, and wax proof reads no other") }
 	proof = laws[.. #laws - #LAWS_ENDING] + PROOF_ENDING
 	global run_input = laws
-	asked = certificate_words([]).map(word => word.replace(seed_part(""), SEED_MOUNTED)) + accepted + [laws]
-	# every run of the tool is counted, so what a search finds is no deeper than a check may go; the check's steps alone are limited
+	stage = mkdtemp(temporary_path(STAGE_TEMPLATE))
+	asked = [text(Listed), "${STAGE_FOLDER}/${LISTED_PART}"] + certificate_words([]).map(word => word.replace(seed_part(""), SEED_MOUNTED)) + accepted + [laws]
+	ended = (status: int) => {
+		for made in [LISTED_PART, VERDICTS_PART, PROOF_PART] { unlink("${stage}/${made}") }
+		rmdir(stage)
+		exit(if status == 0 then 0 else 1)
+	}
+	search = [text(CommandOption.Proof), "${STAGE_FOLDER}/${PROOF_PART}", text(Again)] + asked
+	staged = Mounted(stage, STAGE_FOLDER)
+	limit = if steps == "" then PROOF_STEPS else atol(steps)
 	global steps_cap
-	steps_cap = ANY_STEPS
+	steps_cap = limit
 	engine_started()
+	# the first run only lists the files the laws read
+	listed = proof_status(search, staged)
+	if listed != 0 { ended(listed) }
 	if #given < #words or is_missing(proof) {
 		eprint("wax proof: the proof is searched for and written to ${proof}")
-		stage = mkdtemp(temporary_path(STAGE_TEMPLATE))
 		found = "${stage}/${VERDICTS_PART}"
-		written = "${stage}/${PROOF_PART}"
-		failed = proof_status([text(CommandOption.Proof), "${STAGE_FOLDER}/${PROOF_PART}", text(Again)] + asked, [Mounted(stage, STAGE_FOLDER)], found) != 0
-		if failed { print file_text(found) } else { file_written(proof, "wb", file_text(written)) }
-		for made in [found, written] { unlink(made) }
-		rmdir(stage)
-		if failed { exit(1) }
+		# a search is counted too, so what it finds is no deeper than a check may go, but takes as many steps as it needs
+		steps_cap = ANY_STEPS
+		if proof_status(search, staged, found) != 0 {
+			print file_text(found)
+			ended(1)
+		}
+		file_written(proof, "wb", file_text("${stage}/${PROOF_PART}"))
+		steps_cap = limit
 	}
-	steps_cap = if steps == "" then PROOF_STEPS else atol(steps)
-	exit(if proof_status([text(CommandOption.Proof), proof] + asked) == 0 then 0 else 1)
+	ended(proof_status([text(CommandOption.Proof), proof] + asked, Mounted(stage, STAGE_FOLDER, written: no)))
 }
 # the steps a check may take: a law about a small program takes under 30 billion, a file of some forty laws under 200
 PROOF_STEPS := 1000000000000
 # more than any run takes
 ANY_STEPS := 4611686018427387904
 /* The names the verify tool knows its folders by under `wax proof`, the same on every machine, so that its steps are: the
-   current folder, wax's own, and the one it writes a proof to, which holds that file and the verdicts of the search */
+   current folder, wax's own, and the one of the runs, which holds what the folders hold, the proof found and its verdicts */
 LAWS_FOLDER := "/laws"
 SEED_MOUNTED := "/wax/"
 STAGE_FOLDER := "/written"
 PROOF_PART := "found.proof"
 VERDICTS_PART := "verdicts"
+LISTED_PART := "listed"
 /* The verify tool run on these arguments in this process, seeing the current folder and wax's own, both read only, and the
-   folders added; its exit status. The library it reads is kept by a run that sees no file of the program. */
-proof_status(arguments: list<text>, added: list<Mounted> = [], output: text = "") as int := {
-	seen = [Mounted(realpath(".", 0), LAWS_FOLDER, written: no)] + added
+   folder of the runs; its exit status. The library it reads is kept by a run that sees no file of the program. */
+proof_status(arguments: list<text>, staged: Mounted, output: text = "") as int := {
+	seen = [Mounted(realpath(".", 0), LAWS_FOLDER, written: no), staged]
 	status = verify_closed(arguments, seen, no, output)
 	if status != LIBRARY_UNKEPT { return status }
 	eprint("wax proof: the library is read once and kept for every check after")

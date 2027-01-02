@@ -36,7 +36,7 @@ in_place(path: text) as text := {
 	path.replace(own, placed_files[own])
 }
 # Sort the names in a file's folder so a compile reads them in one order regardless of the host's listing order.
-names_beside(file: text) as list<text> := list_files(folder_of(file)).sorted
+names_beside(file: text) as list<text> := listed_in(folder_of(file))
 LIBRARY_FOLDER := "lib"
 /* Find the standard library: lib beside the compiler's folder (a seed's), or one folder above it (the tree's
    wax/compiler.wax reads <tree>/lib). If neither exists, use the one beside, which lists nothing. */
