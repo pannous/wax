@@ -132,12 +132,22 @@ Steps 2 and 3 are differences of counted parts. The range in step 3 is the work 
 ## Risks  
 
 - **Results.** Library code is compiled for the result the word has there. A program's `text(t: Todo)` that gives an int cannot join. It has to be refused, with the word's result named.  
-- **Effects.** A compiled caller of `show(any)` was typed as one that only computes. A program's `show` that prints or changes something would make that untrue. The head needs a written effect, and a definition with more is refused. This is the one point that can go wrong silently, so it comes first in the tests.  
-- **Proofs.** A law about a function that calls a head must hold for every class that may join, or must name the word's own law. Proofs over a program read the sources, as now.  
+- **Effects.** A compiled caller of `show(any)` was typed as one that only computes. A program's `show` that prints, changes something, can fail or may not end would make that untrue. The head has a written effect, and a definition with more is refused, naming the word, the place and the fix. This is the one point that can go wrong silently, so it comes first in the tests.  
+- **Proofs.** See below.  
 - **Order of starts.** A module joins after those it uses. In a merged build the order is the one `modules_starting` writes.  
 - **Several modules with wide definitions of one word** that do not know each other: the later one is asked first. The wiki wants a refusal when several overloads fit.  
 - **Speed.** About 1 to 2 ns for each call on an any.  
 - **Module size.** Ready modules grow by the instances they export. Not counted.  
+
+## Laws over a head  
+
+- **A head is opaque to proofs**: a constant of its type and effect that never unfolds to the library's choices. So are class tests and field reads on an any, or a proof could rest on "these are all the classes" through them.  
+- **A proof uses a law of a head only where the word states that law over any.** No word does at first, so a proof knows a head's type and effect alone.  
+- **Such a law is proved for the dispatcher after joining**, in each program, or named as an assumption in "rests on". The library's proof covered only the library's classes. For a law over two values, such as symmetry of `==(any, any)`, the mixed pairs count too; where two modules join that do not know each other, the program using both proves those pairs.  
+- **A call whose types are known** goes to its overload, and its proofs stay as they are.  
+- **Unfolding in a program's own proof** would be sound for the dispatcher that runs after all starts, with that dispatcher's choices in the certificate's key. It waits until a law needs it.  
+
+Tests: a program whose `show(t: Todo)` can fail is refused. One whose `==(Todo, any)` is not symmetric is allowed while `==` states no such law, and no proof may use symmetry.  
 
 ## First step of the dispatcher  
 
