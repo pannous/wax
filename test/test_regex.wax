@@ -41,6 +41,13 @@ check("classes in brackets", found("[^\\W\\d]+|[\\d.]+", ["room12 été_3 7."]),
 check("a lazy repeat takes as few as it can", found("<b.*?</b>|x{1,3}?", ["<b>one</b> and <b>two</b>", "xx"]), "<b>one</b>+<b>two</b>|x+x")
 check("a repeat of what may be empty ends", found("(a*)*b|(x|y?)+z", ["aab", "xyz"]), "aab|xyz")
 check("a long text is matched whole", #first_match("a" * 100000, "(a|b)*")!, 100000)
+# characters by their codes, and a backslash before a letter that names nothing
+check("a character by its code", found("\\x41|\\u00e9|\\u4EAC", ["xA", "cafe é", "北京"]), "A|é|京")
+check("codes in brackets, as the ends of a range too", found("[\\x00-\\x1f]|[\\u0430-\\u044f]+", ["box", "a\tb", "x мир"]), "|\t|мир")
+check("a form feed", found("\\f", ["f\u{c}"]), "\u{c}")
+check("a sign after a backslash is itself", found("\\.\\-\\/[\\]\\-]", ["a.-/]", ".-/-"]), ".-/]|.-/-")
+refusal(pattern: text): text := try { "${matches("a", pattern)}" } catch e { e.message }
+check("an escape of a letter or digit that names no character is refused", ["\\q", "(a)\\1", "[\\b]", "\\x4", "[\\u00g0]"].map(refusal), ["regex \\q: \\q names no character at 3", "regex (a)\\1: \\1 names no character at 6", "regex [\\b]: \\b names no character at 4", "regex \\x4: \\x takes 2 hex digits at 3", "regex [\\u00g0]: \\u takes 4 hex digits at 4"])
 
 # an event reaches its handler in a program that uses regex (wiki/signal.md)
 global alarms = 0

@@ -1,7 +1,7 @@
 # The standard module regex (wiki/library-regex.md): regular expressions in plain wax, one engine everywhere. The
 # syntax is POSIX extended with the classes everybody writes: . [abc] [^a-z] * + ? {n} {n,} {n,m} | (group) (?:group)
-# ^ $ \d \w \s \D \W \S \b, a backslash taking any other character literally, and *? +? ?? {n,m}? taking as few as they
-# can. \w and \b know the letters of every script. A pattern is parsed into a tree, compiled into a small program and
+# ^ $ \d \w \s \D \W \S \b, \n \t \r \f \v, \xHH and \uHHHH for the character of that code, a backslash before a sign
+# for the sign itself, and *? +? ?? {n,m}? taking as few as they can. \w and \b know the letters of every script. A pattern is parsed into a tree, compiled into a small program and
 # run by backtracking, the leftmost match first and the alternatives in their order (as Perl and JavaScript do).
 # Look-around `(?=…)` `(?!…)` `(?<=…)` `(?<!…)`, `(?i)` at the start to ignore case; no backreferences. The words are
 # matches(subject, pattern), first_match(subject, pattern), find_all(subject, pattern) and
@@ -71,13 +71,9 @@ escape_set(letter: text): CharSet? := match letter {
 	"S" => CharSet(SPACE_RANGES, yes)
 	_ => ø
 }
-# the character a backslash escape writes: \n, \t, \r, else the character itself
-escaped_code(letter: text): int := match letter {
-	"n" => 10
-	"t" => 9
-	"r" => 13
-	_ => ord(letter)
-}
+# the characters letters write after a backslash, and how many hex digits follow the two that take a code
+CONTROL_CODES := {n: 10, t: 9, r: 13, f: 12, v: 11}
+CODE_SIZES := {x: 2, u: 4}
 
 # --- parsing
 
@@ -187,13 +183,36 @@ length_of(n: Piece): int := {
 		_ => 0
 	}
 }
+# the character an escape writes whose letter was just read: \n, \x41, else the sign itself
+escaped_code(r: Reader, letter: text): int := {
+	if CONTROL_CODES.has(letter) { return CONTROL_CODES[letter] }
+	size = CODE_SIZES.get(letter) ?? 0
+	if size == 0 {
+		if is_word_at(letter.codepoints, 0) and letter != "_" { refused(r, "\\${letter} names no character") }
+		return ord(letter)
+	}
+	digits = r.pattern[r.at:r.at + size]
+	if #digits < size or not is_hex(digits) { refused(r, "\\${letter} takes ${size} hex digits") }
+	r.at += size
+	hex_value(digits)
+}
 escape_of(r: Reader): Piece := {
 	letter = taken(r)
 	if letter == "" { refused(r, "a pattern ending in a backslash") }
 	set = escape_set(letter)
 	if letter == "b" then piece(WordBoundary, [])
 	else if set != ø then chars_piece(set!)
-	else chars_piece(CharSet([[escaped_code(letter), escaped_code(letter)]], no))
+	else {
+		code = escaped_code(r, letter)
+		chars_piece(CharSet([[code, code]], no))
+	}
+}
+# the code of a character in a bracket, which an escape may write
+bracket_code(r: Reader, c: text): int := {
+	if c != "\\" { return ord(c) }
+	letter = taken(r)
+	if letter == "" { refused(r, "an unclosed [") }
+	escaped_code(r, letter)
 }
 # [abc], [^a-z], [\d_]: a ] right after the opening is literal
 bracket_of(r: Reader): CharSet := {
@@ -211,11 +230,11 @@ bracket_of(r: Reader): CharSet := {
 			r.at += 1
 			parts.add(part!)
 		} else {
-			low = if c == "\\" then escaped_code(taken(r)) else ord(c)
+			low = bracket_code(r, c)
 			high = low
 			if peek(r) == "-" and r.pattern[r.at + 1:r.at + 2] != "]" and r.pattern[r.at + 1:r.at + 2] != "" {
 				r.at += 1
-				high = ord(taken(r))
+				high = bracket_code(r, taken(r))
 			}
 			ranges.add([low, high])
 		}
