@@ -131,7 +131,7 @@ library_kept(wax_folder: text) := {
 }
 /* What the folders a check looks in hold (`--listed <file>`), so that its steps depend on the files it uses, not on what else
    lies beside them nor on the order the machine lists them in. A first run reads the program, writes the names of the
-   files it used for each folder it listed, and the files of its modules, and stops; the run that counts lists no folder and is
+   files it used for each folder it listed, the files of its modules and the kernel's hash, and stops; the run that counts lists no folder and is
    refused where its modules are not those. */
 class Listing { file: text = ""; modules: list<text>? = ø }
 LISTING: Listing = Listing()
@@ -140,6 +140,7 @@ listing_taken(file: text) := {
 	if exists(file) {
 		parts = items_of(unpack(read(file))).map(items_of)
 		LISTING.modules = parts#1.map(text)
+		CERTIFICATES.kernel = text(parts#3#1)
 		for folder in parts#2 { listings[text(items_of(folder)#1)] = items_of(folder).drop(1).map(text) }
 	}
 }
@@ -151,7 +152,7 @@ listing_held(modules: list<text>) := if LISTING.file != "" {
 	used: map<text, bool> = {}
 	for file in sources_read.keys.map(file => normalized_path(absolute_path(file))) { for path in prefixes_joined(file.split("/")) + [file] { used[path] = yes } }
 	folders = listings.keys.map(folder => text_list([folder] + listings[folder].filter(name => used.has(normalized_path(absolute_path(in_folder(folder, name)))))))
-	write(LISTING.file, pack(data_list([text_list(modules), data_list(folders)])))
+	write(LISTING.file, pack(data_list([text_list(modules), data_list(folders), text_list([kernel_hash()])])))
 	exit(0)
 }
 program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "", hosted: bool = yes) as ProgramTyped := {
