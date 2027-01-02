@@ -130,9 +130,8 @@ library_waiting: Library? = if Waiting in sourced and not is_library(program.fol
 written_module(file: text) as list := {
 	modules = declared_ready(file)
 	if ready_made { ready_parts(language, file) }
-	typed = typed_modules(language, modules, types, file, only: not ready_made, library: library_waiting)
+	typed = tasks_said(typed_modules(language, modules, types, file, only: not ready_made, library: library_waiting))
 	unused_said(typed, file)
-	if Builds in sourced { tasks_in_turn_said(typed) }
 	module_written(language, program.folder, warm, modules, typed, file, ready_made)
 }
 # The program in the file becomes a module (extensions/wasm/library.wax module_written).

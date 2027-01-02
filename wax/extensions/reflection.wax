@@ -15,6 +15,7 @@ use core.type_notation
 use core.rules.stages
 use core.analyze.names
 use core.analyze.types
+use core.analyze.terms
 use core.analyze.calls
 use core.analyze.dispatch
 use core.analyze.function_values
@@ -30,6 +31,22 @@ READS_WORD := "reads"
 GLOBALS_WORD := "globals"
 # `call_effects(run)`, `call_globals(run)`: the effects and the globals of the function a value holds (lib/tasks.wax)
 VALUE_WORDS := {"call_effects": EFFECTS_WORD, "call_globals": GLOBALS_WORD}
+/* `call_copies(run)`, `task_copy_made(x)` (lib/tasks.wax): what a task needs to run on values of its own, a run of the block
+   on copies of what it captures with what puts copies of the program's variables in their place, and a copy of a record */
+COPIES_WORD := "call_copies"
+RECORD_COPY_WORD := "task_copy_made"
+# lib/tasks.wax's words for them: a value's copy, a variable's place, what it held once given another, and the two functions together
+APART_WORD := "task_copy"
+APART_KEPT_WORD := "task_copy_kept"
+PLACE_WORD := "TaskPlace"
+EXCHANGED_WORD := "task_exchanged"
+COPIES_MADE := "TaskCopies"
+/* `shared_named(n)`, which `shared n = 0` leaves (lib/tasks.wax): the program's variables every task reaches, by key */
+SHARED_WORD := "shared_named"
+SHARED_NAMES: map<text, bool> = {}
+# the blocks started as tasks, each with what typing knows, for what is said of them once all is typed (usage/tasks_in_turn.wax)
+class Started { block: Node; function: Signature; typing: TypingState }
+TASKS_STARTED: list<Started> = []
 # the one word an instance answers as its class does, `help(p)`
 INSTANCE_WORD := "help"
 # `f.effects`: what a call of f does besides computing, the answer of `effects of f`
@@ -40,7 +57,7 @@ CLASS_LISTS := ["fields", "methods"]
 PRINT_WORD := "print"
 # `dir(xs)`: the words a value's type has (wiki/reflection.md)
 DIR_WORD := "dir"
-functions_reflected(language: Language) := { REFLECTION.first = [PRINT_WORD]; REFLECTION.of_type[DIR_WORD] = (of, s) => words_taking(value_type(of), s); for word in VALUE_WORDS.keys { REFLECTION.of_type[word] = (of, s) => value_told(language, VALUE_WORDS[word], of, s) }; REFLECTION.answer = (definition: Signature, word: text, instance: bool, s: TypingState) => if instance and word != INSTANCE_WORD then ø else answer(language, definition, word, s) }
+functions_reflected(language: Language) := { REFLECTION.first = [PRINT_WORD]; REFLECTION.of_type[DIR_WORD] = (of, s) => words_taking(value_type(of), s); for word in VALUE_WORDS.keys { REFLECTION.of_type[word] = (of, s) => value_told(language, VALUE_WORDS[word], of, s) }; REFLECTION.of_type[COPIES_WORD] = copies_told; REFLECTION.of_type[RECORD_COPY_WORD] = record_copied; REFLECTION.of_type[SHARED_WORD] = (of, s) => { if of is symbol and is_bound(of, Global) { SHARED_NAMES[variable_key(of)] = yes }; ø }; REFLECTION.answer = (definition: Signature, word: text, instance: bool, s: TypingState) => if instance and word != INSTANCE_WORD then ø else answer(language, definition, word, s) }
 
 answer(language: Language, definition: Signature, word: text, s: TypingState) as Node? := {
 	if word == KERNEL_WORD { return Text(lines_of(functions_reached(definition, s).map(reached => code(names_quoted(define_of(reached, s)))))) }
@@ -69,7 +86,72 @@ answer(language: Language, definition: Signature, word: text, s: TypingState) as
 	(answers.get(word) ?? return ø)()
 }
 # a function written where its instance is not the only one is not told: each instance may do something else
-value_told(language: Language, word: text, of: Node, s: TypingState) as Node? := answer(language, definition_keyed(function_value_key(value_type(of)) ?? only(lambda_keys(of, s)) ?? return ø, s)!, word, s)
+value_told(language: Language, word: text, of: Node, s: TypingState) as Node? := answer(language, value_function(of, s) ?? return ø, word, s)
+value_function(of: Node, s: TypingState) as Signature? := definition_keyed(function_value_key(value_type(of)) ?? only(lambda_keys(of, s)) ?? return ø, s)
+/* a function that makes the copies: it gives the block again, reading a copy of each value it captures, and a function
+   exchanging each variable of the program it reaches with its copy, called before the block and after it */
+copies_told(of: Node, s: TypingState) as Node? := {
+	function = value_function(of, s) ?? return ø
+	TASKS_STARTED.add(Started(of, function, s))
+	captured = captures_of(of)
+	copies = captured.map(definer => name_once("copy of ${definer}", of, s))
+	variables = variables_reached(function, s).map(definer => with_definer(name_once("${definer}", of, s), Global, definer))
+	places = variables.map(name => name_once("place of ${name}", of, s))
+	kept = (1 to #captured).map(at => given(copies#at, word_made(APART_WORD, [with_definer(captured#at, DefinitionKind.Capture, captured#at)], of, s)))
+	put = (1 to #variables).map(at => given(places#at, word_made(PLACE_WORD, [word_made(APART_WORD, [variables#at], of, s)], of, s)))
+	exchanged = (1 to #variables).map(at => Set(variables#at, word_made(EXCHANGED_WORD, [with_definer(places#at, DefinitionKind.Capture, places#at), variables#at], of, s)))
+	exchange = function_written(Block(exchanged + [Empty]), places, of, s)
+	made = Block(kept + put + [word_made(COPIES_MADE, [reading_copies(of, captured, copies, s), exchange], of, s)])
+	function_written(made, captured, of, s)
+}
+# a function of no parameters reading these names of the code around it
+function_written(body: Node, captured: list<Node>, at: Node, s: TypingState) as Node := identified(with_fact(placed_like(Fn(List([], Round, Comma), body), at), CAPTURES, data_list(captured)), s.ids)
+given(name: Node, value: Node) as Node := Set(with_definer(name, DefinitionKind.Local, name), value)
+word_made(word: text, arguments: list<Node>, at: Node, s: TypingState) as Node := named_call(word, definitions_named(word, s), arguments, at, s)
+# the function with each of these captured names read from its copy, a function value of its own
+reading_copies(function: Node, captured: list<Node>, copies: list<Node>, s: TypingState) as Node := {
+	copied = (definer: Node) => { at = (1 to #captured).find(at => same_definer(captured#at, definer)); if at == ø then definer else copies#(at!) }
+	untyped = term_dropped(function)
+	for fact in [TYPE, FUNCTION_VALUE, ADAPTED, text(Fact.TypedHole)] { untyped = without_attribute(untyped, fact) }
+	captures_renamed(untyped, copied, s)
+}
+captures_renamed(n: Node, copied: (Node) -> Node, s: TypingState) as Node := {
+	renamed = rebuilt(n, part => captures_renamed(part, copied, s))
+	# a function inside is another one than the block's as written, which typing holds already
+	if n is Fn then identified(with_fact(without_attribute(renamed, DEFINER), CAPTURES, data_list(captures_of(n).map(copied))), s.ids) else if n is symbol and is_bound(n, Capture) then with_fact(n, DEFINED_AT, copied(defined_at(n))) else renamed
+}
+# the definers of the program's variables a call of a function may read or change, the library's own left out
+variables_reached(function: Signature, s: TypingState) as list<Node> := {
+	found: map<text, Node> = {}
+	for name in functions_reached(function, s, yes).flat_map(each => names_in(each, s)) {
+		if is_bound(name, Global) and not SHARED_NAMES.has(variable_key(name)) and (file_of(defined_at(name)) == ø or not of_library(defined_at(name))) and type_keyed(variable_key(name), s.globals) != ø { found[variable_key(name)] = defined_at(name) }
+	}
+	found.values()
+}
+# a record's copy, each of its fields copied in turn, an enum's case with copies of what it holds; ø for any other value, which is its own copy
+record_copied(of: Node, s: TypingState) as Node? := {
+	record = record_named(s.records, value_type(of)) ?? return ø
+	if cases_of(record) is not empty { return case_copied(of, record, s) }
+	if definitions_named("copy", s) is empty { return ø }
+	made = name_once("copy", of, s)
+	read = with_definer(made, DefinitionKind.Local, made)
+	fields = fields_of(record).map(field => Get(read, Text(name_text(field))))
+	copied = Block([given(made, word_made("copy", [of, True], of, s)), word_made(APART_KEPT_WORD, [of, read], of, s)] + fields.map(field => Set(field, word_made(APART_WORD, [field], of, s))) + [read])
+	# a value of a class extending this one is copied as that one's, with the fields it adds
+	extending = s.records.items.filter(each => class_extended(each) != ø and record_named(s.records, type_term(class_extended(each)!)) == record)
+	whole = extending.fold(copied as Node, (rest: Node, each: Node) => If(Call(symbol(TYPE_TEST_WORD), [of, symbol(record_name(each))]), word_made(APART_WORD, [of], of, s), rest))
+	placed_like(whole, of)
+}
+case_copied(of: Node, record: Node, s: TypingState) as Node? := {
+	holding = cases_of(record).filter(case => case_fields(case) is not empty)
+	if holding is empty { return ø }
+	arms = holding.map(case => {
+		names = (1 to #case_fields(case)).map(at => { made = name_once("held ${at}", of, s); with_definer(made, DefinitionKind.Local, made) })
+		name = with_definer(symbol(text(case_name(case))), DefinitionKind.Case, case_name(case))
+		Arm(Call(name, names), Call(name, names.map(held => word_made(APART_WORD, [held], of, s))))
+	})
+	placed_like(Case(of, arms + (if #holding < #cases_of(record) then [Arm(symbol(WILDCARD), of)] else [])), of)
+}
 # a list of texts whose type is said, so an empty one is a list<text> too
 texts_typed(texts: list<Node>) as Node := marked_typed(with_type_of(data_list(texts.map(each => with_type_of(each, TEXT_TERM))), list_type(TEXT_TERM)))
 # what a function's signature says, also of one compiled into a module, whose source is not at hand
@@ -109,8 +191,9 @@ functions_reached(first: Signature, s: TypingState, with_values: bool = no) as l
 	found
 }
 # whether a file of the language or of the standard library defines a function
-of_library(function: Signature) as bool := {
-	file = file_of(function.definer) ?? return yes
+of_library(function: Signature) as bool := of_library(function.definer)
+of_library(definer: Node) as bool := {
+	file = file_of(definer) ?? return yes
 	[program.folder, library_of(program.folder)].any(folder => file.starts_with(folder + "/"))
 }
 # the names a class lists by one of its words, ø of a function that makes no class

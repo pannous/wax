@@ -1,10 +1,11 @@
 // The tasks of a built program that run at once (lib/tasks.wax), included by program.c: a thread for each processor,
 // each with an instance of the program and a heap of its own. lib/tasks.wax asks by WASI's sched_yield, which any
-// other host answers with nothing: a job not begun yet is begun, one begun is awaited. A job left without an answer
-// runs in its turn, as in a plain run: one whose values changed since its `go`, one that failed (its error is then the
-// plain run's), and one no thread has taken yet.
+// other host answers with nothing: a job not begun yet is begun, one begun is awaited. A job works on a thread's copies of
+// the values as they are at its `go`; its error is part of its answer. A job left without an answer runs in its turn, as
+// in a plain run: one no thread has taken yet and one that trapped. Once its values have changed it cannot: one not
+// taken is waited for, one that trapped is lost, and says so.
 // The heaps of all threads share the program's limit: once one of them is full, the threads end, their heaps are freed
-// and the remaining jobs run in their turn, as in a plain run.
+// and the remaining jobs run in their turn, on the values as they are then, which is said.
 // The values a job reaches are packed once for all threads (wasm-rt-gc-copy.h) and kept while they are unchanged.
 #include <pthread.h>
 #include <stdatomic.h>
@@ -15,6 +16,7 @@
 enum { NOT_BEGUN = 0 };
 // what wax writes between a global's name and its type
 #define TYPE_MARK ": "
+#define HEAP_FULL_SAID "warning: memory is full: the tasks not finished yet run one after the other, on the values as they are then\n"
 // what the threads' copies of a job's values may take together: fewer threads take a job whose values are large
 #define COPIES_BYTES ((size_t)256 << 20)
 
@@ -175,13 +177,11 @@ static wasm_rt_gc_parcel_t* job_answer(worker* worker, job* job) {
 	TASK(job_run)(program, asked);
 	wasm_rt_anyref_t value = TASK(value)(program, asked);
 	wasm_rt_gc_parcel_t* answer = wasm_rt_gc_parcel_new(program->gc_heap);
-	wasm_rt_gc_parcel_return(answer, worker->reached);
-	wasm_rt_gc_parcel_return(answer, worker->library);
-	wasm_rt_gc_parcel_return(answer, worker->given);
 	wasm_rt_gc_pack(answer, &value, sizeof value, true);
 	wasm_rt_gc_pack_objects(answer);
 	wasm_rt_gc_parcel_leave(answer, program->gc_heap);
 	copy_left(&worker->given);
+	if (TASK(changes)(program, asked)) worker_values_left(worker); // the next job takes fresh copies
 	return answer;
 }
 static job* taken_from_waiting(job** at) {
@@ -304,6 +304,7 @@ static void room_made(void) {
 	first_waiting = NULL, last_waiting = &first_waiting;
 	if (values_now) values_left_by_program(program, values_now);
 	values_now = NULL;
+	fputs(HEAP_FULL_SAID, stderr);
 }
 static void job_begun(w2c_program* program, wasm_rt_anyref_t asked) {
 	if (!program_wasi) { // the threads read it
@@ -337,11 +338,11 @@ static void job_begun(w2c_program* program, wasm_rt_anyref_t asked) {
 	pthread_cond_broadcast(&job_added);
 	pthread_mutex_unlock(&jobs_lock);
 }
-// whether a thread began the job, which is then over; one none took is taken back
-static bool job_awaited(job* awaited) {
+// whether a thread answered the job, which is then over; one none took is taken back where the program may run it itself
+static bool job_awaited(job* awaited, bool may_run_here) {
 	pthread_mutex_lock(&jobs_lock);
-	bool begun = awaited->state != WAITING;
-	if (begun) while (awaited->state == RUNNING) pthread_cond_wait(&job_ended, &jobs_lock);
+	bool begun = awaited->state != WAITING || !may_run_here;
+	if (begun) while (awaited->state < ANSWERED) pthread_cond_wait(&job_ended, &jobs_lock);
 	else {
 		job** at = &first_waiting;
 		while (*at != awaited) at = &(*at)->next;
@@ -354,13 +355,14 @@ static void job_answered(w2c_program* program, wasm_rt_anyref_t asked, uint64_t 
 	job* awaited = jobs[number - 1];
 	if (!awaited) return;
 	jobs[number - 1] = NULL;
-	if (job_awaited(awaited) && values_unchanged(program, awaited->values) && wasm_rt_gc_is_unchanged(awaited->given)) {
+	bool unchanged = values_unchanged(program, awaited->values) && wasm_rt_gc_is_unchanged(awaited->given);
+	if (job_awaited(awaited, unchanged)) {
 		wasm_rt_gc_copy_t* copy = wasm_rt_gc_copy_new(awaited->answer, program->gc_heap, NULL);
 		wasm_rt_anyref_t value;
 		wasm_rt_gc_unpack(copy, &value, sizeof value, true);
 		wasm_rt_gc_copy_free(copy);
 		TASK(answered)(program, asked, value);
-	}
+	} else if (!unchanged) TASK(lost)(program, asked);
 	job_left(program, awaited);
 }
 static void task_asked(w2c_program* program) {

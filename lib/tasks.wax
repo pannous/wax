@@ -11,10 +11,14 @@ use events
 CANCELLED := "job was cancelled"
 
 # `shared n = 0` is the program's variable, which every task reaches (wiki/async.md)
-rule shared ($name = $value) => global ($name = $value)
-rule shared ($name: $type = $value) => global ($name: $type = $value)
+rule shared ($name = $value) => global ($name = $value); shared_named($name)
+rule shared ($name: $type = $value) => global ($name: $type = $value); shared_named($name)
 # `shared hits: 8 * int`, a list every task reaches as it is
-rule shared $name: $type => $name: $type
+rule shared $name: $type => $name: $type; shared_named($name)
+# what wax remembers of the name (wax/extensions/reflection.wax); a list shared is shared by any name
+shared_named(x: T) := {}
+shared_named(xs: list<T>) := { shared_lists.add(xs) }
+shared_lists: list<any> = []
 # `await job or "none"`: the fallback of a task that failed or was cancelled
 rule await ($job or $fallback) => try await($job) else $fallback
 
@@ -23,14 +27,24 @@ rule await ($job or $fallback) => try await($job) else $fallback
 class Job {
 	body: () -> any
 	reaching: text
+	# whether it changes values, its own copies of the program's
+	changes: bool
 	number: int = 0
 	is_answered: bool = no
-	value: any = ø
+	answer: TaskAnswer = TaskAnswer(ø, "")
 }
+# what a block gave, or its error
+class TaskAnswer { value: any; failure: text }
+task_answer_of(body: () -> any): TaskAnswer := {
+	failure = ""
+	value: any = try body() catch e { failure = text(e); ø }
+	TaskAnswer(value, failure)
+}
+LOST := "the task ended without an answer and cannot run again: the values it read have changed since its go"
 # the host asked to let others run: a built program begins the job asked, or answers it where it began it; any other
 # host does nothing, so the task runs in its turn
 sched_yield(): i32 from "wasi_snapshot_preview1"
-global job_asked: Job = Job(() => ø, "")
+global job_asked: Job = Job(() => ø, "", no)
 ask(job: Job) := {
 	global job_asked = job
 	sched_yield()
@@ -39,31 +53,107 @@ export task_asked() as Job := job_asked
 export task_number(job: Job) as int := job.number
 export task_numbered(job: Job, number: int) := { job.number = number }
 export task_reaching(job: Job, at: int) as int := if at < byte_count(job.reaching) then byte_at(job.reaching, at) else 0
-export task_job_run(job: Job) := { job.value = job.body() }
-export task_value(job: Job) as any := job.value
+export task_changes(job: Job) as int := if job.changes then 1 else 0
+export task_job_run(job: Job) := { job.answer = task_answer_of(() => job.body()) }
+export task_value(job: Job) as any := job.answer
 export task_answered(job: Job, value: any) := {
-	job.value = value
+	job.answer = value as TaskAnswer
 	job.is_answered = yes
 }
+export task_lost(job: Job) := task_answered(job, TaskAnswer(ø, LOST))
 # the effects a call may have and run at once with the others: it changes nothing outside and asks nothing of the host
-AT_ONCE := ["Pure", "Allocation", "Fail", "Div"]
+AT_ONCE := ["Pure", "Allocation", "Fail", "Div", CHANGES]
+# what wax writes for State where only copies change (wax/extensions/usage/tasks_in_turn.wax)
+CHANGES := "Changes"
 at_once(effects: text) as bool := effects.replace("(", "").replace(")", "").split(" ").all(effect => effect in AT_ONCE)
 # `go f(x, y)`: x and y are found now, one after the other
 rule go ($f($a)) => { a = $a; go { $f(a) } }
 rule go ($f($a, $b)) => { a = $a; b = $b; go { $f(a, b) } }
 rule go ($f($a, $b, $c)) => { a = $a; b = $b; c = $c; go { $f(a, b, c) } }
 # the block or the call runs at once with the others where its effects let it
-rule go $run: (() -> any) => begun($run, call_effects($run), call_globals($run))
+rule go $run: (() -> any) => begun($run, call_effects($run), call_globals($run), call_copies($run))
 # what wax says of the function written there (wax/extensions/reflection.wax), and of one not known: it may do anything
 call_effects(run: () -> any) as text := "IO"
 call_globals(run: () -> any) as list<text> := []
-begun(body: () -> any, effects: text, globals: list<text>): Task := {
-	job = task_of(body)
-	if at_once(effects) {
-		job.beside = Job(body, globals.join("\n"))
-		ask(job.beside!)
+/* a task works on copies of the values it reaches, as they are at its `go` (wiki/async.md): its block on copies of what it
+   captures, and a function that exchanges the program's variables with their copies */
+class TaskCopies { body: () -> any; exchange: () -> any }
+class TaskPlace<T> { value: T }
+task_exchanged(place: TaskPlace<T>, now: T) as T := {
+	before = place.value
+	place.value = now
+	before
+}
+call_copies(run: () -> any): () -> TaskCopies := () => TaskCopies(run, () => ø)
+run_on_copies(copies: TaskCopies): any := {
+	(copies.exchange)()
+	given = try (copies.body)() catch e { (copies.exchange)(); raise e }
+	(copies.exchange)()
+	given
+}
+# the copies made for one task, by a number their values give, so a value reached twice has one copy and a ring ends
+class TaskKept { value: any; copy: any }
+class TaskCopying { kept: map<int, list<TaskKept>> = {} }
+copying: TaskCopying = TaskCopying()
+task_copy_kept(x: T, copy: T) := {
+	key = task_copy_key(x)
+	if not copying.kept.has(key) { copying.kept[key] = [] }
+	copying.kept[key].add(TaskKept(x, copy))
+}
+task_copy_before(x: T) as T? := {
+	for kept in copying.kept.get(task_copy_key(x)) ?? [] {
+		copy = kept.copy
+		if same_object(kept.value, x) and copy is T { return copy }
 	}
+	ø
+}
+task_copy_key(x: T) as int := 0
+task_copy_key(x: int) as int := x
+task_copy_key(x: float) as int := int(x)
+task_copy_key(x: text) as int := byte_count(x)
+task_copy_key(xs: list<T>) as int := #xs + (if #xs > 0 then 31 * task_copy_key(xs#1) + 17 * task_copy_key(xs.last) else 0)
+task_copy_key(m: map<K, V>) as int := #keys(m)
+# a value's copy, all it holds copied too; a task is the same one everywhere
+task_copy(x: T) as T := task_copy_before(x) ?? task_copy_made(x)
+task_copy_made(x: T) as T := x
+task_copy(job: Task) as Task := job
+task_copy(x: int) as int := x
+task_copy(x: float) as float := x
+task_copy(x: text) as text := x
+task_copy(x: T?) as T? := if x == ø then ø else task_copy(x!)
+task_copy(xs: list<T>) as list<T> := {
+	if shared_lists.any(each => same_object(each, xs)) { return xs }
+	known = task_copy_before(xs)
+	if known != ø { return known! }
+	out: list<T> = []
+	task_copy_kept(xs, out)
+	for x in xs { out.add(task_copy(x)) }
+	out
+}
+task_copy(m: map<K, V>) as map<K, V> := {
+	known = task_copy_before(m)
+	if known != ø { return known! }
+	out: map<K, V> = {}
+	task_copy_kept(m, out)
+	for key in keys(m) { out[key] = task_copy(m[key]) }
+	out
+}
+begun(body: () -> any, effects: text, globals: list<text>, copies_made: () -> TaskCopies): Task := {
+	job = task_of(() => run_on_copies(task_copies_now(copies_made)))
+	if at_once(effects) {
+		job.beside = Job(body, globals.join("\n"), effects.contains(CHANGES))
+		ask(job.beside!)
+		if (job.beside!).number != 0 { return job }
+		job.beside = ø
+	}
+	copies = task_copies_now(copies_made)
+	job.body = () => run_on_copies(copies)
 	job
+}
+task_copies_now(copies_made: () -> TaskCopies): TaskCopies := {
+	copies = copies_made()
+	copying.kept = {}
+	copies
 }
 
 class Task {
@@ -110,7 +200,9 @@ await(job: Task): any := {
 		job.paused = no
 		job.started = yes
 		if job.beside != ø { ask(job.beside!) }
-		job.value = if job.beside != ø and (job.beside!).is_answered then (job.beside!).value else try job.body() catch e { job.failure = text(e); ø }
+		answer = if job.beside != ø and (job.beside!).is_answered then (job.beside!).answer else task_answer_of(() => job.body())
+		job.value = answer.value
+		job.failure = answer.failure
 		job.done = yes
 		for act in job.finish_handlers { act() }
 	}

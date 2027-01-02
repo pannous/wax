@@ -1,29 +1,176 @@
-/* A task of a built program runs at once with the rest where its effects let it (lib/tasks.wax begun); one that may act
-   outside itself runs when it is awaited, as in a run. A build says which, and why. */
+/* What is said of a program's tasks once it is typed. A task works on copies of the program's values (lib/tasks.wax): a
+   change of one is lost to the program. A built program runs it at once with the rest, unless it reaches what all tasks
+   share or acts outside the program: then it runs when it is awaited, as in a run. Each is said where it is written,
+   with what to write instead. */
 use kernel.forms
 use types.effects
 use core.stage
 use core.bindings
 use core.errors
+use core.analyze.names
+use core.analyze.types
 use core.analyze.effects
+use core.analyze.function_values
+use core.type_notation
+use core.rules.lowering
+use extensions.reflection
 
 # lib/tasks.wax's function that begins a task, and the place of the task's effects among its arguments
 BEGINNING := "begun"
 EFFECTS_PLACE := 2
-IN_TURN := "this task runs when it is awaited, not at once with the rest"
-# what a task may do that the rest would notice
-ACTING_SAID := {
-	text(Effect.IO): "it may read or write outside the program"
-	text(Effect.State): "it may change what the program reads"
-}
+# where the program's own statements are kept among the functions read
+STATEMENTS_KEY := "program"
+TASKS_FILE := "/lib/tasks.wax"
+# what lib/tasks.wax reads for State where only a task's copies change
+COPIES_CHANGE := "Changes"
+CHANNEL_CLASS := "Channel"
+IN_TURN := "this task runs when it is awaited, not at once with the rest: "
+GIVE_BACK := "give the value back and add it up after await"
+CHANGE_LOST := (name: text) => "the task changes its own copy of ${name}, and the program's ${name} stays as it is. To have the change, ${GIVE_BACK}, which runs at once with the rest, or write `shared ${name} = …`, whose tasks run one after the other"
+SHARED_USED := (name: text) => "${IN_TURN}it uses ${name}, which all tasks share: to run it at once, ${GIVE_BACK}"
+FUNCTION_HOLDS := (name: text) => "${IN_TURN}a function it calls holds ${name} itself, which changes, and not a copy: give ${name} to the function as a parameter"
+VALUE_GIVEN := "a value it is given"
+FUNCTION_UNKNOWN := "${IN_TURN}it uses a function that only the run knows"
+OTHERS_USED := "${IN_TURN}it starts or waits for other tasks"
+CHANNEL_USED := (name: text) => "${IN_TURN}it uses the channel ${name}"
+ACTS_OUTSIDE := (word: text) => "${IN_TURN}${word} may read or write outside the task: to run it at once, only compute in it, give the value back and do the rest after await"
+UNKNOWN_SAID := "${IN_TURN}wax cannot tell what it does"
 
-tasks_in_turn_said(program: Node) := { for note in nodes_in(program).flat_map(in_turn_notes).unique { hint(note) } }
-in_turn_notes(n: Node) as list<text> := match n {
-	Call(called, arguments) => if text(called) != BEGINNING or #arguments < EFFECTS_PLACE then [] else match arguments#EFFECTS_PLACE {
-		Text(effects) => acting_named(effects).take(1).map(effect => warning_of(n, "${IN_TURN}: ${ACTING_SAID.get(effect) ?? "its effect is ${effect}"}"))
-		_ => []
+# what one task does: the changes lost, and why it runs in its turn, ø where it need not; the variables made in it and
+# the functions of the tasks it starts, by key
+class Seen { lost: list<text> = []; kept: text? = ø; inside: map<text, bool> = {}; others: map<text, bool> = {} }
+
+# the program, its tasks that change only copies marked so and those kept in turn as changing it, and what is said of them
+tasks_said(program: Node) as Node := {
+	kept: map<text, bool> = {}
+	tasks = TASKS_STARTED.filter(each => not of_program_library(each.block))
+	if tasks is empty { return program }
+	# the program's statements are read as one more body, for what its names stand for
+	joining = effects_joined(tasks#1.typing)
+	joining.own[STATEMENTS_KEY] = Own()
+	effects_in(program, no, joining.own[STATEMENTS_KEY], joining)
+	for started in tasks {
+		seen = task_seen(started)
+		for note in seen.lost { kept_note(note) }
+		if seen.kept != ø { kept_note(seen.kept!) }
+		place = place_of(started.block)
+		kept[place] = (kept.get(place) ?? no) or seen.kept != ø
 	}
-	_ => []
+	for note in NOTES { warn(note) }
+	tasks_marked(program, kept)
 }
-# the effects, as `effects of` writes them, `(State Div)`, that act beyond computing
-acting_named(effects: text) as list<text> := effects.replace("(", "").replace(")", "").split(" ").filter(effect => effect != PURE_WORD and not COMPUTING_EFFECTS.any(computing => text(computing) == effect))
+NOTES: list<text> = []
+kept_note(note: text) := { if not NOTES.contains(note) { NOTES.add(note) } }
+of_program_library(block: Node) as bool := file_of(block) != ø and of_library(block)
+tasks_marked(n: Node, kept: map<text, bool>) as Node := {
+	marked = rebuilt(n, part => tasks_marked(part, kept))
+	match marked {
+		Call(called, arguments) => if not begins_task(marked) or not kept.has(place_of(arguments#1)) then marked else match arguments#EFFECTS_PLACE {
+			Text(effects) => {
+				state = text(Effect.State)
+				told = if kept[place_of(arguments#1)] then "${state} ${effects}" else effects.replace(state, COPIES_CHANGE)
+				refitted(Call(called, [arguments#1, refitted(Text(told), arguments#EFFECTS_PLACE)] + arguments.drop(EFFECTS_PLACE)), marked)
+			}
+			_ => marked
+		}
+		_ => marked
+	}
+}
+task_seen(started: Started) as Seen := {
+	s = started.typing
+	x = effects_joined(s)
+	captured = captures_of(started.block).map(place_key)
+	seen = Seen()
+	keys = instances_named(started.function.key, x)
+	if keys is empty { seen.kept = warning_of(started.block, UNKNOWN_SAID) }
+	at = 1
+	while at <= #keys {
+		own = own_of(keys#at, x)
+		for key in own.parameters { seen.inside[key] = yes }
+		part_seen(body_of(x.by_key[keys#at]), own, captured, seen, x)
+		for key in own.calls.map(call => call.key) + own.values.map(value => value.key) { if x.by_key.has(key) and not x.by_key[key].function.definer.of_program_library and not keys.contains(key) and not seen.others.has(key) { keys.add(key) } }
+		at += 1
+	}
+	if seen.kept == ø and keys.any(key => found_of(key, x).any(is_acting)) { seen.kept = warning_of(started.block, UNKNOWN_SAID) }
+	seen
+}
+is_acting(effect: Effect) as bool := effect != Effect.State and not COMPUTING_EFFECTS.contains(effect)
+# a part of a task's code and all within it, but for a task it starts, which has copies of its own
+part_seen(n: Node, own: Own, captured: list<text>, seen: Seen, x: Joining) := {
+	if begins_task(n) {
+		for given in direct_parts(n).flat_map(part => instances_named(function_value_key(value_type(part)) ?? "", x)) { seen.others[given] = yes }
+		return turn_kept(seen, n, OTHERS_USED)
+	}
+	if n is symbol and has_fact(n, DEFINER) { seen.inside[place_key(n)] = yes }
+	node_seen(n, own, captured, seen, x)
+	for part in direct_parts(n) { part_seen(part, own, captured, seen, x) }
+}
+begins_task(n: Node) as bool := match n { Call(called, arguments) => text(called) == BEGINNING and #arguments >= EFFECTS_PLACE; _ => no }
+# what one node of a task's code does with values the program has too
+node_seen(n: Node, own: Own, captured: list<text>, seen: Seen, x: Joining) := {
+	if n is symbol and is_shared(n, x) { return turn_kept(seen, n, SHARED_USED(name_said(n, x))) }
+	if is_function_unknown(n, seen) { return turn_kept(seen, n, FUNCTION_UNKNOWN) }
+	if n is symbol and is_bound(n, Capture) {
+		key = variable_key(n)
+		if not captured.contains(key) and not seen.inside.has(key) and changed_from(n, key, x) { return turn_kept(seen, n, FUNCTION_HOLDS(text(n))) }
+	}
+	for name in names_changed(n, own, x) { root_changed(n, name, captured, seen, x) }
+	match n {
+		Call(called, arguments) => if not holds_value(called) and fact_of(called, DEFINED_AT) != ø {
+			for key in instances_named(callee_key(fact_of(called, DEFINED_AT)!, x), x) {
+				if x.by_key[key].function.definer.of_program_library and found_of(key, x).any(effect => effect == Effect.State or is_acting(effect)) { turn_kept(seen, n, if (file_of(x.by_key[key].function.definer) ?? "").ends_with(TASKS_FILE) then OTHERS_USED else ACTS_OUTSIDE(text(called))) }
+			}
+		}
+		_ => ø
+	}
+}
+# whether a function value is read from the program's values, none of the functions written in the task or given in it
+is_function_unknown(n: Node, seen: Seen) as bool := {
+	type = value_type(n)
+	if not is_function_type(type) or function_value_key(type) != ø { return no }
+	match n {
+		Symbol(name) => (is_bound(n, Global) or is_bound(n, Capture)) and not seen.inside.has(variable_key(n))
+		Get(subject, key) => yes
+		Call(called, arguments) => text(called) == ITEM_STEP
+		_ => no
+	}
+}
+# the variables a node of a function's code writes into, none for a value the function made
+names_changed(n: Node, own: Own, x: Joining) as list<Node> := {
+	changed = match n {
+		# a name given another value is no write into the one it held
+		Set(place, value) => if declared_name(place) is symbol then return [declared_name(place)] else [place]
+		Call(called, arguments) => if fact_of(called, DEFINED_AT) == ø then [] else (1 to #arguments).filter(at => writes_into(n, at, x.s)).map(at => arguments#at)
+		_ => [] as list<Node>
+	}
+	changed.map(each => written_root(each, 0, own, x, yes)).compact().filter(root => not root.fresh).map(root => root.name)
+}
+# whether the program's code changes a variable where this name reads it or further on
+changed_from(read: Node, variable: text, x: Joining) as bool := x.by_key.keys.any(key => not x.by_key[key].function.definer.of_program_library and anywhere(body_of(x.by_key[key]), n => written_from(n, read) and names_changed(n, own_of(key, x), x).any(name => local_key(name) == variable)))
+written_from(n: Node, read: Node) as bool := {
+	at = position_of(n) ?? return no
+	from = position_of(read) ?? return yes
+	at.line > from.line or at.line == from.line and at.column >= from.column
+}
+# the program's variable a name stands for: `go f(xs)` gives xs by a name of its own (core/rules/lowering.wax)
+name_meant(name: Node, x: Joining) as Node := {
+	if not text(name).contains(FRESH_MARK) { return name }
+	source = x.own.values.map(own => own.sources.get(variable_key(name))).compact().find(each => each is symbol)
+	if source == ø then name else name_meant(source!, x)
+}
+name_said(name: Node, x: Joining) as text := {
+	said = text(name_meant(name, x))
+	if said.contains(FRESH_MARK) then VALUE_GIVEN else said
+}
+is_shared(name: Node, x: Joining) as bool := {
+	meant = name_meant(name, x)
+	is_bound(meant, Global) and SHARED_NAMES.has(variable_key(meant))
+}
+root_changed(n: Node, name: Node, captured: list<text>, seen: Seen, x: Joining) := {
+	if not (is_bound(name, Global) and not (file_of(name) != ø and of_library(defined_at(name))) or is_bound(name, Capture) and captured.contains(variable_key(name))) { return }
+	if type_text(value_type(name)) == CHANNEL_CLASS { return turn_kept(seen, n, CHANNEL_USED(name_said(name, x))) }
+	if is_shared(name, x) { return turn_kept(seen, n, SHARED_USED(name_said(name, x))) }
+	note = warning_of(n, CHANGE_LOST(name_said(name, x)))
+	if not seen.lost.contains(note) { seen.lost.add(note) }
+}
+turn_kept(seen: Seen, n: Node, why: text) := { if seen.kept == ø { seen.kept = warning_of(n, why) } }

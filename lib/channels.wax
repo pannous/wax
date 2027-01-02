@@ -26,6 +26,8 @@ class Channel {
 	seen: list<text> = []
 }
 
+# a task reaches the same channel, no copy of it (lib/tasks.wax)
+task_copy(ch: Channel) as Channel := ch
 channel(): Channel := Channel()
 channel(name: text): Channel := {
 	folder = path_join(temp_folder(), CHANNEL_FOLDER + name.replace("/", "_"))

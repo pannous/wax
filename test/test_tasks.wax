@@ -57,3 +57,59 @@ cancel stopped
 check("await of a cancelled task gives the fallback after or", await stopped or "none", "none")
 finished = go { 6 * 7 }
 check("a program's variable may have the name of a word tasks bring", await finished, 42)
+
+# a task works on copies of the program's values as they are at its go (wiki/async.md): its changes stay in it, later ones
+# of the program outside it
+counted = 0
+counting_apart = go { counted += 1; counted }
+counted = 10
+check("a task changes its own copy of a number", [await counting_apart, counted], [1, 10])
+class Stop { name: text; next: Stop? = ø; times: list<int> = [] }
+route = Stop("a", Stop("b"), [1])
+renaming = go { route.name = "x"; (route.next!).name = "y"; route.times.add(2); "${route.name} ${(route.next!).name} ${#route.times}" }
+route.times.add(3)
+route.times.add(4)
+check("a task's copy of a record holds copies of all in it", "${await renaming} ${route.name} ${(route.next!).name} ${#route.times}", "x y 2 a b 3")
+circle = Stop("c")
+circle.next = circle
+turning = go { circle.name = "d"; (circle.next!).name }
+check("a record that holds itself does so in the copy", "${await turning} ${circle.name}", "d c")
+first_name = [1]
+second_name = first_name
+both_names = go { first_name.add(2); #second_name }
+check("a list of two names is one list in the copy too", [await both_names, #first_name], [2, 1])
+in_function() := { kept = [1]; n = 0; inner_job = go { n += 1; kept.add(5); n + #kept }; kept.add(6); kept.add(7); n += 20; "${await inner_job} ${n} ${#kept}" }
+check("a function's task has copies of the function's values", in_function(), "3 20 3")
+nested = [1, 2]
+nesting = go { deeper = go { nested.add(8); #nested }; nested.add(7); nested.add(9); "${await deeper} ${#nested}" }
+check("a task inside a task copies the outer one's values", "${await nesting} ${#nested}", "3 4 2")
+breaking = go { nested.add(3); raise "boom" }
+check("a task that fails leaves the program's values as they were", "${try await breaking catch e { e.message }} ${#nested}", "boom 2")
+class Acting { run: () -> any; rows: list<int> }
+acting = Acting(() => 3, [1])
+acted = go { acting.rows.add(2); "${acting.run()} ${#acting.rows}" }
+check("a record holding a function is copied", "${await acted} ${#acting.rows}", "3 2 1")
+enum Shape { Dots(points: list<int>); Linked(stop: Stop); Nothing }
+dots = Dots([1])
+dotted(s: Shape) as int := match s { Dots(points) => { points.add(2); #points }; Linked(stop) => { stop.times.add(2); #stop.times }; Nothing => 0 }
+check("what an enum's case holds is copied", [await(go { dotted(dots) }), dotted(dots)], [2, 2])
+linked = Linked(Stop("e", ø, [1]))
+check("a record in an enum's case is copied", [await(go { dotted(linked) }), dotted(linked)], [2, 2])
+enum Tree<T> { Leaf; Branch(left: Tree<T>, value: T, right: Tree<T>) }
+tree = Branch(Leaf, [1], Branch(Leaf, [2], Leaf))
+grown(t: Tree<list<int>>) as int := match t { Leaf => 0; Branch(left, value, right) => { value.add(5); grown(left) + #value + grown(right) } }
+check("all a tree holds is copied", [await(go { grown(tree) }), grown(tree)], [4, 4])
+class Dot { at: int }
+class Spot extends Dot { more: list<int> = [] }
+class Blot extends Spot { most: list<int> = [] }
+dots_of_all: list<Dot> = [Dot(1), Spot(2, [1]), Blot(3, [1], [1])]
+added(d: Dot) as int := if d is Blot then { d.most.add(2); d.more.add(2); #d.most + #d.more } else if d is Spot then { d.more.add(2); #d.more } else 0
+check("the fields a class adds to the one it extends are copied", [await(go { dots_of_all.map(added).sum }), dots_of_all.map(added).sum], [6, 6])
+# a program's own types and words may have names the tasks' library uses
+enum Answer { accept, deny }
+class Kept { name: text }
+apart(xs: list<int>) as list<int> := [9]
+task_answer(n: int) as text := "mine"
+own_words = [1]
+answering = go { own_words.add(1); #own_words }
+check("a program's own names do not reach into a task", "${await answering} ${#own_words} ${accept} ${Kept("k").name} ${apart(own_words)} ${task_answer(1)}", "2 1 accept k [9] mine")
