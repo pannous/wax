@@ -8,13 +8,13 @@ GUSTS := 10
 RADIUS := 0.05
 
 class Point { x: float; y: float; z: float }
-+(a: Point, b: Point): Point := Point(a.x + b.x, a.y + b.y, a.z + b.z)
--(a: Point, b: Point): Point := Point(a.x - b.x, a.y - b.y, a.z - b.z)
-/(p: Point, divisor: float): Point := Point(p.x / divisor, p.y / divisor, p.z / divisor)
-length(p: Point): float := sqrt(p.x * p.x + p.y * p.y + p.z * p.z)
++(a: Point, b: Point) as Point := Point(a.x + b.x, a.y + b.y, a.z + b.z)
+-(a: Point, b: Point) as Point := Point(a.x - b.x, a.y - b.y, a.z - b.z)
+/(p: Point, divisor: float) as Point := Point(p.x / divisor, p.y / divisor, p.z / divisor)
+length(p: Point) as float := sqrt(p.x * p.x + p.y * p.y + p.z * p.z)
 
-center(points: list<Point>): Point := points.fold(Point(0.0, 0.0, 0.0), (sum, p) => sum + p) / (#points as float)
-near(points: list<Point>, place: Point): int := points.filter(p => length(p - place) < RADIUS).count
+center(points: list<Point>) as Point := points.fold(Point(0.0, 0.0, 0.0), (sum, p) => sum + p) / (#points as float)
+near(points: list<Point>, place: Point) as int := points.filter(p => length(p - place) < RADIUS).count
 
 seed(7)
 cloud = (1 to COUNT).map(i => Point(random(), random(), random()))

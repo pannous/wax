@@ -1,0 +1,2 @@
+the center is at 0.599, 0.7, 0.4
+4920 points were near it
