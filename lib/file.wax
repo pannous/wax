@@ -38,15 +38,16 @@ append_file(path: text, addition: text) := {
 	write(addition, file, no)
 	fd_close(file)
 }
-# `glob("src/*.wax")`: the paths matching the pattern, sorted; its wildcards * and ? are in its last part and match no
-# leading dot unless the part starts with one (python's glob); a folder that isn't there has none
+# `glob("src/*/*.wax")`: the paths matching the pattern, sorted; a wildcard * or ? stands for anything inside one part
+# of the path, no leading dot unless the part starts with one (python's glob); a folder that isn't there has none
 glob(pattern: text): list<text> := {
 	expanded = home_expanded(pattern)
 	folder = dirname(expanded)
 	part = basename(expanded)
-	names = if exists(folder) then list_files(folder) else []
-	matching = names.filter(name => path_matches(name, part) and (part.starts_with(".") or not name.starts_with("."))).sorted
-	if expanded.contains("/") then matching.map(name => path_join(folder, name)) else matching
+	folders = if exists(folder) or folder == expanded then [folder] else glob(folder)
+	fits(name) := path_matches(name, part) and (part.starts_with(".") or not name.starts_with("."))
+	matching = folders.filter(is_folder).flat_map(place => list_files(place).filter(fits).map(name => path_join(place, name))).sorted
+	if expanded.contains("/") then matching else matching.map(path => basename(path))
 }
 # a file's lines without their line ends, no empty one after a final line end
 file_lines(path: text): list<text> := lines(read(home_expanded(path)))

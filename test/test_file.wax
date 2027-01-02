@@ -29,3 +29,14 @@ check("a relative path starts from the working folder of now", absolute_path("no
 ended = temp_file()
 write(ended, "one\n\ntwo\n")
 check("a file's lines end at its last line end", file_lines(ended), ["one", "", "two"])
+# a wildcard stands for a folder of the path too, a file met on the way passed over
+shelves = temp_dir()
+for shelf in ["north", "south"] {
+	place = path_join(shelves, shelf)
+	ensured_folder(place)
+	write(path_join(place, "books.txt"), "")
+}
+write(path_join(shelves, "plain.txt"), "")
+check("a glob searches the folders its pattern names", glob(shelves + "/*/books.txt"), [shelves + "/north/books.txt", shelves + "/south/books.txt"])
+check("the root is a folder that is there", [exists("/"), is_folder("/")], [yes, yes])
+check("a glob starts at the root", glob("/us*/bi*/env"), ["/usr/bin/env"])

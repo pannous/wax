@@ -178,7 +178,7 @@ root_of(path: text) as Rooted? := {
 	for folder in (ROOT_FOLDER) .. ROOT_FOLDER + MOST_ROOTS {
 		name = folder_name(folder) ?? return ø
 		start = if name.ends_with("/") then name else name + "/"
-		if path.starts_with(start) { return Rooted(folder, path[#start ..]) }
+		if path.starts_with(start) { return Rooted(folder, if path == start then "." else path[#start ..]) }
 	}
 	ø
 }
