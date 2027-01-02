@@ -33,6 +33,7 @@ PROGRAM_TOLD := "missing"
 PACKAGES_FOLDER := "packages"
 # a crate, `use cargo strsim`, whose words are kept as packages/cargo/strsim.wax
 CRATE_WORD := "cargo"
+CRATE_SPELLINGS := [CRATE_WORD, "crate"]
 PINS_FILE := "packages.wax"
 package_named = no
 # whether the program names files this hash cannot tell, so its machine code is not kept
@@ -178,9 +179,9 @@ file_named(path: text, written: text) as text := {
 	global package_named
 	words = written.trim().split(STATEMENT_END)#1.split(" ")
 	name = words#1
-	if name == CRATE_WORD and #words > 1 {
+	if CRATE_SPELLINGS.contains(name) and #words > 1 {
 		package_named = yes
-		return found_above(path, [PACKAGES_FOLDER, CRATE_WORD, words#2].join("/") + WAX_SUFFIX)
+		return found_above(path, [PACKAGES_FOLDER, CRATE_WORD, words#2.replace("\"", "")].join("/") + WAX_SUFFIX)
 	}
 	if name == FOLDER_SCOPE { folder_named = yes; return "" }
 	if (name.ends_with(WAX_SUFFIX) or name.ends_with(MODULE_SUFFIX)) and access(beside(path, name), EXISTS) == 0 { return beside(path, name) }

@@ -187,9 +187,11 @@ packages_used(file: text, seen: list<text>) as list<Asked> := {
 		if written.starts_with("\"") {
 			needed += packages_within(used_path(file, written.replace("\"", "")), seen)
 		}
-		# a crate, which packages.wax pins as `cargo strsim: 0.11.1`
-		else if words#1 == CARGO_WORD {
-			if #words == 2 { needed += [Asked("${CARGO_WORD} ${words#2}", line, "")] }
+		# a crate, `cargo strsim` or `cargo strsim as s`
+		else if CRATE_SPELLINGS.contains(words#1) {
+			if #words == 2 or #words == 4 and words#3 == NAMED_AS {
+				needed += [Asked(([CARGO_WORD] + words.drop(1)).join(" ").replace("\"", ""), line, "")]
+			}
 		}
 		else if words#1.contains(".") {
 			needed += packages_within(dotted_module(words#1.split("."), Empty, file), seen)
@@ -229,7 +231,10 @@ program_fetched(file: text) := {
 		own: list<Asked> = []
 		for name in waiting.map(asked => asked.name).unique {
 			if name.starts_with(CARGO_WORD + " ") {
-				crate_fetched(name.split(" ")#2, project, entries_of("${project}/${PINS_FILE}").get(name) ?? "")
+				words = name.split(" ")
+				# packages.wax pins it as `cargo strsim: 0.11.1`, whatever a program calls it
+				crate_fetched(words#2, project, entries_of("${project}/${PINS_FILE}").get(words.take(2).join(" ")) ?? "")
+				if #words > 2 { crate_named(words#2, project, words.last) }
 			}
 			else {
 				folder = fetched(name, project, asks.filter(asked => asked.name == name))
