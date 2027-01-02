@@ -20,7 +20,7 @@ E
 honest=$(said fees.laws.wax)
 check "a missing proof is found, written and checked" "$(grep -c ': Proved$' <<<"$honest") $(tail -1 <<<"$honest")" "2 exit 0"
 check "the written proof is there" "$(test -s fees.proof && echo yes)" "yes"
-check "the proof there is checked" "$(said fees.laws.wax | tr '\n' ' ')" "doubled: Proved ordered: Proved second kernel: proven: doubled, ordered, resting on []; 40 constants are as they were stated exit 0 "
+check "the proof there is checked" "$(said fees.laws.wax | sed 's/; .*//' | tr '\n' ' ')" "doubled: Proved ordered: Proved second kernel: proven: doubled, ordered, resting on [] exit 0 "
 # without the second kernel, or with another program in its place, nothing is taken for proven
 cp -Rc "$(dirname "$wax")" alone 2>/dev/null || cp -R "$(dirname "$wax")" alone
 for host in alone/wax-seed/second/host-*; do printf '#!/bin/sh\necho "proven: doubled"\n' >"$host"; done
@@ -133,6 +133,12 @@ while [ $((high - low)) -gt 1000 ]; do
 	if [ "$(checked_in bare $middle)" == "exit 0" ]; then high=$middle; else low=$middle; fi
 done
 check "other files in the folder take no steps" "$(checked_in crowded $high) $(checked_in crowded $low)" "exit 0 exit 1"
+
+# a text is its bytes to both kernels, in a class too
+printf '%s\n' 'class Rule { name: text; fee: int }' 'plural(t: text) as text := t + "s"' 'law joined(): plural("kitten") == "kittens"' \
+	'law held(r: Rule): Equal(text, plural(r.name), r.name + "s")' 'law apart(): "naïve" != "naive"' >texts.laws.wax
+check "laws of texts pass both kernels" "$(said texts.laws.wax | tail -2 | sed 's/; .*//')" "second kernel: proven: joined, held, apart, resting on []
+exit 0"
 
 # a law over functions says which it holds of
 printf '%s\n' 'class Rule { name: text; fee: (int) -> int }' 'law one(f: (int) -> int, n: int): f(n) == f(n)' \

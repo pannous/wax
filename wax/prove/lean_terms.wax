@@ -1,17 +1,20 @@
 /* The declarations some laws rest on, for a second kernel: the lines lean4export writes of a Lean module, which every
    checker of Lean's theory reads. Each name, level and term is one line with a number, made once and named by its number
-   after, and each declaration stands after the ones it names. wax's counts, Equal, quotients and texts are Lean's own, as in
-   lean.wax; every other name stands under `Wax`, so none is a name a kernel of Lean's knows by itself. */
+   after, and each declaration stands after the ones it names. wax's counts, Equal and quotients are Lean's own, as in
+   lean.wax, and a text is its bytes (text_bytes.wax); every other name stands under `Wax`, so none is a name a kernel of
+   Lean's knows by itself. */
 use kernel.terms
 use kernel.environment
 use kernel.magnitude
 use kernel.recursors
 use kernel.counting
+use kernel.primitives
 use core.type_notation
 use core.stage
 use extensions.term_bytes
 use prove.lean
 use prove.laws
+use prove.text_bytes
 
 FORMAT_LINE := "{\"meta\":{\"exporter\":{\"name\":\"wax\",\"version\":\"1\"},\"format\":{\"version\":\"3.1.0\"},\"lean\":{\"githash\":\"\",\"version\":\"4\"}}}"
 # a Lean file of this ending holds these lines
@@ -32,6 +35,8 @@ RECURSOR_PART := "rec"
 /* The words on counts a kernel of Lean's computes on numerals by itself, by their names in Lean: each gives what wax's own
    definition does, which stands in the lines under that name. Its comparisons give a Bool. */
 LEAN_COMPUTED := [Own(ADD, "Nat.add"), Own(SUBTRACT, "Nat.sub"), Own(MULTIPLY, "Nat.mul"), Own(POWER, "Nat.pow"), Own(DIVIDE, "Nat.div"), Own(REMAINDER, "Nat.mod"), Own(EQUALS, "Nat.beq"), Own(AT_MOST, "Nat.ble"), Own(BOOL_TYPE, "Bool"), Own("${BOOL_TYPE}.${TRUTH_WORDS#2}", "Bool.true"), Own("${BOOL_TYPE}.${TRUTH_WORDS#1}", "Bool.false"), Own(recursor_name(BOOL_TYPE), "Bool.rec")]
+# all that stands under a name of Lean's: a text does not, whose bytes are written out
+KNOWN_NAMES = LEAN_COMPUTED + LEAN_OWN.filter(own => own.wax != TEXT_TYPE)
 
 /* An axiom the reader accepts, by its id and by the name they accept it by. The other kernel takes no axiom but Lean's own,
    so whatever rests on this one is written as a function of it: a law on `rare` says that it holds if `rare` does. */
@@ -58,7 +63,7 @@ class TermLines {
 lean_terms(e: Environment, claims: list<Claim>, premises: list<Supposition> = [], stated: bool = no) as text := {
 	x = TermLines(e, stated: stated, premises: premises)
 	# what the other kernel knows by its name alone is stated too, so no proof brings another of that name
-	for own in LEAN_COMPUTED + LEAN_OWN { placed_lines(x, place(e, own.wax)) }
+	for own in KNOWN_NAMES { placed_lines(x, place(e, own.wax)) }
 	for claim in claims {
 		held = premises_of(x, constants_in(claim.statement) + constants_in(claim.proof))
 		given = if held is empty then "" else PREMISE_NAMES + held.map(premise => premise.name).join(" and ")
@@ -70,7 +75,13 @@ placed_lines(x: TermLines, id: int) as int := {
 	d = declared_at(x.e, id) ?? return 0
 	if (x.places.get(d.name) ?? id) != id { raise "two declarations are named ${d.name}: another kernel knows each by its name alone" }
 	x.places[d.name] = id
-	declared_lines(x, premised(x, d, premises_resting(x, id)))
+	if d.name == TEXT_TYPE {
+		# a text's type is the type of its bytes, by the name text
+		x.placed[BYTES_WORD] = name_parts(x, TEXT_TYPE)
+		x.heights[d.name] = placed_lines(x, constant_id(bytes_type(x.e)))
+	} else {
+		declared_lines(x, premised(x, defined_there(x, d), premises_resting(x, id)))
+	}
 	x.heights[d.name]
 }
 # the accepted axioms that the declaration of this id rests on, and those that any of these constants do
@@ -102,6 +113,11 @@ premised(x: TermLines, d: Declaration, held: list<Supposition>) as Declaration :
 		_ => raise "${d.name} is a type or an axiom that rests on ${held#1.name}: the second kernel cannot be shown that as a premise"
 	}
 	Declaration(d.name, d.levels, pis(binders, supposing(x, d.type, held)), kind)
+}
+# the declaration as the other kernel gets it: an operation on texts is defined there
+defined_there(x: TermLines, d: Declaration) as Declaration := match d.kind {
+	Row(operation) => if TEXT_ROWS.has(operation) then Declaration(d.name, d.levels, d.type, Defined(text_operation(x.e, operation))) else d
+	_ => d
 }
 declared_lines(x: TermLines, d: Declaration) := {
 	if x.heights.has(d.name) { return }
@@ -185,7 +201,7 @@ name_number(x: TermLines, parts: list<text>) as int := {
 }
 wax_name(x: TermLines, name: text) as int := name_number(x, name_parts(x, name))
 name_parts(x: TermLines, name: text) as list<text> := {
-	own = LEAN_COMPUTED.find(own => own.wax == name) ?? LEAN_OWN.find(own => own.wax == name)
+	own = KNOWN_NAMES.find(own => own.wax == name)
 	if own != ø { return own!.lean.split(".") }
 	placed = x.placed.get(name)
 	if placed != ø { return placed! }
@@ -219,7 +235,12 @@ term_number(x: TermLines, t: Term) as int := {
 		LetIn(binder, type, value, body) => "\"letE\":{\"name\":${name_number(x, [binder])},\"type\":${term_number(x, type)},\"value\":${term_number(x, value)},\"body\":${term_number(x, body)},\"nondep\":false}"
 		Numeral(value) => "\"natVal\":\"${value}\""
 		Large(value) => "\"natVal\":\"${digits(value)}\""
-		Quoted(value) => "\"strVal\":${json_said(value)}"
+		Quoted(value) => {
+			placed_lines(x, constant_id(x.e.literals!.text))
+			bytes = term_number(x, spelled(x.e, value))
+			take_entry(x.terms, key, t, bytes)
+			return bytes
+		}
 		Projection(structure, field, of) => "\"proj\":{\"typeName\":${structure_name(x, structure)},\"idx\":${field - 1},\"struct\":${term_number(x, of)}}"
 	}
 	take_entry(x.terms, key, t, x.count)

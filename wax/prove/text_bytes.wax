@@ -1,0 +1,79 @@
+/* What a text is to a second kernel: its bytes, each of eight bits, so that every text the machine can hold is one and
+   nothing else is. The kernel knows a text as a word of its own that it computes on where the text is written out; here
+   the two operations it computes, joining and comparing, are defined, so the other kernel finds their results itself. */
+use kernel.terms
+use kernel.environment
+use kernel.inductive
+use kernel.recursors
+use kernel.equality
+use kernel.logic
+use kernel.primitives
+
+BYTES_WORD := "text of bytes"
+END_CASE := "text of no byte"
+BYTE_CASE := "text of a byte and more"
+# the values of a byte's bits, as they stand in its case
+BIT_VALUES := [128, 64, 32, 16, 8, 4, 2, 1]
+
+# the type of texts, declared where it is not yet
+bytes_type(e: Environment) as Term := {
+	if named_id(e, BYTES_WORD) is ø {
+		itself = bound(0)
+		bit = (rest: Term, value: int) => pi("bit ${value}", truth_type(e), rest)
+		onward = BIT_VALUES.reverse().fold(pi("rest", bound(#BIT_VALUES), bound(#BIT_VALUES + 1)), bit)
+		inductive_declared(e, InductiveBlock([], 0, [BlockType(BYTES_WORD, universe(TYPE_LEVEL), [
+			WrittenCase(END_CASE, pi(BYTES_WORD, universe(TYPE_LEVEL), itself))
+			WrittenCase(BYTE_CASE, pi(BYTES_WORD, universe(TYPE_LEVEL), onward))
+		])]))
+	}
+	constant_of(e, BYTES_WORD, [])
+}
+truth_type(e: Environment) as Term := e.literals!.truth
+truth_of(e: Environment, holds: bool) as Term := if holds then e.literals!.yes_case else e.literals!.no_case
+# a text written out, as its bytes
+spelled(e: Environment, value: text) as Term := {
+	bytes_type(e)
+	bytes = constant_of(e, END_CASE, [])
+	for back in 1 to byte_count(value) { bytes = apply(led_by(e, byte_at(value, byte_count(value) - back)), bytes) }
+	bytes
+}
+# a byte before a text, as the function of that text
+led_by(e: Environment, byte: int) as Term := apply_all(constant_of(e, BYTE_CASE, []), BIT_VALUES.map(value => truth_of(e, byte / value % 2 == 1)))
+# what an operation the kernel computes on two texts does with their bytes
+text_operation(e: Environment, operation: text) as Term := {
+	b = building(e)
+	type = bytes_type(e)
+	function_of(b, "a", type, first => function_of(b, "b", type, second => if TEXT_ROWS[operation] == TEXT_JOINING then bytes_joined(b, first, second) else bytes_compared(b, first, second)))
+}
+bytes_joined(b: Building, first: Term, second: Term) as Term := {
+	onward = (bits: list<Term>, rest: Term, joined: Term) => apply(apply_all(constant_of(b.e, BYTE_CASE, []), bits), joined)
+	by_bytes(b, bytes_type(b.e), second, onward, first)
+}
+bytes_compared(b: Building, first: Term, second: Term) as Term := {
+	type = bytes_type(b.e)
+	truth = truth_type(b.e)
+	longer = (bits: list<Term>, rest: Term, r: Term) => truth_of(b.e, no)
+	ended = function_of(b, "other", type, other => by_bytes(b, truth, truth_of(b.e, yes), longer, other))
+	onward = (bits: list<Term>, rest: Term, same_rest: Term) => function_of(b, "other", type, other => {
+		both = (others: list<Term>, other_rest: Term, r: Term) => {
+			pairs = (1 to #bits).list().reverse()
+			pairs.fold(apply(same_rest, other_rest), (after: Term, at: int) => either(b, bits#at, either(b, others#at, after, truth_of(b.e, no)), either(b, others#at, truth_of(b.e, no), after)))
+		}
+		by_bytes(b, truth, truth_of(b.e, no), both, other)
+	})
+	apply(by_bytes(b, pi("_", type, truth), ended, onward, first), second)
+}
+# one value where the bit is not set and one where it is
+either(b: Building, bit: Term, at_no: Term, at_yes: Term) as Term := {
+	truth = truth_type(b.e)
+	truth_split(b.e, TYPE_LEVEL, function_of(b, "_", truth, t => truth), at_no, at_yes, bit)
+}
+# a value found byte by byte: at the end, and at a byte from its bits, the rest of the text and what was found of the rest
+by_bytes(b: Building, into: Term, at_end: Term, at_byte: (list<Term>, Term, Term) -> Term, major: Term) as Term := {
+	type = bytes_type(b.e)
+	bits = BIT_VALUES.map(value => entered(b.c, "bit ${value}", truth_type(b.e)))
+	rest = entered(b.c, "rest", type)
+	found = entered(b.c, "found", into)
+	step = lambdas(bits + [rest, found], at_byte(variables(bits), rest.variable, found.variable))
+	apply_all(constant_of(b.e, recursor_name(BYTES_WORD), [TYPE_LEVEL]), [function_of(b, "_", type, t => into), at_end, step, major])
+}
