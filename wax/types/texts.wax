@@ -214,10 +214,17 @@ slice(t: text, r: Range) as text := {
 #(t: text, r: Range) as text := slice(t, place_range(r, t))
 # a text repeated: `"ab" * 3` is "ababab", none for 0 times
 *(t: text, times: int) as text := {
-	if times <= 0 { return "" }
-	# by halves: one after the other would copy all before it each time
-	half = t * (times ÷ 2)
-	if times % 2 == 0 then half + half else half + half + t
+	out = ""
+	# the piece doubles each step: one t after the other would copy all before it each time
+	piece = t
+	left = times
+	for step in 1 to times {
+		if left % 2 == 1 { out += piece }
+		left = left ÷ 2
+		if left == 0 { return out }
+		piece += piece
+	}
+	out
 }
 *(n: int, t: text) as text := t * n
 # a text's parts before and after a piece's first place, none where it holds none: `cut_once("a, b", ", ")` is ["a", "b"]
