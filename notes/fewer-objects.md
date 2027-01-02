@@ -52,6 +52,24 @@ First the bound of step 0 (`cloud` by hand), then one demo on a copy. It changes
 ## Step 3: memory freed at once  
 All objects of one request, frame or `go` block in an area dropped at its end; native only. Worth a plan once 1 and 2 are measured.  
   
+## Names of a file's top level  
+A name made at the top level of a file is a WebAssembly global, so `heap2local` keeps its object. A loop inside a function has none of this. What locals instead would win, tried on finished modules trimmed with `-O3 --closed-world -O3` (M instructions):  
+
+| program | names moved | before | after |  
+|---|---|---|---|  
+| points | 14 | 1324 | 432 |  
+| cloud | 9 | 4433 | 4628, memory 316 to 477 MB |  
+| shapes | 17 | 3954 | 3950 |  
+| json | 20 | 39947 | 39934 |  
+
+Only a name that the start function alone touches, and that is not exported, may move. Three ways:  
+- **Through WebAssembly text**: no core lines, but 0.6 s (points) to 1.4 s (shapes) on every build. Out.  
+- **On the module's bytes**: needs the length of every instruction, and so follows each new one; `wax/extensions/native` reads custom sections only. Out.  
+- **In the compiler**: `added_variable` (core/emit/places.wax) already decides between a global and a slot of the function. No time lost in a build, a few core lines by a guess: the user's decision.  
+
+## Products of ints  
+`a * b` is one machine instruction while both factors are below about 2^31; past that `carried_product` (types/prelude.wax) computes it. Writing a float such as 17.5 asks for about 15 such products. A factor at most the last small int divided by the other makes a small product, which the machine computes itself: json on made-up rows takes 14635 M instructions instead of 30570 M and makes 58 M objects instead of 181 M. Counting the factors' bits (`i64.clz`) is 1 % faster, but the Lean forms give that instruction no meaning.  
+
 ## Not planned  
 - Ownership or lifetimes in the language.  
 - A program without a collector: a short one never collects anyway.  
