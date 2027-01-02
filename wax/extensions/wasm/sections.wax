@@ -16,6 +16,8 @@ LIBRARY_SECTION := "wax.library"
 SEED_FOLDER := "wax-seed/"
 # This custom section holds what a run says of a program with laws wax verify has not certified (extensions/certified.wax).
 UNCERTIFIED_SECTION := "wax.uncertified"
+# This custom section marks a program that only defines things and runs nothing, a module made for others to use.
+DEFINING_SECTION := "wax.defining"
 # This custom section names what a module declares beside its exports, a line each: its classes, enums and types, its
 # functions with their parameters' types, `f(any)`, and the libraries it uses.
 DECLARED_SECTION := "wax.declared"

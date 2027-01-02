@@ -7,7 +7,10 @@ use extensions.native.c
 use extensions.native.run
 use extensions.native.linking
 use extensions.native.compiler
+use extensions.law_words
+use core.sections
 
+STATING_WORDS := LAW_HEAD_WORDS + AXIOM_HEAD_WORDS + [PROOF_HEAD_WORD]
 # the words before a file's name, each of wiki/use.md's spellings
 NAMING_MARKS := ["use ", "import ", "require ", "include "]
 QUOTE := 34
@@ -132,6 +135,14 @@ program_hashed(hash: int, program: text, code: text) as int := {
 	sources = if code is empty then sources_hashed(hash, program_path(program)) else bytes_hashed(hash, STANDARD_INPUT_PATH, host_of(c_text(code)), byte_count(code))
 	# the pins of the packages it names, which a changed packages.wax has checked again
 	if package_named then sources_hashed(sources, found_above(source_named(program, code), PINS_FILE)) else sources
+}
+/* Whether the program or a file it uses outside the library may state something to prove: a law's word stands in it, a
+   comment's too, or it is a module with verdicts of its laws. So a program is checked once too often, never too seldom */
+may_state_laws(program: text) as bool := {
+	global folder_named
+	global hashed_files
+	program_hashed(0, program, "")
+	folder_named or hashed_files.any(file => if file.ends_with(MODULE_SUFFIX) then section_text(file, LAWS_SECTION) != "" else STATING_WORDS.any(word => file_text(file).contains(word)))
 }
 /* The hash covers the file's real path and bytes because its module names that path in errors. It also covers each
    file named after a mark (NAMING_MARKS), once per real path: files that use each other are hashed once,

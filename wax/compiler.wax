@@ -130,9 +130,12 @@ compiled(file: text) as list := {
 	# a fast build's modules, which use fast unwritten, are kept apart from the others
 	if shaped_at > 0 { shaped_kept(language, optioned#(shaped_at + 1) + (if language.build.fast then text(Fast) else ""), file) }
 	built = written_module(file)
+	if not certificate_asked { return built }
+	code = program_operated(language, file)
 	# what the run says of a program with laws wax verify has not certified, the native wax says it (extensions/certified.wax)
-	said = if certificate_asked then uncertified_said(program_operated(language, file), file, program.folder) else ""
-	if said == "" then built else built + custom_section(UNCERTIFIED_SECTION, said.bytes)
+	said = uncertified_said(code, file, program.folder)
+	stamped = if said == "" then built else built + custom_section(UNCERTIFIED_SECTION, said.bytes)
+	if runs_statements(code) then stamped else stamped + custom_section(DEFINING_SECTION, DEFINING_SECTION.bytes)
 }
 
 /* `format <program>`: the program in canonical warp, each reading typing decided spelled out (core/format.wax); code
