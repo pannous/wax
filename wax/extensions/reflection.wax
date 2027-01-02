@@ -36,6 +36,8 @@ VALUE_WORDS := {"call_effects": EFFECTS_WORD, "call_globals": GLOBALS_WORD}
    values of variables made inside a statement in their place, and a copy of a record */
 COPIES_WORD := "call_copies"
 PROGRAM_VALUES_WORD := "call_given"
+# leads the name of what a variable holds at a `go`
+VALUE_OF := "value of "
 RECORD_COPY_WORD := "task_copy_made"
 # lib/tasks.wax's words for them: a value's copy, a variable's place, what it held once given another, and the two functions together
 APART_WORD := "task_copy"
@@ -99,7 +101,7 @@ copies_told(language: Language, of: Node, s: TypingState) as Node? := {
 	copies = captured.map(definer => name_once("copy of ${definer}", of, s))
 	reached = variables_reached(function, s)
 	variables = reached.map(definer => with_definer(name_once("${definer}", of, s), Global, definer))
-	values = reached.map(definer => name_once("value of ${definer}", of, s))
+	values = reached.map(definer => name_once("${VALUE_OF}${definer}", of, s))
 	nameless = (1 to #reached).filter(at => not is_listed(language, reached#at))
 	value_at = (at: int) => if nameless.contains(at) then captured_as(values#at) else variables#at
 	places = variables.map(name => name_once("place of ${name}", of, s))
@@ -115,7 +117,7 @@ copies_told(language: Language, of: Node, s: TypingState) as Node? := {
 given_told(language: Language, of: Node, s: TypingState) as Node? := {
 	variables = variables_reached(value_function(of, s) ?? return ø, s).filter(definer => not is_listed(language, definer)).map(definer => with_definer(name_once("${definer}", of, s), Global, definer))
 	if variables is empty { return ø }
-	values = variables.map(name => name_once("value of ${name}", of, s))
+	values = variables.map(name => name_once("${VALUE_OF}${name}", of, s))
 	all = (1 to #variables).list()
 	run = name_once("run", of, s)
 	body = Block(all.map(at => Set(variables#at, captured_as(values#at)) as Node) + [Call(captured_as(run), [])])

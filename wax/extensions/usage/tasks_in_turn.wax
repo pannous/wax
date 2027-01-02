@@ -155,7 +155,7 @@ written_from(n: Node, read: Node) as bool := {
 # the program's variable a name stands for: `go f(xs)` gives xs by a name of its own (core/rules/lowering.wax)
 name_meant(name: Node, x: Joining) as Node := {
 	if not text(name).contains(FRESH_MARK) { return name }
-	source = x.own.values.map(own => own.sources.get(variable_key(name))).compact().find(each => each is symbol)
+	source = x.own.values.map(own => own.sources.get(variable_key(name))).compact().find(each => each is symbol and not text(each).starts_with(VALUE_OF))
 	if source == ø then name else name_meant(source!, x)
 }
 name_said(name: Node, x: Joining) as text := {

@@ -116,3 +116,7 @@ check("a program's own names do not reach into a task", "${await answering} ${#o
 within_if: list<int> = []
 if #own_words == 1 { inner = 1; one_more = go { inner + 1 }; within_if.add(await one_more); inner = 5; five_more = go { inner += 5; inner }; within_if.add(await five_more); within_if.add(inner) }
 check("a variable made inside an if is copied as it is at each go", within_if, [2, 10, 5])
+joined_rows(t: int, xs: list<int>) as int := { xs.add(t); t * 10 + #xs }
+of_calls: list<int> = []
+if #own_words == 1 { c = 3; called = go joined_rows(c, own_words); c = 9; of_calls.add(await called); called = go joined_rows(c, own_words); of_calls.add(await called) }
+check("so is what a go of a call is given", [of_calls, own_words], [[32, 92], [1]])
