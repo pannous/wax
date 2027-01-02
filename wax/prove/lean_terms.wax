@@ -80,27 +80,28 @@ premises_of(x: TermLines, constants: list<Term>) as list<Supposition> := {
 	resting_ids = constants.flat_map(named => resting(x.e, constant_id(named)))
 	x.premises.filter(premise => resting_ids.contains(premise.id))
 }
+# the term with these axioms as variables, and given to each constant that rests on them
+supposing(x: TermLines, t: Term, held: list<Supposition>) as Term := match t.shape {
+	Constant(name, levels, id) => if held.any(premise => premise.id == id) then free(id) else apply_all(t, premises_resting(x, id).map(premise => free(premise.id)))
+	_ => rebuilt(t, part => supposing(x, part, held))
+}
 /* The declaration as a function of the axioms it rests on, each the variable of a binder of exactly the axiom's own type:
    what rests on them too is given these variables where it is named. */
 premised(x: TermLines, d: Declaration, held: list<Supposition>) as Declaration := {
 	if held is empty { return d }
-	given = (t: Term) => match t.shape {
-		Constant(name, levels, id) => if held.any(premise => premise.id == id) then free(id) else apply_all(t, premises_resting(x, id).map(premise => free(premise.id)))
-		_ => rebuilt(t, given)
-	}
 	binders = held.map(premise => {
 		axiom = declared_at(x.e, premise.id)!
 		if not axiom.levels is empty { raise "${premise.name} speaks of every level: the second kernel cannot be shown it as a premise" }
-		Local(premise.name, given(axiom.type), free(premise.id))
+		Local(premise.name, supposing(x, axiom.type, held), free(premise.id))
 	})
-	function = (value: Term) => lambdas(binders, given(value))
+	function = (value: Term) => lambdas(binders, supposing(x, value, held))
 	kind = match d.kind {
 		Defined(value) => Defined(function(value))
 		Theorem(value) => Theorem(function(value))
 		Opaque(value) => Opaque(function(value))
 		_ => raise "${d.name} is a type or an axiom that rests on ${held#1.name}: the second kernel cannot be shown that as a premise"
 	}
-	Declaration(d.name, d.levels, pis(binders, given(d.type)), kind)
+	Declaration(d.name, d.levels, pis(binders, supposing(x, d.type, held)), kind)
 }
 declared_lines(x: TermLines, d: Declaration) := {
 	if x.heights.has(d.name) { return }
