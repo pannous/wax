@@ -67,6 +67,10 @@ induction over a recursive function's own recursion. Floats and `/` stay at Test
 when the program sets it once: after `n = 1; n = 2` no law about n is Proved, only Tested. All the verdicts, and proofs  
 written by hand, are on [[proof]].  
 
+A law over any function, `law same(f: (int) -> int, n: int): f(n) + 0 == f(n)`, is proved for every `f` that only  
+computes its value. One that prints, reads a file or never ends may break it, so the verdict says  
+`Proved, for every f that only computes`.  
+
 A law proved before is a lemma of the laws after it. `fact(n) > 0` stays Tested alone; with a helper law first, both  
 are Proved:  
 
