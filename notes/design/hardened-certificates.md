@@ -150,6 +150,43 @@ A law over `fee(n) <= 5` shows `fee`, and if `<=` is the sender's, it says so.
   design of Lean's own on purpose, so those two count as one design built twice: the pair is wax's and one of them.  
 - **The reader's own laws.**  
 
+## A text, to the second kernel  
+
+Wax's kernel knows a text as a word of its own: a type without cases, and two operations it computes where both texts are written  
+out, joining and `==`. A second kernel would have to take all three on trust. So `wax/prove/text_bytes.wax` says what they are, in  
+the lines the second kernel reads:  
+
+- A text is its bytes: no byte, or a byte and the rest of the text. A byte is eight bits, each a `bool`.  
+- Joining and `==` are defined byte by byte. The kernel finds their results itself, `"kitten" + "s"` too.  
+- A text written out in the program is written as its bytes. No text of Lean's occurs, and no axiom.  
+
+This is what a text is when the program runs: an array of bytes that nothing changes once it is made (a program that uses  
+`types.text_writes` states no laws). Every text the machine holds is one of these lists, and each operation gives on the lists what  
+the machine gives on the arrays. So whatever is provable of all such lists, by induction over the bytes too, holds of every text at  
+run time. Eight bits, not a number, because a number could pass 255, and a law could then speak of a byte no text holds. The  
+lists reach further than the machine at one end only: a list may be longer than memory. A law on all texts covers those too, which  
+makes it stronger, and a program that reaches that length stops instead of giving a wrong text.  
+
+The bytes need not be valid UTF-8, in the lists as in the machine: a text read from a file holds whatever the file held.  
+
+## What the second kernel refuses  
+
+It takes no axiom of wax's, so a law is refused, loudly, as soon as its statement or its proof names one of these:  
+
+| What the law speaks of | Example | To the second kernel |  
+|---|---|---|  
+| numbers that are not whole | `float`, a class with a `float` in it | a type nothing is known of |  
+| a letter by itself | `codepoint` | the same |  
+| the machine's own numbers | `i64`, `i32`; `int` is no such number and passes | the same |  
+| a value of any type | `any`, and `Node`, which holds one | the same |  
+| what a text holds | `#name`, a letter at a place, upper case | a function without a meaning |  
+| a function that can stop the program | `xs.last`, which a list without items has not | the same |  
+
+What passes: whole numbers, `bool`, texts as wholes (joined, compared, held in a class, a list or a map), classes, enums, lists,  
+optionals, maps, ranges, and functions given to a law.  
+
+A refusal says "the second kernel does not take the laws for proven" and names the word. `wax proof` then fails.  
+
 ## The second kernel's files  
 
 Two files in `second/` beside the seed, each pinned by its SHA-256 in `wax/extensions/native/second_kernel.wax`. The kernel is one  
