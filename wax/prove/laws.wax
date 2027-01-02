@@ -149,7 +149,7 @@ listing_held(modules: list<text>) := if LISTING.file != "" {
 		return
 	}
 	used: map<text, bool> = {}
-	for file in sources_read.keys { for path in prefixes_joined(absolute_path(file).split("/")) { used[path] = yes } }
+	for file in sources_read.keys.map(file => normalized_path(absolute_path(file))) { for path in prefixes_joined(file.split("/")) + [file] { used[path] = yes } }
 	folders = listings.keys.map(folder => text_list([folder] + listings[folder].filter(name => used.has(normalized_path(absolute_path(in_folder(folder, name)))))))
 	write(LISTING.file, pack(data_list([text_list(modules), data_list(folders)])))
 	exit(0)
