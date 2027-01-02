@@ -318,9 +318,10 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	functions = lines_read(function_lines)
 	linked = lines_read((1 to #values).map(at => declared_global(assigned#at) + foreign_value(LINKED_MARK, values#at.header)))
 	givens = (1 to #linked).map(at => if type_written(assigned#at) then linked#at else with_fact(linked#at, INFERRED, True))
-	# each function with the globals it gives values; the types module's give none that a program reads
-	changing = if carried is not empty then functions else (1 to #functions).map(at => match fact_of(compiled#at, SETS) { ø => functions#at; sets => with_fact(functions#at, SETS, sets) })
-	stubs = givens + changing + lines_read(ran.take(1).map(place => MODULE_LINK)).map(link => with_fact(link, STARTS, True))
+	# each function with whether it gives a new value and the globals it gives values; the types module's give none that a program reads
+	kept_facts = if carried is not empty then [GIVES_NEW] else [GIVES_NEW, SETS]
+	said = (1 to #functions).map(at => kept_facts.fold(functions#at, (line, name) => match fact_of(compiled#at, name) { ø => line; value => with_fact(line, name, value) }))
+	stubs = givens + said + lines_read(ran.take(1).map(place => MODULE_LINK)).map(link => with_fact(link, STARTS, True))
 	# the module computes its values: an assignment of one after the first is its own, the stub stands for them all
 	value_names = values.map(item => value_name(item.header))
 	stub_at = (statement: Node) => stub_places.get(placed(statement))

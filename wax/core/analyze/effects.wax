@@ -122,6 +122,7 @@ effects_written(s: TypingState, statements: list) := {
 		key = instance_key(typed)
 		found = shown_of(key, joining)
 		typed.define = with_fact(typed.define, EFFECTS, Text(effects_text(found, failing_claim(own_of(key, joining), typed))))
+		if own_of(key, joining).fresh { typed.define = with_fact(typed.define, GIVES_NEW, True) }
 		if typed.sets { typed.define = with_fact(typed.define, SETS, text_list(typed.sets)) }
 		counted = if found is empty then [PURE_WORD] else found.map(text)
 		for effect in counted { TYPES.effects[effect] = (TYPES.effects.get(effect) ?? 0) + 1 }
@@ -222,7 +223,7 @@ changes(n: Node, x: Joining) as bool := is_changed(n, x.s) or not is_plain(value
 shares_globals(own: Own, x: Joining) as bool := own.globals.any(global => not is_memo(global, own, x))
 /* a global only one function of the library reads and writes is that function's private memo, the count's cache in
    types/texts.wax: no State, at the library's word, as its loops are; a program's own gives another value at each call */
-is_memo(global: text, own: Own, x: Joining) as bool := own.library and (own.made.contains(global) or own.given.contains(global)) and #(x.users.get(global) ?? []) == 1
+is_memo(global: text, own: Own, x: Joining) as bool := own.library and #(x.users.get(global) ?? []) == 1
 globals_used(x: Joining) := for key in x.by_key.keys {
 	for global in own_of(key, x).globals {
 		x.users[global] = ((x.users.get(global) ?? []) + [x.by_key[key].function.key]).unique
@@ -264,9 +265,10 @@ own_of(key: text, x: Joining) as Own := {
 	}
 	# A parameter assigned by the body may not hold the value given by the caller.
 	if own.divisors != ø and (own.divisors!).any(at => own.assigned.contains(at)) { own.divisors = ø }
-	result = unwrapped(match body { Block(statements) => statements.last; _ => body })
+	# one returning early too may give back another value than its last
+	result = if anywhere(body, part => part is Return) then Empty else match body { Block(statements) => statements.last; _ => body }
 	own.holds = written_root(result, 0, own, x, yes)
-	own.fresh = is_made(result, x) or made_root(own.holds, own)
+	own.fresh = has_fact(typed.define, GIVES_NEW) or is_made(unwrapped(result), x) or made_root(own.holds, own)
 	x.own[key] = own
 	own
 }
@@ -471,7 +473,7 @@ divisor_met(divisor: Node, caught: bool, own: Own) as bool := {
    the function writes into; a local it made itself, a literal, a new record or what a call made anew, keeps a write
    into that value itself, never one into a value it holds (`ys = [p]; ys#1.n = 1` writes into p), but one into a part
    it made whole with it (`r = Runs([], []); r.starts.add(1)`) until a write into the local itself may give it another;
-   any other is State */
+   one into a table the library keeps, the big ints' in types/big.wax, is its memo (is_memo); any other is State */
 written_into(target: Node, caught: bool, own: Own, x: Joining, resizes: bool) := {
 	own.writes = yes
 	if breaks_sharing(target, resizes, own, x) { added_once(own.shared, target) }
@@ -480,6 +482,7 @@ written_into(target: Node, caught: bool, own: Own, x: Joining, resizes: bool) :=
 	root = written_root(target, 0, own, x, yes) ?? return effect_added(Effect.State, caught, own)
 	if root.shared != ø and breaks_sharing(root.shared!, resizes, own, x) { added_once(own.shared, root.shared!) }
 	if root.fresh { return if root.steps > 0 { effect_added(Effect.State, caught, own) } }
+	if own.library and is_bound(root.name, Global) { return }
 	at = parameter_at(root.name, own)
 	if at > 0 {
 		if resizes and root.steps == 0 { added_once(own.resized, at) }
