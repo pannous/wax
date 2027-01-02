@@ -4,11 +4,13 @@
    loop watches every open connection (C's poll), each within its limits of time and size, so none waits for a silent
    one; the routes run one after the other, each connection closed after its answer. A route answers as router says, a
    text as text, anything else as JSON, with the status and headers it set; after a form's POST the browser is sent back
-   to the form's page. */
+   to the form's page. `serve folder("map")`, `serve ./map` too, serves the files of a folder beside the routes. */
 use foreign
 use types.host
 use router
 use url
+use content_types
+use file
 use c
 use os
 use lib.host.native.page
@@ -27,8 +29,9 @@ OWN_ADDRESS := "127.0.0.1"
 global unnamed_address = EVERY_ADDRESS
 served_alone() := { global unnamed_address = OWN_ADDRESS }
 BACKLOG := 64
-# the most connections open at once, under the 256 files macOS lets a program open; more wait in the backlog
-MOST_CONNECTIONS := 200
+/* the most connections open at once, each with a file of its own, under the 256 macOS lets a program open; more wait in
+   the backlog */
+MOST_CONNECTIONS := 120
 # how much of a connection is read or sent before the next one's turn
 TURN_BYTES := 65536
 # the most bytes of a request's head and of its body
@@ -42,6 +45,8 @@ STALLED_MS := 30000
 LEAVING_MS := 2000
 HEAD_END := CRLF + CRLF
 SEE_OTHER := 303
+MOVED := 301
+NOT_MODIFIED := 304
 BAD_REQUEST := 400
 TOO_SLOW := 408
 NO_LENGTH := 411
@@ -71,6 +76,31 @@ LINUX_NO_SIGNAL := 0x4000
 BSD_NO_SIGNAL := 0x80000
 # SHUT_WR: the client is told that nothing more comes
 SENDING := 1
+# what a folder's address answers with
+INDEX_FILE := "index.html"
+/* a file's facts: Linux's statx fills a struct statx, its mode's high byte a file's or a folder's, its size and its time of
+   change in seconds and nanoseconds; AT_FDCWD, STATX_BASIC_STATS */
+FACTS_BYTES := 256
+NANOS_PER_SECOND := 1000000000
+HEX := 16
+CURRENT_FOLDER_LINUX := -100
+BASIC_FACTS := 0x7ff
+LINUX_KIND_AT := 29
+LINUX_KIND_UNIT := 16
+LINUX_FILE := 8
+LINUX_FOLDER := 4
+LINUX_SIZE_AT := 40
+LINUX_SECONDS_AT := 112
+LINUX_NANOS_AT := 120
+/* macOS's getattrlist fills in what a struct attrlist asks: ATTR_CMN_OBJTYPE and ATTR_CMN_MODTIME, ATTR_FILE_DATALENGTH,
+   after the answer's length */
+ASKED_FACTS := [5, 0, 0, 0, 0x08, 0x04, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x02, 0, 0, 0, 0, 0, 0]
+MAC_KIND_AT := 4
+MAC_FILE := 1
+MAC_FOLDER := 2
+MAC_SECONDS_AT := 8
+MAC_NANOS_AT := 16
+MAC_SIZE_AT := 24
 /* struct utsname whole, its first field the system's name: uname writes all of it, 5 fields of 256 bytes on macOS
    (6 of 65 on Linux) */
 UTSNAME_BYTES := 1280
@@ -90,6 +120,10 @@ recv(fd: i32, buffer: handle, size: i64, flags: i32): i64 from "c"
 send(fd: i32, data: text, size: i64, flags: i32): i64 from "c"
 shutdown(fd: i32, direction: i32): i32 from "c"
 poll(watches: handle, count: i64, wait_ms: i32): i32 from "c"
+statx(folder: i32, path: text, flags: i32, asked: i32, facts: handle): i32 from "c"
+getattrlist(path: text, asked: bytes, facts: handle, size: i64, options: i64): i32 from "c"
+realpath(path: text, into: handle): owned_text from "c"
+fread(into: handle, size: i64, count: i64, file: handle): i64 from "c"
 uname(name: handle): i32 from "c"
 getsockname(fd: i32, address: handle, size: bytes): i32 from "c"
 fmemopen(buffer: handle, size: i64, mode: text): handle from "c"
@@ -97,7 +131,7 @@ fgetc(file: handle): i32 from "c"
 
 # an HTTP status's reason phrase
 class Reason { code: int, phrase: text }
-REASONS := [Reason(200, "OK"), Reason(201, "Created"), Reason(204, "No Content"), Reason(301, "Moved Permanently"), Reason(302, "Found"), Reason(303, "See Other"), Reason(400, "Bad Request"), Reason(404, "Not Found"), Reason(408, "Request Timeout"), Reason(411, "Length Required"), Reason(413, "Content Too Large"), Reason(418, "I'm a teapot"), Reason(431, "Request Header Fields Too Large"), Reason(500, "Internal Server Error")]
+REASONS := [Reason(200, "OK"), Reason(201, "Created"), Reason(204, "No Content"), Reason(301, "Moved Permanently"), Reason(302, "Found"), Reason(303, "See Other"), Reason(304, "Not Modified"), Reason(400, "Bad Request"), Reason(404, "Not Found"), Reason(408, "Request Timeout"), Reason(411, "Length Required"), Reason(413, "Content Too Large"), Reason(418, "I'm a teapot"), Reason(431, "Request Header Fields Too Large"), Reason(500, "Internal Server Error")]
 phrase(status: int) as text := {
 	for reason in REASONS { if reason.code == status { return reason.phrase } }
 	""
@@ -110,8 +144,19 @@ serve(port: int = port_given(), address: text = address_given()) := {
 	listener = listening(port, address)
 	host = if address == EVERY_ADDRESS then "localhost" else address
 	print "serving http://${host}:${bound_port(listener)}"
-	served_at(listener, routes_answer)
+	served_at(listener, asked => file_reply(asked) ?? Reply(routes_answer(asked)))
 }
+/* `serve folder("map")`, `serve ./map`: the files of the folder served beside the program's routes: a route of the
+   program first, then a file, then its `get "*"`, else 404 */
+serve(files: path, port: int = port_given(), address: text = address_given()) := {
+	if in_browser_page() { return }
+	global served_folder = realpath(home_expanded(files), 0)
+	if not facts_of(served_folder).is_folder { raise "web: ${files} is no folder to serve" }
+	serve(port, address)
+}
+folder(name: text) as path := name as path
+# the folder whose files are served, "" for none
+global served_folder = ""
 # the word a built server is started with after the option, `./app --port 9000`, else the default
 option_given(option: text, default: text) as text := {
 	at = args.index_of(option)
@@ -166,7 +211,7 @@ bound_port(fd: int) as int := {
 # what a connection is doing: its request arriving, its answer going out, or, refused, the rest it sends read away
 enum Stage { asking, answering, leaving }
 /* an open connection: its socket, when its stage has to be over, its request's head once whole and the parts of its body,
-   and its answer with how much of it is sent */
+   and its answer with how much of it is sent, then the file that follows it with the bytes left to read */
 class Connection {
 	socket: int
 	deadline: int
@@ -177,11 +222,16 @@ class Connection {
 	missing: int = 0
 	answer: text = ""
 	sent: int = 0
+	file: int = 0
+	left: int = 0
 }
+/* what a request is answered with: the HTTP answer whole, or its head and the open file whose bytes, so many, are its
+   body, sent as they are read, so a large one is never held */
+class Reply { answer: text, file: int = 0, size: int = 0 }
 
 /* every connection of the listening socket served by one loop, its requests answered one after the other, each by the
    whole HTTP answer given for it */
-served_at(listener: int, answer: (Request) -> text) := {
+served_at(listener: int, answer: (Request) -> Reply) := {
 	open: list<Connection> = []
 	watches = calloc(MOST_CONNECTIONS + 1, WATCH_BYTES)
 	buffer = calloc(1, TURN_BYTES)
@@ -197,7 +247,7 @@ served_at(listener: int, answer: (Request) -> text) := {
 		for i in 0 .. #open {
 			connection = open[i]
 			if happened(watches, i + 1) {
-				if connection.stage == Stage.answering { sent_on(connection, at_once + no_signal) }
+				if connection.stage == Stage.answering { sent_on(connection, buffer, at_once + no_signal) }
 				else { read_on(connection, recv(connection.socket, buffer, TURN_BYTES, at_once), buffer, answer) }
 			}
 			if connection.socket != CLOSED and moment() >= connection.deadline { late(connection) }
@@ -221,14 +271,17 @@ moment() as int := clock_nanos(MONOTONIC_CLOCK, NANOS_PER_MILLI) ÷ NANOS_PER_MI
 soonest(open: list<Connection>) as int := if open is empty then FOREVER else max(open.map(connection => connection.deadline).min - moment(), 0)
 
 # the bytes that came of a connection, or its end
-read_on(connection: Connection, got: int, buffer: int, answer: (Request) -> text) := {
+read_on(connection: Connection, got: int, buffer: int, answer: (Request) -> Reply) := {
 	if got <= 0 { ended(connection); return }
 	if connection.stage == Stage.leaving { return }
 	came = field_bytes(buffer, 0, got)
 	if connection.head == "" {
 		connection.arrived += came
 		head = head_of(connection.arrived)
-		if byte_count(head) > MOST_HEAD_BYTES { refused(connection, HEAD_TOO_LARGE, "the head of the request is too large"); return }
+		if byte_count(head) > MOST_HEAD_BYTES {
+			refused(connection, HEAD_TOO_LARGE, "the head of the request is too large")
+			return
+		}
 		if not connection.arrived.contains(HEAD_END) { return }
 		connection.head = head
 		came = body_of(connection.arrived)
@@ -259,9 +312,13 @@ body_expected(connection: Connection) as bool := {
 	yes
 }
 # the answer to a whole request; to a HEAD its head alone
-answered_whole(connection: Connection, answer: (Request) -> text) as text := {
-	whole = try answer(request_of(connection.head, connection.body.join(""))) catch e { http_text(failed(FAILED, e.message)) }
-	if connection.head.starts_with("HEAD ") then head_of(whole) + HEAD_END else whole
+answered_whole(connection: Connection, answer: (Request) -> Reply) as text := {
+	reply = try answer(request_of(connection.head, connection.body.join(""))) catch e {
+		Reply(http_text(failed(FAILED, e.message)))
+	}
+	connection.file = reply.file
+	connection.left = reply.size
+	if connection.head.starts_with("HEAD ") then head_of(reply.answer) + HEAD_END else reply.answer
 }
 answering(connection: Connection, answer: text) := {
 	connection.answer = answer
@@ -274,18 +331,27 @@ refused(connection: Connection, status: int, why: text) := {
 	connection.missing = 1
 }
 # the next part of the answer sent; after all of it the connection ends, a refused one once its client is done
-sent_on(connection: Connection, flags: int) := {
+sent_on(connection: Connection, buffer: int, flags: int) := {
 	part = bytes_between(connection.answer, connection.sent, min(connection.sent + TURN_BYTES, byte_count(connection.answer)))
 	went = send(connection.socket, part, byte_count(part), flags)
 	if went <= 0 { ended(connection); return }
 	connection.sent += went
 	connection.deadline = moment() + STALLED_MS
 	if connection.sent == byte_count(connection.answer) {
+		if connection.left > 0 { file_read_on(connection, buffer); return }
 		if connection.missing <= 0 { ended(connection); return }
 		shutdown(connection.socket, SENDING)
 		connection.stage = Stage.leaving
 		connection.deadline = moment() + LEAVING_MS
 	}
+}
+# the next part of the file that is the answer's body; one cut short since ends the connection, which tells the client
+file_read_on(connection: Connection, buffer: int) := {
+	got = fread(buffer, 1, min(connection.left, TURN_BYTES), connection.file)
+	if got <= 0 { ended(connection); return }
+	connection.answer = field_bytes(buffer, 0, got)
+	connection.sent = 0
+	connection.left -= got
 }
 # a connection past its deadline: a client still asking is told so, one that said nothing or takes no answer is let go
 late(connection: Connection) := {
@@ -296,8 +362,59 @@ late(connection: Connection) := {
 	}
 }
 ended(connection: Connection) := {
+	if connection.file != 0 { fclose(connection.file) }
 	close(connection.socket)
 	connection.socket = CLOSED
+}
+
+/* the file of the served folder a request asks for, ø where a route of the program answers it or there is none: its
+   ETag names its time of change and size, and a client that has that one is told so, 304; a folder's address answers
+   its index.html, at the address ending in "/" that its links start from */
+file_reply(asked: Request) as Reply? := {
+	if served_folder == "" or not asked.method in ["GET", "HEAD"] { return ø }
+	if routes.any(route => route.method == "GET" and route.pattern != ANY_PATH and route_matches(route.pattern, asked.path)) {
+		return ø
+	}
+	parts = route_segments(url_decode(asked.path))
+	asked_parts = if asked.path.ends_with("/") then parts + [INDEX_FILE] else parts
+	path = path_inside(asked_parts) ?? return ø
+	facts = facts_of(path)
+	if facts.is_folder {
+		path_inside(parts + [INDEX_FILE]) ?? return ø
+		return Reply(http_text(Answer(MOVED, PLAIN_TYPE, ["Location: /${parts.map(url_encode).join("/")}/"], "")))
+	}
+	if not facts.is_file { return ø }
+	mark = "\"${digits(facts.changed, HEX)}-${digits(facts.size, HEX)}\""
+	headers = ["ETag: ${mark}", "X-Content-Type-Options: nosniff"]
+	said(status: int) := http_head(Answer(status, content_type(asked_parts.last), headers, ""), facts.size)
+	if (asked.headers.get("if-none-match") ?? "").contains(mark) { return Reply(said(NOT_MODIFIED)) }
+	if asked.method == "HEAD" { return Reply(said(OK)) }
+	file = fopen(path, "rb")
+	if file == 0 then ø else Reply(said(OK), file, facts.size)
+}
+/* the real path of the parts in the served folder, ø when nothing is there or it lies outside, by a link or a part `..`;
+   hidden files, their names starting with a dot, are served to nobody */
+path_inside(parts: list<text>) as text? := {
+	if parts.any(part => part.starts_with(".") or 0 in part.bytes) { return ø }
+	path = realpath(([served_folder] + parts).join("/"), 0)
+	if path == served_folder or path.starts_with(served_folder + "/") then path else ø
+}
+# what the system says of what is at a path, neither a file nor a folder where nothing is; changed: when, in nanoseconds
+class FileFacts { is_file: bool, is_folder: bool, size: int, changed: int }
+facts_of(path: text) as FileFacts := {
+	facts = calloc(1, FACTS_BYTES)
+	linux = system_name() == LINUX
+	status = if linux then statx(CURRENT_FOLDER_LINUX, path, 0, BASIC_FACTS, facts) else getattrlist(path, ASKED_FACTS, facts, FACTS_BYTES, 0)
+	timed(seconds_at: int, nanos_at: int) := field_i64(facts, seconds_at) * NANOS_PER_SECOND + field_u32(facts, nanos_at)
+	told = if status != 0 then FileFacts(no, no, 0, 0) else if linux then {
+		kind = field_u8(facts, LINUX_KIND_AT) ÷ LINUX_KIND_UNIT
+		FileFacts(kind == LINUX_FILE, kind == LINUX_FOLDER, field_i64(facts, LINUX_SIZE_AT), timed(LINUX_SECONDS_AT, LINUX_NANOS_AT))
+	} else {
+		kind = field_i32(facts, MAC_KIND_AT)
+		FileFacts(kind == MAC_FILE, kind == MAC_FOLDER, field_i64(facts, MAC_SIZE_AT), timed(MAC_SECONDS_AT, MAC_NANOS_AT))
+	}
+	free(facts)
+	told
 }
 
 # a request's head (its request line and header lines) and its body, apart at the first blank line
@@ -333,8 +450,10 @@ routes_answer(asked: Request) as text := {
 	}
 	http_text(answer)
 }
-http_text(answer: Answer) as text := {
+http_text(answer: Answer) as text := http_head(answer, byte_count(answer.body)) + answer.body
+# an answer's status and header lines, its body of that many bytes to follow
+http_head(answer: Answer, size: int) as text := {
 	status_line = "HTTP/1.1 ${answer.status} ${phrase(answer.status)}"
-	sized = ["Content-Length: ${byte_count(answer.body)}", "Connection: close"]
-	([status_line, "Content-Type: ${answer.content_type}"] + answer.header_lines + sized).join(CRLF) + HEAD_END + answer.body
+	sized = ["Content-Length: ${size}", "Connection: close"]
+	([status_line, "Content-Type: ${answer.content_type}"] + answer.header_lines + sized).join(CRLF) + HEAD_END
 }

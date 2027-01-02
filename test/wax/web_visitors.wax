@@ -1,0 +1,42 @@
+/* a web server of wax started for a test, and its visitors, written in Python for what no browser or curl does: ones who
+   are silent, slow or leave */
+use file
+use process
+use test.wax.scripted
+
+WAIT_STEPS := 240
+STEP_MS := 250
+
+# the program served at a port the system picks, and that port once it serves
+class Served { process: Child, port: text }
+served(name: text, program: text) as Served := {
+	built = compiled(name, program)
+	if built.status != 0 { raise built.out }
+	process = start([script.wax, module_of(name), "--address", "127.0.0.1", "--port", "0"], merged: yes)
+	step = 0
+	while step < WAIT_STEPS and not read(process.out).contains("http://") {
+		sleep_ms(STEP_MS)
+		step += 1
+	}
+	address = first_match(read(process.out), "127.0.0.1:[0-9]+") ?? raise "no server: ${read(process.out)}"
+	Served(process, address.split(":").last)
+}
+ended(server: Served) := { stop(server.process); waited(server.process) }
+
+/* what a visitor finds: `connect()` opens a connection, `whole(c)` reads it to its end, `asked(path)` is the whole answer
+   to a GET as bytes */
+VISITOR := «import socket, time
+def connect():
+	return socket.create_connection(('127.0.0.1', PORT), timeout=40)
+def read_whole(c):
+	parts = []
+	while part := c.recv(65536): parts.append(part)
+	return b''.join(parts)
+def whole(c): return read_whole(c).decode()
+def status(c): return whole(c).split('\r\n')[0]
+ASK = b'GET / HTTP/1.1\r\nHost: a\r\n\r\n'
+def asked(path, more=''):
+	c = connect(); c.sendall(('GET %s HTTP/1.1\r\n%s\r\n' % (path, more)).encode())
+	return read_whole(c)
+»
+visited(server: Served, code: text) as text := without_line_ends(python_printed(VISITOR.replace("PORT", server.port) + code))

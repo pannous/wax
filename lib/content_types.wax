@@ -1,0 +1,33 @@
+/* The standard module content_types: what a server says of a file, by its name's extension, `content_type("a.png")` is
+   "image/png"; texts are UTF-8, a file of an unknown extension is any bytes. */
+use path
+
+CONTENT_TYPES := {
+	"html": "text/html; charset=utf-8"
+	"css": "text/css; charset=utf-8"
+	"js": "text/javascript; charset=utf-8"
+	"mjs": "text/javascript; charset=utf-8"
+	"txt": "text/plain; charset=utf-8"
+	"md": "text/markdown; charset=utf-8"
+	"csv": "text/csv; charset=utf-8"
+	"xml": "text/xml; charset=utf-8"
+	"json": "application/json"
+	"webmanifest": "application/manifest+json"
+	"wasm": "application/wasm"
+	"pdf": "application/pdf"
+	"svg": "image/svg+xml"
+	"png": "image/png"
+	"jpg": "image/jpeg"
+	"jpeg": "image/jpeg"
+	"gif": "image/gif"
+	"webp": "image/webp"
+	"ico": "image/x-icon"
+	"woff2": "font/woff2"
+	"mp3": "audio/mpeg"
+	"wav": "audio/wav"
+	"ogg": "audio/ogg"
+	"mp4": "video/mp4"
+	"webm": "video/webm"
+}
+OTHER_CONTENT := "application/octet-stream"
+content_type(file: text) as text := CONTENT_TYPES.get(lower(extension(file)).replace(".", "")) ?? OTHER_CONTENT

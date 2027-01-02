@@ -1,0 +1,54 @@
+# a folder served in one line (wiki/html.md "Routes"), `serve folder("map")` and `serve ./map`, beside a program's own routes
+use file
+use process
+use test.check
+use test.wax.scripted
+use test.wax.web_visitors
+
+site = staged("map")
+ensured_folder(site + "/sub")
+ensured_folder(site + "/.git")
+write(site + "/index.html", "<p>hé</p>")
+write(site + "/sub/index.html", "sub")
+write(site + "/a b.txt", "blank")
+write(site + "/.git/key", "secret")
+write(staged("outside.txt"), "secret")
+run(["ln", "-s", "../outside.txt", site + "/link.txt"])
+run(["ln", "-s", "index.html", site + "/home.html"])
+# a picture's bytes, every one of them and more than one turn of the loop sends
+write_bytes(site + "/picture.png", (0 .. 300000).map(i => i * i % 251 + i % 5))
+
+server = served("beside", "use router
+use web
+get \"/api/:n:int\" { n + 1 }
+get \"/sub/index.html\" { \"the program's own\" }
+serve folder(\"${site}\")")
+found(path: text) as text := visited(server, "print(asked('${path}').decode().replace('\\r\\n', '\\n').split('\\n\\n')[-1])")
+STATUS := «
+def status(path, more=''): return asked(path, more).split(b'\r\n')[0].decode()[9:]
+»
+statuses(paths: list<text>) as text := visited(server, STATUS + paths.map(path => "print(status('${path}'))").join("\n"))
+
+check("a folder's index, a text in UTF-8", found("/"), "<p>hé</p>")
+check("an address with a blank in it", found("/a%20b.txt"), "blank")
+check("a link to a file of the folder", found("/home.html"), "<p>hé</p>")
+check("the program's own routes come first", [found("/api/4"), found("/sub/index.html"), found("/sub/")], ["5", "the program's own", "sub"])
+check("a folder's address without its slash leads to it", visited(server, «print([line.decode() for line in asked('/sub').split(b'\r\n') if line.startswith((b'HTTP', b'Location'))])»), "['HTTP/1.1 301 Moved Permanently', 'Location: /sub/']")
+check("a picture arrives byte for byte, as a picture", visited(server, "head, _, body = asked('/picture.png').partition(b'\\r\\n\\r\\n')
+print(body == open('${site}/picture.png', 'rb').read(), b'Content-Type: image/png' in head)"), "True True")
+check("a file the visitor has already is not sent again", visited(server, STATUS + «import re
+mark = re.search(rb'ETag: (.*?)\r', asked('/picture.png')).group(1).decode()
+again = asked('/picture.png', 'If-None-Match: %s\r\n' % mark)
+print(again.split(b'\r\n')[0].decode(), again.endswith(b'\r\n\r\n'), status('/picture.png', 'If-None-Match: "other"\r\n'))»), "HTTP/1.1 304 Not Modified True 200 OK")
+check("a HEAD of a file", visited(server, «c = connect(); c.sendall(b'HEAD /picture.png HTTP/1.1\r\n\r\n')
+answer = whole(c); print('Content-Length: 300000' in answer, answer.endswith('\r\n\r\n'))»), "True True")
+check("no way out of the folder", statuses(["/../outside.txt", "/%2e%2e/outside.txt", "/..%2foutside.txt", "/sub/%2e%2e/%2e%2e/outside.txt", "/link.txt", "${staged("outside.txt")}", "/index.html%00.png", "/.git/key", "/nothing"]).split("\n").unique, ["404 Not Found"])
+check("many take files at once", visited(server, «all = [connect() for _ in range(50)]
+for c in all: c.sendall(b'GET /picture.png HTTP/1.1\r\n\r\n')
+print(sum(len(read_whole(c)) > 300000 for c in all))»), "50")
+ended(server)
+
+ending = served("by_path", "use web\nserve (\"${site}\" as path)")
+check("a folder by its path", visited(ending, "print(asked('/').decode().endswith('<p>hé</p>'))"), "True")
+ended(ending)
+check("a folder that is not there is said at once", ran("nowhere", "use web\nserve ./nowhere").contains("./nowhere is no folder to serve"), yes)

@@ -83,7 +83,7 @@ dev_command(arguments: list<text>) as int := {
 	listener = listening(port, OWN_ADDRESS)
 	print "wax dev: serving ${site.source} at http://localhost:${bound_port(listener)} (Ctrl-C stops)"
 	rebuilt()
-	served_at(listener, asked => answered(asked.path))
+	served_at(listener, asked => Reply(answered(asked.path)))
 	0
 }
 

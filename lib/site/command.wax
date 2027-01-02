@@ -6,6 +6,7 @@ use file
 use path
 use process
 use json
+use content_types
 use lib.host.native.platform
 
 SITE_FILE := "site/command.wax"
@@ -35,19 +36,6 @@ ISOLATION_SCRIPT := "coi-serviceworker.js"
 PAGE_SCRIPTS := ["js-members.js", "values.js", "host-memory.js", "markup.js", "markup-transitions.js", "markup-forms.js", "canvas.js", "task-workers.js", "kept-database.js", "host-routes.js", "site.js"]
 INDEX_PAGE := "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>TITLE</title></head><body><div id=\"warp-root\"></div>SCRIPTS</body></html>\n"
 
-# what a server says of a file of the site
-CONTENT_TYPES := {
-	"html": "text/html; charset=utf-8"
-	"js": "text/javascript"
-	"wasm": "application/wasm"
-	"json": "application/json"
-	"css": "text/css"
-	"txt": "text/plain; charset=utf-8"
-	"svg": "image/svg+xml"
-	"png": "image/png"
-}
-OTHER_CONTENT := "application/octet-stream"
-content_type(file: text) as text := CONTENT_TYPES.get(file.split(".").last) ?? OTHER_CONTENT
 # the page's Workers share memory only cross-origin isolated
 SITE_HEADERS := { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" }
 
