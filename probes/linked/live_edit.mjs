@@ -14,12 +14,12 @@ const GPU = ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-web
 const pause = ms => new Promise(done => setTimeout(done, ms));
 
 // counts in a worker which compiler each compile takes (driver.js), set before its first compile
-const COUNTED = `(() => { if (self.compiles) return true; if (!self.waitingCompilerRan || !self.compilerRan) return false;
-	self.compiles = { waited: 0, fresh: 0 };
-	for (const [name, kind] of [["waitingCompilerRan", "waited"], ["compilerRan", "fresh"]]) { const ran = self[name]; self[name] = (...given) => (compiles[kind]++, ran(...given)); }
+const COUNTED = `(() => { if (self.compiles) return true; if (!self.waitingCompilerRan || !self.compiledProgram) return false;
+	self.compiles = { waited: 0, all: 0 };
+	for (const [name, kind] of [["waitingCompilerRan", "waited"], ["compiledProgram", "all"]]) { const ran = self[name]; self[name] = (...given) => (compiles[kind]++, ran(...given)); }
 	return true; })()`;
 const inWorkers = async (page, code) => (await Promise.all(page.workers().map(worker => worker.evaluate(code).catch(() => undefined)))).filter(Boolean);
-const compiles = async page => (await inWorkers(page, "self.compiles")).reduce((sum, each) => ({ waited: sum.waited + each.waited, fresh: sum.fresh + each.fresh }), { waited: 0, fresh: 0 });
+const compiles = async page => (await inWorkers(page, "self.compiles")).reduce((sum, each) => ({ waited: sum.waited + each.waited, all: sum.all + each.all }), { waited: 0, all: 0 });
 const waiting = async page => (await inWorkers(page, "typeof waitingCompiler !== 'undefined' && !!waitingCompiler")).length > 0;
 
 // in the page: the picture shown as a number, small; 0 where none is or it has one color
@@ -44,7 +44,7 @@ async function edit(page, { before }, digit) {
 	const counted = await compiles(page);
 	return typed(page, before, digit).then(async ms => {
 		const now = await compiles(page);
-		return { ms, by: now.waited > counted.waited ? "a waiting compiler" : now.fresh > counted.fresh ? "a new compiler" : "no compile seen" };
+		return { ms, by: now.waited > counted.waited ? "a waiting compiler" : now.all > counted.all ? "a new compiler" : "no compile seen" };
 	});
 }
 async function typed(page, before, digit) {
