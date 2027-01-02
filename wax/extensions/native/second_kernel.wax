@@ -1,0 +1,58 @@
+# second_kernel.wax: the kernel that `wax proof` asks beside wax's own: wean's, a program of its own that shares no line with wax's
+use extensions.native.c
+use extensions.native.linking
+use extensions.native.run
+
+/* Two files in wax's folder, its host and the kernel, each taken only if its SHA-256 is the one named here. Of the sources at
+   github.com/pannous/wean, commit b6b1f25c8, `scripts/wasm.sh build` and then `scripts/wasm.sh kernel --counted` make the kernel,
+   data/lean/programs/kernel-counted.wasm. The host is its host/host.c with L=data/host/wasmtime, compiled for each system, on a Mac by
+   MACOSX_DEPLOYMENT_TARGET=13.0 cc -O2 -std=gnu23 -w -I$L/include host/host.c $L/lib/libwasmtime.a -lm -lpthread -ldl
+   -framework Security -framework CoreFoundation -Wl,-dead_strip -o host
+   Another compiler may write other bytes: what counts is that the file here is the one that was checked */
+SECOND_FOLDER := "second/"
+SECOND_KERNEL := "kernel.wasm"
+SECOND_KERNEL_HASH := "5ef65d921fd6557f7c7a0f7c0c0b562331133aefceb500384dc82cf9b392fc80"
+SECOND_HOST_HASHES := {"aarch64-apple-darwin": "bfb3c16f47ddbc380bcb0eb37e05f11a5d238f850cfd8cf649f13366884f2f15"}
+# a check may take so many steps, and its memory so many pages of 64 KiB
+SECOND_STEPS := 1000000000000
+SECOND_PAGES := 65536
+# how its one line of an answer begins where it finds every law of the statement proven
+SECOND_PROVEN := "proven: "
+SECOND_ANSWER := "answer"
+SECOND_REMARKS := "remarks"
+
+/* Whether the second kernel too finds the laws proven: those the statement states, by the terms, two files of the folder. Its
+   answer is said, and whatever keeps it from one: then the laws are not checked, never taken for proven. */
+second_proven(folder: text, statement: text, terms: text) as bool := {
+	host = second_file("host-" + wax_system_target(), SECOND_HOST_HASHES.get(wax_system_target()) ?? "") ?? return no
+	kernel = second_compiled(host) ?? return no
+	asked = quoted([host, "run", "--steps", text(SECOND_STEPS), "--pages", text(SECOND_PAGES), kernel, "kernel", "--proves-all", statement, terms])
+	status = system("cd ${quoted(folder)} && ${asked} >${SECOND_ANSWER} 2>${SECOND_REMARKS} </dev/null")
+	answer = file_text("${folder}/${SECOND_ANSWER}").trim
+	if status == 0 and answer.starts_with(SECOND_PROVEN) {
+		print "second kernel: ${answer}"
+		return yes
+	}
+	second_unchecked(if answer == "" then file_text("${folder}/${SECOND_REMARKS}").trim else answer)
+	no
+}
+second_unchecked(why: text) := eprint("wax proof: the second kernel does not take the laws for proven: ${why}")
+# the command that checks files against the lines `hash  path` it is given, by the name the system has for it
+HASHES_CHECKED := "if command -v shasum >/dev/null; then shasum -a 256 -c --status; else sha256sum -c --status; fi"
+# the path of one of its files, or ø where it is missing or not the one of this hash
+second_file(name: text, hash: text) as text? := {
+	path = seed_part(SECOND_FOLDER + name)
+	if system("echo ${quoted(hash + "  " + path)} | { ${HASHES_CHECKED}; } 2>/dev/null") == 0 { return path }
+	second_unchecked("${path} is missing or not the file wax names")
+	ø
+}
+/* the kernel as this machine's code, made of the file once and kept beside it under the file's own hash */
+second_compiled(host: text) as text? := {
+	compiled = seed_part("${SECOND_FOLDER}${SECOND_KERNEL_HASH}.cwasm")
+	if access(compiled, EXISTS) == 0 { return compiled }
+	kernel = second_file(SECOND_KERNEL, SECOND_KERNEL_HASH) ?? return ø
+	eprint("wax proof: the second kernel is compiled once and kept for every check after")
+	part = compiled + PART_SUFFIX
+	if system(quoted([host, "compile", "--counted", kernel, part])) != 0 or rename(part, compiled) != 0 { return ø }
+	compiled
+}
