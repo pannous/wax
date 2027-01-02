@@ -6,6 +6,7 @@ use kernel.terms
 use kernel.environment
 use kernel.magnitude
 use kernel.recursors
+use kernel.counting
 use core.type_notation
 use core.stage
 use extensions.term_bytes
@@ -17,6 +18,9 @@ TERMS_ENDING := ".ndjson"
 # every name of wax's stands under this one
 WAX_NAMES := "Wax"
 NAME_PARTS := "\n"
+/* The words on counts a kernel of Lean's computes on numerals by itself, by their names in Lean: each gives what wax's own
+   definition does, which stands in the lines under that name. Its comparisons give a Bool. */
+LEAN_COMPUTED := [Own(ADD, "Nat.add"), Own(SUBTRACT, "Nat.sub"), Own(MULTIPLY, "Nat.mul"), Own(POWER, "Nat.pow"), Own(DIVIDE, "Nat.div"), Own(REMAINDER, "Nat.mod"), Own(EQUALS, "Nat.beq"), Own(AT_MOST, "Nat.ble"), Own(BOOL_TYPE, "Bool"), Own("${BOOL_TYPE}.${TRUTH_WORDS#2}", "Bool.true"), Own("${BOOL_TYPE}.${TRUTH_WORDS#1}", "Bool.false"), Own(recursor_name(BOOL_TYPE), "Bool.rec")]
 
 /* A writing: the lines so far, the number of each name, level and term by what it is, the declarations written, and how
    many definitions deep each one stands, which tells a kernel which of two to unfold first */
@@ -91,8 +95,8 @@ name_number(x: TermLines, parts: list<text>) as int := {
 	numbered(x, x.names, key, 1, "in", "\"str\":{\"pre\":${before},\"str\":${json_said(parts.last)}}")
 }
 wax_name(x: TermLines, name: text) as int := {
-	own = lean_own(name)
-	if own != ø { return name_number(x, own!.split(".")) }
+	own = (LEAN_COMPUTED.find(own => own.wax == name) ?? LEAN_OWN.find(own => own.wax == name))
+	if own != ø { return name_number(x, own!.lean.split(".")) }
 	name_number(x, [WAX_NAMES] + (if name.ends_with(RECURSOR) then [name.split(RECURSOR)#1, "rec"] else [name]))
 }
 json_said(words: text) as text := "\"${words.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r")}\""
