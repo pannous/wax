@@ -1,9 +1,13 @@
-// node live_edit.mjs [<page>]: one value of a julia changed by one key in the deployed playground, in headless Chrome: ms from
+// node live_edit.mjs [<build>…]: one value of a julia changed by one key in the deployed playground, in headless Chrome: ms from
 // the key to the new picture, and whether that edit was compiled by a compiler that waited. Needs playwright and a Chrome;
-// it runs on GitHub (the branch trial-live-edit), never on the Mac
+// it runs on GitHub (the branch trial-live-edit), never on the Mac. Of several
+// builds the site still holds (its builds/<build>) each is timed in turn, round by round, on the same machine; none named is the live one
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
-const PAGE = process.argv[2] ?? "https://wax.pannous.com/";
+const PAGE = "https://wax.pannous.com/";
+const BUILD = /builds\/([^/"]+)/;
+const html = await (await fetch(PAGE)).text(), live = html.match(BUILD)[1];
+const builds = process.argv.length > 2 ? process.argv.slice(2) : [live];
 const ROUNDS = 7, FIRST_PICTURE_MS = 120000, EDIT_MS = 60000, POLL_MS = 50;
 // each program by the text before the digit that changes, and the digits it changes to
 const PROGRAMS = [
@@ -56,16 +60,18 @@ async function typed(page, before, digit) {
 const browser = await chromium.launch({ channel: "chrome", args: GPU });
 for (const program of PROGRAMS) {
 	const code = readFileSync(program.file, "utf8");
-	const times = [];
-	for (let round = 1; round <= ROUNDS; round++) {
+	const times = Object.fromEntries(builds.map(build => [build, []]));
+	for (let round = 1; round <= ROUNDS; round++) for (const build of builds) {
 		const context = await browser.newContext();
 		const page = await context.newPage();
+		if (build !== live) await context.route(PAGE, async route => route.fulfill({ response: await route.fetch(), body: html.replaceAll(live, build) }));
 		page.on("worker", worker => until(FIRST_PICTURE_MS, () => worker.evaluate(COUNTED).catch(() => true)));
 		await page.goto(PAGE, { waitUntil: "load" });
 		// (its service worker loads the page a second time)
 		await until(FIRST_PICTURE_MS, () => page.evaluate("crossOriginIsolated && playground.state().ready === 'ready' && !playground.state().pending").catch(() => false));
 		await page.evaluate(WATCH);
-		if (round === 1) console.log(`build: ${await page.evaluate("[...document.scripts].map(s => s.src.match(/builds\\/([^/]+)/)?.[1]).find(Boolean)")}`);
+		const opened = await page.evaluate("[...document.scripts].map(s => s.src.match(/builds\\/([^/]+)/)?.[1]).find(Boolean)");
+		if (opened !== build) throw new Error(`the page opened build ${opened}, not ${build}`);
 		const earlier = await page.evaluate("picture()");
 		await page.evaluate(`void playground.runCode(${JSON.stringify(code)})`);
 		const shown = await until(FIRST_PICTURE_MS, () => page.evaluate(`picture() !== ${earlier} && picture()`));
@@ -81,11 +87,11 @@ for (const program of PROGRAMS) {
 		await inWorkers(page, "waitingCompilerDropped()");
 		const cold = await edit(page, program, digits[2]);
 		said.push(`cold ${cold.ms} ms by ${cold.by}`);
-		console.log(`${program.name} round ${round}: ${said.join("; ")}`);
-		times.push([first, warm.ms, cold.ms]);
+		console.log(`${program.name} ${build} round ${round}: ${said.join("; ")}`);
+		times[build].push([first, warm.ms, cold.ms]);
 		await context.close();
 	}
 	const median = values => values.sort((a, b) => a - b)[values.length >> 1];
-	console.log(`${program.name} medians of ${times.length}: ${["at once", "waiting", "cold"].map((name, at) => `${name} ${median(times.map(each => each[at]))} ms`).join(", ")}`);
+	for (const [build, timed] of Object.entries(times)) console.log(`${program.name} ${build} medians of ${timed.length}: ${["at once", "waiting", "cold"].map((name, at) => `${name} ${median(timed.map(each => each[at]))} ms`).join(", ")}`);
 }
 await browser.close();
