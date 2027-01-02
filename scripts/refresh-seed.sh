@@ -122,7 +122,8 @@ mv "$folder" "$scratch/replaced-seed" && mv "$staged/wax-seed" "$folder" && mv -
 # seed goes without them and every wax verify searches its proofs
 "$tree/scripts/certify.sh" --install || echo "refresh-seed: the types module was not certified; the seed is published without certificates" >&2
 beside=$scratch/wax-seed-beside.tar.gz
-COPYFILE_DISABLE=1 tar -czf "$beside" -C "$folder" $(cd "$folder" && ls | grep -v -e '\.cwasm$' -e '^wax\.wasm$') || { echo "refresh-seed: what the seed reads beside itself was not packed" >&2; exit 1; }
+# (the second kernel's host is for one system: scripts/second-kernel.sh puts each system's own there)
+COPYFILE_DISABLE=1 tar -czf "$beside" -C "$folder" $(cd "$folder" && ls | grep -v -e '\.cwasm$' -e '^wax\.wasm$' -e '^second$') || { echo "refresh-seed: what the seed reads beside itself was not packed" >&2; exit 1; }
 release=wax-seed-$(date +%Y-%m-%d)-$(shasum -a 256 "$seed" | cut -c1-8)
 gh release create "$release" "$seed" "$beside" --repo "$REPOSITORY" --prerelease --title "$release" --target "$source_commit" \
 	--notes "wax's seed compiler: wax/compiler.wax of ${source_commit:0:10}, compiled by the stages A B C." ||

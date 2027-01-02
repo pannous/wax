@@ -1,0 +1,63 @@
+# The hosts of the second kernel, which `wax proof` asks beside wax's own: wean's host/host.c with wasmtime's C library,
+# linked whole, for each system a release of wax is made for, as assets of the pre-release second-kernel-<commit of wean>.
+# The kernel, one file for every system, was put there when the release was made. An asset that is there is never built
+# again or replaced: wax/extensions/native/second_kernel.wax names each by its SHA-256, which the last step prints
+name: second-kernel
+on:
+  push:
+    paths: [.github/workflows/second-kernel.yml]
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  WEAN: b6b1f25c8
+  WASMTIME: v51.0.2
+  # the oldest macOS the host runs on; on Linux the image's C library, 2.28, is the oldest
+  MACOSX_DEPLOYMENT_TARGET: "13.0"
+
+permissions:
+  contents: write
+
+jobs:
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { os: macos-15, target: aarch64-apple-darwin, library: aarch64-macos }
+        - { os: macos-15-intel, target: x86_64-apple-darwin, library: x86_64-macos }
+        - os: ubuntu-24.04
+          target: x86_64-unknown-linux-gnu
+          library: x86_64-linux
+          image: quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e
+        - os: ubuntu-24.04-arm
+          target: aarch64-unknown-linux-gnu
+          library: aarch64-linux
+          image: quay.io/pypa/manylinux_2_28_aarch64@sha256:daedec8eee37001857cff8e048a301ccb6b70ac8e3c7200b6c431a8748028e96
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+    - id: there
+      run: |
+        gh release view "second-kernel-$WEAN" -R "$GITHUB_REPOSITORY" --json assets --jq "\"there=\" + (any(.assets[]; .name == \"host-${{ matrix.target }}\") | tostring)" >>"$GITHUB_OUTPUT"
+    - if: steps.there.outputs.there != 'true'
+      run: |
+        git clone -q --filter=blob:none https://github.com/pannous/wean wean && git -C wean checkout -q "$WEAN"
+        archive=wasmtime-$WASMTIME-${{ matrix.library }}-c-api.tar.xz
+        gh release download "$WASMTIME" -R bytecodealliance/wasmtime -p "$archive"
+        # the digest GitHub keeps of the asset
+        digest=$(gh api "repos/bytecodealliance/wasmtime/releases/tags/$WASMTIME" --jq ".assets[] | select(.name == \"$archive\").digest")
+        [ "$digest" = "sha256:$(shasum -a 256 "$archive" | cut -d' ' -f1)" ]
+        mkdir wasmtime && tar -xJf "$archive" -C wasmtime --strip-components=1
+        host=host-${{ matrix.target }}
+        if [ "$RUNNER_OS" = macOS ]; then
+          cc -O2 -std=gnu2x -w -Iwasmtime/include wean/host/host.c wasmtime/lib/libwasmtime.a -lm -lpthread -ldl -framework Security -framework CoreFoundation -Wl,-dead_strip -o "$host"
+        else
+          docker run --rm -v "$PWD:/made" -w /made "${{ matrix.image }}" cc -O2 -std=gnu2x -w -Iwasmtime/include wean/host/host.c wasmtime/lib/libwasmtime.a \
+            -lm -lpthread -ldl -static-libgcc -Wl,--gc-sections -s -o "$host"
+        fi
+        # it runs the kernel, which finds the statement of no file
+        gh release download "second-kernel-$WEAN" -R "$GITHUB_REPOSITORY" -p kernel.wasm
+        "./$host" compile --counted kernel.wasm kernel.cwasm
+        ("./$host" run --steps 1000000000 --pages 65536 kernel.cwasm kernel --proves-all none none </dev/null || true) 2>&1 | grep "undecided: no such file"
+        gh release upload "second-kernel-$WEAN" "$host" -R "$GITHUB_REPOSITORY"
+        ls -l "$host" && shasum -a 256 "$host"

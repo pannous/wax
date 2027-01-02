@@ -49,13 +49,15 @@ second_file(name: text, hash: text) as text? := {
 	second_unchecked("${path} is missing or not the file wax names")
 	ø
 }
-/* the kernel as this machine's code, made of the file once and kept beside it under the file's own hash */
+/* the kernel as this machine's code, made once by this host and kept in wax's cache folder, as the folder wax lies in may be
+   one its user cannot write */
 second_compiled(host: text) as text? := {
-	compiled = seed_part("${SECOND_FOLDER}${SECOND_KERNEL_HASH}.cwasm")
+	compiled = "${wax_cache_folder()}second-${SECOND_KERNEL_HASH}-${SECOND_HOST_HASHES[wax_system_target()]}.cwasm"
 	if access(compiled, EXISTS) == 0 { return compiled }
 	kernel = second_file(SECOND_KERNEL, SECOND_KERNEL_HASH) ?? return ø
 	eprint("wax proof: the second kernel is compiled once and kept for every check after")
 	part = compiled + PART_SUFFIX
+	system("mkdir -p ${quoted(wax_cache_folder())}")
 	if system(quoted([host, "compile", "--counted", kernel, part])) != 0 or rename(part, compiled) != 0 { return ø }
 	compiled
 }
