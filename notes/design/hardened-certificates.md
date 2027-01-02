@@ -180,7 +180,7 @@ It takes no axiom of wax's, so a law is refused, loudly, as soon as its statemen
 | the machine's own numbers | `i64`, `i32`; `int` is no such number and passes | the same |  
 | a value of any type | `any`, and `Node`, which holds one | the same |  
 | what a text holds | `#name`, a letter at a place, upper case | a function without a meaning |  
-| a function that can stop the program | `xs.last`, which a list without items has not | the same |  
+| an item of a list by its place, and a search for a place | `xs#2`, `xs.last`, `3 in xs`; the count `#xs` and the sum pass | the same |  
 
 What passes: whole numbers, `bool`, texts as wholes (joined, compared, held in a class, a list or a map), classes, enums, lists,  
 optionals, maps, ranges, and functions given to a law.  
