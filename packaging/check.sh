@@ -37,6 +37,8 @@ if command -v script >/dev/null; then
 	check "wax opens the console on a terminal" "$( (sleep 2; printf '20 + 22\n'; sleep 5; printf '\004') | "${terminal[@]}" 2>&1 | grep -o -e 'Wax [0-9][0-9.]*' -e '42' | sort -u | wc -l | tr -d ' ')" 2
 fi
 check "wax verify proves a law" "$("$wax" verify law.wax 2>&1 | grep -c Proved)" 1
+printf 'law doubled(n: int): n + n == 2 * n\n' >doubled.laws.wax
+check "wax proof proves a law by both kernels" "$("$wax" proof doubled.laws.wax 2>&1 | grep -c '^second kernel: proven: doubled')" 1
 check "wax format writes the layout" "$("$wax" format layout.wax >/dev/null 2>&1; cat layout.wax)" "print 1 + 1"
 said=$("$wax" build people.wax 2>&1); check "wax build builds" "$? $said" "0 "
 check "the executable runs on its own" "$(env -i ./people 2>&1)" "$PEOPLE"

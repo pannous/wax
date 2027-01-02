@@ -52,8 +52,8 @@ WAX_TOOLS_LOCK=.tools.lock
 WAX_TOOL_FAILED=.failed
 # the library module a compiler writes beside itself, named by its hash, which the tools link (extensions/wasm/library.wax)
 WAX_LIBRARY_LINKED='types-*.wasm'
-# a seed folder's parts, by name: the compiler, what it reads beside itself, the tools (its machine code *.cwasm is none)
-WAX_PARTS=(wax.wasm "${WAX_BESIDE[@]}" "${WAX_SOURCES[@]}" "${WAX_TOOLS[@]%%:*}")
+# a seed folder's parts, by name: the compiler, what it reads beside itself, the tools, the second kernel of `wax proof` (its machine code *.cwasm is none)
+WAX_PARTS=(wax.wasm "${WAX_BESIDE[@]}" "${WAX_SOURCES[@]}" "${WAX_TOOLS[@]%%:*}" second)
 # the types module's certificates, their signature and the declarations kept beside them (typed_cache.wax), written
 # into the installed seed's folder by scripts/certify.sh and published with the seed (scripts/refresh-seed.sh); a tree holds only the key that signs them
 # (wax/certificates/allowed_signers), and a seed folder without them verifies by searching
@@ -164,6 +164,7 @@ wax_tools_built() {
 			[ $status = 0 ] || [ $kind = TRY_LOCK -a $status = "$LOCK_HELD_ELSEWHERE" ] || return 1
 		done
 	done
+	"$WAX_SCRIPTS_TREE/scripts/second-kernel.sh" "$(dirname "$2")"
 }
 # wax_tool_compiled <tree> <compiler> <tool>: the tool compiled beside the compiler, unless a run before put it there or
 # failed to: a failed compile leaves its error beside the compiler, which the runs after it print and fail with. It links no
@@ -257,6 +258,7 @@ wax_tools_beside() {
 			[ -f "$seed/$module" ] || { echo "wax-beside: no $module in $seed" >&2; return 1; }
 			cmp -s "$seed/$module" "$beside/$module" || { cp "$seed/$module" "$beside/$module.$$" && mv -f "$beside/$module.$$" "$beside/$module"; } || return 1
 		done
+		"$WAX_SCRIPTS_TREE/scripts/second-kernel.sh" "$beside"
 	elif [ -f "$beside/wax.wasm" ]; then
 		wax_tools_built "$WAX_SCRIPTS_TREE" "$beside/wax.wasm" || return 1
 	fi
