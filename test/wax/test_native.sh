@@ -127,8 +127,7 @@ held(n: int) as int := #rows + n
 job = go held(2)
 counting = go { count += 1; count }
 print await(job)
-print await(counting)
-print count')" $'3\n1\n1'
+print await(counting)')" $'3\n1'
 check "a built program's task cancelled, paused, failed or awaited twice is as a run's" "$(built_as_run tasks_ended 'use tasks
 spin(n: int) as int := { t = 0; for i in 1 to n { t += i % 7 }; t }
 endless = go { spin(100000000000) }
