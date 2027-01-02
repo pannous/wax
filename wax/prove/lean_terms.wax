@@ -23,7 +23,7 @@ WAX_NAMES := "Wax"
 # and every law under its own name after this, so a law is never the word it speaks of
 LAW_NAMES := "law "
 # and after it the accepted axioms it holds under
-PREMISE_NAMES := ", if these hold: "
+PREMISE_NAMES := " assuming "
 NAME_PARTS := "\n"
 # the level a recursor's motives lie in, by its name in Lean, a number after it where the block has a level of that name
 LEAN_MOTIVE_LEVEL := "u"
@@ -61,7 +61,7 @@ lean_terms(e: Environment, claims: list<Claim>, premises: list<Supposition> = []
 	for own in LEAN_COMPUTED + LEAN_OWN { placed_lines(x, place(e, own.wax)) }
 	for claim in claims {
 		held = premises_of(x, constants_in(claim.statement) + constants_in(claim.proof))
-		given = if held is empty then "" else PREMISE_NAMES + held.map(premise => premise.name).join(", ")
+		given = if held is empty then "" else PREMISE_NAMES + held.map(premise => premise.name).join(" and ")
 		declared_lines(x, premised(x, Declaration("${LAW_NAMES}${claim.law}${given}", [], claim.statement, Theorem(claim.proof)), held))
 	}
 	x.lines.join("\n") + "\n"

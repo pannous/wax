@@ -18,6 +18,9 @@ SECOND_STEPS := 1000000000000
 SECOND_PAGES := 65536
 # how its one line of an answer begins where it finds every law of the statement proven
 SECOND_PROVEN := "proven: "
+# what it writes around the name of a law, `Wax.«law fees»`
+LAW_OPENED := "Wax.\\u{ab}law "
+LAW_CLOSED := "\\u{bb}"
 SECOND_ANSWER := "answer"
 SECOND_REMARKS := "remarks"
 
@@ -30,7 +33,7 @@ second_proven(folder: text, statement: text, terms: text) as bool := {
 	status = system("cd ${quoted(folder)} && ${asked} >${SECOND_ANSWER} 2>${SECOND_REMARKS} </dev/null")
 	answer = file_text("${folder}/${SECOND_ANSWER}").trim
 	if status == 0 and answer.starts_with(SECOND_PROVEN) {
-		print "second kernel: ${answer}"
+		print "second kernel: ${answer.replace(LAW_OPENED, "").replace(LAW_CLOSED, "")}"
 		return yes
 	}
 	second_unchecked(if answer == "" then file_text("${folder}/${SECOND_REMARKS}").trim else answer)
