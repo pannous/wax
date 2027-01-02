@@ -59,8 +59,8 @@ UNWRITTEN := Written()
 class Deferred { at: Node; given: TypedFunction; letters: list<Binding> }
 # What an extension answers of a function's definition, `f.body`, or of a class by an instance, `p.help`, the bool telling
 # which (extensions/reflection.wax), ø for a word it does not; first are the words it answers also where a library defines them,
-# of_type those it answers of a value's type, `dir(xs)`
-class Reflection { answer: ((Signature, text, bool, TypingState) -> Node?)? = ø; first: list<text> = []; of_type: map<text, (Term?, TypingState) -> Node?> = {} }
+# of_type those it answers of a value, typed, `dir(xs)`
+class Reflection { answer: ((Signature, text, bool, TypingState) -> Node?)? = ø; first: list<text> = []; of_type: map<text, (Node, TypingState) -> Node?> = {} }
 REFLECTION := Reflection()
 # What the stage knows of the whole program: the definitions seen so far, the functions typed, the globals' types
 class TypingState {

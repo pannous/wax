@@ -168,3 +168,11 @@ uint32_t WASI(fd_readdir)(wasi_t* wasi, uint32_t fd, uint32_t buffer, uint32_t l
 	store32(wasi, used, filled);
 	return 0;
 }
+
+// a program of tasks lets others run: tasks.c begins and awaits its jobs
+#ifdef PROGRAM_TASKS
+#include "tasks.c"
+uint32_t WASI(sched_yield)(wasi_t* wasi) { task_asked(wasi->program); return 0; }
+#else
+uint32_t WASI(sched_yield)(wasi_t* wasi) { (void)wasi; return 0; }
+#endif

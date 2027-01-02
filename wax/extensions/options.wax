@@ -52,6 +52,8 @@ enum CommandOption {
 	StageCosts = "--stage-costs",
 	# `--fast` builds every int as a wrapping i64, as `wax fast` does (wiki/fast.md)
 	Fast = "--fast",
+	# `--builds`: compiled for `wax build`, which says what a built program does otherwise than a run (extensions/usage/tasks_in_turn.wax)
+	Builds = "--builds",
 	# `--ready`: the module holds its code declared and lowered too, so a program using its source takes the module beside it as ready-made (extensions/wasm/modules.wax sources_ready)
 	Ready = "--ready",
 	# `wax format check --since <ref>` checks only the lines git diff shows changed since the ref.

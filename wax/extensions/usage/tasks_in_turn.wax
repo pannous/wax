@@ -1,0 +1,29 @@
+/* A task of a built program runs at once with the rest where its effects let it (lib/tasks.wax begun); one that may act
+   outside itself runs when it is awaited, as in a run. A build says which, and why. */
+use kernel.forms
+use types.effects
+use core.stage
+use core.bindings
+use core.errors
+use core.analyze.effects
+
+# lib/tasks.wax's function that begins a task, and the place of the task's effects among its arguments
+BEGINNING := "begun"
+EFFECTS_PLACE := 2
+IN_TURN := "this task runs when it is awaited, not at once with the rest"
+# what a task may do that the rest would notice
+ACTING_SAID := {
+	text(Effect.IO): "it may read or write outside the program"
+	text(Effect.State): "it may change what the program reads"
+}
+
+tasks_in_turn_said(program: Node) := { for note in nodes_in(program).flat_map(in_turn_notes).unique { hint(note) } }
+in_turn_notes(n: Node) as list<text> := match n {
+	Call(called, arguments) => if text(called) != BEGINNING or #arguments < EFFECTS_PLACE then [] else match arguments#EFFECTS_PLACE {
+		Text(effects) => acting_named(effects).take(1).map(effect => warning_of(n, "${IN_TURN}: ${ACTING_SAID.get(effect) ?? "its effect is ${effect}"}"))
+		_ => []
+	}
+	_ => []
+}
+# the effects, as `effects of` writes them, `(State Div)`, that act beyond computing
+acting_named(effects: text) as list<text> := effects.replace("(", "").replace(")", "").split(" ").filter(effect => effect != PURE_WORD and not COMPUTING_EFFECTS.any(computing => text(computing) == effect))

@@ -59,6 +59,8 @@ function struct_type(size) {
 /^void w2c_program_host_word\(/ { glue = glue "#define PROGRAM_HOST_WORD 1\n" }
 # the program exports `finished()`, its run's end (main.c run_finished)
 /^void w2c_program_finished0x280x29\(/ { glue = glue "#define PROGRAM_FINISHED 1\n" }
+# the program uses lib/tasks.wax, whose jobs run at once (tasks.c)
+/^wasm_rt_anyref_t w2c_program_task_asked\(/ { glue = glue "#define PROGRAM_TASKS 1\n" }
 # the instantiation, the imported modules' instances in the header's order: WASI's, and each other module's wrapping it
 /^void wasm2c_[A-Za-z0-9_]+_instantiate\(/ {
 	listed = $0; sub(/^[^,]*, */, "", listed); sub(/\);.*$/, "", listed)
