@@ -1,0 +1,177 @@
+/* A module that counts how deep its calls nest (notes/design/hardened-certificates.md "Limits"): wasmtime's own limit is in
+   bytes of machine code, which differ between processors, so a run may pass on one machine and overflow on another. Here
+   every function that calls adds its share to one word, in a memory of its own that a library defines and the modules
+   using it import, and keeps the sum in a local; it writes the sum back before each call, so nothing is to be done where a call returns
+   or raises. Past DEPTH_LIMIT the run ends, on every machine at the same call. Format: https://webassembly.github.io/spec/core/binary/ */
+use core.emit.wasm
+use kernel.opcodes
+use extensions.wasm.sections
+
+# The memory of the count: the second of every module, of one page, its first word the depth, 0 when a run starts.
+DEPTH_EXPORT := "warp/depth"
+DEPTH_MEMORY := 1
+ONE_PAGE := [0, 1]
+/* A function's share is at least what its frame takes on any processor: the machine keeps at most one value of these bytes
+   for each parameter, local and instruction, and an instruction is at least a byte. */
+SLOT_BYTES := 8
+FRAME_BYTES := 192
+# half the stack a run is given (extensions/native/run.wax WASM_STACK_BYTES)
+DEPTH_LIMIT := 134217728
+# a word's alignment, marked as followed by the memory's index, and its address in it
+DEPTH_WORD := [0x42, DEPTH_MEMORY, 0]
+DEPTH_READ := i32_const(0) + instruction(I32_LOAD, DEPTH_WORD)
+depth_written(sum: list<int>) as list<int> := i32_const(0) + sum + instruction(I32_STORE, DEPTH_WORD)
+
+TAIL_CALLS := [0x12, 0x13, 0x15]
+CALLS := [0x10, 0x11, 0x14] + TAIL_CALLS
+# What follows an instruction's opcode: one number (LEB128) for these, two for an indirect call, else nothing but what is named below.
+ONE_NUMBER := [0x08, 0x0C, 0x0D, 0x10, 0x12, 0x14, 0x15, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x3F, 0x40, 0x41, 0x42, 0xD0, 0xD2, 0xD5, 0xD6]
+INDIRECT_CALLS := [0x11, 0x13]
+# the loads and stores, each with its alignment and offset
+MEMORY_FIRST := 0x28
+MEMORY_LAST := 0x3E
+# the same for the instructions of two codes: those of references (0xFB) and of tables, memories and saturating conversions (0xFC)
+REFERENCE_CODE := 0xFB
+REFERENCE_NUMBERS := [1, 1, 2, 2, 2, 2, 1, 1, 2, 2, 2, 1, 1, 1, 1, 0, 1, 2, 2, 2, 1, 1, 1, 1, 4, 4, 0, 0, 0, 0, 0]
+BULK_CODE := 0xFC
+BULK_NUMBERS := [0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1]
+VECTOR_CODE := 0xFD
+BLOCKS := [0x02, 0x03, 0x04]
+BRANCH_TABLE := 0x0E
+SELECT_TYPED := 0x1C
+TRY_BLOCK := 0x1F
+# a clause of a try_table that names a tag beside its label
+TAG_CLAUSES := [0, 1]
+REFERENCE_TYPES := [0x63, 0x64]
+F32_BYTES := 4
+F64_BYTES := 8
+
+numbers_passed(r: BytesRead, count: int) := for each in 1 to count { leb_read(r) }
+# a value type, or a block's: one byte, a number, or a reference with its heap type
+type_passed(r: BytesRead) := if REFERENCE_TYPES.contains(byte_at(r.bytes, r.at)) then numbers_passed(r, 2) else leb_read(r)
+# the reader moved past what follows an opcode
+operands_passed(r: BytesRead, code: int) := {
+	if code >= MEMORY_FIRST and code <= MEMORY_LAST { numbers_passed(r, 2) }
+	else if code == REFERENCE_CODE { numbers_passed(r, REFERENCE_NUMBERS[leb_read(r)]) }
+	else if code == BULK_CODE { numbers_passed(r, BULK_NUMBERS[leb_read(r)]) }
+	else if BLOCKS.contains(code) { type_passed(r) }
+	else if code == F32_CONST#1 { r.at += F32_BYTES }
+	else if code == F64_CONST#1 { r.at += F64_BYTES }
+	else if code == BRANCH_TABLE { numbers_passed(r, leb_read(r) + 1) }
+	else if code == SELECT_TYPED { for each in 1 to leb_read(r) { type_passed(r) } }
+	else if code == TRY_BLOCK {
+		type_passed(r)
+		for each in 1 to leb_read(r) { numbers_passed(r, if TAG_CLAUSES.contains(byte_read(r)) then 2 else 1) }
+	}
+	else if code == VECTOR_CODE { raise "the depth of a module with vector instructions is not counted" }
+	else if ONE_NUMBER.contains(code) { leb_read(r) }
+	else if INDIRECT_CALLS.contains(code) { numbers_passed(r, 2) }
+}
+
+# the reader moved past a field of a class or the items of an array: its type, and whether it may change
+field_passed(r: BytesRead) := { type_passed(r); byte_read(r) }
+# how many parameters each type of the section takes, 0 for those of no function
+parameter_counts(r: BytesRead) as list<int> := {
+	counts: list<int> = []
+	for each in 1 to leb_read(r) {
+		grouped = byte_at(r.bytes, r.at) == REC_GROUP
+		if grouped { r.at += 1 }
+		for each in 1 to (if grouped then leb_read(r) else 1) { counts.add(parameters_of(r)) }
+	}
+	counts
+}
+parameters_of(r: BytesRead) as int := {
+	form = byte_read(r)
+	if form == SUBTYPE or form == FINAL_SUBTYPE {
+		numbers_passed(r, leb_read(r))
+		form = byte_read(r)
+	}
+	if form == ARRAY_TYPE { field_passed(r); return 0 }
+	count = leb_read(r)
+	for each in 1 to count { if form == STRUCT_TYPE then field_passed(r) else type_passed(r) }
+	if form == STRUCT_TYPE { return 0 }
+	for each in 1 to leb_read(r) { type_passed(r) }
+	count
+}
+
+/* One function's code with its depth counted, for a type of so many parameters: its locals and one more, the sum, which
+   is written back before each call, without the function's own share before one that takes its place. One that calls nothing stays. */
+function_counted(code: text, parameters: int) as text := {
+	r = BytesRead(code)
+	kinds = leb_read(r)
+	kinds_at = r.at
+	locals = parameters
+	for each in 1 to kinds {
+		locals += leb_read(r)
+		type_passed(r)
+	}
+	begins = r.at
+	share = FRAME_BYTES + SLOT_BYTES * (locals + 1) + SLOT_BYTES * (byte_count(code) - begins)
+	before_call = bytes_text(depth_written(local_get(locals)))
+	before_tail_call = bytes_text(depth_written(local_get(locals) + i32_const(share) + I32_SUB))
+	parts: list<text> = []
+	copied = begins
+	while r.at < byte_count(code) {
+		at = r.at
+		opcode = byte_read(r)
+		operands_passed(r, opcode)
+		if CALLS.contains(opcode) {
+			parts.add(bytes_between(code, copied, at) + (if TAIL_CALLS.contains(opcode) then before_tail_call else before_call))
+			copied = at
+		}
+	}
+	if parts is empty { return code }
+	entered = DEPTH_READ + i32_const(share) + I32_ADD + instruction(LOCAL_TEE, [locals]) + i32_const(DEPTH_LIMIT) + I32_GT_S
+	past = if_block(depth_written(local_get(locals)) + UNREACHABLE)
+	bytes_text(unsigned(kinds + 1)) + bytes_between(code, kinds_at, begins) + bytes_text([1] + I32 + entered + past) + parts.join("") + bytes_between(code, copied, byte_count(code))
+}
+sized(content: text) as text := bytes_text(unsigned(byte_count(content))) + content
+
+/* the module the memory comes from, whose depth is counted with this one's; "" where the module defines its memory: the
+   reader passes the imports */
+memory_module(r: BytesRead) as text := {
+	for each in 1 to leb_read(r) {
+		module = name_read(r)
+		name_read(r)
+		kind = byte_read(r)
+		if kind == MEMORY_KIND { return module }
+		if kind == TABLE_KIND { type_passed(r); numbers_passed(r, 1 + byte_read(r)) }
+		else if kind == GLOBAL_KIND { field_passed(r) }
+		else if kind == TAG_KIND { numbers_passed(r, 2) }
+		else { leb_read(r) }
+	}
+	""
+}
+# a section's entries and one more
+entry_added(r: BytesRead, end: int, entry: list<int>) as text := bytes_text(unsigned(leb_read(r) + 1)) + bytes_between(r.bytes, r.at, end) + bytes_text(entry)
+
+# the module's bytes with the depth of every function counted
+counted_module(bytes: text) as text := {
+	r = BytesRead(bytes, WASM_HEADER_BYTES)
+	parameters: list<int> = []
+	types: list<int> = []
+	library = ""
+	parts = [bytes_between(bytes, 0, WASM_HEADER_BYTES)]
+	while r.at < byte_count(bytes) {
+		id = byte_read(r)
+		size = leb_read(r)
+		start = r.at
+		end = start + size
+		if id == TYPE_SECTION { parameters = parameter_counts(r) }
+		if id == FUNCTION_SECTION { types = (1 to leb_read(r)).map(each => leb_read(r)) }
+		if id == IMPORT_SECTION { library = memory_module(r) }
+		r.at = start
+		content = if id == CODE_SECTION then code_counted(r, types.map(type => parameters[type]))
+			else if id == IMPORT_SECTION and library != "" then entry_added(r, end, named(library) + named(DEPTH_EXPORT) + [MEMORY_KIND] + ONE_PAGE)
+			else if id == MEMORY_SECTION then entry_added(r, end, ONE_PAGE)
+			else if id == EXPORT_SECTION and library == "" then entry_added(r, end, named(DEPTH_EXPORT) + [MEMORY_KIND, DEPTH_MEMORY])
+			else bytes_between(bytes, start, end)
+		parts.add(bytes_text([id]) + sized(content))
+		r.at = end
+	}
+	parts.join("")
+}
+code_counted(r: BytesRead, parameters: list<int>) as text := {
+	count = leb_read(r)
+	bytes_text(unsigned(count)) + parameters.map(taken => sized(function_counted(name_read(r), taken))).join("")
+}

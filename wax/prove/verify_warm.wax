@@ -13,11 +13,18 @@ use core.language
 use core.errors
 use extensions.wasm.sections
 use prove.options
+use prove.verdicts
+use extensions.written_proof
 
 VERIFY_WARM := "verify.warm"
+/* `wax proof` has a state of its own, kept by a run that reads the library and no program, and never written by a run that
+   reads one: so nothing of a sender's stands in what later checks believe, and each check takes the same steps */
+LIBRARY_KEPT := "proof.warm"
 # the name a run writes its state under before it renames it, with bytes of its own drawn at random
 WRITING_SUFFIX := ".writing-"
 NAME_BYTES := 6
+# after a folder's name, the folder itself: the host opens a folder it hands out as a root by no shorter name
+FOLDER_ITSELF := "/."
 SOURCES_ENTRY := "<sources>"
 
 /* where the state is kept, whether this run brought it in, and the files the run read from source before the program
@@ -30,7 +37,7 @@ source_hash(source: text) as int := hashed(source, HASH_RANGE)
 
 # The state kept beside the seed brought in, where every source it holds hashes as it did.
 verify_warm_brought(language: Language, wax_folder: text) := {
-	VERIFY_WARM_STATE.file = in_folder(DOOR_KEPT.folder, VERIFY_WARM)
+	VERIFY_WARM_STATE.file = in_folder(DOOR_KEPT.folder, if WRITTEN_PROOF.use == Unused then VERIFY_WARM else LIBRARY_KEPT)
 	if not exists(VERIFY_WARM_STATE.file) { return }
 	restored = unmarking(wax_folder)
 	entries = items_of(unpack(read(VERIFY_WARM_STATE.file), restored))
@@ -53,7 +60,7 @@ verify_warm_read() := if not VERIFY_WARM_STATE.brought {
 }
 /* The state of what verify_warm_read found written beside the seed, with the types module lowered, where this run
    brought none and read some source. */
-verify_warm_kept(language: Language, wax_folder: text, types: Module) := if not VERIFY_WARM_STATE.brought and VERIFY_WARM_STATE.sources is not empty and exists(DOOR_KEPT.folder) {
+verify_warm_kept(language: Language, wax_folder: text, types: Module) := if not VERIFY_WARM_STATE.brought and VERIFY_WARM_STATE.sources is not empty and exists(in_folder(DOOR_KEPT.folder, "") + FOLDER_ITSELF) {
 	operated = VERIFY_WARM_STATE.sources.filter(file => language.operated.has(file))
 	sources = data_list(operated.map(file => data_list([Text(file), Number(source_hash(sources_read[file]))])))
 	numbers = text_list(VERIFY_WARM_STATE.numbers)

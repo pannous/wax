@@ -18,4 +18,6 @@ NEEDED := ", its trial needs "
 TRIAL_EXPORT := "wax/tried/"
 # what the verify tool says once the module its laws' trials run in is written, before it reads which of them failed
 MODULE_WRITTEN := "the laws' trials are written"
+# the verify tool ends with this status where a proof is checked and the library it reads was not kept before (verify_warm.wax LIBRARY_KEPT)
+LIBRARY_UNKEPT := 3
 VERDICT_WORDS := [PROVED, TESTED, FAILED, UNTESTED, UNPROVEN, AXIOM]

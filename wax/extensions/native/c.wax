@@ -127,6 +127,9 @@ wax_run_options(): text from "c"
 # The call in progress of a program's ends its run with a trap saying why.
 wax_call_refused(why: text): ø from "c"
 wasmtime_context_set_epoch_deadline(context: i64, ticks: i64): ø from "c"
+# the instructions a store may still run, counted where the engine is told to (wasmtime's fuel)
+wasmtime_config_consume_fuel_set(config: i64, enabled: i64): ø from "c"
+wasmtime_context_set_fuel(context: i64, steps: i64): i64 from "c"
 wasmtime_store_context(store: i64): i64 from "c"
 wasmtime_store_delete(store: i64): ø from "c"
 wasi_config_new(): i64 from "c"

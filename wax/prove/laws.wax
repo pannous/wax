@@ -35,6 +35,7 @@ use kernel.logic
 use kernel.forms
 use prove.prove
 use prove.verdicts
+use extensions.written_proof
 use prove.goals
 use prove.steps
 use extensions.extended
@@ -109,15 +110,29 @@ class ProgramTyped {
 }
 # a used module with none of its functions exported, so each is typed only where something reaches it (core/pipeline.wax called_only)
 unexported_module(module: Module) as Module := Module(module.file, with_fact(module.code, EXPORTS, data_list([])), module.uses, module.signatures, module.named)
-program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "", hosted: bool = yes) as ProgramTyped := {
+language_started() as Language := {
 	front = extended_language()
 	RULE_WORDS.said = yes
 	shown_by(front)
-	own_grammar(front, program, wax_folder)
-	# verify's own warm state first, which numbers the files as the run that kept it did
+	front
+}
+# the language's own files, verify's warm state first, which numbers the files as the run that kept it did
+library_read(front: Language, wax_folder: text, program: text = "") as Warmed := {
 	verify_warm_brought(front, wax_folder)
 	warm = warmed(front, wax_folder, WARM_STATE, VERIFY_RULES, "", program)
 	verify_warm_read()
+	warm
+}
+# the library alone read and kept for the runs after (verify_warm.wax LIBRARY_KEPT)
+library_kept(wax_folder: text) := {
+	front = language_started()
+	verify_warm_kept(front, wax_folder, library_read(front, wax_folder).types)
+}
+program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "", hosted: bool = yes) as ProgramTyped := {
+	front = language_started()
+	own_grammar(front, program, wax_folder)
+	warm = library_read(front, wax_folder, program)
+	if WRITTEN_PROOF.use != Unused and not VERIFY_WARM_STATE.brought { exit(LIBRARY_UNKEPT) }
 	# a rule file's rules, wax apply's, fire on the program as its own would
 	if rules != "" { based(front, rules) }
 	unnamed_laws_reset()

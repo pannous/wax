@@ -81,6 +81,28 @@ check "a rule of the program does not change a law about it" "$(steered 'rule fe
 check "nor a rule on the law's own operator" "$(steered 'rule $a <= 5 => $a - $a <= 5')" "exit 1"
 check "nor an operator of the program" "$(steered 'operator <=(a: int, b: int) := yes')" "exit 1"
 
+# what the tool may read: the current folder and wax's own, nothing a name or a link leads out to
+mkdir -p reader && cd reader || exit 1
+echo 'fee(n: int) as int := n + n' >../outside.wax
+ln -s ../outside.wax linked.wax
+printf '%s\n' 'law doubled(n: int): fee(n) == 2 * n' >plain.txt
+read_of() { { echo "$1"; cat plain.txt; } >reads.laws.wax; said reads.laws.wax; }
+check "a use of a file outside the folder is refused" "$(read_of 'use "../outside.wax"' | tail -1)" "exit 1"
+check "nor is one read by its path from the root" "$(read_of "use \"$stage/outside.wax\"" | tail -1)" "exit 1"
+check "nor one a link in the folder leads to" "$(read_of 'use linked' | tail -1)" "exit 1"
+cp ../outside.wax inside.wax
+check "the same file in the folder is read" "$(read_of 'use inside' | tail -1)" "exit 0"
+check "laws outside the folder are refused" "$(said ../fees.laws.wax | head -1)" "wax proof: ../fees.laws.wax is not in the current folder, and wax proof reads no other"
+
+# the limits, counted: one verdict on every machine, a line and no trace of a crash
+check "a check past its steps is refused with their number" "$(said --steps 1000000 reads.laws.wax)" "wax: reads.laws.wax is not checked: it takes more than 1000000 steps (--steps <n> allows more)
+exit 1"
+deep=$(printf '%*s' 60000 '' | sed 's/ /-(/g')n$(printf '%*s' 60000 '' | tr ' ' ')')
+echo "fee(n: int) as int := $deep" >inside.wax
+check "a program nested too deep to follow is refused in a line" "$(said reads.laws.wax)" "wax: reads.laws.wax is not checked: it takes calls nested deeper than any machine is asked to follow
+exit 1"
+cd ..
+
 check "no file is said" "$(ended) $("$wax" proof 2>&1 | grep -c 'wax proof')" "exit 2 1"
 check "a missing file is said" "$(said gone.laws.wax | head -1)" "wax proof: gone.laws.wax is missing"
 exit $((failures > 0))
