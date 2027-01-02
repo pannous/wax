@@ -146,6 +146,20 @@ overlapping() { local TIMEFORMAT='%R %U' try; for try in 1 2 3; do { time "$1" >
 check "a built program's tasks overlap" "$(built_ran tasks_beside 'use tasks
 spin(n: int) as int := { t = 0; for i in 1 to n { t += i % 7 }; t }
 for job in (1 to 4).map(n => go { spin(300000000 + n) }) { await(job) }' && overlapping "$stage/built here/tasks_beside")" "yes"
+# each works on copies of the values as they are at its `go`, those that change them too
+check "a built program's tasks that change their own copies overlap" "$(built_ran tasks_apart 'use tasks
+counts = [0, 0]
+spin(n: int) as int := { t = 0; for i in 1 to n { t += i % 7 }; t }
+jobs = (1 to 4).map(n => go { counts#1 += n; spin(300000000 + n) * 0 + counts#1 })
+counts#1 = 100
+print await_all(jobs)
+print counts' && overlapping "$stage/built here/tasks_apart")" $'[1, 2, 3, 4]\n[100, 0]\nyes'
+check "a built program's task keeps its error, whatever the program changed since" "$(built_ran task_failing 'use tasks
+rows = [1, 2]
+failing = go { rows.add(3); rows#9 }
+rows.add(4)
+print try await(failing) else "caught"
+print rows')" $'caught\n[1, 2, 4]'
 # a build proves nothing: a law, a false one too, is only said to be unchecked (`wax verify` checks it)
 check "wax build says that a program's laws are unchecked, and checks none" "$(built_ran unproved 'twice(n: int) as int := n * 3
 law even: twice(2) == 4
