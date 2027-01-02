@@ -7,7 +7,7 @@ A program's compile types and writes only what depends on the program's own type
 - **The library names a program's class almost nowhere.** Of the 11.0 G todo_app spends typing library functions, 0.3 G name its class `Todo`. The rest is the same for every program.  
 - **What keeps it from being compiled once is the dispatcher.** `show(any)`, `==(any, any)`, `text(any)` and their like hold one choice for each class and boxed type of the program, so they, and every function that reaches one, are compiled again in each program.  
 - **Recommended: the dispatcher is compiled once, and a program adds its choices when it starts**, as wiki/wasm-representation.md says. Generic functions keep their typed copies, each compiled once by the first module that names all its types.  
-- **Boxed bodies for all generic functions are not recommended.** They would save at most about 7 % more of todo_app's edit, and a loop over floats would take twice as long.  
+- **Boxed bodies for all generic functions are not recommended.** They would save at most about 7 % more of todo_app's edit, and a loop over floats would take two to three times as long.  
 - **julia gains almost nothing from this.** Its library functions already come compiled: typing and writing the rest is about 0.1 G of its 2.8 G. Its cost is taking the modules in, which is the other note's step 2 (library-kept-between-edits.md).  
 
 ## What an edit costs  
@@ -64,16 +64,16 @@ In wasmtime the three are 4.5, 4.8 and 5.5 ns. The global is the cheaper place. 
 
 One rule decides: **an instance is compiled by the first module that names all its types.** `map` from text to `list<Element>` belongs to markup; `filter` over `list<Todo>` belongs to the program. Nobody has to know which loops are hot.  
 
-Counted for 100 000 items, V8, a boxed body against today's typed copy:  
+Timed for 100 000 items in V8, a boxed body against today's typed copy, two runs on a busy machine (each a median of nine), so only the direction is certain:  
 
 | | typed, ms | boxed, ms | |  
 |---|---|---|---|  
-| map, int | 11.9 | 18.3 | 1.5 × |  
-| map, float | 8.9 | 19.1 | 2.1 × |  
-| filter, int | 10.6 | 12.3 | 1.2 × |  
-| sort, int | 39.0 | 38.9 | 1.0 × |  
+| map, int | 11.9, 12.7 | 18.3, 21.0 | 1.5 to 1.7 × |  
+| map, float | 8.9, 8.7 | 19.1, 30.3 | 2.1 to 3.5 × |  
+| filter, int | 10.6, 11.6 | 12.3, 12.3 | 1.1 to 1.2 × |  
+| sort, int | 39.0, 34.9 | 38.9, 42.9 | 1.0 to 1.2 × |  
 
-- **A `list<int>` reaches a boxed body only as a copy**: its items lie unboxed in an array of another type. Copying in takes 13.7 ms and out 7.3 ms, more than the map itself. A body that changes its list would change the copy.  
+- **A `list<int>` reaches a boxed body only as a copy**: its items lie unboxed in an array of another type. Copying in takes 14 to 24 ms and out 7 to 10 ms, more than the map itself. A body that changes its list would change the copy.  
 - **A `list<Todo>` too**, as wasm arrays of different reference types do not fit each other. If every list of references had one layout, one body could serve all classes without a copy. That saves at most 0.3 G here and changes every list read, so it waits until a program shows the need.  
 - **julia's pixel loop** is the program's own code and stays as it is in each of these designs.  
 - **`wax build`** keeps the same rule. `--fast` and `--sources` go on compiling everything from source, typed throughout.  
