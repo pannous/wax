@@ -28,11 +28,14 @@ cp fees.proof honest.proof
 cat >forge.wax <<E
 use "$tree/wax/core/stage.wax"
 use "$tree/wax/extensions/packed.wax"
-held = items_of(unpack(read("honest.proof"))).map(items_of)
+whole = items_of(unpack(read("honest.proof")))
+held = items_of(whole#2).map(items_of)
+forged(file: text, release: Node, entries: list<Node>) := write(file, pack(data_list([release, data_list(entries)])))
 last = held.last
 other = held#(#held - 1)
-write("swapped.proof", pack(data_list(held.take(#held - 2).map(data_list) + [data_list(other.take(4) + [last#5]), data_list(last.take(4) + [other#5])])))
-write("axiom.proof", pack(data_list(held.map(entry => data_list(entry.take(2) + [Text("axiom")] + entry.drop(3))))))
+forged("swapped.proof", whole#1, held.take(#held - 2).map(data_list) + [data_list(other.take(4) + [last#5]), data_list(last.take(4) + [other#5])])
+forged("axiom.proof", whole#1, held.map(entry => data_list(entry.take(2) + [Text("axiom")] + entry.drop(3))))
+forged("older.proof", Text("Wax 0.0.9, wax.wasm of 0123456789"), held.map(data_list))
 E
 "$wax" forge.wax
 check "the forged proofs are made" "$(test -s swapped.proof && test -s axiom.proof && echo yes)" "yes"
@@ -40,6 +43,8 @@ cp swapped.proof fees.proof
 check "a proof of another law proves nothing" "$(ended fees.laws.wax)" "exit 1"
 cp axiom.proof fees.proof
 check "an axiom in the proof file is refused" "$(ended fees.laws.wax)" "exit 1"
+cp older.proof fees.proof
+check "a proof of another release is refused, naming both" "$(said fees.laws.wax | grep -cE 'fees.proof says it was written by Wax 0\.0\.9, wax\.wasm of 0123456789, and this is Wax [0-9.]+, wax\.wasm ') $(ended fees.laws.wax)" "1 exit 1"
 echo "no proof" >fees.proof
 check "a file that is no proof is refused" "$(ended fees.laws.wax)" "exit 1"
 check "a wrong proof is never searched for again" "$(cat fees.proof)" "no proof"

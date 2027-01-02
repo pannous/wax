@@ -12,6 +12,7 @@ use core.stage
 use extensions.packed
 use extensions.term_bytes
 use extensions.lasting
+use extensions.options
 
 # What a run does with its written proof: nothing, finds and writes it, or checks it.
 enum ProofUse { Unused, Writing, Checking }
@@ -24,10 +25,11 @@ INSIDE_WORD := "inside"
 
 # one written declaration: its name there, its levels, its kind by its word, its type and its value as bytes
 class Entry { name: text; levels: list<text>; kind: text; type: text; value: text }
-/* The written proof of a run: its file, its use, its entries by their names, the name of each statement's proof, and the
+/* The written proof of a run: its file, the wax it is made or checked by, its use, its entries by their names, the name of each statement's proof, and the
    names being read, so one that rests on itself is refused. */
 class WrittenProof {
 	file: text = ""
+	release: text = ""
 	use: ProofUse = ProofUse.Unused
 	entries: map<text, Entry> = {}
 	proofs: map<text, text> = {}
@@ -61,11 +63,18 @@ lemmas_kept_of(e: Environment, proof: Term, is_lemma: (int) -> bool) := for used
 		entry_kept(Entry(name, lemma.levels, kind_word(lemma.kind), term_bytes(lemma.type, lasting(e)), term_bytes(value, lasting(e))))
 	}
 }
-proof_file_written() := write(WRITTEN_PROOF.file, pack(data_list(WRITTEN_PROOF.entries.values.map(entry_node))))
+proof_file_written() := write(WRITTEN_PROOF.file, pack(data_list([Text(WRITTEN_PROOF.release), data_list(WRITTEN_PROOF.entries.values.map(entry_node))])))
 
-# The entries of a proof file; a file that holds anything else is refused.
+/* The entries of a proof file, which another release of wax may not have written: its library and its terms are others. A file
+   that holds anything else is refused. */
 proof_file_read() := {
-	entries = try items_of(unpack(read(WRITTEN_PROOF.file))).map(entry_of) catch (unread: text) { raise "${WRITTEN_PROOF.file} is no proof wax wrote: ${unread.message}" }
+	held = try items_of(unpack(read(WRITTEN_PROOF.file))) catch (unread: text) { raise "${WRITTEN_PROOF.file} is no proof wax wrote: ${unread.message}" }
+	if #held != 2 { raise "${WRITTEN_PROOF.file} is no proof wax wrote: it names no release" }
+	release = invisibles_escaped(text(held#1))
+	if release != WRITTEN_PROOF.release {
+		raise "${WRITTEN_PROOF.file} says it was written by ${release}, and this is ${WRITTEN_PROOF.release}: a proof is checked by the release that wrote it, or written again with ${CommandOption.Again}"
+	}
+	entries = try items_of(held#2).map(entry_of) catch (unread: text) { raise "${WRITTEN_PROOF.file} is no proof wax wrote: ${unread.message}" }
 	for entry in entries {
 		if WRITTEN_PROOF.entries.has(entry.name) { raise "${WRITTEN_PROOF.file} declares ${entry.name} twice" }
 		entry_kept(entry)

@@ -261,7 +261,7 @@ proof_ran(words: list<text>) := {
 	proof = laws[.. #laws - #LAWS_ENDING] + PROOF_ENDING
 	global run_input = laws
 	stage = mkdtemp(temporary_path(STAGE_TEMPLATE))
-	asked = [text(Listed), "${STAGE_FOLDER}/${LISTED_PART}"] + certificate_words([]).map(word => word.replace(seed_part(""), SEED_MOUNTED)) + accepted + [laws]
+	asked = [text(CommandOption.Release), release_named(), text(Listed), "${STAGE_FOLDER}/${LISTED_PART}"] + certificate_words([]).map(word => word.replace(seed_part(""), SEED_MOUNTED)) + accepted + [laws]
 	ended = (status: int) => {
 		for made in [LISTED_PART, VERDICTS_PART, PROOF_PART] { unlink("${stage}/${made}") }
 		rmdir(stage)

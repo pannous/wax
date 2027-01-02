@@ -166,6 +166,7 @@ try {
 	RUN_STEPS.kept = arguments.lean != ""
 	if arguments.proof != "" {
 		WRITTEN_PROOF.file = arguments.proof
+		WRITTEN_PROOF.release = arguments.release
 		if WRITTEN_PROOF.use == Checking { proof_file_read() }
 	}
 	if arguments.answers != "" { answers_taken(arguments.answers, arguments.wax_folder, door_program(arguments)) }

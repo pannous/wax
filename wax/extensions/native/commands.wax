@@ -134,6 +134,8 @@ spaced_to(t: text, width: int) as text := t + " " * max(1, width - #t)
 # `wax version`, like `warp version`, shows wax's version, the executable's build time, its compiler and stamp.
 version() as text := version_line() + "\nthe native wax · built " + built_minute(wax_built()) + "\n" + compiler_stamp()
 version_line() as text := "🕯 Wax ${WAX_VERSION} (${compiler_path})"
+# The release a written proof names: wax's version and the compiler's stamp, the same wherever the release is installed.
+release_named() as text := "Wax ${WAX_VERSION}, " + compiler_stamp().replace(" · ", ", ")
 # The compiler's stamp looks like this: `wax.wasm of 1792a05d8a · built 2026-10-28 20:25`.
 compiler_stamp() as text := {
 	stamp = section_text(compiler_path, BUILD_SECTION)
