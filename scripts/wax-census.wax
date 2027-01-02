@@ -57,7 +57,7 @@ types = warmed(language, WAX_FOLDER, "", BUILD_RULES, "", "").types
 # lib's words, which only lib's modules name without a `use`: wax's own files write their uses, or are refused
 LIBRARY_WORDS = language.build.standard
 is_waxs_own(file: text) as bool := file.starts_with(WAX_FOLDER + "/")
-library_code = library_code_of(language, types)
+library_code = library_code_of(language, types, used_modules(language, types.code))
 library = statements_in(library_code.code)
 # the names every file given defines at its top, known before any is read, as the compiler knows its program's
 # (core/pipeline.wax own_words_known)
