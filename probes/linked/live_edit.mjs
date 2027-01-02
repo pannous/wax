@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 const PAGE = process.argv[2] ?? "https://wax.pannous.com/";
-const ROUNDS = 3, FIRST_PICTURE_MS = 120000, EDIT_MS = 60000, POLL_MS = 50;
+const ROUNDS = 7, FIRST_PICTURE_MS = 120000, EDIT_MS = 60000, POLL_MS = 50;
 // each program by the text before the digit that changes, and the digits it changes to
 const PROGRAMS = [
 	{ name: "gallery/julia", file: "samples/graphics/gallery/julia.wax", before: "0.15", digits: "789" },
@@ -56,14 +56,16 @@ async function typed(page, before, digit) {
 const browser = await chromium.launch({ channel: "chrome", args: GPU });
 for (const program of PROGRAMS) {
 	const code = readFileSync(program.file, "utf8");
+	const times = [];
 	for (let round = 1; round <= ROUNDS; round++) {
 		const context = await browser.newContext();
 		const page = await context.newPage();
 		page.on("worker", worker => until(FIRST_PICTURE_MS, () => worker.evaluate(COUNTED).catch(() => true)));
 		await page.goto(PAGE, { waitUntil: "load" });
+		// (its service worker loads the page a second time)
+		await until(FIRST_PICTURE_MS, () => page.evaluate("crossOriginIsolated && playground.state().ready === 'ready' && !playground.state().pending").catch(() => false));
 		await page.evaluate(WATCH);
 		if (round === 1) console.log(`build: ${await page.evaluate("[...document.scripts].map(s => s.src.match(/builds\\/([^/]+)/)?.[1]).find(Boolean)")}`);
-		await until(FIRST_PICTURE_MS, () => page.evaluate("playground.state().ready === 'ready' && !playground.state().pending"));
 		const earlier = await page.evaluate("picture()");
 		await page.evaluate(`void playground.runCode(${JSON.stringify(code)})`);
 		const shown = await until(FIRST_PICTURE_MS, () => page.evaluate(`picture() !== ${earlier} && picture()`));
@@ -80,7 +82,10 @@ for (const program of PROGRAMS) {
 		const cold = await edit(page, program, digits[2]);
 		said.push(`cold ${cold.ms} ms by ${cold.by}`);
 		console.log(`${program.name} round ${round}: ${said.join("; ")}`);
+		times.push([first, warm.ms, cold.ms]);
 		await context.close();
 	}
+	const median = values => values.sort((a, b) => a - b)[values.length >> 1];
+	console.log(`${program.name} medians of ${times.length}: ${["at once", "waiting", "cold"].map((name, at) => `${name} ${median(times.map(each => each[at]))} ms`).join(", ")}`);
 }
 await browser.close();
