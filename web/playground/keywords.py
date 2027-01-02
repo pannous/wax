@@ -20,7 +20,7 @@ SOFT = ["emit", "send", "broadcast", "every", "whenever", "init", "new", "root",
 	"finally", "fi", "version"]
 STANDARD_MODULES = "lib/*.wax"
 # the words that state a law, as the compiler lists them: the page checks the laws of a program with one (laws.js)
-LAW_WORDS = ("wax/extensions/proof_steps.wax", r"^LAW_HEAD_WORDS := (\[.*\])$")
+LAW_WORDS = ("wax/extensions/law_words.wax", r"^LAW_HEAD_WORDS := (\[.*\])$")
 
 def keywords():
 	modules = sorted(os.path.basename(path)[:-len(".wax")] for path in glob.glob(STANDARD_MODULES))
