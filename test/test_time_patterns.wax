@@ -27,3 +27,8 @@ check("today is the date now", [today() == date_of(now()), text(today()) == date
 later_first = [Instant(2000), Instant(1000)]
 check("instants and durations sort", [later_first.sort()#1 == Instant(1000), [Duration(3000), Duration(1000)].sort()#1 == Duration(1000), max(Instant(1000), Instant(2000)) == Instant(2000)], [yes, yes, yes])
 check("a date written after date moves back as it moves on", ["${date 2024-01-31 - 1day}", "${date 2024-01-31 - 1month}", "${date 2024-01-31 - 30 days}"], ["2024-01-30", "2023-12-31", "2024-01-01"])
+# a class read from data names the field of a date or a duration that cannot be read, and no function (card error-path-parse)
+class Booking { from: Date; stay: Duration; breakfast: LocalTime? }
+booking_read(given: map<text, any>) as text := try text(given as Booking) catch (e: text) { e.message }
+check("a date, a duration and a time of day that cannot be read are named by their field", [booking_read({from: "soon", stay: "2d"}), booking_read({from: "2026-13-01", stay: "2d"}), booking_read({from: "2026-01-02", stay: "2x"}), booking_read({from: "2026-01-02", stay: "2d", breakfast: "25:00"})], ["from: \"soon\" does not match \"yyyy-MM-dd\": 4 digits expected at character 1", "from: 2026-13-01 names no date", "stay: \"2x\" as Duration: unknown unit \"x\" after 2 (d, h, m, s or ms)", "breakfast: 25:00 names no time of day"])
+check("a text converted to a date names no function in its error", try text("soon" as Date) catch (e: text) { e.message }, "\"soon\" does not match \"yyyy-MM-dd\": 4 digits expected at character 1")

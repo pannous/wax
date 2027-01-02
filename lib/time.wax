@@ -39,7 +39,7 @@ local_time(hour: int, minute: int): LocalTime := if hour < 24 and minute < 60 th
 text(t: LocalTime): text := padded(t.hour, 2) + ":" + padded(t.minute, 2)
 # "15:00" as a LocalTime
 LocalTime(t: text): LocalTime := {
-	since_midnight = parse(t, Pattern("HH:mm")).ms
+	since_midnight = pattern_read(t, Pattern("HH:mm")).ms
 	LocalTime(since_midnight ÷ HOUR_MS, since_midnight % HOUR_MS ÷ MINUTE_MS)
 }
 # a day and a time of day on no zone's clock yet, `date 2024-01-31T10:30`: the instant whose UTC clock shows it
@@ -109,7 +109,7 @@ date(i: Instant): text := format(i, Pattern("yyyy-MM-dd"))
 time(i: Instant): text := format(i, Pattern("HH:mm:ss"))
 text(i: Instant): text := if i.ms % DAY_MS == 0 then date(i) else "${date(i)}T${time(i)}Z"
 # "2026-10-07" or "2026-10-07T13:05:09Z" as an Instant
-Instant(t: text): Instant := if #t > 10 then parse(t, Pattern("yyyy-MM-dd'T'HH:mm:ss'Z'")) else parse(t, Pattern("yyyy-MM-dd"))
+Instant(t: text): Instant := pattern_read(t, Pattern(if #t > 10 then "yyyy-MM-dd'T'HH:mm:ss'Z'" else "yyyy-MM-dd"))
 
 year(i: Instant): int := date_of(i).year
 hour(i: Instant): int := i.ms % DAY_MS ÷ HOUR_MS
@@ -193,7 +193,7 @@ digits_at(t: text, at: int): int := {
 	while at + n < #t and is_digits(t[at + n:at + n + 1]) { n += 1 }
 	n
 }
-mismatch(t: text, pattern: Pattern, at: int, expected: text): never := raise "parse: \"${t}\" does not match \"${pattern.written}\": ${expected} expected at character ${at + 1}"
+mismatch(t: text, pattern: Pattern, at: int, expected: text): never := raise "\"${t}\" does not match \"${pattern.written}\": ${expected} expected at character ${at + 1}"
 # the place of the name among names that t has at at, from 1; ø for none
 name_found(t: text, at: int, names: Names, run: int): int? := {
 	for place in 1 to #names.names {
@@ -202,7 +202,9 @@ name_found(t: text, at: int, names: Names, run: int): int? := {
 	}
 	ø
 }
-parse(t: text, pattern: Pattern): Instant := {
+parse(t: text, pattern: Pattern): Instant := try pattern_read(t, pattern) catch e { raise "parse: " + e.message }
+# the same for a text converted, `"2026-10-07" as Date`, whose error names no function the program did not call
+pattern_read(t: text, pattern: Pattern): Instant := {
 	given = letter_fields(Instant(0))
 	at = 0
 	for part in pattern_parts(pattern.written) {
@@ -212,8 +214,8 @@ parse(t: text, pattern: Pattern): Instant := {
 		}
 	}
 	if at != #t { mismatch(t, pattern, at, "the end") }
-	if given["M"] < 1 or given["M"] > 12 or given["d"] < 1 or given["d"] > days_in_month(given["y"], given["M"]) { raise "parse: ${t} names no date" }
-	if given["H"] > 23 or given["m"] > 59 or given["s"] > 59 { raise "parse: ${t} names no time of day" }
+	if given["M"] < 1 or given["M"] > 12 or given["d"] < 1 or given["d"] > days_in_month(given["y"], given["M"]) { raise "${t} names no date" }
+	if given["H"] > 23 or given["m"] > 59 or given["s"] > 59 { raise "${t} names no time of day" }
 	Instant(days_from_civil(given["y"], given["M"], given["d"]) * DAY_MS + given["H"] * HOUR_MS + given["m"] * MINUTE_MS + given["s"] * SECOND_MS + given["S"])
 }
 # the place after the literal text at at
