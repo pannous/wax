@@ -4,7 +4,7 @@
    on. */
 use kernel.forms
 use extensions.packed
-use extensions.proof_steps
+use extensions.law_words
 use core.paths
 use core.parse.cascade
 use core.errors

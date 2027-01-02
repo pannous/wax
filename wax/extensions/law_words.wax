@@ -1,0 +1,5 @@
+/* The words a statement about a program starts with (wiki/keyword.md): a law or a theorem, an axiom, a proof that
+   stands apart from its law. The compiler reads them (proof_steps.wax), the driver looks for them (native/programs.wax). */
+LAW_HEAD_WORDS := ["law", "theorem", "lemma", "corollary", "conjecture", "claim"]
+AXIOM_HEAD_WORDS := ["axiom", "postulate"]
+PROOF_HEAD_WORD := "proof"

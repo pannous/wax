@@ -8,6 +8,7 @@ use core.stage
 use core.bindings
 use core.errors
 use core.language
+use extensions.law_words
 
 DEFINES_SIGN := ":="
 EQUALS_SIGN := "="
@@ -26,8 +27,6 @@ AUTO_WORD := "auto"
 NOT_WORD := "not"
 IN_WORD := "in"
 NOT_IN_WORDS := ["∉", "not_in"]
-LAW_HEAD_WORDS := ["law", "theorem", "lemma", "corollary", "conjecture", "claim"]
-AXIOM_HEAD_WORDS := ["axiom", "postulate"]
 
 # The language turns paper-style proof steps into proof terms before its shape rules.
 proof_steps_shaped(language: Language) := language.build.shapers.add(proof_steps_desugared)

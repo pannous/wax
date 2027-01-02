@@ -794,6 +794,21 @@ printf '%s\n' 'shout(t: text) as text := t.upper() + "!"' 'print shout("hi")' >"
 printf '%s\n' 'use "shouting.wasm"' 'print shout("over there")' >"$stage/linked/calling.wax"
 check "a trimmed module keeps the functions it exports, which another program calls" "$(cd "$stage/linked" && "$native_wax" calling.wax 2>&1 | tail -1)" "OVER THERE!"
 check "a linked module names no folder to find modules in" "$(grep -c wax.library "$stage/linked/app.full.wasm")" "0"
+# a program that states no law is built without the check of its laws, which a wax without its verify tool shows; a law
+# in a file it uses counts
+cp -R "$native_folder" "$stage/unchecking" && rm -f "$stage/unchecking/wax-seed/verify.wasm"
+printf '%s\n' 'helped(n: int) as int := n + 1' 'law wrong: helped(1) == 3' >"$stage/linked/helping.wax"
+printf '%s\n' 'use helping' 'print helped(1)' >"$stage/linked/helped.wax"
+check "wax build --wasm starts no check for a program without laws" "$(cd "$stage/linked" && "$stage/unchecking/wax" build --wasm small.wax 2>&1; $WASMTIME_RUN small.wasm 2>&1)" "hello"
+check "wax build --wasm checks a program where a file it uses states a law" "$(cd "$stage/linked" && "$stage/unchecking/wax" build --wasm helped.wax 2>&1 | grep -c 'not built by the check of its laws')" "1"
+# a program the check refuses, a function of a float where one giving nothing is asked, is compiled as a run compiles it
+unnamed_work='use fast
+best(name: text, work: () -> ø) := { work(); print name }
+twice(x: float) as float := x * 2
+best("a", () => { twice(1.5) })'
+check "wax build builds a program the check of laws refuses" "$(built_ran unnamed_work "$unnamed_work")" "a"
+printf '%s\n' "$unnamed_work" 'law four: 2 + 2 == 4' >"$stage/linked/refused.wax"
+check "wax build --wasm compiles a program of laws the check refuses" "$(cd "$stage/linked" && "$native_wax" build --wasm refused.wax >/dev/null 2>&1; "$native_wax" refused.wasm 2>&1)" "a"
 # `wax verify file.wax out.wasm` also compiles the program to out.wasm, which runs as a compile's module does (wiki/cli.md)
 (cd "$stage/linked" && "$native_wax" verify app.wax verified.wasm >/dev/null 2>&1)
 check "wax verify file.wax out.wasm compiles the program, its prints too" "$(cd "$stage/linked" && "$native_wax" verified.wasm 2>&1)" "Hello 3"
