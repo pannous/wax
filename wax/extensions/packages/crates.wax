@@ -11,6 +11,7 @@ use file
 use json
 use time
 use os
+use regex
 use semver
 
 CRATES_CACHE := ".cache/wax/crates"
@@ -44,6 +45,46 @@ WAX_WORDS := ["match", "if", "then", "else", "while", "for", "in", "is", "as", "
 
 # a crate's function as both sides write it: its name, its parameters' names and Rust types, its result's, "" for none
 class CrateFunction { name: text, parameters: list<text>, types: list<text>, result: text }
+
+/* What is read of rustdoc's JSON, by its own field names, the rest of it dropped: a crate's items by their ids, and the
+   full paths of the types they name. */
+class CrateTold { root: int, index: map<text, RustItem>, paths: map<text, PathTold> }
+class PathTold { path: list<text> }
+class RustItem { name: text?, visibility: Visibility, inner: RustInner }
+# "public", another word, or the module an item is kept to
+class Visibility { public: bool = no }
+Visibility(t: text) := Visibility(t == "public")
+class RustInner { module: RustModule?, function: RustFunction?, use: RustUse?, type_alias: RustAlias? }
+# a kind without parts is a word, "extern_type"
+RustInner(t: text) := RustInner()
+class RustModule { items: list<int> }
+class RustUse { name: text, id: int?, is_glob: bool }
+class RustAlias { type: RustType }
+class RustFunction { sig: Signature, generics: Generics, header: Header }
+class Header { is_unsafe: bool, is_async: bool }
+# an input is the pair of its name and its type
+class Signature { inputs: list<list<RustType>>, output: RustType? }
+class Generics { params: list<Generic>, where_predicates: list<Where> }
+class Generic { name: text, kind: GenericKind }
+class GenericKind { lifetime: Lifetime?, type: Bounded? }
+class Lifetime { outlives: list<text> }
+class Bounded { bounds: list<Bound> }
+class Where { bound_predicate: BoundPredicate? }
+class BoundPredicate { type: RustType, bounds: list<Bound> }
+class Bound { trait_bound: TraitBound? }
+class TraitBound { trait: RustPath }
+class RustPath { path: text, id: int, args: PathArguments? }
+class PathArguments { angle_bracketed: AngleArguments? }
+class AngleArguments { args: list<PathArgument> }
+class PathArgument { type: RustType? }
+# a type, or the word rustdoc writes in the place of one
+class RustType { word: text?, primitive: text?, generic: text?, impl_trait: list<Bound>?, borrowed_ref: Borrowed?, resolved_path: RustPath? }
+RustType(t: text) := RustType(word: t)
+class Borrowed { type: RustType, is_mutable: bool }
+# what is read of `cargo metadata`
+class Metadata { packages: list<Package> }
+class Package { name: text, targets: list<Target> }
+class Target { kind: list<text> }
 
 # the crate's Rust side: what crosses memory, then an export for each function
 RUST_HEAD := embedded("crate.rs.template")
@@ -143,78 +184,80 @@ cargo(before: list<text>, folder: text, words: list<text>) as text := {
 }
 # the crates whose build scripts or procedural macros run while the folder's crate is built
 code_running(folder: text) as list<text> := {
-	told = parse_json(cargo([], folder, ["metadata", "--format-version", "1", "--locked", "--filter-platform", CRATE_TARGET]))
-	runs = (package: any) => listed_within(package, ["targets"]).flat_map(target => listed_within(target, ["kind"])).any(kind => RUNNING_KINDS.contains("${kind}"))
-	listed_within(told, ["packages"]).filter(runs).map(package => "${within(package, ["name"])}")
+	told = parse_json(cargo([], folder, ["metadata", "--format-version", "1", "--locked", "--filter-platform", CRATE_TARGET])) cast Metadata
+	told.packages.filter(package => package.targets.flat_map(target => target.kind).any(kind => RUNNING_KINDS.contains(kind))).map(package => package.name)
 }
 
 /* the functions of numbers, bools and texts at a crate's root, those it passes on from its modules with `pub use` too,
    read off rustdoc's JSON; one generic over more than texts, an unsafe or async one, or one of any other type, is none */
 crate_functions(source: text) as list<CrateFunction> := {
-	described = parse_json(source)
-	told = CrateTold(within(described, ["index"]) as map<text, any>, within(described, ["paths"]) as map<text, any>)
-	public_functions(told.items, "${within(described, ["root"])}", []).flat_map(item => function_read(told, item))
+	told = parse_json(source) cast CrateTold
+	public_functions(told, told.root, []).flat_map(item => function_read(told, item))
 }
-# what a JSON value holds under these keys, one inside the other, ø where one is missing
-within(value: any, keys: list<text>) as any := {
-	held = value
-	for key in keys { held = if held is map then (held as map<text, any>).get(key) else ø }
-	held
-}
-listed_within(value: any, keys: list<text>) as list<any> := (within(value, keys) ?? []) as list<any>
-# what rustdoc tells of a crate: its items by their ids, and the full paths of the types they name
-class CrateTold { items: map<text, any>, paths: map<text, any> }
-# an item of a crate by the name the crate offers it under
-class CrateItem { name: text, item: any }
-public_functions(index: map<text, any>, module: text, seen: list<text>) as list<CrateItem> := {
+# a function of a crate by the name the crate offers it under
+class CrateItem { name: text, function: RustFunction }
+public_functions(told: CrateTold, module: int, seen: list<int>) as list<CrateItem> := {
 	if seen.contains(module) { return [] }
 	seen.add(module)
-	listed_within(index.get(module), ["inner", "module", "items"]).map(id => index.get("${id}")).filter(item => within(item, ["visibility"]) == "public").flat_map(item => functions_offered(index, item, seen))
+	held = (inner_of(told, module) ?? return []).module ?? return []
+	held.items.flat_map(id => {
+		item = told.index.get("${id}")
+		if item == ø or not item!.visibility.public then [] else functions_offered(told, item!, seen)
+	})
 }
+# what the crate's item of an id is, ø for an item of another crate
+inner_of(told: CrateTold, id: int) as RustInner? := (told.index.get("${id}") ?? return ø).inner
 # the function an item is or passes on, `pub use helpers::join`, or those of a whole module, `pub use helpers::*`
-functions_offered(index: map<text, any>, item: any, seen: list<text>) as list<CrateItem> := {
-	if within(item, ["inner", "function"]) != ø { return [CrateItem("${within(item, ["name"])}", item)] }
-	used = within(item, ["inner", "use", "id"])
-	if used == ø { return [] }
-	if within(item, ["inner", "use", "is_glob"]) == yes { return public_functions(index, "${used}", seen) }
-	target = index.get("${used}")
-	if within(target, ["inner", "function"]) == ø then [] else [CrateItem("${within(item, ["inner", "use", "name"])}", target)]
+functions_offered(told: CrateTold, item: RustItem, seen: list<int>) as list<CrateItem> := {
+	own = item.inner.function
+	if own != ø { return [CrateItem(item.name ?? "", own!)] }
+	used = item.inner.use ?? return []
+	id = used.id ?? return []
+	if used.is_glob { return public_functions(told, id, seen) }
+	passed = (inner_of(told, id) ?? return []).function ?? return []
+	[CrateItem(used.name, passed)]
 }
 function_read(told: CrateTold, offered: CrateItem) as list<CrateFunction> := {
-	function = within(offered.item, ["inner", "function"])
-	generics = listed_within(function, ["generics", "params"]).filter(param => within(param, ["kind", "lifetime"]) == ø)
-	wheres = listed_within(function, ["generics", "where_predicates"])
-	bounds_of = (name: text) => generics.filter(param => within(param, ["name"]) == name).flat_map(param => listed_within(param, ["kind", "type", "bounds"])) + wheres.filter(where => within(where, ["bound_predicate", "type", "generic"]) == name).flat_map(where => listed_within(where, ["bound_predicate", "bounds"]))
-	if generics.any(param => not text_bound(told, bounds_of("${within(param, ["name"])}"))) or ["is_unsafe", "is_async"].any(mark => within(function, ["header", mark]) == yes) { return [] }
+	function = offered.function
+	generics = function.generics.params.filter(param => param.kind.lifetime == ø)
+	wheres = function.generics.where_predicates.map(where => where.bound_predicate).filter(where => where != ø).map(where => where!)
+	bounds_of = (name: text) => generics.filter(param => param.name == name).flat_map(param => bounds_told(param.kind.type)) + wheres.filter(where => where.type.generic == name).flat_map(where => where.bounds)
+	if generics.any(param => not text_bound(told, bounds_of(param.name))) or function.header.is_unsafe or function.header.is_async { return [] }
 	names: list<text> = []
 	types: list<text> = []
-	for input in listed_within(function, ["sig", "inputs"]) {
-		pair = input as list<any>
-		names.add(parameter_name("${pair#1}", #names + 1))
-		types.add(if within(pair#2, ["impl_trait"]) != ø or within(pair#2, ["generic"]) != ø then "str" else crossing(told, pair#2) ?? return [])
+	for input in function.sig.inputs {
+		type = input#2
+		names.add(parameter_name(input#1.word ?? "", #names + 1))
+		types.add(if type.impl_trait != ø or type.generic != ø then "str" else crossing(told, type) ?? return [])
 	}
-	output = within(function, ["sig", "output"])
-	result = if output == ø then "" else crossing(told, output) ?? return []
+	output = function.sig.output
+	result = if output == ø then "" else crossing(told, output!) ?? return []
 	[CrateFunction(offered.name, names, types, result)]
 }
+bounds_told(bounded: Bounded?) as list<Bound> := if bounded == ø then [] else bounded!.bounds
 # a pattern in place of a name, `(a, b): …`, gives none
 parameter_name(name: text, at: int) as text := if not name matches CRATE_NAME then "a${at}" else if WAX_WORDS.contains(name) then name + "_" else name
 # whether a borrowed text is of a generic type with these bounds
-text_bound(told: CrateTold, bounds: list<any>) as bool := bounds is not empty and bounds.all(bound => {
-	wanted = TEXT_BOUNDS.get("${within(bound, ["trait_bound", "trait", "path"])}")
-	arguments = listed_within(bound, ["trait_bound", "trait", "args", "angle_bracketed", "args"])
-	wanted != ø and #arguments == 1 and (within(arguments#1, ["type", "primitive"]) ?? crossing(told, within(arguments#1, ["type"]))) == wanted
-})
+text_bound(told: CrateTold, bounds: list<Bound>) as bool := bounds is not empty and bounds.all(bound => is_text_bound(told, bound))
+is_text_bound(told: CrateTold, bound: Bound) as bool := {
+	trait = (bound.trait_bound ?? return no).trait
+	wanted = TEXT_BOUNDS.get(trait.path) ?? return no
+	arguments = ((trait.args ?? return no).angle_bracketed ?? return no).args
+	if #arguments != 1 { return no }
+	given = arguments#1.type ?? return no
+	(given.primitive ?? crossing(told, given)) == wanted
+}
 # the Rust type of a value that crosses, `str` for a borrowed one, ø for one that does not
-crossing(told: CrateTold, type: any) as text? := {
-	plain = "${within(type, ["primitive"]) ?? ""}"
+crossing(told: CrateTold, type: RustType) as text? := {
+	plain = type.primitive ?? ""
 	if WHOLE_LOWEST.has(plain) or FLOATS.contains(plain) or plain == "bool" { return plain }
-	if within(type, ["borrowed_ref", "type", "primitive"]) == "str" and within(type, ["borrowed_ref", "is_mutable"]) != yes { return "str" }
-	path = within(type, ["resolved_path"])
-	id = "${within(path, ["id"])}"
-	if listed_within(told.paths.get(id), ["path"]).join("::") == STRING_PATH { return "String" }
-	alias = within(told.items.get(id), ["inner", "type_alias", "type"])
-	if alias == ø then ø else crossing(told, alias)
+	borrowed = type.borrowed_ref
+	if borrowed != ø and borrowed!.type.primitive == "str" and not borrowed!.is_mutable { return "str" }
+	id = (type.resolved_path ?? return ø).id
+	named = told.paths.get("${id}")
+	if named != ø and named!.path.join("::") == STRING_PATH { return "String" }
+	alias = (inner_of(told, id) ?? return ø).type_alias ?? return ø
+	crossing(told, alias.type)
 }
 
 # a function's export: `#[export_name = "strsim_levenshtein"]`, its whole numbers wide, a text as its place and size
