@@ -1,6 +1,6 @@
 /* `wax fetch [name…]` and the fetching of a program's packages before its compile (wiki/use.md "packages"), run as
-   fetch.wasm beside the compiler by the native wax: `fetch.wasm fetch <name>…`, all of packages.wax without a name, or
-   `fetch.wasm program <file>`, `-` for a program given as code. A package is downloaded with git into
+   fetch.wasm beside the compiler by the native wax: `fetch.wasm fetch <name>…`, all of packages.wax without a name,
+   `fetch.wasm program <file>`, `-` for a program given as code, or `fetch.wasm missing <file>`, which only says what is not here. A package is downloaded with git into
    packages/<name>, beside the nearest packages.wax above the program, else beside the program. Fetching runs nothing of
    it: no hook, no submodule, no build. A folder already there is never changed. */
 use core.paths
@@ -31,6 +31,7 @@ VERSION_MARK := "@"
 # comparisons a `use` line does not take
 OTHER_COMPARISONS := [">", "<=", "<", "=", "=="]
 FETCH_WORD := "fetch"
+TOLD_WORD := "missing"
 COMMENT_MARK := "#"
 COMMENT_MARKS := ["//", COMMENT_MARK]
 # the quotes around a value
@@ -238,6 +239,14 @@ program_fetched(file: text) := {
 		waiting = own
 	}
 }
+# the packages a file names that are not here, each said
+missing_told(file: text) := {
+	for name in packages_used(file, []).map(asked => asked.name).unique {
+		if holding_above("${project_of(file)}/${PINS_FILE}", folder => exists("${folder}/${PACKAGES_FOLDER}/${name}")) == ø {
+			eprint("wax: no module ${name} is here; if it is a package, wax fetch ${name} fetches it")
+		}
+	}
+}
 names_fetched(names: list<text>) := {
 	project = project_of("./${PINS_FILE}")
 	wanted = if names is empty then entries_of("${project}/${PINS_FILE}").keys else names
@@ -250,7 +259,11 @@ names_fetched(names: list<text>) := {
 }
 
 try {
-	if args#1 == FETCH_WORD then names_fetched(args.drop(1)) else program_fetched(args#2)
+	match args#1 {
+		FETCH_WORD => names_fetched(args.drop(1))
+		TOLD_WORD => missing_told(args#2)
+		_ => program_fetched(args#2)
+	}
 } catch (e: text) {
 	eprint("wax: " + e.message)
 	exit(1)

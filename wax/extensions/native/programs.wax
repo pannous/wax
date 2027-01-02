@@ -28,6 +28,8 @@ SAID_SUFFIX := ".said.cwasm"
 FETCH_PART := "fetch.wasm"
 FETCH_COMMAND := "fetch"
 PROGRAM_FETCHED := "program"
+# and for a command that only reads a program: what is missing is said, nothing fetched
+PROGRAM_TOLD := "missing"
 PACKAGES_FOLDER := "packages"
 # a crate, `use cargo strsim`, whose words are kept as packages/cargo/strsim.wax
 CRATE_WORD := "cargo"
@@ -51,7 +53,7 @@ program_module(program: text, compiler_hash: int, code: text = "") as int := {
 	cached = if is_kept then deserialized(cache) else 0
 	if cached != 0 { said_again(said_beside(cache)); return cached }
 	stage = stage_made(program, code)
-	fetched = not package_named or fetch_ran([PROGRAM_FETCHED, source_named(program, code)], code)
+	fetched = packages_ready(PROGRAM_FETCHED, program, code)
 	if fetched and package_named { cache = program_cache(compiler_hash, program, code) }
 	errors = if compile_options is empty then module_file + SAID_SUFFIX else ""
 	done = fetched and compiled_collecting(program, module_file, code, errors)
@@ -101,6 +103,16 @@ said_beside(cache: text) as text := cache.replace(CACHED_SUFFIX, SAID_SUFFIX)
 program_cache(compiler_hash: int, program: text, code: text) as text := {
 	global sandboxed
 	cache_named(seed_part(if sandboxed then SANDBOXED_CACHE else PROGRAM_CACHE), program_hashed(compiler_hash, program, code))
+}
+# whether the packages a hashed program names are there, fetched or only told as asked
+packages_ready(asked: text, program: text, code: text = "") as bool := {
+	global package_named
+	not package_named or fetch_ran([asked, source_named(program, code)], code)
+}
+# the same for a file not hashed yet
+file_packages_ready(asked: text, file: text) as bool := {
+	program_hashed(0, file, "")
+	packages_ready(asked, file)
 }
 # the fetching tool run in this process, its words handed over as they are
 fetch_ran(words: list<text>, code: text = "") as bool := module_ran(module_loaded(seed_part(FETCH_PART)), [seed_part(FETCH_PART)] + words, seed_part(FETCH_PART), code)

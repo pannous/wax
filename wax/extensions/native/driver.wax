@@ -825,6 +825,15 @@ cap_given(words: list<text>) as int := {
 	atol(words#3)
 }
 
+/* A command that makes something of a program fetches the packages it names, as a run does; one that only reads it says
+   which are missing, as fetching may run code of theirs. */
+FETCHING_ACTIONS: list<Action> := [Action.Build, Action.Dev, Action.Deploy, Action.App, Action.Proved]
+READING_ACTIONS: list<Action> := [Verify, Action.Proof, Format, Uses, Action.Rename, Action.Fix, Action.Apply, Action.Optimize]
+packages_given(action: Action, words: list<text>) := {
+	files = words.drop(1).filter(word => word.ends_with(WAX_SUFFIX) and access(word, EXISTS) == 0)
+	if FETCHING_ACTIONS.contains(action) and not files.take(1).all(file => file_packages_ready(PROGRAM_FETCHED, file)) { exit(1) }
+	if READING_ACTIONS.contains(action) { for file in files { file_packages_ready(PROGRAM_TOLD, file) } }
+}
 /* what the command's action does with the command line, which holds the command's word no more (`wax run f.wax` is
    `wax f.wax`) */
 ran(action: Action, words: list<text>) := match action {
@@ -947,6 +956,7 @@ if command.words is not empty { words = [words#1] + words.drop(2) }
 if [Action.Program, Action.Proved].contains(command.action) { words = options_taken(words) }
 sandbox_checked(command.action)
 engine_started()
+packages_given(command.action, words)
 ran(command.action, words)
 # (an exit, not a value: the program shows none, so its module holds no text)
 ended(0)

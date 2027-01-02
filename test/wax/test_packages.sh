@@ -155,4 +155,24 @@ is no version
 is no version
 is no repository
 is no line"
+# a fresh checkout: what names the packages is there, packages/ is not
+fresh() { rm -rf "$stage/fresh" && mkdir -p "$stage/fresh" && cd "$stage/fresh" && echo 'colors: 1.2.0' >packages.wax && printf 'use colors\nlaw two: 1 + 1 == 2\nprint color\n' >program.wax; }
+fresh
+check "a build fetches the packages as a run does" "$(wax build --wasm program.wax 2>&1 | grep -oE '^fetched [a-z]+: [^ ]+|no module [a-z]+'; wax program.wasm 2>/dev/null)" "fetched colors: colors@1.2.0
+fetched shades: shades@1.0.0
+1.2.0 shade"
+fresh
+check "so does the proved build mode" "$(said '^1.*|^fetched [a-z]+' wax proved program.wax)" "fetched colors
+fetched shades
+1.2.0 shade"
+fresh
+check "a command that only reads the program fetches nothing and says how to" "$(for command in verify format "usage color"; do said 'wax fetch colors fetches it|^fetched' wax $command program.wax; done; ls)" "wax fetch colors fetches it
+wax fetch colors fetches it
+wax fetch colors fetches it
+packages.wax
+program.wax"
+fresh
+check "a package that cannot be fetched ends the build" "$(echo 'colors: 7.0.0' >packages.wax; wax build --wasm program.wax >/dev/null 2>&1; echo $?; ls)" "1
+packages.wax
+program.wax"
 exit $((failures > 0))
