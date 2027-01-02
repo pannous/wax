@@ -2,7 +2,8 @@
    any module whose rule takes a name after its own word brings in another language's modules so.
    `use colors version 1.2.0` uses the package colors: its version is chosen where packages are fetched
    (extensions/packages/fetch.wax), and only a package has versions to choose.
-   `use cargo strsim` uses the words of the crate strsim, kept beside the program (extensions/packages/crates.wax). */
+   `use cargo strsim` uses the words of the crate strsim, kept beside the program (extensions/packages/crates.wax);
+   `use crate "strsim"` is the same, and `use cargo strsim as s` calls it s. */
 use kernel.forms
 use core.errors
 use core.paths
@@ -14,7 +15,13 @@ use core.analyze.declarations
 use core.rules.patterns
 
 CARGO_WORD := "cargo"
+CRATE_SPELLINGS := [CARGO_WORD, "crate"]
 CRATE_WORDS := "packages/cargo"
+# goes before the name a crate is called by
+NAMED_AS := "as"
+
+# a crate a statement uses and the name it is called by, "" for its own
+class CrateUse { name: text, called: text }
 
 language_modules_shaped(language: Language) := {
 	# the files a program uses are taken up before its readers run, so a crate is one of them by then
@@ -45,14 +52,20 @@ version_dropped(statement: Node) as Node := {
 	}
 	used
 }
-is_crate(statement: Node) as bool := {
+crate_used(statement: Node) as CrateUse? := {
 	words = phrase_items(statement)
-	#words == 3 and text(words#1) == ModuleWord.Use and text(words#2) == CARGO_WORD and is_name(words#3)
+	if #words < 3 or text(words#1) != ModuleWord.Use or not CRATE_SPELLINGS.contains(text(words#2)) or not (is_name(words#3) or words#3 is text) { return ø }
+	if #words == 3 { return CrateUse(text(words#3), "") }
+	if #words == 5 and text(words#4) == NAMED_AS and is_name(words#5) then CrateUse(text(words#3), text(words#5)) else ø
 }
-# `use cargo strsim` as the file of the crate's words, in the nearest folder keeping them; one kept nowhere stays as written, which lib/native/cargo.wax refuses
+is_crate(statement: Node) as bool := crate_used(statement) != ø
+# where a project keeps a crate's words, under the name the program calls it by: a module is called by its file's name
+crate_words(crate: text, called: text) as text := "${CRATE_WORDS}/${crate}${if called is empty then "" else "/" + called}.wax"
+# a crate's use as that of the file of its words, in the nearest folder keeping them; one kept nowhere is `use cargo strsim`, which lib/native/cargo.wax refuses
 crate_placed(statement: Node) as Node := {
-	if not is_crate(statement) { return statement }
-	words = "${CRATE_WORDS}/${text(phrase_items(statement)#3)}.wax"
-	home = holding_above(file_of(statement) ?? ".", folder => exists("${folder}/${words}")) ?? return statement
-	placed_like(phrase_list([phrase_items(statement)#1, placed_like(Text(normalized_path(absolute_path("${home}/${words}"))), statement)]), statement)
+	crate = crate_used(statement) ?? return statement
+	words = crate_words(crate.name, crate.called)
+	home = holding_above(file_of(statement) ?? ".", folder => exists("${folder}/${words}"))
+	used = if home == ø then [symbol(CARGO_WORD), symbol(crate.name)] else [Text(normalized_path(absolute_path("${home!}/${words}")))]
+	placed_like(phrase_list([phrase_items(statement)#1] + used.map(word => placed_like(word, statement))), statement)
 }

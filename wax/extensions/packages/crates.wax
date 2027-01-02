@@ -62,6 +62,15 @@ crate_fetched(name: text, project: text, pinned: text) as text := {
 	for ending in CRATE_ENDINGS { printed(run(["cp", built + ending, kept + ending]), "cp") }
 	kept + ".wax"
 }
+# the words of a crate the project keeps, `use cargo strsim as s`, in a file of the name the program calls it by
+crate_named(name: text, project: text, called: text) := {
+	if not called matches CRATE_NAME { raise "${called} is no name for the crate ${name}: small letters, digits and _" }
+	words = read("${project}/${crate_words(name, "")}").replace("\"${name}.wasm\"", "\"../${name}.wasm\"")
+	named = "${project}/${crate_words(name, called)}"
+	if exists(named) and read(named) == words { return }
+	run(["mkdir", "-p", folder_of(named)])
+	write(named, words)
+}
 /* a crate's files in the machine's cache, without their ending: those already built, of the versions the lock names or
    else the highest there, else built now */
 crate_built(name: text, pinned: text, locked: text) as text := {

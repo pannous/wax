@@ -1,0 +1,3 @@
+# Rust crates by Rust's own word: `use crate "strsim"` is `use cargo strsim` (cargo.wax, wiki/cargo.md)
+use cargo
+rule crate $name => cargo $name

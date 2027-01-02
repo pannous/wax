@@ -47,6 +47,32 @@ yes
 2
 0"
 check "the program keeps the crate's version with its checksum" "$(grep -cE '^(version = "0.11.1"|checksum = "[0-9a-f]{64}")$' other/packages/cargo/strsim.lock)" "2"
+mkdir spelled named
+cat >spelled/crate.wax <<'W'
+use crate "strsim"
+print strsim.levenshtein("kitten", "sitting")
+W
+check "use crate with the name in quotes is the same crate" "$(crates spelled/crate.wax 2>&1)" "3"
+cat >named/short.wax <<'W'
+use cargo strsim as s
+print s.levenshtein("kitten", "sitting")
+print s.levenshtein("größe", "grösse")
+W
+check "a crate is called by the name its use picks" "$(crates named/short.wax 2>&1; crates named/short.wax 2>&1)" "3
+2
+3
+2"
+cat >named/both.wax <<'W'
+use cargo strsim
+use crate "strsim" as alike
+print alike.levenshtein("kitten", "sitting") + strsim.levenshtein("ab", "c")
+W
+check "a crate is called by its own name and a picked one" "$(crates named/both.wax 2>&1)" "5"
+printf 'use cargo strsim as s\nprint strsim.levenshtein("ab", "c")\n' >named/other.wax
+check "a crate called by a picked name is not called by its own" "$(crates named/other.wax >/dev/null 2>&1 && echo ran || echo refused)" "refused"
+printf 'use cargo strsim as s\nlaw alike(t: text): s.levenshtein(t, t) == 0\n' >spelled/unbuilt.wax
+mv spelled/packages spelled/packages_before
+check "wax verify says of a crate under a picked name that it is not built" "$(crates verify spelled/unbuilt.wax 2>&1 | grep -oE 'this crate is not built here' | head -1)" "this crate is not built here"
 cat >kinds.wax <<'W'
 use cargo edit_distance
 use cargo deunicode
