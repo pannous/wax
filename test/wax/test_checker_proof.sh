@@ -14,7 +14,7 @@ cp "$language"/checker/*.lean "$modules/"
 [ "$wasm_checked" ] || rm "$modules"/{checker_in_wasm,calls_served,shipped_checker,shipped_tool}.lean
 # what the model of the rules (wax/proofs/consistency) says of the rules themselves
 consistency="$tree/wax/proofs/consistency"
-model=(whole links parametric equated linked covered came_promises came_settled came_linked came_listed levels_still licensed_links licensed_patterns renamed closed_rows licensed_fields licensed_held licensed_fits licensed_recursors licensed_makings licensed_declared)
+model=(whole links parametric equated linked covered came_promises came_settled came_linked came_listed levels_still licensed_links licensed_patterns renamed closed_rows licensed_fields licensed_held licensed_fits licensed_recursors licensed_makings licensed_declared licensed_containers)
 check "no module of the model has the name of one about the language, which would take its place" "$(cd "$language" && ls $(printf '*/%s.lean ' "${model[@]}") 2>/dev/null)" ""
 for module in "${model[@]}"; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
 program_read checker
@@ -95,6 +95,10 @@ check "the recursors made for a block the rules let in are those its types are s
 'Language.Kernel.LicensedBlock.any_order' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Language.Kernel.Making.Inducts.computed' depends on axioms: [propext]
 'Language.Kernel.World.Opens.pattern_declared' depends on axioms: [propext, Classical.choice, Quot.sound]"
+check "a block the rules let in with types added for containers says what it was written with, each of these its container again" "$(/usr/bin/grep "depends on" "$modules/licensed_containers.said")" \
+"'Language.Kernel.Nesting.Says.equal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Nesting.Says.fields_equal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Inducted.back' depends on axioms: [propext, Classical.choice, Quot.sound]"
 check "the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license" "$(theorems_said numbers_made | /usr/bin/grep "^\(count_declared_made\|int_declared_made\) ")" \
 "count_declared_made rests on Classical.choice, Quot.sound, propext
 int_declared_made rests on Classical.choice, Quot.sound, propext"
