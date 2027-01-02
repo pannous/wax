@@ -170,6 +170,15 @@ get "/square/:n:int" { n * n }
 
 `wax serve` serves the routes, `wax deploy` gives them an https address of their own.  
 
+`serve folder("map")` or `serve ./map` serves the files of a folder; the program's own routes come first:  
+
+```wax
+get "/hello" { "hi" }
+serve ./map
+```
+
+`/` shows the folder's `index.html`. Nothing outside the folder can be reached, and names that start with a dot are never served.  
+
 A handler inside a tag may follow a comma: `button{ "+1", on click { count += 1 } }`.  
 
 A key pressed inside an element is its event of the key's name: `input{ on enter { greeting = "Hello " + $who } id: "who" }` runs when Enter is pressed in the field, `on escape {…}` on Escape.  
