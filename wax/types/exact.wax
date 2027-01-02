@@ -9,9 +9,6 @@ PERIOD_SHOWN := 12
 # the combining overline written after each digit of a repeating period
 OVERLINE := "̅"
 
-# below 2^53 a float holds every whole number
-FLOAT_WHOLES := 9007199254740992
-QUOTIENT_BITS := 100
 
 # top over bottom in lowest terms, shown as a decimal or as a fraction
 exact_of(top: int, bottom: int, decimal: bool) as exact := {
@@ -24,13 +21,11 @@ exact_of(top: int, bottom: int, decimal: bool) as exact := {
 decimal(digits: int, places: int) as exact := exact_of(digits, 10 ^ places, yes)
 exact(n: int, d: int) as exact := exact_of(n, d, no)
 @read exact(n: int) as exact := exact(n, 1, no)
-/* the float nearest it: of numbers a float holds, their quotient; of larger ones, which no float may hold, the whole
-   quotient of at least QUOTIENT_BITS - LIMB_BITS bits, moved back by the power of two that made it so long, in two
-   halves, as a float holds no power that small */
+# the float nearest it: of numbers a float holds, their quotient
 @read float(x: exact) as float := {
-	if max(abs(x.top), x.bottom) < FLOAT_WHOLES { return float(x.top) / float(x.bottom) }
-	shift = QUOTIENT_BITS + LIMB_BITS * (#big(x.bottom).magnitude.limbs - #big(x.top).magnitude.limbs)
-	float(if shift < 0 then x.top ÷ (x.bottom << -shift) else (x.top << shift) ÷ x.bottom) * two_to(-(shift ÷ 2)) * two_to(shift ÷ 2 - shift)
+	if max(abs(x.top), x.bottom) < WHOLE_FLOATS { return float(x.top) / float(x.bottom) }
+	size = quotient_float(big(x.top).magnitude, big(x.bottom).magnitude)
+	if x.top < 0 then -size else size
 }
 @read number(x: exact) as number := x
 # the very number a float holds, `exact(0.5)` 1/2
