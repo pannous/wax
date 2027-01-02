@@ -1056,4 +1056,14 @@ check "a built program makes many times its heap of garbage, collected" "$(built
 check "a built program that paused collecting stops when its heap is full" "$(built_heard paused)" "GC paused and heap full"
 check "a built program that resumed collecting runs on" "$(built_heard resumed)" "done"
 check "a built program collecting itself while paused runs on" "$(built_heard collected)" "done"
+# the heap is the whole program's, all its tasks' threads together: what fits it without threads fits it with them
+printf '%s\n' 'use tasks' 'held(n: int) as int := { xs = (1 upto 2000000).map(i => i + n); #xs }' \
+	'print await_all((1 to 8).map(n => go held(n)))' 'print "done"' >"$stage/held_by_tasks.wax"
+printf '%s\n' 'use tasks' 'churned(n: int) as int := { xs = (1 upto 1000000).map(i => i + n); #xs }' \
+	'print await_all((1 to 8).map(n => go churned(n)))' 'xs = (1 upto 2000000).map(i => i)' 'print #xs' 'print "done"' >"$stage/held_after_tasks.wax"
+printf '%s\n' 'use tasks' 'held(n: int) as int := { xs = (1 upto 8000000).map(i => i + n); #xs }' \
+	'print await_all((1 to 2).map(n => go held(n)))' 'print "done"' >"$stage/too_large_task.wax"
+check "a built program's tasks that fit its heap one by one all end" "$(built_heard held_by_tasks)" "done"
+check "a built program has the whole heap once its tasks are done" "$(built_heard held_after_tasks)" "done"
+check "a built program's task too large for its heap stops it as a run's" "$(built_heard too_large_task)" "GC heap out of memory"
 exit $((failures > 0))

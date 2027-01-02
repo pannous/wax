@@ -689,10 +689,11 @@ layout_listed(file: text, only: list<int>? = ø) as bool := {
 hunk_line(hunk: list<int>, at: int) as int := max(hunk#1 + max(min(at, hunk#2 - 1), 0), 1)
 # `wax build`'s options but `--trim=<level>` and `--site`
 BUILD_OPTIONS := [Wasm, Debug, Certificates, WholeLibrary]
+# the heap asked for (`--heap-mb <n>`), which is the built program's, never its compile's
+built_heap: list<text> = []
 # the program built by the compiler this wax runs
 built(words: list<text>) := {
-	global heap_mb
-	global heap_given
+	global built_heap
 	given = words.drop(1)
 	options = given.filter(word => word.starts_with(OPTION_START))
 	program = given.find(word => not word.starts_with(OPTION_START)) ?? ""
@@ -711,14 +712,11 @@ built(words: list<text>) := {
 		if options.contains(Certificates) { laws_checked(program, certificates: certified) }
 		script_ran(quoted([seed_part(BUILD_PART), Wax, executable_path, compiler_path, program, base]))
 	}
-	# the heap asked for is the built program's, never its compile's
-	limit = if heap_given then [HeapMb, "${heap_mb}"] else []
-	heap_mb = HEAP_MB
 	building = base + BUILDING_ENDING
 	system("mkdir -p ${quoted(building)}")
 	linked = "${building}/${PROGRAM_NAME}"
 	wasm_built(program, linked, trim_passes(options, EXECUTABLE_TRIMMED), [], certified, certified != "", no)
-	script_ran(quoted([seed_part(BUILD_PART)] + limit + [MODULE_OPTION, linked + MODULE_SUFFIX, base]))
+	script_ran(quoted([seed_part(BUILD_PART)] + built_heap + [MODULE_OPTION, linked + MODULE_SUFFIX, base]))
 }
 /* the program compiled into app.mod.wasm (with the compiler options given, `-g`), by the check of its laws or, without
    it, as a run compiles it; linked with the modules it uses into app.full.wasm, trimmed into app.wasm */
@@ -966,6 +964,10 @@ if command.words is not empty { words = [words#1] + words.drop(2) }
 # a build mode's word may stand before the run's options too: `wax release --seconds 5 slow.wax`
 if [Action.Program, Action.Proved].contains(command.action) { words = options_taken(words) }
 sandbox_checked(command.action)
+if command.action == Action.Build and heap_given {
+	built_heap = [HeapMb, "${heap_mb}"]
+	heap_mb = HEAP_MB
+}
 engine_started()
 packages_given(command.action, words)
 ran(command.action, words)

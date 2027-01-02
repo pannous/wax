@@ -3,6 +3,8 @@
 // other host answers with nothing: a job not begun yet is begun, one begun is awaited. A job left without an answer
 // runs in its turn, as in a plain run: one whose values changed since its `go`, one that failed (its error is then the
 // plain run's), and one no thread has taken yet.
+// The heaps of all threads share the program's limit: once one of them is full, the threads end, their heaps are freed
+// and the remaining jobs run in their turn, as in a plain run.
 // The values a job reaches are packed once for all threads (wasm-rt-gc-copy.h) and kept while they are unchanged.
 #include <pthread.h>
 #include <stdatomic.h>
@@ -58,6 +60,7 @@ static values_taken* values_now;
 static job** jobs;
 static size_t jobs_begun;
 static _Atomic bool take_whole;
+static _Atomic bool threads_end; // a heap was full
 
 static bool is_named(const bytes_held* names, const char* name, size_t length) {
 	for (const char* at = (const char*)names->begin; at < (const char*)names->begin + names->size; at += strlen(at) + 1)
@@ -139,12 +142,15 @@ typedef struct {
 	w2c_program program;
 	struct w2c_wasi__snapshot__preview1 wasi;
 	values_taken* values;
-	wasm_rt_gc_copy_t *reached, *library;
+	wasm_rt_gc_copy_t *reached, *library, *given;
 } worker;
+static void copy_left(wasm_rt_gc_copy_t** copy) {
+	if (*copy) wasm_rt_gc_copy_free(*copy);
+	*copy = NULL;
+}
 static void worker_values_left(worker* worker) {
-	if (!worker->values) return;
-	wasm_rt_gc_copy_free(worker->library), wasm_rt_gc_copy_free(worker->reached);
-	values_left(worker->values);
+	copy_left(&worker->given), copy_left(&worker->library), copy_left(&worker->reached);
+	if (worker->values) values_left(worker->values);
 	worker->values = NULL;
 }
 static void worker_values_placed(worker* worker, values_taken* values) {
@@ -163,19 +169,19 @@ static void worker_values_placed(worker* worker, values_taken* values) {
 static wasm_rt_gc_parcel_t* job_answer(worker* worker, job* job) {
 	w2c_program* program = &worker->program;
 	worker_values_placed(worker, job->values);
-	wasm_rt_gc_copy_t* given = wasm_rt_gc_copy_new(job->given, program->gc_heap, worker->library);
+	worker->given = wasm_rt_gc_copy_new(job->given, program->gc_heap, worker->library);
 	wasm_rt_anyref_t asked;
-	wasm_rt_gc_unpack(given, &asked, sizeof asked, true);
+	wasm_rt_gc_unpack(worker->given, &asked, sizeof asked, true);
 	TASK(job_run)(program, asked);
 	wasm_rt_anyref_t value = TASK(value)(program, asked);
 	wasm_rt_gc_parcel_t* answer = wasm_rt_gc_parcel_new(program->gc_heap);
 	wasm_rt_gc_parcel_return(answer, worker->reached);
 	wasm_rt_gc_parcel_return(answer, worker->library);
-	wasm_rt_gc_parcel_return(answer, given);
+	wasm_rt_gc_parcel_return(answer, worker->given);
 	wasm_rt_gc_pack(answer, &value, sizeof value, true);
 	wasm_rt_gc_pack_objects(answer);
 	wasm_rt_gc_parcel_leave(answer, program->gc_heap);
-	wasm_rt_gc_copy_free(given);
+	copy_left(&worker->given);
 	return answer;
 }
 static job* taken_from_waiting(job** at) {
@@ -188,13 +194,14 @@ static job** waiting_for(int thread) {
 	while (*at && (*at)->threads_most <= thread) at = &(*at)->next;
 	return at;
 }
+// none once the threads end
 static job* next_job(int thread) {
 	pthread_mutex_lock(&jobs_lock);
 	threads_idle++;
-	while (!*waiting_for(thread)) pthread_cond_wait(&job_added, &jobs_lock);
+	while (!threads_end && !*waiting_for(thread)) pthread_cond_wait(&job_added, &jobs_lock);
 	threads_idle--;
-	job* next = taken_from_waiting(waiting_for(thread));
-	next->state = RUNNING;
+	job* next = threads_end ? NULL : taken_from_waiting(waiting_for(thread));
+	if (next) next->state = RUNNING;
 	pthread_mutex_unlock(&jobs_lock);
 	return next;
 }
@@ -205,31 +212,58 @@ static void job_over(job* job, wasm_rt_gc_parcel_t* answer) {
 	pthread_cond_broadcast(&job_ended);
 	pthread_mutex_unlock(&jobs_lock);
 }
+static void threads_told_to_end(void) {
+	pthread_mutex_lock(&jobs_lock);
+	threads_end = true;
+	pthread_cond_broadcast(&job_added);
+	pthread_mutex_unlock(&jobs_lock);
+}
+static void thread_over(void) {
+	pthread_mutex_lock(&jobs_lock);
+	threads_started--;
+	pthread_cond_broadcast(&job_ended);
+	pthread_mutex_unlock(&jobs_lock);
+}
+static worker* worker_new(void) {
+	worker* new = calloc(1, sizeof *new);
+	new->wasi = *program_wasi;
+	new->wasi.program = &new->program;
+	running_wasi = &new->wasi;
+	return new;
+}
+static void worker_free(worker* worker) {
+	worker_values_left(worker);
+	if (worker->program.gc_heap) wasm2c_program_free(&worker->program);
+	wasm_rt_gc_free_thread_heap();
+	free(worker);
+}
 static void* jobs_run(void* thread) {
 	wasm_rt_init_thread();
 	in_job = true;
 	static _Thread_local worker* volatile here;
 	static _Thread_local job* volatile current;
-	for (;;) {
-		if (!here) {
-			here = calloc(1, sizeof *here);
-			here->wasi = *program_wasi;
-			here->wasi.program = &here->program;
-			instantiate(&here->program, &here->wasi);
-			here->wasi.memory = w2c_program_memory(&here->program);
-			running_wasi = &here->wasi;
-		}
-		current = next_job((int)(intptr_t)thread);
+	while ((current = next_job((int)(intptr_t)thread))) {
 		wasm_rt_trap_t trapped = (wasm_rt_trap_t)wasm_rt_impl_try();
-		if (trapped == WASM_RT_TRAP_NONE) { job_over(current, job_answer(here, current)); continue; }
+		if (trapped == WASM_RT_TRAP_NONE) {
+			if (!here) {
+				here = worker_new();
+				instantiate(&here->program, &here->wasi);
+				here->wasi.memory = w2c_program_memory(&here->program);
+			}
+			job_over(current, job_answer(here, current));
+			continue;
+		}
+		if (trapped == WASM_RT_TRAP_GC_HEAP) threads_told_to_end();
 		// an error raised is the job's own; anything else may be a value that stayed away
-		if (trapped != WASM_RT_TRAP_UNCAUGHT_EXCEPTION) take_whole = true;
+		else if (trapped != WASM_RT_TRAP_UNCAUGHT_EXCEPTION) take_whole = true;
 		job_over(current, NULL);
-		worker_values_left(here);
-		wasm2c_program_free(&here->program);
-		free(here);
+		worker_free(here);
 		here = NULL;
 	}
+	if (here) worker_free(here);
+	wasm_rt_free_thread();
+	thread_over();
+	return NULL;
 }
 
 static int threads_most(void) { return (int)sysconf(_SC_NPROCESSORS_ONLN); }
@@ -243,20 +277,46 @@ static int threads_most_for(const job* job) {
 static void thread_added(void) {
 	pthread_attr_t attributes;
 	pthread_t thread;
-	if (!program_wasi) program_wasi = running_wasi; // the threads before this one read it
 	pthread_attr_init(&attributes);
 	pthread_attr_setstacksize(&attributes, PROGRAM_STACK_BYTES);
 	pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
 	if (!pthread_create(&thread, &attributes, jobs_run, (void*)(intptr_t)threads_started)) threads_started++;
 	pthread_attr_destroy(&attributes);
 }
+static void job_left(w2c_program* program, job* left) {
+	if (left->answer) wasm_rt_gc_parcel_free(left->answer);
+	wasm_rt_gc_parcel_leave(left->given, program->gc_heap);
+	wasm_rt_gc_parcel_free(left->given);
+	values_left_by_program(program, left->values);
+	free(left);
+}
+// The program's heap is full: it gets what the threads hold, and no longer keeps what the jobs were given
+static void room_made(void) {
+	threads_told_to_end();
+	pthread_mutex_lock(&jobs_lock);
+	while (threads_started) pthread_cond_wait(&job_ended, &jobs_lock);
+	pthread_mutex_unlock(&jobs_lock);
+	w2c_program* program = program_wasi->program;
+	for (size_t i = 0; i < jobs_begun; i++) {
+		if (jobs[i]) job_left(program, jobs[i]);
+		jobs[i] = NULL;
+	}
+	first_waiting = NULL, last_waiting = &first_waiting;
+	if (values_now) values_left_by_program(program, values_now);
+	values_now = NULL;
+}
 static void job_begun(w2c_program* program, wasm_rt_anyref_t asked) {
+	if (!program_wasi) { // the threads read it
+		program_wasi = running_wasi;
+		wasm_rt_gc_set_on_full(program->gc_heap, room_made);
+	}
 	bytes_held names = {0};
 	for (uint64_t at = 0;; at++) {
 		char letter = (char)TASK(reaching)(program, asked, at);
 		bytes_added(&names, &(char){letter == '\n' ? 0 : letter}, 1);
 		if (!letter) break;
 	}
+	if (threads_end) { free(names.begin); return; }
 	TASK(numbered)(program, asked, jobs_begun + 1);
 	job* begun = calloc(1, sizeof *begun);
 	begun->values = values_for(program, &names);
@@ -292,6 +352,7 @@ static bool job_awaited(job* awaited) {
 }
 static void job_answered(w2c_program* program, wasm_rt_anyref_t asked, uint64_t number) {
 	job* awaited = jobs[number - 1];
+	if (!awaited) return;
 	jobs[number - 1] = NULL;
 	if (job_awaited(awaited) && values_unchanged(program, awaited->values) && wasm_rt_gc_is_unchanged(awaited->given)) {
 		wasm_rt_gc_copy_t* copy = wasm_rt_gc_copy_new(awaited->answer, program->gc_heap, NULL);
@@ -300,11 +361,7 @@ static void job_answered(w2c_program* program, wasm_rt_anyref_t asked, uint64_t 
 		wasm_rt_gc_copy_free(copy);
 		TASK(answered)(program, asked, value);
 	}
-	if (awaited->answer) wasm_rt_gc_parcel_free(awaited->answer);
-	wasm_rt_gc_parcel_leave(awaited->given, program->gc_heap);
-	wasm_rt_gc_parcel_free(awaited->given);
-	values_left_by_program(program, awaited->values);
-	free(awaited);
+	job_left(program, awaited);
 }
 static void task_asked(w2c_program* program) {
 	if (in_job || threads_most() < 2) return;
