@@ -3,6 +3,7 @@
    answers the program's questions by it alone and searches for nothing; what it reads is believed in nothing: each
    theorem goes through the kernel's `declared` under a name no program can write, and a question is answered only
    where the kernel finds the theorem's type to be the question's statement. */
+use types.text_steps
 use kernel.terms
 use kernel.environment
 use kernel.typing
