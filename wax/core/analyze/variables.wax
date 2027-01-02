@@ -52,7 +52,7 @@ assigned_variables(set: Node, place: Node, scope: Scope, depth: int) as list<Def
 		outer = outer_variable(name, scope, depth)
 		# A plain `x = …` writes a variable the program declared `global x` in any function of its file.
 		if outer != ø and has_fact(outer.definer, Fact.Assigns) and file_of(outer.definer) == file_of(place) { return [] }
-		if outer != ø and outer.kind == Global and has_fact(set, Fact.CallerWritten) { return [] }
+		if outer != ø and outer.kind == Global and has_fact(set, Fact.CallerWritten) { return [program_named(place, scope, depth)] }
 		if outer != ø and written_before(outer.definer, place) {
 			refused(place, "this could change the ${outer.kind} ${name} (line ${line_of(outer.definer)}:${column_of(outer.definer)}) or make a new variable here: write `let ${name} = …` for a new one" + global_reading(outer, name))
 		}
@@ -83,7 +83,7 @@ local_kind(depth: int) as DefinitionKind := if depth == PROGRAM_DEPTH then Globa
 program_captured(innermost: Definition, scope: Scope, depth: int) as bool := depth > PROGRAM_DEPTH and run_variable(innermost, scope)
 /* A variable of the program's run is no global if it is in a loop of its statements (wiki/charged.md "Loop variables
    need no declaration"), or is a catch's caught value. */
-run_variable(definition: Definition, scope: Scope) as bool := definition.depth == PROGRAM_DEPTH and (scope.looped and definition.kind == Global or definition.kind == DefinitionKind.Parameter)
+run_variable(definition: Definition, scope: Scope) as bool := definition.depth == PROGRAM_DEPTH and (scope.looped and definition.kind == Global and not has_fact(definition.definer, Fact.Assigns) or definition.kind == DefinitionKind.Parameter)
 # The function at depth has a variable of that name; the program also has those of the modules it uses. A function taking values is none: `text = "ab"` beside the text(…) of a class
 seen_in_function(name: text, scope: Scope, depth: int) as bool := meant_of(named_in(scope, name).filter(definition => not is_function(definition) or definition.fields == 0)).any(definition => definition.depth == depth or depth == PROGRAM_DEPTH and definition.depth == MODULE_DEPTH and definition.kind == Global)
 

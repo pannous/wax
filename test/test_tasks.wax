@@ -121,3 +121,28 @@ joined_rows(t: int, xs: list<int>) as int := { xs.add(t); t * 10 + #xs }
 of_calls: list<int> = []
 if #call_rows == 2 { c = 3; called = go joined_rows(c, call_rows); c = 9; of_calls.add(await called); called = go joined_rows(c, call_rows); of_calls.add(await called) }
 check("so is what a go of a call is given", [of_calls, call_rows], [[33, 93], [1, 2]])
+
+# a go in a loop of the program reaches the variables around it as one outside a loop does
+shared looped_total = 0
+looped_jobs: list<Task> = []
+for n in 1 to 3 { looped_jobs.add(go { looped_total += n }) }
+for job in looped_jobs { await job }
+check("tasks begun in a loop change a shared variable", looped_total, 6)
+outer_sum = 0
+outer_answers: list<int> = []
+for n in 1 to 3 { adding = go { outer_sum += n; outer_sum }; outer_sum += 10; outer_answers.add(await adding) }
+check("a task begun in a loop changes its own copy of a variable outside", [outer_answers, [outer_sum]], [[1, 12, 23], [30]])
+round_answers: list<text> = []
+for n in 1 to 3 { doubled = n * 2; round = [n]; changing = go { doubled += 1; round.add(9); doubled + #round }; round_answers.add("${await changing} ${doubled} ${#round}") }
+check("and of a variable made in the loop", round_answers, ["5 2 1", "7 4 1", "9 6 1"])
+# a global is one variable: a function made in a loop reads it as it is when called
+global level = 1
+reading_level: list<() -> int> = []
+for n in 1 to 2 { reading_level.add(() => level * 10 + n); level += 1 }
+check("a function made in a loop reads a global as it is when called", reading_level.map(f => f()), [31, 32])
+# any block a loop gives to a word does
+twice_over(body: block) := { body(); body() }
+block_total = 0
+block_rounds: list<int> = []
+for n in 1 to 3 { in_round = n; twice_over { block_total += n; in_round += 1 }; block_rounds.add(in_round) }
+check("a block given in a loop changes the program's variables", [block_rounds, [block_total]], [[3, 4, 5], [12]])

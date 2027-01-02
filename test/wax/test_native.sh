@@ -158,6 +158,16 @@ check "a built program's tasks have a variable made inside an if as it is at eac
 right = 0
 if right == 0 { x = 0; row = [0]; '"$(for n in $(seq 1 30); do echo -n "x = $n; row = [$n, $n]; job$n = go { x += 1; row.add(x); x * 100 + #row * 10 }; if await(job$n) as int == $n * 100 + 130 and x == $n and #row == 2 { right += 1 }; "; done)"' }
 print right')" 30
+check "a built program's tasks begun in a loop have the values of their round" "$(built_ran tasks_looped 'use tasks
+total = 0
+for n in 1 to 50 { x = n * 2; row = [n]; job = go { x += 1; row.add(x); x * 1000 + #row * 100 + row#1 }; total += 1; if await(job) as int == (n * 2 + 1) * 1000 + 200 + n and x == n * 2 and #row == 1 { total += 1 } }
+print total')" 100
+check "a built program's tasks begun in a loop change a shared variable" "$(built_ran tasks_adding 'use tasks
+shared total = 0
+jobs: list<Task> = []
+for n in 1 to 20 { jobs.add(go { total += n }) }
+for job in jobs { await job }
+print total')" 210
 check "a built program's task keeps its error, whatever the program changed since" "$(built_ran task_failing 'use tasks
 rows = [1, 2]
 failing = go { rows.add(3); rows#9 }
