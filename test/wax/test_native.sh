@@ -87,6 +87,8 @@ exit 3"
 mkdir -p "$stage/tested/below/deeper"
 check "wax test runs the tree's tests from a folder below it" "$(cd "$stage/tested/below/deeper" && "$native_wax" test hello; echo "exit $?")" "--wait hello
 exit 3"
+printf '%s\n' 'class Stretch { left: float, right: float }' 'use regex' 'print Stretch(1, 2).left' 'print replace_all("a b", " ", "-")' >"$stage/stretch.wax"
+check "wax build builds a program whose class shares its name with one of the library's" "$(cd "$tree" && "$native_wax" build "$stage/stretch.wax" >/dev/null 2>&1 && "$stage/stretch" 2>&1)" $'1\na-b'
 check "wax build makes a program a native executable named as it" "$(cd "$tree" && "$native_wax" build "$stage/hello.wax" >/dev/null 2>&1 && "$stage/hello" 2>&1)" "Hello"
 # any program builds, one of garbage collected values too: each prints as under `wax run`, from a folder with a space too
 mkdir -p "$stage/built here"
