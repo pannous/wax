@@ -104,3 +104,12 @@ check("cast makes a text into the case of an enum", [rex.mood == Mood.wild, rex.
 check("as makes a text into the case of an enum", (parse("{\"name\": \"Rex\", \"mood\": \"calm\"}") as Animal).mood, Mood.calm)
 animal_read(source: text) as text := try text(parse(source) as Animal) catch (e: text) { e.message }
 check("a text that is no case is named, with the cases", animal_read("{\"name\": \"Rex\", \"mood\": \"angry\"}"), "mood must be calm or wild or zzz, received text \"angry\"")
+
+# what a type's own function says of a text it does not take follows the place it was met at (card error-path-parse)
+class Age { years: int }
+Age(t: text) := if t == "old" then raise "too old to say" else Age(#t)
+class Visitor { age: Age; visits: list<Age> = []; home: Visitor? }
+visitor_read(source: text) as text := try text(parse(source) as Visitor) catch (e: text) { e.message }
+check("a type's own error follows the field", visitor_read("{\"age\": \"old\"}"), "age: too old to say")
+check("a type's own error follows the whole path", [visitor_read("{\"age\": \"ok\", \"visits\": [\"ok\", \"old\"]}"), visitor_read("{\"age\": \"ok\", \"home\": {\"age\": \"old\"}}")], ["visits[1]: too old to say", "home.age: too old to say"])
+check("a missing and an unknown field are named by their path", [visitor_read("{\"age\": \"ok\", \"home\": {}}"), visitor_read("{\"age\": \"ok\", \"home\": {\"age\": \"ok\", \"pet\": 1}}")], ["home.age is required", "unknown field home.pet"])

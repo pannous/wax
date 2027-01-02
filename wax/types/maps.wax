@@ -195,7 +195,7 @@ text_or_held(value: any, names: list<text>, read: (text) -> T, made: (map<text, 
 text_or_known(value: any, names: list<text>, read: (text) -> T, made: (map<text, any>) -> T) as T := if value is text then read("${value}") else made(fields_known(value, names))
 # A field's value made into its type; one left out is required.
 entry_made(m: map<text, any>, name: text, made: (any) -> T) as T := {
-	if not m.has(name) { raise "${name} is required" }
+	if not m.has(name) { raise name + IS_REQUIRED }
 	try made(m[name]) catch (e: text) { raise placed_error(name, e.message) }
 }
 items_made(items: list<I>, made: (any) -> T) as list<T> := (0 upto #items).map(at => try made(items[at]) catch (e: text) { raise placed_error("[${at}]", e.message) })
@@ -214,11 +214,17 @@ converted_made(value: any, made: (any) -> T, type: text) as T := try data_made([
 data_made(wanted: list<T>, value: any, made: (any) -> T) as T := made(value)
 UNKNOWN_FIELD := "unknown field "
 MUST_BE := "must be "
-of_another_type(wanted: text, value: any) as text := "${MUST_BE}${wanted}, received ${kind_shown(value)}"
+RECEIVED := ", received "
+IS_REQUIRED := " is required"
+of_another_type(wanted: text, value: any) as text := "${MUST_BE}${wanted}${RECEIVED}${kind_shown(value)}"
 # A value as an error names it.
 kind_shown(value: any) as text := if value is text then "text \"${value}\"" else if value is number then "number ${value}" else "${value}"
-# An error inside a field or an item, its place written before it: `address.city is required`, `scores[2] must be int, …`.
+# An error inside a field or an item, its place written before it: `address.city is required`, `scores[2] must be int, …`,
+# and what a type's own function says of a text as a reason, `born: "soon" does not match …`.
 placed_error(place: text, message: text) as text := {
-	if message.starts_with(UNKNOWN_FIELD) { return UNKNOWN_FIELD + placed_error(place, message[#UNKNOWN_FIELD ..]) }
-	place + (if message.starts_with(MUST_BE) then " " else if message.starts_with("[") then "" else ".") + message
+	if message.starts_with(UNKNOWN_FIELD) { return UNKNOWN_FIELD + placed(place, message[#UNKNOWN_FIELD ..], ".") }
+	placed(place, message, if message.starts_with(MUST_BE) then " " else if names_place(message) then "." else ": ")
 }
+placed(place: text, rest: text, sign: text) as text := place + (if rest.starts_with("[") then "" else sign) + rest
+# whether an error begins with the place inside it was met at
+names_place(message: text) as bool := message.contains(RECEIVED) or message.ends_with(IS_REQUIRED) or message.split(" ")#1.ends_with(":")
