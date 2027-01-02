@@ -18,6 +18,7 @@ use extensions.native.programs
 use extensions.native.raised
 use extensions.native.host_words
 use extensions.native.commands
+use extensions.native.second_kernel
 use prove.verdicts
 use extensions.options
 
@@ -263,7 +264,7 @@ proof_ran(words: list<text>) := {
 	stage = mkdtemp(temporary_path(STAGE_TEMPLATE))
 	asked = [text(CommandOption.Release), release_named(), text(Listed), "${STAGE_FOLDER}/${LISTED_PART}"] + certificate_words([]).map(word => word.replace(seed_part(""), SEED_MOUNTED)) + accepted + [laws]
 	ended = (status: int) => {
-		for made in [LISTED_PART, VERDICTS_PART, PROOF_PART] { unlink("${stage}/${made}") }
+		for made in [LISTED_PART, VERDICTS_PART, PROOF_PART, TERMS_PART, STATED_PART, SECOND_ANSWER, SECOND_REMARKS] { unlink("${stage}/${made}") }
 		rmdir(stage)
 		exit(if status == 0 then 0 else 1)
 	}
@@ -288,7 +289,10 @@ proof_ran(words: list<text>) := {
 		file_written(proof, "wb", file_text("${stage}/${PROOF_PART}"))
 		steps_cap = limit
 	}
-	ended(proof_status([text(CommandOption.Proof), proof] + asked, Mounted(stage, STAGE_FOLDER, written: no)))
+	# the laws and their proofs in Lean's terms, which the second kernel judges
+	checked = proof_status([text(CommandOption.Proof), proof, text(CommandOption.Lean), "${STAGE_FOLDER}/${TERMS_PART}"] + asked, staged)
+	if checked != 0 { ended(checked) }
+	ended(if second_proven(stage, STATED_PART, TERMS_PART) then 0 else 1)
 }
 # the steps a check may take: a law about a small program takes under 30 billion, a file of some forty laws under 200
 PROOF_STEPS := 1000000000000
@@ -302,6 +306,8 @@ STAGE_FOLDER := "/written"
 PROOF_PART := "found.proof"
 VERDICTS_PART := "verdicts"
 LISTED_PART := "listed"
+TERMS_PART := "laws.ndjson"
+STATED_PART := "laws.stated.ndjson"
 /* The verify tool run on these arguments in this process, seeing the current folder and wax's own, both read only, and the
    folder of the runs; its exit status. The library it reads is kept by a run that sees no file of the program. */
 proof_status(arguments: list<text>, staged: Mounted, output: text = "") as int := {

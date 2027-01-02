@@ -22,6 +22,8 @@ STATED_ENDING := ".stated.ndjson"
 WAX_NAMES := "Wax"
 # and every law under its own name after this, so a law is never the word it speaks of
 LAW_NAMES := "law "
+# and after it the accepted axioms it holds under
+PREMISE_NAMES := ", if these hold: "
 NAME_PARTS := "\n"
 # the level a recursor's motives lie in, by its name in Lean, a number after it where the block has a level of that name
 LEAN_MOTIVE_LEVEL := "u"
@@ -31,11 +33,15 @@ RECURSOR_PART := "rec"
    definition does, which stands in the lines under that name. Its comparisons give a Bool. */
 LEAN_COMPUTED := [Own(ADD, "Nat.add"), Own(SUBTRACT, "Nat.sub"), Own(MULTIPLY, "Nat.mul"), Own(POWER, "Nat.pow"), Own(DIVIDE, "Nat.div"), Own(REMAINDER, "Nat.mod"), Own(EQUALS, "Nat.beq"), Own(AT_MOST, "Nat.ble"), Own(BOOL_TYPE, "Bool"), Own("${BOOL_TYPE}.${TRUTH_WORDS#2}", "Bool.true"), Own("${BOOL_TYPE}.${TRUTH_WORDS#1}", "Bool.false"), Own(recursor_name(BOOL_TYPE), "Bool.rec")]
 
+/* An axiom the reader accepts, by its id and by the name they accept it by. The other kernel takes no axiom but Lean's own,
+   so whatever rests on this one is written as a function of it: a law on `rare` says that it holds if `rare` does. */
+class Supposition { id: int; name: text }
 /* A writing: the lines so far, the number of each name, level and term by what it is, and how many definitions deep each
    declaration written stands, which tells a kernel which of two to unfold first. What is only stated has no proofs */
 class TermLines {
 	e: Environment
 	stated: bool = no
+	premises: list<Supposition> = []
 	lines: list<text> = [FORMAT_LINE]
 	names: map<text, int> = {}
 	levels: map<text, int> = {}
@@ -49,19 +55,52 @@ class TermLines {
 }
 /* The laws with their proofs, or only what they state, which the other kernel holds the proofs against: read from the
    program alone, whatever a certificate or a written proof says a law states */
-lean_terms(e: Environment, claims: list<Claim>, stated: bool = no) as text := {
-	x = TermLines(e, stated: stated)
+lean_terms(e: Environment, claims: list<Claim>, premises: list<Supposition> = [], stated: bool = no) as text := {
+	x = TermLines(e, stated: stated, premises: premises)
 	# what the other kernel knows by its name alone is stated too, so no proof brings another of that name
 	for own in LEAN_COMPUTED + LEAN_OWN { placed_lines(x, place(e, own.wax)) }
-	for claim in claims { declared_lines(x, Declaration("${LAW_NAMES}${claim.law}", [], claim.statement, Theorem(claim.proof))) }
+	for claim in claims {
+		held = premises_of(x, constants_in(claim.statement) + constants_in(claim.proof))
+		given = if held is empty then "" else PREMISE_NAMES + held.map(premise => premise.name).join(", ")
+		declared_lines(x, premised(x, Declaration("${LAW_NAMES}${claim.law}${given}", [], claim.statement, Theorem(claim.proof)), held))
+	}
 	x.lines.join("\n") + "\n"
 }
 placed_lines(x: TermLines, id: int) as int := {
 	d = declared_at(x.e, id) ?? return 0
 	if (x.places.get(d.name) ?? id) != id { raise "two declarations are named ${d.name}: another kernel knows each by its name alone" }
 	x.places[d.name] = id
-	declared_lines(x, d)
+	declared_lines(x, premised(x, d, premises_resting(x, id)))
 	x.heights[d.name]
+}
+# the accepted axioms that the declaration of this id rests on, and those that any of these constants do
+premises_resting(x: TermLines, id: int) as list<Supposition> := premises_of(x, [constant(id, "", [])])
+premises_of(x: TermLines, constants: list<Term>) as list<Supposition> := {
+	if x.premises is empty { return [] }
+	resting_ids = constants.flat_map(named => resting(x.e, constant_id(named)))
+	x.premises.filter(premise => resting_ids.contains(premise.id))
+}
+/* The declaration as a function of the axioms it rests on, each the variable of a binder of exactly the axiom's own type:
+   what rests on them too is given these variables where it is named. */
+premised(x: TermLines, d: Declaration, held: list<Supposition>) as Declaration := {
+	if held is empty { return d }
+	given = (t: Term) => match t.shape {
+		Constant(name, levels, id) => if held.any(premise => premise.id == id) then free(id) else apply_all(t, premises_resting(x, id).map(premise => free(premise.id)))
+		_ => rebuilt(t, given)
+	}
+	binders = held.map(premise => {
+		axiom = declared_at(x.e, premise.id)!
+		if not axiom.levels is empty { raise "${premise.name} speaks of every level: the second kernel cannot be shown it as a premise" }
+		Local(premise.name, given(axiom.type), free(premise.id))
+	})
+	function = (value: Term) => lambdas(binders, given(value))
+	kind = match d.kind {
+		Defined(value) => Defined(function(value))
+		Theorem(value) => Theorem(function(value))
+		Opaque(value) => Opaque(function(value))
+		_ => raise "${d.name} is a type or an axiom that rests on ${held#1.name}: the second kernel cannot be shown that as a premise"
+	}
+	Declaration(d.name, d.levels, pis(binders, given(d.type)), kind)
 }
 declared_lines(x: TermLines, d: Declaration) := {
 	if x.heights.has(d.name) { return }

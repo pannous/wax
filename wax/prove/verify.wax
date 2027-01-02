@@ -214,8 +214,10 @@ try {
 	proved = (1 to #laws).filter(at => verdicts#at.said.starts_with("${laws#at.name}: ${PROVED}")).map(at => laws#at)
 	if arguments.lean.ends_with(TERMS_ENDING) {
 		claims = proved.map(law => claimed(TYPES.environment, law))
-		write(arguments.lean, lean_terms(TYPES.environment, claims))
-		write(arguments.lean.replace(TERMS_ENDING, STATED_ENDING), lean_terms(TYPES.environment, claims, stated: yes))
+		accepted_axioms = proved.flat_map(law => resting_on(kernel_name(law))).unique().filter(key => lean_own(key) == ø and arguments.accept.contains(axiom_named(key, names)))
+		premises = accepted_axioms.map(key => Supposition(named_id(TYPES.environment, key)!, axiom_named(key, names)))
+		write(arguments.lean, lean_terms(TYPES.environment, claims, premises))
+		write(arguments.lean.replace(TERMS_ENDING, STATED_ENDING), lean_terms(TYPES.environment, claims, premises, stated: yes))
 	} else if arguments.lean != "" {
 		exported = lean_exported(TYPES.environment, QUESTIONS.open)
 		write(arguments.lean, lean_file(exported))
